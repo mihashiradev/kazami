@@ -1,0 +1,147 @@
+<script setup>
+import { computed } from 'vue'
+import Sparkline from '@/components/charts/Sparkline.vue'
+import UiStatusDot from '@/components/ui/UiStatusDot.vue'
+import { useTelemetry } from '@/composables/useTelemetry'
+import { hostRow, level } from '@/lib/hostRows'
+import { num } from '@/lib/format'
+import { t } from '@/i18n'
+
+// Host load as a list: name, trend over the period and current value.
+// For a project of several machines it is clearer than a map of squares; the most loaded on top.
+const props = defineProps({
+  hosts: { type: Array, required: true },
+  metric: { type: String, required: true }, // cpu | mem | disk | load
+  limit: { type: Number, default: 8 },
+})
+
+const tel = useTelemetry()
+
+// Load is compared per core, otherwise a 16-core server is always "more loaded" than a Raspberry Pi
+const ratio = (r) => {
+  const v = r[props.metric]
+  if (v == null) return -1
+  return props.metric === 'load' ? v / r.host.cores : v / 100
+}
+
+const rows = computed(() => {
+  void tel.state.updatedAt
+  return props.hosts
+    .map((h) => hostRow(h, tel))
+    .sort((a, b) => ratio(b) - ratio(a))
+    .slice(0, props.limit)
+    .map((r) => ({
+      ...r,
+      series: tel.state.series[r.id][props.metric],
+      domain: props.metric === 'load' ? [0, Math.max(r.host.cores, ...tel.state.series[r.id].load.filter((v) => v != null))] : [0, 100],
+      value: r[props.metric],
+      tone: r.host.online ? level(props.metric, r[props.metric], r.host) : '',
+    }))
+})
+const text = (r) => {
+  if (!r.host.online) return t('projects.hostLoad.offline')
+  if (r.value == null) return '—'
+  return props.metric === 'load' ? num(r.value, 2) : `${num(r.value, 0)} %`
+}
+const rest = computed(() => props.hosts.length - rows.value.length)
+</script>
+
+<template>
+  <ul class="hload">
+    <li v-for="r in rows" :key="r.id">
+      <RouterLink :to="`/hosts/${r.id}`" class="hload__row" :class="[r.tone, { 'is-off': !r.host.online }]">
+        <UiStatusDot :status="!r.host.online ? 'crit' : r.problem ? 'warn' : 'ok'" />
+        <span class="hload__name">
+          <b>{{ r.id }}</b>
+          <small v-if="metric === 'load'">{{ t('projects.hostLoad.cores', r.host.cores) }}</small>
+        </span>
+        <Sparkline v-if="r.host.online" :values="r.series" :width="120" :height="24" :domain="r.domain" class="hload__spark" />
+        <span v-else class="hload__spark" />
+        <span class="hload__value tnum">{{ text(r) }}</span>
+      </RouterLink>
+    </li>
+    <li v-if="rest > 0" class="hload__rest">{{ t('projects.hostLoad.rest', { n: rest }) }}</li>
+  </ul>
+</template>
+
+<style scoped>
+.hload {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -10px;
+}
+
+.hload__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 120px 74px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.hload__row:hover {
+  background: var(--color-paper-white);
+}
+
+.hload__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hload__name b {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hload__name small {
+  font-size: 11.5px;
+  color: var(--color-ash-gray);
+}
+
+.hload__spark {
+  color: var(--color-slate-gray);
+}
+
+.hload__value {
+  text-align: right;
+  font-weight: 500;
+}
+
+.is-warn .hload__value,
+.is-warn .hload__spark {
+  color: #b7791f;
+}
+
+.is-crit .hload__value,
+.is-crit .hload__spark {
+  color: var(--status-crit);
+}
+
+.is-off .hload__value {
+  font-weight: 400;
+  color: var(--status-crit);
+}
+
+.hload__rest {
+  padding: 6px 10px 0;
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+@container (max-width: 420px) {
+  .hload__row {
+    grid-template-columns: auto minmax(0, 1fr) 72px;
+  }
+
+  .hload__spark {
+    display: none;
+  }
+}
+</style>

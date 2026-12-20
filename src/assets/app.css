@@ -1,0 +1,293 @@
+/* Application tokens on top of styles/variables.css */
+:root {
+  --font-ui: 'Inter Variable', var(--font-sohne);
+  /* Greeting headings (Kazami AI): the only place with a serif */
+  --font-display: 'Source Serif 4 Variable', 'Iowan Old Style', Georgia, serif;
+  --color-ink-soft: #2b2d31;
+  --border-hairline: #ececec;
+  --sidebar-bg: var(--color-fog-white);
+  --sidebar-w: 224px;
+  --hover-bg: #f0f0f1;
+  --active-bg: #ececed;
+  --radius-card: var(--radius-smallcards);
+  --shadow-float: var(--shadow-subtle-3);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Statuses are the only signal colors: dots and thin strokes */
+  --status-ok: #3f9a62;
+  --status-warn: #d4892a;
+  --status-crit: #cc4a36;
+  --status-off: var(--color-smoke-gray);
+
+  /* Series on charts with several lines, in the application palette */
+  --series-1: #2f5f9e;
+  --series-2: #e0905f;
+  --series-3: #5a9a6b;
+  --series-4: #8cb4ef;
+  --series-5: #9a8f86;
+
+  /* Tinted project surfaces */
+  --blue-bg: #e9f0fb;
+  --blue-ink: #173d70;
+  --blue-mid: #56769f;
+  --blue-line: #d2dff2;
+  --blue-accent: #1f4b85;
+  --blue-badge: #7ea6ea;
+
+  --green-bg: #e8f2e9;
+  --green-ink: #1f4a2b;
+  --green-mid: #557d5f;
+  --green-line: #cfe3d3;
+  --green-accent: #2c6a3e;
+  --green-badge: #8cc49b;
+
+  --orange-bg: #fbeee4;
+  --orange-ink: #6a3517;
+  --orange-mid: #93674d;
+  --orange-line: #f1dccd;
+  --orange-accent: #a4562a;
+  --orange-badge: #f2a77d;
+
+  --ink-bg: #eeeef0;
+  --ink-ink: #26282c;
+  --ink-mid: #6b6e76;
+  --ink-line: #dcdde1;
+  --ink-accent: #3a3d43;
+  --ink-badge: var(--color-ink-black);
+
+  --peach-bg: #fbe8dc;
+  --peach-ink: var(--color-sienna-brown);
+  --peach-mid: #8f6656;
+  --peach-line: rgb(93 42 26 / 0.12);
+}
+
+/* A tint sets the --t-* variables that all components inside read */
+.tint-blue { --t-bg: var(--blue-bg); --t-ink: var(--blue-ink); --t-mid: var(--blue-mid); --t-line: var(--blue-line); --t-accent: var(--blue-accent); --t-badge: var(--blue-badge); }
+.tint-green { --t-bg: var(--green-bg); --t-ink: var(--green-ink); --t-mid: var(--green-mid); --t-line: var(--green-line); --t-accent: var(--green-accent); --t-badge: var(--green-badge); }
+.tint-orange { --t-bg: var(--orange-bg); --t-ink: var(--orange-ink); --t-mid: var(--orange-mid); --t-line: var(--orange-line); --t-accent: var(--orange-accent); --t-badge: var(--orange-badge); }
+.tint-ink { --t-bg: var(--ink-bg); --t-ink: var(--ink-ink); --t-mid: var(--ink-mid); --t-line: var(--ink-line); --t-accent: var(--ink-accent); --t-badge: var(--ink-badge); }
+
+/* Live tint: colors flow smoothly when the tint changes (see lib/tint.js).
+   --t-* are not registered: components have their own fallback values for var(). */
+@property --tl-bg { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tl-ink { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tl-mid { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tl-line { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tl-accent { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --tl-badge { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+.tint-live {
+  --t-bg: var(--tl-bg);
+  --t-ink: var(--tl-ink);
+  --t-mid: var(--tl-mid);
+  --t-line: var(--tl-line);
+  --t-accent: var(--tl-accent);
+  --t-badge: var(--tl-badge);
+  transition: --tl-bg 0.45s ease, --tl-ink 0.45s ease, --tl-mid 0.45s ease, --tl-line 0.45s ease,
+    --tl-accent 0.45s ease, --tl-badge 0.45s ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-ink-black);
+  background: var(--color-paper-white);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink-black);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Visibility by screen width */
+@media (min-width: 1024px) {
+  .only-compact { display: none !important; }
+}
+@media (max-width: 1023.98px) {
+  .only-wide { display: none !important; }
+}
+@media (min-width: 640px) {
+  .only-sm { display: none !important; }
+}
+@media (max-width: 639.98px) {
+  .hide-sm { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ——— Form fields (shared by editors) ——— */
+.k-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.k-field > span:first-child {
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.k-field small {
+  color: var(--color-ash-gray);
+}
+
+.k-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-ink-black);
+  background: var(--surface-card-mist);
+  transition: box-shadow 0.15s;
+}
+
+.k-input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--color-ink-black);
+}
+
+.k-input.is-mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+textarea.k-input {
+  height: auto;
+  padding: 9px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.k-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
+.k-switch i {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #d6d7db;
+  transition: background 0.2s;
+}
+
+.k-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--ease-out);
+}
+
+.k-switch[aria-pressed='true'] {
+  color: var(--color-ink-black);
+}
+
+.k-switch[aria-pressed='true'] i {
+  background: var(--color-ink-black);
+}
+
+.k-switch[aria-pressed='true'] i::after {
+  transform: translateX(14px);
+}
+
+.k-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--color-ink-soft);
+  background: rgb(0 0 0 / 0.05);
+}
+
+.k-chip b {
+  font-weight: 400;
+  color: var(--color-ash-gray);
+}

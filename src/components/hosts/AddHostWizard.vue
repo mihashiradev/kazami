@@ -1,0 +1,865 @@
+<script setup>
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ArrowLeft, ArrowRight, Check, Container, FileCode2, Radio, Waypoints, X } from 'lucide-vue-next'
+import UiModal from '@/components/ui/UiModal.vue'
+import UiStepper from '@/components/ui/UiStepper.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
+import UiCopyButton from '@/components/ui/UiCopyButton.vue'
+import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
+import UiTag from '@/components/ui/UiTag.vue'
+import { HOSTS, HUB, PROJECTS } from '@/data/mock'
+import { t } from '@/i18n'
+
+const open = defineModel('open', { type: Boolean, default: false })
+// project is the default project (the wizard was opened from a project page)
+const props = defineProps({ project: { type: String, default: null } })
+
+const STEPS = [t('hosts.wizard.stepMethod'), t('hosts.wizard.stepParams'), t('hosts.wizard.stepInstall'), t('hosts.wizard.stepCheck')]
+const METHODS = [
+  {
+    id: 'run',
+    icon: Container,
+    title: 'docker run',
+    text: t('hosts.wizard.runText'),
+  },
+  {
+    id: 'compose',
+    icon: FileCode2,
+    title: 'Docker Compose',
+    text: t('hosts.wizard.composeText'),
+  },
+  {
+    id: 'otlp',
+    icon: Waypoints,
+    title: t('hosts.wizard.otlpTitle'),
+    text: t('hosts.wizard.otlpText'),
+  },
+]
+
+const step = ref(0)
+const dir = ref(1)
+const method = ref('run')
+const name = ref('')
+const project = ref(props.project ?? PROJECTS[0].id)
+const tagsText = ref('')
+const protocol = ref('grpc')
+const otlpView = ref('env')
+const token = ref('')
+const check = ref('idle') // idle | waiting | ok
+
+const isOtlp = computed(() => method.value === 'otlp')
+const tags = computed(() =>
+  [...new Set(tagsText.value.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean))].slice(0, 8),
+)
+
+// Name: Latin letters, digits, dots and hyphens, as in a hostname
+const nameError = computed(() => {
+  const v = name.value.trim()
+  if (!v) return ''
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v)) return t('hosts.wizard.nameInvalid')
+  if (HOSTS.some((h) => h.id === v)) return t('hosts.wizard.nameTaken')
+  return ''
+})
+const nameValue = computed(() => name.value.trim() || (isOtlp.value ? 'my-service' : 'my-host'))
+
+function makeToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18))
+  return `kz_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+}
+
+const canNext = computed(() => (step.value === 1 ? !!name.value.trim() && !nameError.value : true))
+
+function go(to) {
+  dir.value = to > step.value ? 1 : -1
+  step.value = to
+}
+
+function next() {
+  if (!canNext.value) return
+  if (step.value === 2) startCheck()
+  go(step.value + 1)
+}
+
+let timer
+function startCheck() {
+  check.value = 'waiting'
+  clearTimeout(timer)
+  timer = setTimeout(() => (check.value = 'ok'), 3200)
+}
+
+function reset() {
+  step.value = 0
+  method.value = 'run'
+  name.value = ''
+  project.value = props.project ?? PROJECTS[0].id
+  tagsText.value = ''
+  protocol.value = 'grpc'
+  check.value = 'idle'
+  token.value = makeToken()
+}
+
+watch(open, (v) => v && reset(), { immediate: true })
+onBeforeUnmount(() => clearTimeout(timer))
+
+// ─── Texts to copy ───
+const tagsEnv = computed(() => tags.value.join(','))
+
+const runCmd = computed(() =>
+  [
+    'docker run -d --name kazami-agent \\',
+    '  --restart unless-stopped \\',
+    '  --pid host --network host \\',
+    '  -v /:/host:ro \\',
+    '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
+    `  -e KAZAMI_HUB=${HUB.url} \\`,
+    `  -e KAZAMI_TOKEN=${token.value} \\`,
+    `  -e KAZAMI_HOSTNAME=${nameValue.value} \\`,
+    `  -e KAZAMI_PROJECT=${project.value} \\`,
+    ...(tags.value.length ? [`  -e KAZAMI_TAGS=${tagsEnv.value} \\`] : []),
+    `  ${HUB.agentImage}`,
+  ].join('\n'),
+)
+
+const composeYaml = computed(() =>
+  [
+    'services:',
+    '  kazami-agent:',
+    `    image: ${HUB.agentImage}`,
+    '    container_name: kazami-agent',
+    '    restart: unless-stopped',
+    '    pid: host',
+    '    network_mode: host',
+    '    volumes:',
+    '      - /:/host:ro',
+    '      - /var/run/docker.sock:/var/run/docker.sock:ro',
+    '    environment:',
+    `      KAZAMI_HUB: ${HUB.url}`,
+    `      KAZAMI_TOKEN: ${token.value}`,
+    `      KAZAMI_HOSTNAME: ${nameValue.value}`,
+    `      KAZAMI_PROJECT: ${project.value}`,
+    ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
+  ].join('\n'),
+)
+
+const endpoint = computed(() => (protocol.value === 'grpc' ? HUB.otlpGrpc : HUB.otlpHttp))
+const resourceAttrs = computed(() =>
+  [`service.name=${nameValue.value}`, `kazami.project=${project.value}`, // in OTEL_RESOURCE_ATTRIBUTES a comma separates attributes, so tags are separated by semicolons
+    ...(tags.value.length ? [`kazami.tags=${tags.value.join(';')}`] : [])].join(','),
+)
+
+const otlpFields = computed(() => [
+  { key: 'Endpoint', value: endpoint.value },
+  { key: t('hosts.wizard.protocol'), value: protocol.value === 'grpc' ? 'grpc' : 'http/protobuf' },
+  { key: t('hosts.wizard.header'), value: `Authorization: Bearer ${token.value}` },
+  { key: t('hosts.wizard.attributes'), value: resourceAttrs.value },
+])
+
+const otlpEnv = computed(() =>
+  [
+    `OTEL_EXPORTER_OTLP_ENDPOINT=${protocol.value === 'grpc' ? `https://${HUB.otlpGrpc}` : HUB.otlpHttp}`,
+    `OTEL_EXPORTER_OTLP_PROTOCOL=${protocol.value === 'grpc' ? 'grpc' : 'http/protobuf'}`,
+    `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${token.value}`,
+    `OTEL_RESOURCE_ATTRIBUTES=${resourceAttrs.value}`,
+  ].join('\n'),
+)
+
+const collectorYaml = computed(() =>
+  [
+    t('hosts.wizard.collectorComment'),
+    'exporters:',
+    `  ${protocol.value === 'grpc' ? 'otlp' : 'otlphttp'}/kazami:`,
+    `    endpoint: ${protocol.value === 'grpc' ? HUB.otlpGrpc : HUB.otlpHttp}`,
+    '    headers:',
+    `      Authorization: Bearer ${token.value}`,
+    '',
+    'processors:',
+    '  resource/kazami:',
+    '    attributes:',
+    '      - key: kazami.project',
+    `        value: ${project.value}`,
+    '        action: upsert',
+    '',
+    'service:',
+    '  pipelines:',
+    '    metrics:',
+    '      processors: [resource/kazami]',
+    `      exporters: [${protocol.value === 'grpc' ? 'otlp' : 'otlphttp'}/kazami]`,
+  ].join('\n'),
+)
+
+const projectOptions = PROJECTS.map((p) => ({ value: p.id, label: p.name }))
+const protocolOptions = [
+  { value: 'grpc', label: 'gRPC · 4317' },
+  { value: 'http', label: 'HTTP · 4318' },
+]
+const otlpViewOptions = [
+  { value: 'env', label: t('hosts.wizard.sdkEnv') },
+  { value: 'collector', label: 'Collector' },
+]
+
+const nextLabel = computed(() => (step.value === 2 ? t('hosts.wizard.ranCommand') : t('common.next')))
+const projectLabel = computed(() => projectOptions.find((p) => p.value === project.value).label)
+const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).title)
+</script>
+
+<template>
+  <UiModal v-model:open="open" :label="t('hosts.wizard.label')" :width="760" :max-height="760">
+    <div class="wizard">
+      <header class="wizard__head">
+        <div>
+          <h2>{{ isOtlp ? t('hosts.wizard.newSource') : t('hosts.wizard.newHost') }}</h2>
+          <p>{{ t('hosts.wizard.stepOf', { n: step + 1, total: STEPS.length }) }}</p>
+        </div>
+        <UiButton variant="quiet" size="sm" icon-only :aria-label="t('common.close')" @click="open = false">
+          <X />
+        </UiButton>
+      </header>
+
+      <UiStepper :steps="STEPS" :current="check === 'ok' ? STEPS.length : step" class="wizard__stepper" />
+
+      <div class="wizard__body">
+        <UiAutoHeight>
+          <Transition :name="dir > 0 ? 'wiz-fwd' : 'wiz-back'" mode="out-in">
+            <!-- 1. Method -->
+            <section v-if="step === 0" key="0" class="wizard__step">
+              <h3>{{ t('hosts.wizard.howConnect') }}</h3>
+              <div class="methods" role="radiogroup" :aria-label="t('hosts.wizard.methodAria')">
+                <button
+                  v-for="m in METHODS"
+                  :key="m.id"
+                  type="button"
+                  role="radio"
+                  class="method"
+                  :class="{ 'is-active': method === m.id }"
+                  :aria-checked="method === m.id"
+                  @click="method = m.id"
+                  @dblclick="next"
+                >
+                  <span class="method__icon"><component :is="m.icon" :size="18" /></span>
+                  <span class="method__title">{{ m.title }}</span>
+                  <span class="method__text">{{ m.text }}</span>
+                  <span class="method__check"><Check :size="12" :stroke-width="3" /></span>
+                </button>
+              </div>
+            </section>
+
+            <!-- 2. Parameters -->
+            <section v-else-if="step === 1" key="1" class="wizard__step">
+              <h3>{{ isOtlp ? t('hosts.wizard.describeSource') : t('hosts.wizard.describeHost') }}</h3>
+              <label class="field">
+                <span class="field__label">{{ isOtlp ? t('hosts.wizard.serviceName') : t('hosts.wizard.hostName') }}</span>
+                <span class="field__box" :class="{ 'is-error': nameError }">
+                  <input
+                    v-model="name"
+                    class="field__input"
+                    :placeholder="isOtlp ? 'payments-api' : 'web-03'"
+                    autocomplete="off"
+                    spellcheck="false"
+                    @keydown.enter="next"
+                  />
+                </span>
+                <span class="field__hint" :class="{ 'is-error': nameError }">
+                  {{ nameError || (isOtlp ? t('hosts.wizard.hintSource') : t('hosts.wizard.hintHost')) }}
+                </span>
+              </label>
+
+              <div class="field">
+                <span class="field__label">{{ t('hosts.wizard.project') }}</span>
+                <UiSegmented v-model="project" :options="projectOptions" :label="t('hosts.wizard.project')" />
+              </div>
+
+              <div v-if="isOtlp" class="field">
+                <span class="field__label">{{ t('hosts.wizard.protocol') }}</span>
+                <UiSegmented v-model="protocol" :options="protocolOptions" :label="t('hosts.wizard.protocolAria')" />
+              </div>
+
+              <label class="field">
+                <span class="field__label">{{ t('hosts.wizard.tags') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
+                <span class="field__box">
+                  <input
+                    v-model="tagsText"
+                    class="field__input"
+                    placeholder="nginx, eu-central, team:payments"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </span>
+                <TransitionGroup v-if="tags.length" tag="span" name="tag-pop" class="field__tags">
+                  <UiTag v-for="tg in tags" :key="tg" :tag="tg" />
+                </TransitionGroup>
+              </label>
+            </section>
+
+            <!-- 3. Installation -->
+            <section v-else-if="step === 2" key="2" class="wizard__step">
+              <h3>{{ isOtlp ? t('hosts.wizard.setupSource') : t('hosts.wizard.runAgent') }}</h3>
+
+              <template v-if="method === 'run'">
+                <i18n-t keypath="hosts.wizard.runLead" tag="p" class="wizard__lead">
+                  <template #host><b>{{ nameValue }}</b></template>
+                </i18n-t>
+                <UiCodeBlock :code="runCmd" lang="shell" title="bash" />
+              </template>
+
+              <template v-else-if="method === 'compose'">
+                <i18n-t keypath="hosts.wizard.composeLead" tag="p" class="wizard__lead">
+                  <template #file><code>docker-compose.yml</code></template>
+                  <template #cmd><code>docker compose up -d</code></template>
+                </i18n-t>
+                <UiCodeBlock :code="composeYaml" lang="yaml" title="docker-compose.yml" />
+              </template>
+
+              <template v-else>
+                <p class="wizard__lead">{{ t('hosts.wizard.otlpLead') }}</p>
+                <dl class="otlp">
+                  <div v-for="f in otlpFields" :key="f.key" class="otlp__row">
+                    <dt>{{ f.key }}</dt>
+                    <dd class="tnum">{{ f.value }}</dd>
+                    <UiCopyButton :text="f.value" compact class="otlp__copy" :label="t('hosts.copyField', { name: f.key })" />
+                  </div>
+                </dl>
+                <UiSegmented v-model="otlpView" :options="otlpViewOptions" size="sm" :label="t('hosts.wizard.format')" />
+                <UiCodeBlock
+                  v-if="otlpView === 'env'"
+                  :code="otlpEnv"
+                  lang="env"
+                  title=".env"
+                />
+                <UiCodeBlock v-else :code="collectorYaml" lang="yaml" title="otel-collector.yaml" />
+              </template>
+
+              <p class="wizard__note">
+                <Radio :size="14" />
+                <i18n-t keypath="hosts.wizard.tokenNote" tag="span">
+                  <template #project><b>{{ projectLabel }}</b></template>
+                </i18n-t>
+              </p>
+            </section>
+
+            <!-- 4. Check -->
+            <section v-else key="3" class="wizard__step wizard__step--check">
+              <Transition name="check" mode="out-in">
+                <div v-if="check !== 'ok'" key="wait" class="check">
+                  <span class="check__pulse" aria-hidden="true"><Radio :size="22" /></span>
+                  <h3>{{ t('hosts.wizard.waiting') }}</h3>
+                  <i18n-t keypath="hosts.wizard.waitingSub" tag="p">
+                    <template #method>{{ methodTitle }}</template>
+                    <template #name><b>{{ nameValue }}</b></template>
+                  </i18n-t>
+                </div>
+                <div v-else key="ok" class="check is-ok">
+                  <span class="check__done" aria-hidden="true"><Check :size="24" :stroke-width="2.5" /></span>
+                  <h3>{{ t('hosts.wizard.connected', { name: nameValue }) }}</h3>
+                  <p>{{ isOtlp ? t('hosts.wizard.connectedOtlp') : t('hosts.wizard.connectedHost') }}</p>
+                </div>
+              </Transition>
+            </section>
+          </Transition>
+        </UiAutoHeight>
+      </div>
+
+      <footer class="wizard__foot">
+        <UiButton v-if="step > 0 && step < 3" variant="quiet" @click="go(step - 1)">
+          <ArrowLeft />
+          {{ t('common.back') }}
+        </UiButton>
+        <UiButton v-else-if="step === 3 && check !== 'ok'" variant="quiet" @click="go(2)">
+          <ArrowLeft />
+          {{ t('hosts.wizard.toCommand') }}
+        </UiButton>
+        <span class="wizard__spacer" />
+        <template v-if="step < 3">
+          <UiButton variant="primary" :disabled="!canNext" @click="next">
+            {{ nextLabel }}
+            <ArrowRight />
+          </UiButton>
+        </template>
+        <template v-else>
+          <UiButton v-if="check === 'ok'" variant="ghost" @click="reset">{{ t('hosts.wizard.addMore') }}</UiButton>
+          <UiButton variant="primary" :disabled="check !== 'ok'" @click="open = false">{{ t('common.done') }}</UiButton>
+        </template>
+      </footer>
+    </div>
+  </UiModal>
+</template>
+
+<style scoped>
+.wizard {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Appearance: the header, steps and content slide in one after another */
+.wizard > * {
+  animation: wiz-in 0.42s var(--ease-out) both;
+}
+
+.wizard > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.wizard > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.wizard > :nth-child(4) {
+  animation-delay: 0.14s;
+}
+
+@keyframes wiz-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.wizard__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 22px 0 28px;
+}
+
+.wizard__head h2 {
+  font-family: Georgia, ui-serif, serif;
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+}
+
+.wizard__head p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--color-ash-gray);
+}
+
+.wizard__stepper {
+  margin: 22px 28px 4px;
+}
+
+.wizard__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.wizard__step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 28px 26px;
+}
+
+.wizard__step h3 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.wizard__lead {
+  margin-top: -8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-slate-gray);
+}
+
+.wizard__lead code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  background: rgb(0 0 0 / 0.05);
+}
+
+.wizard__lead b {
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.wizard__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.wizard__note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.wizard__note b {
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.wizard__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid #ececef;
+}
+
+.wizard__spacer {
+  flex: 1;
+}
+
+/* Transition between steps: forward from right to left, back the other way */
+.wiz-fwd-enter-active,
+.wiz-fwd-leave-active,
+.wiz-back-enter-active,
+.wiz-back-leave-active {
+  transition: opacity 0.2s ease, transform 0.28s var(--ease-out);
+}
+
+.wiz-fwd-leave-active,
+.wiz-back-leave-active {
+  transition-duration: 0.14s;
+}
+
+.wiz-fwd-enter-from,
+.wiz-back-leave-to {
+  opacity: 0;
+  transform: translateX(28px);
+}
+
+.wiz-fwd-leave-to,
+.wiz-back-enter-from {
+  opacity: 0;
+  transform: translateX(-28px);
+}
+
+/* ─── Methods ─── */
+.methods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.method {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 16px;
+  text-align: left;
+  background: var(--surface-card-mist);
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.2s var(--ease-out);
+}
+
+.method:hover {
+  background: #efeff1;
+}
+
+.method:active {
+  transform: scale(0.985);
+}
+
+.method.is-active {
+  background: var(--color-paper-white);
+  box-shadow: inset 0 0 0 1.5px var(--color-ink-black), var(--shadow-subtle);
+}
+
+.method__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  color: var(--color-ink-black);
+  background: var(--color-paper-white);
+  box-shadow: var(--shadow-subtle);
+}
+
+.method__title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.method__text {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-slate-gray);
+}
+
+.method__check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--color-paper-white);
+  background: var(--color-ink-black);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.15s, transform 0.25s var(--ease-out);
+}
+
+.method.is-active .method__check {
+  opacity: 1;
+  transform: none;
+}
+
+/* ─── Fields ─── */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field > .ui-seg,
+.wizard__step > .ui-seg {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.field__label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.field__label em {
+  margin-left: 4px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--color-ash-gray);
+}
+
+.field__box {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline, #e3e3e6);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field__box:focus-within {
+  border-color: var(--color-ink-black);
+}
+
+.field__box.is-error {
+  border-color: var(--status-crit);
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.field__hint {
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+.field__hint.is-error {
+  color: var(--status-crit);
+}
+
+.field__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag-pop-enter-active {
+  transition: opacity 0.15s, transform 0.25s var(--ease-out);
+}
+
+.tag-pop-enter-from {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+/* ─── OTLP ─── */
+.otlp {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-card-mist);
+}
+
+.otlp__row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+}
+
+.otlp__row + .otlp__row {
+  border-top: 1px solid #e6e6e9;
+}
+
+.otlp__row dt {
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.otlp__row dd {
+  min-width: 0;
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.otlp__copy {
+  color: var(--color-slate-gray);
+  background: transparent;
+  box-shadow: none;
+}
+
+.otlp__copy:hover {
+  color: var(--color-ink-black);
+  background: rgb(0 0 0 / 0.05);
+}
+
+.otlp__copy.is-done {
+  color: var(--status-ok);
+}
+
+/* ─── Check ─── */
+.wizard__step--check {
+  align-items: center;
+  padding-block: 40px 44px;
+}
+
+.check {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  text-align: center;
+}
+
+.check p {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-slate-gray);
+}
+
+.check b {
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.check__pulse,
+.check__done {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+}
+
+.check__pulse {
+  color: var(--blue-ink, #2f5f9e);
+  background: var(--blue-bg, #e9f1fc);
+}
+
+.check__pulse::before,
+.check__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  animation: pulse-ring 1.8s var(--ease-out) infinite;
+}
+
+.check__pulse::after {
+  animation-delay: 0.9s;
+}
+
+@keyframes pulse-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+.check__done {
+  color: var(--color-paper-white);
+  background: var(--status-ok);
+  animation: pop 0.45s var(--ease-out);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+.check-enter-active,
+.check-leave-active {
+  transition: opacity 0.2s, transform 0.3s var(--ease-out);
+}
+
+.check-enter-from,
+.check-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@media (max-width: 639.98px) {
+  .methods {
+    grid-template-columns: 1fr;
+  }
+
+  .method {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    padding: 14px;
+  }
+
+  .method__icon {
+    grid-row: span 2;
+    margin: 0;
+  }
+
+  .wizard__head,
+  .wizard__step {
+    padding-inline: 18px;
+  }
+
+  .wizard__stepper {
+    margin-inline: 12px;
+  }
+
+  .otlp__row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .otlp__row dt {
+    grid-column: 1 / -1;
+    margin-bottom: -6px;
+  }
+}
+</style>

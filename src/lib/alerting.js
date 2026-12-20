@@ -1,0 +1,167 @@
+// Stateless alerting logic: rules, evaluating them on metrics,
+// firing history, silence and notification routing.
+// The semantics are as in Prometheus/Alertmanager: a rule is PromQL with a condition;
+// a series that meets the condition is an alert instance; pending while
+// the condition has held for less than "for", then firing.
+import { PromqlError, parse } from '@/lib/promql/parse'
+import { evaluate } from '@/lib/promql/evaluate'
+import { labelString, unitFormat, unitOf } from '@/lib/promql/format'
+import { num } from '@/lib/format'
+import { t } from '@/i18n'
+
+export const SEVERITIES = [
+  { value: 'critical', label: t('alerts.severity.critical'), status: 'crit', tone: 'crit', color: 'var(--status-crit)' },
+  { value: 'warning', label: t('alerts.severity.warning'), status: 'warn', tone: 'warn', color: 'var(--status-warn)' },
+  { value: 'info', label: t('alerts.severity.info'), status: 'off', tone: 'muted', color: 'var(--color-slate-gray)' },
+]
+export const severityInfo = (v) => SEVERITIES.find((s) => s.value === v) ?? SEVERITIES[1]
+
+export const OPS = ['>', '>=', '<', '<=', '==', '!=']
+
+export const FOR_OPTIONS = [
+  { value: 0, label: t('alerts.forNow') },
+  ...[1, 2, 5, 10, 15, 30].map((n) => ({ value: n * 60000, label: t('format.min', { n }) })),
+]
+export const forLabel = (ms) => FOR_OPTIONS.find((o) => o.value === ms)?.label ?? t('format.min', { n: Math.round(ms / 60000) })
+
+export const MATCH_OPS = ['=', '!=', '=~', '!~']
+
+// Labels that the rule itself writes: routes and silence work by them
+const RESERVED = ['alertname', 'severity']
+
+/** The rule's resulting PromQL: query + condition */
+export const ruleExpr = (rule) => (rule.op ? `${rule.query} ${rule.op} ${rule.threshold}` : rule.query)
+
+/** Match of labels against a set of conditions (all must hold) */
+export function matchLabels(matchers, labels) {
+  return matchers.every((m) => {
+    const v = labels[m.label] ?? ''
+    if (m.op === '=') return v === m.value
+    if (m.op === '!=') return v !== m.value
+    try {
+      const re = new RegExp(`^(?:${m.value})$`)
+      return m.op === '=~' ? re.test(v) : !re.test(v)
+    } catch {
+      return false
+    }
+  })
+}
+
+export const matcherText = (m) => `${m.label}${m.op}"${m.value}"`
+
+// Notification template placeholders for dictionaries: {host} in a message → {{host}} in the text
+// (double curly braces cannot be written in vue-i18n syntax)
+export const TPL_VARS = Object.fromEntries(['host', 'container', 'service', 'mount', 'value'].map((k) => [k, `{{${k}}}`]))
+/** Text from the dictionary with placeholders {{host}}, {{value}}… */
+export const tplText = (key, options) => (options ? t(key, TPL_VARS, options) : t(key, TPL_VARS))
+
+/** {{host}}, {{value}} → values of a specific instance */
+export function renderTemplate(tpl, labels, value) {
+  return (tpl ?? '').replace(/\{\{\s*([\w:]+)\s*\}\}/g, (_, k) => (k === 'value' ? value : labels[k] ?? `{{${k}}}`))
+}
+
+/**
+ * Evaluates a rule on the metrics store.
+ * Returns instances (pending/firing), query series for the chart and the value format.
+ */
+export function evaluateRule(rule, store) {
+  const out = { instances: [], query: [], format: unitFormat('none', 0), error: null }
+  let condition
+  let queryRes
+  let queryAst
+  try {
+    queryAst = parse(rule.query)
+    queryRes = evaluate(queryAst, store)
+    condition = rule.op ? evaluate(parse(ruleExpr(rule)), store) : queryRes
+  } catch (e) {
+    out.error = e instanceof PromqlError ? e.message : t('alerts.evalFailed', { msg: e.message })
+    return out
+  }
+  const series = (r) => (r.kind === 'scalar' ? [{ labels: {}, values: r.values }] : r.series)
+  out.query = series(queryRes)
+  const maxAbs = Math.max(0, ...out.query.flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
+  out.format = unitFormat(unitOf(queryAst), maxAbs)
+
+  const times = store.times
+  const end = times.at(-1)
+  for (const s of series(condition)) {
+    const v = s.values
+    if (v.at(-1) == null) continue
+    let start = v.length - 1
+    while (start > 0 && v[start - 1] != null) start--
+    const activeFor = end - times[start]
+    const { __name__, ...base } = s.labels
+    const labels = { ...base, ...Object.fromEntries((rule.labels ?? []).map((l) => [l.key, l.value])), alertname: rule.name, severity: rule.severity }
+    const value = v.at(-1)
+    out.instances.push({
+      key: `${rule.id}:${labelString(base)}`,
+      ruleId: rule.id,
+      labels,
+      value,
+      valueText: `${num(value / out.format.scale, Number.isInteger(value) ? 0 : out.format.decimals)}${out.format.suffix ? ` ${out.format.suffix}` : ''}`,
+      state: activeFor >= (rule.for ?? 0) ? 'firing' : 'pending',
+      since: times[start],
+      firedAt: times[start] + (rule.for ?? 0),
+      // Points where the condition held — to highlight on the chart
+      values: v,
+    })
+  }
+  return out
+}
+
+/** Firings and recoveries of a rule over the period: transitions that account for "for" */
+export function ruleHistory(rule, store) {
+  let condition
+  try {
+    condition = evaluate(parse(ruleExpr(rule)), store)
+  } catch {
+    return []
+  }
+  const times = store.times
+  const events = []
+  const list = condition.kind === 'scalar' ? [] : condition.series
+  for (const s of list) {
+    const { __name__, ...base } = s.labels
+    const labels = { ...base, alertname: rule.name, severity: rule.severity }
+    let start = null
+    let fired = false
+    s.values.forEach((v, i) => {
+      if (v != null) {
+        if (start == null) start = i
+        if (!fired && times[i] - times[start] >= (rule.for ?? 0)) {
+          fired = true
+          events.push({ ts: times[i], type: 'fired', ruleId: rule.id, key: `${rule.id}:${labelString(base)}`, labels, value: v })
+        }
+      } else {
+        if (fired) events.push({ ts: times[i], type: 'resolved', ruleId: rule.id, key: `${rule.id}:${labelString(base)}`, labels })
+        start = null
+        fired = false
+      }
+    })
+  }
+  return events
+}
+
+/**
+ * Routing: routes are checked top to bottom, the first match
+ * takes the alert; "Continue" lets it go further. If none matched —
+ * the default route.
+ */
+export function routeAlert(routes, defaultRoute, labels) {
+  const matched = []
+  for (const r of routes) {
+    if (r.enabled === false) continue
+    if (!matchLabels(r.matchers, labels)) continue
+    matched.push(r)
+    if (!r.continue) break
+  }
+  if (!matched.length || matched.at(-1).continue) matched.push(defaultRoute)
+  const channels = [...new Set(matched.flatMap((r) => r.channels))]
+  return { routes: matched, channels }
+}
+
+/** Whether the silence is active now and whether it matches the labels */
+export const silenceActive = (s, now = Date.now()) => s.startsAt <= now && s.endsAt > now
+export const silenced = (silences, labels, now = Date.now()) => silences.find((s) => silenceActive(s, now) && matchLabels(s.matchers, labels)) ?? null
+
+export { RESERVED }

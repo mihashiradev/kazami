@@ -1,0 +1,23 @@
+export default {
+  placeholder: 'Хости, контейнери, алерти, розділи…',
+  noResults: 'Нічого не знайдено за запитом «{query}»',
+  select: 'вибрати',
+  open: 'відкрити',
+  anywhere: 'пошук звідусіль',
+  page: 'Розділ',
+  attention: 'Потребують уваги',
+  hosts: '{n} хост | {n} хости | {n} хостів',
+  sourceUnassigned: '{addr} · не прив’язано до проєкту',
+  unknownKw: 'невідомий',
+  favorite: 'в обраному',
+  dashboardKw: 'дашборд',
+  group: {
+    pages: 'Розділи',
+    dashboards: 'Дашборди',
+    hosts: 'Хости',
+    containers: 'Контейнери',
+    alerts: 'Алерти',
+    projects: 'Проєкти',
+    sources: 'Джерела',
+  },
+}

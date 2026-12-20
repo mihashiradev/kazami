@@ -1,0 +1,193 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import UiCard from '@/components/ui/UiCard.vue'
+import UiCardHeader from '@/components/ui/UiCardHeader.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import UiLinkMore from '@/components/ui/UiLinkMore.vue'
+import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
+import HostTile from './HostTile.vue'
+import AlertList from './AlertList.vue'
+import { PROJECTS } from '@/data/mock'
+import { projectById, hostsOfProject, alertsOfProject } from '@/lib/fleet'
+import { liveTint } from '@/lib/tint'
+import { t } from '@/i18n'
+
+const projectId = ref(PROJECTS[0].id)
+const options = PROJECTS.map((p) => ({ value: p.id, label: p.name }))
+
+const project = computed(() => projectById(projectId.value))
+const hosts = computed(() => hostsOfProject(projectId.value))
+const alerts = computed(() => alertsOfProject(projectId.value))
+const online = computed(() => hosts.value.filter((h) => h.online).length)
+
+// Animation direction: a project further right in the switcher makes the content move left
+const dir = ref(1)
+const indexOf = (id) => PROJECTS.findIndex((p) => p.id === id)
+watch(projectId, (to, from) => (dir.value = indexOf(to) > indexOf(from) ? 1 : -1), { flush: 'sync' })
+
+const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir': dir.value }))
+</script>
+
+<template>
+  <section class="project tint-live" :style="sectionStyle" :aria-label="t('nav.page.project')">
+    <header class="project__head">
+      <div class="project__title-box">
+        <Transition name="proj-slide" mode="out-in">
+          <RouterLink :key="project.id" :to="`/projects/${project.id}`" class="project__title">
+            <UiLetterBadge :letter="project.letter" :tint="project.tint" size="lg" />
+            <h2>{{ project.name }}</h2>
+          </RouterLink>
+        </Transition>
+      </div>
+      <UiSegmented v-model="projectId" :options="options" :label="t('nav.page.project')" />
+    </header>
+
+    <div class="project__grid">
+      <UiCard variant="tint" class="project__hosts">
+        <UiCardHeader :title="t('nav.hosts')">
+          <Transition name="proj-count" mode="out-in">
+            <span :key="project.id" class="tnum">{{ t('widgets.onlineOf', { n: online, total: hosts.length }) }}</span>
+          </Transition>
+        </UiCardHeader>
+        <UiAutoHeight>
+          <Transition name="proj-tiles" mode="out-in" :duration="{ enter: 640, leave: 160 }">
+            <div :key="project.id" class="project__tiles">
+              <HostTile v-for="(h, i) in hosts" :key="h.id" :host="h" class="project__tile" :style="{ '--i': i }" />
+            </div>
+          </Transition>
+        </UiAutoHeight>
+      </UiCard>
+
+      <UiCard variant="tint" class="project__alerts">
+        <UiCardHeader :title="t('nav.page.projectAlerts')">
+          <Transition name="proj-count" mode="out-in">
+            <span :key="project.id" class="tnum">{{ alerts.length }}</span>
+          </Transition>
+        </UiCardHeader>
+        <UiAutoHeight>
+          <Transition name="proj-slide" mode="out-in">
+            <AlertList :key="project.id" :alerts="alerts" />
+          </Transition>
+        </UiAutoHeight>
+        <UiLinkMore to="/alerts" class="project__more">{{ t('widgets.allAlerts') }}</UiLinkMore>
+      </UiCard>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.project {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.project__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+.project__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.project__title h2 {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+}
+
+.project__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.project__hosts,
+.project__alerts {
+  gap: 14px;
+}
+
+.project__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.project__more {
+  margin-top: auto;
+}
+
+.project__title-box {
+  min-width: 0;
+}
+
+/* ——— Project change ———
+   The leaving content shifts against the direction, the new one arrives from the other
+   side; host tiles appear one by one. --dir: 1 to the right, -1 to the left. */
+.proj-slide-leave-active,
+.proj-tiles-leave-active {
+  transition: opacity 0.14s ease, transform 0.16s ease-in;
+}
+
+.proj-slide-leave-to,
+.proj-tiles-leave-to {
+  opacity: 0;
+  transform: translateX(calc(var(--dir) * -16px));
+}
+
+.proj-slide-enter-active {
+  transition: opacity 0.26s ease, transform 0.4s var(--ease-out);
+}
+
+.proj-slide-enter-from {
+  opacity: 0;
+  transform: translateX(calc(var(--dir) * 22px));
+}
+
+.proj-tiles-enter-active .project__tile {
+  animation: proj-tile-in 0.42s var(--ease-out) both;
+  animation-delay: calc(var(--i) * 40ms);
+}
+
+@keyframes proj-tile-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir) * 24px)) scale(0.98);
+  }
+}
+
+.proj-count-enter-active,
+.proj-count-leave-active {
+  transition: opacity 0.16s ease, transform 0.2s var(--ease-out);
+}
+
+.proj-count-enter-from {
+  opacity: 0;
+  transform: translateY(5px);
+}
+
+.proj-count-leave-to {
+  opacity: 0;
+  transform: translateY(-5px);
+}
+
+@container (max-width: 820px) {
+  .project__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (max-width: 420px) {
+  .project__tiles {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

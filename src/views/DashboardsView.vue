@@ -1,0 +1,322 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { LayoutDashboard, Plus, Star } from 'lucide-vue-next'
+import PageTopBar from '@/components/layout/PageTopBar.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiSearchInput from '@/components/ui/UiSearchInput.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import DashboardForm from '@/components/dashboards/DashboardForm.vue'
+import { DASH_ICONS, colorValue, useDashboards } from '@/composables/useDashboards'
+import { typeInfo } from '@/lib/dashboards/widgets'
+import { normalize, timeAgo } from '@/lib/format'
+import { t } from '@/i18n'
+
+// Dashboard list: favorites on top, search by name and tags.
+const router = useRouter()
+const dash = useDashboards()
+
+const query = ref('')
+const scope = ref('all')
+const tag = ref(null)
+const formOpen = ref(false)
+
+const allTags = computed(() => [...new Set(dash.list.flatMap((d) => d.tags))].sort())
+const favCount = computed(() => dash.list.filter((d) => d.favorite).length)
+
+const shown = computed(() => {
+  const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
+  return dash.list
+    .filter((d) => scope.value === 'all' || d.favorite)
+    .filter((d) => !tag.value || d.tags.includes(tag.value))
+    .filter((d) => {
+      const hay = normalize(`${d.title} ${d.description} ${d.tags.join(' ')}`)
+      return tokens.every((tok) => hay.includes(tok))
+    })
+    .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt)
+})
+
+// Widget types on the dashboard as small icons, to show what is inside
+const kinds = (d) => [...new Set(d.widgets.map((w) => w.type))].slice(0, 6).map((type) => typeInfo(type))
+const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
+
+function create(fields) {
+  const d = dash.create(fields)
+  router.push({ path: `/dashboards/${d.id}`, query: { edit: '1' } })
+}
+</script>
+
+<template>
+  <PageTopBar :title="t('dashboards.title')">
+    <UiButton variant="primary" size="sm" @click="formOpen = true">
+      <Plus />
+      <span class="hide-sm">{{ t('dashboards.newTitle') }}</span>
+    </UiButton>
+  </PageTopBar>
+
+  <div class="dlist">
+    <header class="dlist__head">
+      <h1>{{ t('dashboards.title') }}</h1>
+      <p class="tnum">
+        {{ t('dashboards.list.count', dash.list.length) }} · {{ t('dashboards.list.favCount', { n: favCount }) }}
+      </p>
+    </header>
+
+    <div class="dlist__toolbar">
+      <UiSearchInput v-model="query" :placeholder="t('dashboards.list.searchPh')" class="dlist__search" />
+      <UiSegmented
+        v-model="scope"
+        :options="[
+          { value: 'all', label: t('common.all') },
+          { value: 'fav', label: t('dashboards.list.favorites', { n: favCount }) },
+        ]"
+        size="sm"
+        :label="t('dashboards.list.show')"
+      />
+    </div>
+
+    <div v-if="allTags.length" class="dlist__tags">
+      <button type="button" :class="{ 'is-on': !tag }" @click="tag = null">{{ t('dashboards.list.allTags') }}</button>
+      <button v-for="tg in allTags" :key="tg" type="button" :class="{ 'is-on': tag === tg }" @click="tag = tag === tg ? null : tg"># {{ tg }}</button>
+    </div>
+
+    <div v-if="shown.length" class="dlist__grid">
+      <RouterLink v-for="d in shown" :key="d.id" :to="`/dashboards/${d.id}`" class="dcard">
+        <header class="dcard__head">
+          <span class="dcard__badge" :style="{ background: colorValue(d.color) }">
+            <component :is="DASH_ICONS[d.icon] ?? LayoutDashboard" :size="17" />
+          </span>
+          <h2>{{ d.title }}</h2>
+          <button
+            type="button"
+            class="dcard__star"
+            :class="{ 'is-on': d.favorite }"
+            :aria-pressed="d.favorite"
+            :title="d.favorite ? t('dashboards.unfavorite') : t('dashboards.favorite')"
+            @click.prevent.stop="dash.toggleFavorite(d)"
+          >
+            <Star :size="16" />
+          </button>
+        </header>
+        <p class="dcard__desc">{{ d.description || t('dashboards.list.noDescription') }}</p>
+        <div v-if="d.tags.length" class="dcard__tags">
+          <span v-for="tg in d.tags" :key="tg"># {{ tg }}</span>
+        </div>
+        <footer class="dcard__foot">
+          <span class="dcard__kinds">
+            <component :is="k.icon" v-for="k in kinds(d)" :key="k.type" :size="13" :title="k.label" />
+          </span>
+          <span class="tnum">{{ t('dashboards.list.widgets', d.widgets.length) }} · {{ ago(d.updatedAt) }}</span>
+        </footer>
+      </RouterLink>
+    </div>
+
+    <div v-else class="dlist__empty">
+      <p>{{ dash.list.length ? t('dashboards.list.nothing') : t('dashboards.list.none') }}</p>
+      <UiButton variant="primary" @click="formOpen = true"><Plus />{{ t('dashboards.form.create') }}</UiButton>
+    </div>
+  </div>
+
+  <DashboardForm v-model:open="formOpen" :all-tags="allTags" @save="create" />
+</template>
+
+<style scoped>
+.dlist {
+  container-type: inline-size;
+  padding: 32px clamp(28px, 3vw, 56px) 80px;
+}
+
+.dlist__head {
+  margin-bottom: 20px;
+}
+
+.dlist__head h1 {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.4px;
+}
+
+.dlist__head p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
+.dlist__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.dlist__search {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.dlist__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.dlist__tags button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+  background: var(--surface-card-mist);
+  transition: background 0.15s, color 0.15s;
+}
+
+.dlist__tags button:hover {
+  color: var(--color-ink-black);
+}
+
+.dlist__tags button.is-on {
+  color: var(--color-paper-white);
+  background: var(--color-ink-black);
+}
+
+.dlist__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.dcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  border-radius: var(--radius-card);
+  background: var(--surface-card-mist);
+  transition: background 0.2s, box-shadow 0.25s, transform 0.25s var(--ease-out);
+}
+
+.dcard:hover {
+  background: var(--color-paper-white);
+  box-shadow: var(--shadow-float);
+  transform: translateY(-2px);
+}
+
+.dcard__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dcard__badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: #fff;
+}
+
+.dcard__head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dcard__star {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--color-smoke-gray);
+  transition: color 0.15s, background 0.15s, transform 0.2s var(--ease-out);
+}
+
+.dcard__star:hover {
+  color: #d4892a;
+  background: var(--hover-bg);
+}
+
+.dcard__star.is-on {
+  color: #e0a43a;
+}
+
+.dcard__star.is-on svg {
+  fill: currentColor;
+}
+
+.dcard__star:active {
+  transform: scale(0.85);
+}
+
+.dcard__desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-slate-gray);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dcard__tags span {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--color-ink-soft);
+  background: rgb(0 0 0 / 0.05);
+}
+
+.dcard__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #e3e3e6;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.dcard__kinds {
+  display: flex;
+  gap: 6px;
+  color: var(--color-ash-gray);
+}
+
+.dlist__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 48px 0;
+  font-size: 14px;
+  color: var(--color-slate-gray);
+}
+
+@media (max-width: 1023.98px) {
+  .dlist {
+    padding: 24px 28px 64px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .dlist {
+    padding: 18px 14px 56px;
+  }
+}
+</style>

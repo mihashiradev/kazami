@@ -1,0 +1,732 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowDown, ArrowUp, CornerDownRight, Pencil, Plus, Send, Trash2 } from 'lucide-vue-next'
+import PageTopBar from '@/components/layout/PageTopBar.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiStatusDot from '@/components/ui/UiStatusDot.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
+import ChannelEditor from '@/components/notifications/ChannelEditor.vue'
+import RouteEditor from '@/components/notifications/RouteEditor.vue'
+import MatchersEditor from '@/components/alerts/MatchersEditor.vue'
+import AlertLabels from '@/components/alerts/AlertLabels.vue'
+import { channelType, useAlerting } from '@/composables/useAlerting'
+import { matcherText } from '@/lib/alerting'
+import { clock, dayShort, stamp } from '@/lib/time'
+import { t } from '@/i18n'
+
+// Notifications: delivery channels, routes from an alert to a channel and the delivery log.
+const route = useRoute()
+const router = useRouter()
+const al = useAlerting()
+
+const TABS = ['channels', 'routes', 'log']
+const tab = computed({
+  get: () => (TABS.includes(route.query.tab) ? route.query.tab : 'channels'),
+  set: (v) => router.replace({ query: { tab: v === 'channels' ? undefined : v } }),
+})
+const failing = computed(() => al.state.channels.filter((c) => c.enabled && al.channelStatus.value[c.id]?.last?.status === 'error'))
+const tabs = computed(() => [
+  { value: 'channels', label: t('notifications.view.tabs.channels', { n: al.state.channels.length }) },
+  { value: 'routes', label: t('notifications.view.tabs.routes', { n: al.state.routes.length + 1 }) },
+  { value: 'log', label: t('notifications.view.tabs.log') },
+])
+
+// ——— Channels ———
+const channelOpen = ref(false)
+const channelEditing = ref(null)
+function editChannel(c = null) {
+  channelEditing.value = c
+  channelOpen.value = true
+}
+// Old /notifications/:id links lead here with ?channel=
+watch(
+  () => route.query.channel,
+  (id) => {
+    const c = id && al.state.channels.find((x) => x.id === id)
+    if (c) editChannel(c)
+  },
+  { immediate: true },
+)
+watch(channelOpen, (v) => {
+  if (!v && route.query.channel) router.replace({ query: { ...route.query, channel: undefined } })
+})
+const usedIn = (id) => [...al.state.routes, al.state.defaultRoute].filter((r) => r.channels.includes(id))
+const testResult = ref({})
+function quickTest(c) {
+  testResult.value[c.id] = { pending: true }
+  setTimeout(() => (testResult.value[c.id] = al.testChannel(c)), 600)
+}
+
+// ——— Routes ———
+const routeOpen = ref(false)
+const routeEditing = ref(null)
+function editRoute(r = null) {
+  routeEditing.value = r
+  routeOpen.value = true
+}
+const confirmDelete = ref(null)
+const channelsOf = (ids) => ids.map((id) => al.state.channels.find((c) => c.id === id)).filter(Boolean)
+
+// Test: which routes and channels will get an alert with these labels
+const sim = ref([
+  { label: 'severity', op: '=', value: 'critical' },
+  { label: 'project', op: '=', value: 'prod' },
+  { label: 'host', op: '=', value: 'db-01' },
+])
+const simLabels = computed(() => Object.fromEntries(sim.value.filter((m) => m.label.trim()).map((m) => [m.label.trim(), m.value])))
+const simResult = computed(() => al.route(simLabels.value))
+const simHit = (r) => simResult.value.routes.some((x) => x.id === r.id)
+
+// ——— Log ———
+const logChannel = ref('all')
+const logStatus = ref('all')
+const DELIVERY = {
+  ok: ['ok', t('notifications.delivery.ok')],
+  error: ['crit', t('notifications.delivery.error')],
+  silenced: ['muted', t('notifications.delivery.silenced')],
+  skipped: ['muted', t('notifications.delivery.skipped')],
+}
+const KIND = { fired: t('notifications.kind.fired'), resolved: t('notifications.kind.resolved'), test: t('notifications.kind.test') }
+const log = computed(() =>
+  al.deliveries.value
+    .filter((d) => logChannel.value === 'all' || d.channel.id === logChannel.value)
+    .filter((d) => logStatus.value === 'all' || d.status === logStatus.value)
+    .slice(0, 300),
+)
+const logDays = computed(() => {
+  const days = []
+  for (const d of log.value) {
+    const day = dayShort(d.ts)
+    if (days.at(-1)?.day !== day) days.push({ day, items: [] })
+    days.at(-1).items.push(d)
+  }
+  return days
+})
+const logChannelOptions = computed(() => [{ value: 'all', label: t('notifications.view.allChannels') }, ...al.state.channels.map((c) => ({ value: c.id, label: c.name }))])
+const simRoutes = computed(() =>
+  simResult.value.routes.map((r) => (r.id === 'default' ? t('notifications.view.simDefault') : t('notifications.view.simNum', { n: al.state.routes.indexOf(r) + 1 }))).join(' → '),
+)
+const stats = computed(() => {
+  const s = { ok: 0, error: 0, silenced: 0 }
+  for (const d of al.deliveries.value) if (d.status in s) s[d.status]++
+  return s
+})
+</script>
+
+<template>
+  <PageTopBar :title="t('notifications.title')">
+    <UiButton v-if="tab === 'routes'" variant="primary" size="sm" @click="editRoute()">
+      <Plus />
+      <span class="hide-sm">{{ t('notifications.view.newRoute') }}</span>
+    </UiButton>
+    <UiButton v-else variant="primary" size="sm" @click="editChannel()">
+      <Plus />
+      <span class="hide-sm">{{ t('notifications.view.newChannel') }}</span>
+    </UiButton>
+  </PageTopBar>
+
+  <div class="notif">
+    <header class="notif__head">
+      <h1>{{ t('notifications.title') }}</h1>
+      <p class="tnum">
+        {{ t('notifications.view.lead') }} ·
+        {{ t('notifications.view.stats', { ok: stats.ok, error: stats.error }) }}
+      </p>
+    </header>
+
+    <div v-if="failing.length" class="notif__warn">
+      <UiStatusDot status="crit" />
+      <p>
+        <b>{{ failing.map((c) => c.name).join(', ') }}</b> —
+        {{ t('notifications.view.lastFailed', { error: al.channelStatus.value[failing[0].id].last.error }) }}
+      </p>
+      <UiButton variant="ghost" size="sm" @click="editChannel(failing[0])">{{ t('notifications.view.check') }}</UiButton>
+    </div>
+
+    <div class="notif__toolbar">
+      <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('notifications.view.tabs.label')" />
+    </div>
+
+    <!-- Channels -->
+    <section v-if="tab === 'channels'" class="cgrid">
+      <article v-for="c in al.state.channels" :key="c.id" class="ccard" :class="{ 'is-off': !c.enabled }">
+        <header class="ccard__head" @click="editChannel(c)">
+          <i :style="{ background: channelType(c.type).color }"><component :is="channelType(c.type).icon" :size="18" /></i>
+          <div>
+            <h2>{{ c.name }}</h2>
+            <p>{{ channelType(c.type).label }} · {{ channelType(c.type).target(c.config) }}</p>
+          </div>
+          <button type="button" class="k-switch" :aria-pressed="c.enabled" :title="c.enabled ? t('alerts.view.turnOff') : t('alerts.view.turnOn')" @click.stop="c.enabled = !c.enabled"><i /></button>
+        </header>
+
+        <div class="ccard__status">
+          <template v-if="!c.enabled"><UiStatusDot status="off" />{{ t('notifications.view.off') }}</template>
+          <template v-else-if="al.channelStatus.value[c.id]?.last?.status === 'error'">
+            <UiStatusDot status="crit" /><span class="is-err">{{ al.channelStatus.value[c.id].last.error }}</span>
+          </template>
+          <template v-else-if="al.channelStatus.value[c.id]?.last">
+            <UiStatusDot status="ok" />{{ t('notifications.view.lastSent', { time: stamp(al.channelStatus.value[c.id].last.ts) }) }}
+          </template>
+          <template v-else><UiStatusDot status="ok" />{{ t('notifications.view.ready') }}</template>
+        </div>
+
+        <dl class="ccard__stats">
+          <div>
+            <dt>{{ t('notifications.view.sent') }}</dt>
+            <dd class="tnum">{{ al.channelStatus.value[c.id]?.sent ?? 0 }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('notifications.view.failed') }}</dt>
+            <dd class="tnum" :class="{ 'is-err': al.channelStatus.value[c.id]?.failed }">{{ al.channelStatus.value[c.id]?.failed ?? 0 }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('notifications.view.routes') }}</dt>
+            <dd class="tnum">{{ usedIn(c.id).length }}</dd>
+          </div>
+        </dl>
+
+        <footer class="ccard__foot">
+          <UiButton variant="ghost" size="sm" :disabled="!c.enabled || testResult[c.id]?.pending" @click="quickTest(c)"><Send />{{ t('notifications.view.test') }}</UiButton>
+          <UiButton variant="quiet" size="sm" @click="editChannel(c)"><Pencil />{{ t('notifications.view.configure') }}</UiButton>
+          <span v-if="testResult[c.id] && !testResult[c.id].pending" class="ccard__test" :class="testResult[c.id].status === 'ok' ? 'is-ok' : 'is-err'">
+            {{ testResult[c.id].status === 'ok' ? t('notifications.view.delivered') : t('notifications.view.error') }}
+          </span>
+        </footer>
+      </article>
+
+      <button type="button" class="ccard ccard--add" @click="editChannel()">
+        <Plus :size="20" />
+        <span>{{ t('notifications.view.addChannel') }}</span>
+        <small>{{ t('notifications.view.addChannelTypes') }}</small>
+      </button>
+    </section>
+
+    <!-- Routes -->
+    <section v-else-if="tab === 'routes'" class="routes">
+      <div>
+        <ol class="rtlist">
+          <li v-for="(r, i) in al.state.routes" :key="r.id" class="rt" :class="{ 'is-hit': simHit(r), 'is-off': r.enabled === false }">
+            <span class="rt__num tnum">{{ i + 1 }}</span>
+            <div class="rt__main" @click="editRoute(r)">
+              <strong>{{ r.name }}</strong>
+              <div class="rt__matchers">
+                <span v-for="m in r.matchers" :key="m.label + m.value" class="k-chip">{{ matcherText(m) }}</span>
+                <span v-if="!r.matchers.length" class="k-chip">{{ t('notifications.view.anyAlert') }}</span>
+              </div>
+              <div class="rt__to">
+                <span class="rt__arrow">→</span>
+                <ChannelBadge v-for="c in channelsOf(r.channels)" :key="c.id" :channel="c" />
+              </div>
+              <small class="tnum">
+                {{ t('notifications.view.routeMeta', { keys: r.groupBy.join(', ') || '—', wait: r.groupWait, repeat: r.repeat }) }}
+                <template v-if="r.continue"> · <CornerDownRight :size="12" /> {{ t('notifications.view.continues') }}</template>
+              </small>
+            </div>
+            <div class="rt__actions">
+              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.up')" :disabled="i === 0" @click="al.moveRoute(r.id, -1)"><ArrowUp /></UiButton>
+              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.down')" :disabled="i === al.state.routes.length - 1" @click="al.moveRoute(r.id, 1)"><ArrowDown /></UiButton>
+              <UiButton v-if="confirmDelete !== r.id" variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="confirmDelete = r.id"><Trash2 /></UiButton>
+              <UiButton v-else variant="primary" size="sm" @click="al.removeRoute(r.id)">{{ t('alerts.view.confirmDelete') }}</UiButton>
+            </div>
+          </li>
+          <li class="rt is-default" :class="{ 'is-hit': simHit(al.state.defaultRoute) }">
+            <span class="rt__num">∗</span>
+            <div class="rt__main" @click="editRoute(al.state.defaultRoute)">
+              <strong>{{ t('notifications.view.default') }}</strong>
+              <div class="rt__matchers"><span class="k-chip">{{ t('notifications.view.defaultMatch') }}</span></div>
+              <div class="rt__to">
+                <span class="rt__arrow">→</span>
+                <ChannelBadge v-for="c in channelsOf(al.state.defaultRoute.channels)" :key="c.id" :channel="c" />
+              </div>
+              <small class="tnum">{{ t('notifications.view.defaultMeta', { wait: al.state.defaultRoute.groupWait, repeat: al.state.defaultRoute.repeat }) }}</small>
+            </div>
+          </li>
+        </ol>
+        <UiButton variant="ghost" class="routes__add" @click="editRoute()"><Plus />{{ t('notifications.route.add') }}</UiButton>
+      </div>
+
+      <aside class="sim">
+        <h3>{{ t('notifications.view.simTitle') }}</h3>
+        <p>{{ t('notifications.view.simHint') }}</p>
+        <MatchersEditor v-model="sim" :empty-text="t('notifications.view.simEmpty')" />
+        <div class="sim__result">
+          <span>{{ t('notifications.view.simRecipients') }}</span>
+          <div>
+            <ChannelBadge v-for="c in channelsOf(simResult.channels)" :key="c.id" :channel="c" />
+          </div>
+          <small>
+            {{ t('notifications.view.simVia', { n: simResult.routes.length, list: simRoutes }, simResult.routes.length) }}
+          </small>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Log -->
+    <section v-else>
+      <div class="log__filters">
+        <UiSelect v-model="logChannel" :options="logChannelOptions" size="sm" />
+        <UiSegmented
+          v-model="logStatus"
+          :options="[
+            { value: 'all', label: t('common.all') },
+            { value: 'ok', label: t('notifications.view.logOk', { n: stats.ok }) },
+            { value: 'error', label: t('notifications.view.logError', { n: stats.error }) },
+            { value: 'silenced', label: t('notifications.view.logSilenced', { n: stats.silenced }) },
+          ]"
+          size="sm"
+          :label="t('notifications.view.statusLabel')"
+        />
+      </div>
+      <div v-for="d in logDays" :key="d.day" class="log__day">
+        <h3>{{ d.day }}</h3>
+        <ul>
+          <li v-for="x in d.items" :key="x.id + x.ts" class="lrow">
+            <time class="tnum">{{ clock(x.ts) }}</time>
+            <ChannelBadge :channel="x.channel" class="lrow__ch" />
+            <span class="lrow__what">
+              <span class="lrow__kind" :class="`is-${x.kind}`">{{ KIND[x.kind] }}</span>
+              <strong>{{ x.labels.alertname }}</strong>
+              <AlertLabels :labels="x.labels" :limit="2" />
+            </span>
+            <span class="lrow__status">
+              <UiBadge :tone="DELIVERY[x.status][0]">{{ DELIVERY[x.status][1] }}</UiBadge>
+              <small v-if="x.error" class="is-err">{{ x.error }}</small>
+              <small v-else-if="x.status === 'ok'" class="tnum">{{ t('notifications.view.ms', { n: x.latencyMs }) }}</small>
+            </span>
+          </li>
+        </ul>
+      </div>
+      <p v-if="!logDays.length" class="notif__muted">{{ t('notifications.view.logEmpty') }}</p>
+    </section>
+  </div>
+
+  <ChannelEditor v-model:open="channelOpen" :channel="channelEditing" />
+  <RouteEditor v-model:open="routeOpen" :route="routeEditing" />
+</template>
+
+<style scoped>
+.notif {
+  container-type: inline-size;
+  padding: 32px clamp(28px, 3vw, 56px) 80px;
+}
+
+.notif__head h1 {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.4px;
+}
+
+.notif__head p {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
+.notif__warn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--status-crit) 8%, transparent);
+}
+
+.notif__warn p {
+  flex: 1;
+}
+
+.notif__warn b {
+  font-weight: 500;
+}
+
+.notif__toolbar {
+  margin: 20px 0 14px;
+}
+
+.notif__muted {
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
+.is-err {
+  color: var(--status-crit);
+}
+
+.is-ok {
+  color: var(--status-ok);
+}
+
+/* ——— Channels ——— */
+.cgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.ccard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.ccard.is-off .ccard__head > i,
+.ccard.is-off .ccard__stats {
+  opacity: 0.45;
+}
+
+.ccard__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.ccard__head > i {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: #fff;
+}
+
+.ccard__head h2 {
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ccard__head p {
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-slate-gray);
+}
+
+.ccard__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.ccard__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.ccard__stats dt {
+  font-size: 11.5px;
+  color: var(--color-ash-gray);
+}
+
+.ccard__stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.ccard__foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ccard__test {
+  margin-left: auto;
+  font-size: 12.5px;
+}
+
+.ccard--add {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 200px;
+  color: var(--color-slate-gray);
+  border: 1.5px dashed var(--border-hairline);
+  box-shadow: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ccard--add:hover {
+  color: var(--color-ink-black);
+  background: var(--hover-bg);
+}
+
+.ccard--add span {
+  font-size: 14px;
+}
+
+.ccard--add small {
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+/* ——— Routes ——— */
+.routes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 20px;
+  align-items: start;
+}
+
+.rtlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rt {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 14px 14px 14px 12px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+  transition: box-shadow 0.2s, background 0.2s;
+}
+
+.rt.is-hit {
+  background: color-mix(in srgb, var(--status-ok) 6%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--status-ok);
+}
+
+.rt.is-default {
+  background: var(--color-fog-white);
+}
+
+.rt.is-default.is-hit {
+  background: color-mix(in srgb, var(--status-ok) 6%, var(--color-fog-white));
+}
+
+.rt__num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+  background: var(--surface-card-mist);
+}
+
+.rt__main {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.rt__main strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rt__matchers,
+.rt__to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.rt__matchers {
+  gap: 4px;
+}
+
+.rt__arrow {
+  color: var(--color-ash-gray);
+}
+
+.rt__main small {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.rt__actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.routes__add {
+  margin-top: 12px;
+}
+
+.sim {
+  position: sticky;
+  top: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--color-fog-white);
+  --surface-card-mist: var(--color-paper-white);
+}
+
+.sim h3 {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.sim > p {
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.sim__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.sim__result div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--color-ink-black);
+}
+
+.sim__result small {
+  font-size: 12px;
+}
+
+/* ——— Log ——— */
+.log__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.log__day + .log__day {
+  margin-top: 20px;
+}
+
+.log__day h3 {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-slate-gray);
+}
+
+.log__day ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lrow {
+  display: grid;
+  grid-template-columns: 44px 190px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.lrow + .lrow {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.lrow time {
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+.lrow__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.lrow__what strong {
+  font-weight: 500;
+}
+
+.lrow__kind {
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.lrow__kind.is-fired {
+  color: var(--status-crit);
+}
+
+.lrow__kind.is-resolved {
+  color: var(--status-ok);
+}
+
+.lrow__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.lrow__status small {
+  max-width: 220px;
+  overflow: hidden;
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-ash-gray);
+}
+
+.lrow__status small.is-err {
+  color: var(--status-crit);
+}
+
+@container (max-width: 860px) {
+  .routes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sim {
+    position: static;
+  }
+
+  .lrow {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+
+  .lrow__ch {
+    display: none;
+  }
+}
+</style>

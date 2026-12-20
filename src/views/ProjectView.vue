@@ -1,0 +1,309 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { Plus } from 'lucide-vue-next'
+import PageTopBar from '@/components/layout/PageTopBar.vue'
+import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiStatusDot from '@/components/ui/UiStatusDot.vue'
+import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
+import MemberStack from '@/components/projects/MemberStack.vue'
+import { useProjects } from '@/composables/useProjects'
+import { useAlerting } from '@/composables/useAlerting'
+import { useSources } from '@/composables/useSources'
+import { projectLevel, projectSummary } from '@/lib/projects'
+import { liveTint } from '@/lib/tint'
+import { t } from '@/i18n'
+
+// Project: header in the project color, summary and inner sections (nested routes).
+const route = useRoute()
+const router = useRouter()
+const pr = useProjects()
+const al = useAlerting()
+const src = useSources()
+
+const project = computed(() => pr.byId(route.params.id))
+const summary = computed(() =>
+  project.value ? projectSummary(project.value.id, { alerts: al.active.value, sources: src.sources.value }) : null,
+)
+const level = computed(() => summary.value && projectLevel(summary.value))
+
+const TABS = ['overview', 'hosts', 'containers', 'alerts', 'sources', 'settings']
+const tab = computed(() => route.meta.tab ?? 'overview')
+const tabs = computed(() => {
+  const s = summary.value
+  return [
+    { value: 'overview', label: t('projects.page.tabOverview') },
+    { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts}` },
+    { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers}` },
+    { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
+    { value: 'sources', label: `${t('projects.stat.sources')} · ${s.sources}` },
+    { value: 'settings', label: t('common.settings') },
+  ]
+})
+function openTab(v) {
+  router.push(`/projects/${route.params.id}${v === 'overview' ? '' : `/${v}`}`)
+}
+
+// Direction of the transition between sections: further right, the content slides out to the left
+const dir = ref(1)
+onBeforeRouteUpdate((to, from) => {
+  if (to.meta.tab && from.meta.tab) dir.value = TABS.indexOf(to.meta.tab) >= TABS.indexOf(from.meta.tab) ? 1 : -1
+})
+
+const facts = computed(() => {
+  const s = summary.value
+  return [
+    {
+      key: 'hosts',
+      text: s.hosts ? t('projects.page.hostsOnline', { online: s.online, total: s.hosts }, s.hosts) : t('projects.page.noHosts'),
+      tone: s.offline ? 'crit' : '',
+    },
+    {
+      key: 'ctr',
+      text: s.problemContainers
+        ? t('projects.page.containersFailed', s.problemContainers)
+        : s.containers
+          ? t('projects.page.containersRunning', s.running)
+          : t('projects.page.noContainers'),
+      tone: s.problemContainers ? 'warn' : '',
+    },
+    {
+      key: 'alerts',
+      text: s.firing ? t('projects.page.alertsFiring', s.firing) : t('projects.page.noAlerts'),
+      tone: s.critical ? 'crit' : s.firing ? 'warn' : '',
+    },
+  ]
+})
+
+const wizardOpen = ref(false)
+const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
+</script>
+
+<template>
+  <PageTopBar :title="project?.name ?? t('projects.page.fallbackTitle')" :crumbs="crumbs">
+    <TelemetryControls class="hide-sm" />
+    <UiButton v-if="project" variant="primary" size="sm" @click="wizardOpen = true">
+      <Plus />
+      <span class="hide-sm">{{ t('projects.page.addHost') }}</span>
+    </UiButton>
+  </PageTopBar>
+
+  <div v-if="!project" class="proj-page proj-page--missing">
+    <h1>{{ t('projects.page.notFound') }}</h1>
+    <p>{{ t('projects.page.notFoundText', { id: route.params.id }) }}</p>
+    <UiButton as="RouterLink" to="/projects" variant="primary">{{ t('projects.page.allProjects') }}</UiButton>
+  </div>
+
+  <div v-else class="proj-page">
+    <header class="proj-head tint-live" :style="liveTint(project.tint)">
+      <div class="proj-head__main">
+        <UiLetterBadge :letter="project.letter" :tint="project.tint" size="lg" />
+        <div class="proj-head__text">
+          <h1>{{ project.name }}</h1>
+          <p v-if="project.description">{{ project.description }}</p>
+        </div>
+      </div>
+
+      <div class="proj-head__side">
+        <span class="proj-head__level" :class="`is-${level}`">
+          <UiStatusDot :status="level" />
+          {{ t(`projects.level.${level}`) }}
+        </span>
+        <MemberStack :members="project.members" :to="`/projects/${project.id}/settings#members`" />
+      </div>
+
+      <ul class="proj-head__facts">
+        <li v-for="f in facts" :key="f.key" :class="f.tone && `is-${f.tone}`">{{ f.text }}</li>
+      </ul>
+    </header>
+
+    <nav class="proj-tabs" :aria-label="t('projects.page.sections')">
+      <UiSegmented :model-value="tab" :options="tabs" :label="t('projects.page.sections')" @update:model-value="openTab" />
+    </nav>
+
+    <RouterView v-slot="{ Component, route: r }">
+      <Transition :name="dir > 0 ? 'proj-fwd' : 'proj-back'" mode="out-in">
+        <component :is="Component" :key="r.meta.tab" :project="project" :summary="summary" />
+      </Transition>
+    </RouterView>
+  </div>
+
+  <AddHostWizard v-if="project" v-model:open="wizardOpen" :project="project.id" />
+</template>
+
+<style scoped>
+.proj-page {
+  container-type: inline-size;
+  padding: 28px clamp(28px, 3vw, 56px) 96px;
+}
+
+.proj-page--missing {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding-top: 64px;
+}
+
+.proj-page--missing h1 {
+  font-family: Georgia, ui-serif, serif;
+  font-size: 36px;
+  font-weight: 400;
+}
+
+.proj-page--missing p {
+  margin-bottom: 12px;
+  color: var(--color-slate-gray);
+}
+
+/* ——— Header ——— */
+.proj-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 24px;
+  padding: 22px 24px 20px;
+  border-radius: var(--radius-elevatedcards);
+  color: var(--t-ink);
+  background: var(--t-bg);
+}
+
+.proj-head__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.proj-head__main :deep(.ui-badge) {
+  margin-top: 4px;
+}
+
+.proj-head__text {
+  min-width: 0;
+}
+
+.proj-head__text h1 {
+  font-family: Georgia, ui-serif, serif;
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
+  color: var(--color-ink-black);
+  overflow-wrap: anywhere;
+}
+
+.proj-head__text p {
+  max-width: 640px;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--t-mid);
+}
+
+.proj-head__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.proj-head__level {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  color: var(--color-ink-black);
+  background: rgb(255 255 255 / 0.7);
+}
+
+.proj-head__facts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.proj-head__facts li {
+  padding: 4px 11px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  color: var(--t-ink);
+  background: rgb(255 255 255 / 0.55);
+}
+
+.proj-head__facts li.is-warn {
+  color: #94601c;
+}
+
+.proj-head__facts li.is-crit {
+  color: #a63a29;
+}
+
+/* ——— Sections ——— */
+.proj-tabs {
+  position: sticky;
+  top: 56px;
+  z-index: 5;
+  margin: 0 -8px 6px;
+  padding: 14px 8px 10px;
+  background: linear-gradient(var(--color-paper-white) 78%, transparent);
+}
+
+.proj-fwd-enter-active,
+.proj-back-enter-active {
+  transition: opacity 0.22s ease, transform 0.3s var(--ease-out);
+}
+
+.proj-fwd-leave-active,
+.proj-back-leave-active {
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.proj-fwd-enter-from,
+.proj-back-leave-to {
+  opacity: 0;
+  transform: translateX(18px);
+}
+
+.proj-fwd-leave-to,
+.proj-back-enter-from {
+  opacity: 0;
+  transform: translateX(-18px);
+}
+
+@container (max-width: 640px) {
+  .proj-head {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+
+  .proj-head__side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .proj-head__text h1 {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .proj-page {
+    padding: 22px 28px 72px;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .proj-page {
+    padding: 16px 14px 64px;
+  }
+}
+</style>

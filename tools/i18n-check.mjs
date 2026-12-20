@@ -1,0 +1,71 @@
+// Dictionary check: node tools/i18n-check.mjs [namespace ...]
+// 1) uk and en have the same keys as ru; 2) messages compile (no bare @ { } |);
+// 3) all t('ns.key') from src exist in ru; 4) how many lines with Cyrillic are left in files (a hint).
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { baseCompile } from '@intlify/message-compiler'
+
+const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
+const only = process.argv.slice(2)
+const LANGS = ['ru', 'uk', 'en']
+const dir = join(root, 'src/i18n/locales')
+let problems = 0
+const report = (msg) => (problems++, console.log(msg))
+
+const flat = (o, p = '', out = {}) => {
+  for (const [k, v] of Object.entries(o)) {
+    const key = p ? `${p}.${k}` : k
+    if (v && typeof v === 'object') flat(v, key, out)
+    else out[key] = v
+  }
+  return out
+}
+
+const dicts = {}
+for (const lang of LANGS) {
+  dicts[lang] = {}
+  for (const f of readdirSync(join(dir, lang))) {
+    const ns = f.replace(/\.js$/, '')
+    if (only.length && !only.includes(ns)) continue
+    const mod = await import(pathToFileURL(join(dir, lang, f)).href)
+    Object.assign(dicts[lang], flat(mod.default, ns))
+  }
+}
+
+for (const lang of ['uk', 'en']) {
+  for (const k of Object.keys(dicts.ru)) if (!(k in dicts[lang])) report(`[${lang}] no key ${k}`)
+  for (const k of Object.keys(dicts[lang])) if (!(k in dicts.ru)) report(`[${lang}] extra key ${k}`)
+}
+for (const lang of LANGS) {
+  for (const [k, v] of Object.entries(dicts[lang])) {
+    if (typeof v !== 'string') { report(`[${lang}] ${k}: not a string`); continue }
+    baseCompile(v, { onError: (e) => report(`[${lang}] ${k}: syntax error in "${v}": ${e.message}`) })
+  }
+}
+
+const walk = (d, out = []) => {
+  for (const f of readdirSync(d)) {
+    const p = join(d, f)
+    if (statSync(p).isDirectory()) { if (f !== 'i18n') walk(p, out) }
+    else if (/\.(vue|js)$/.test(f)) out.push(p)
+  }
+  return out
+}
+const RE = /(?<![\w.$])\$?t\(\s*['"`]([A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+)['"`]/g
+const left = []
+for (const file of walk(join(root, 'src'))) {
+  const src = readFileSync(file, 'utf8')
+  for (const m of src.matchAll(RE)) {
+    const ns = m[1].split('.')[0]
+    if (only.length && !only.includes(ns)) continue
+    if (!(m[1] in dicts.ru)) report(`${relative(root, file)}: t('${m[1]}') is not in ru`)
+  }
+  const lines = src.split('\n').filter((l) => /[А-Яа-яЁё]/.test(l) && !/^\s*(\/\/|\/\*|\*|<!--)/.test(l))
+  if (lines.length) left.push([lines.length, relative(root, file)])
+}
+console.log(problems ? `\nProblems: ${problems}` : 'The dictionaries are in order')
+if (process.env.LEFT) {
+  console.log('\nLines with Cyrillic (without comments):')
+  for (const [n, f] of left.sort((a, b) => b[0] - a[0])) console.log(String(n).padStart(4), f)
+}

@@ -1,0 +1,460 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { Plus, Trash2, X } from 'lucide-vue-next'
+import UiModal from '@/components/ui/UiModal.vue'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import UiStatusDot from '@/components/ui/UiStatusDot.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
+import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
+import TimeChart from '@/components/charts/TimeChart.vue'
+import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
+import AlertLabels from './AlertLabels.vue'
+import { useTelemetry } from '@/composables/useTelemetry'
+import { useAlerting } from '@/composables/useAlerting'
+import { metricStore } from '@/data/metricsMock'
+import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, evaluateRule, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
+import { legendNames } from '@/lib/promql/format'
+import { localeTag, t } from '@/i18n'
+
+// Alert rule: query, condition, duration, severity and notification text.
+// On the right is what the rule sees right now: a chart with the threshold, which series
+// will fire and which channels the notification will go to.
+const open = defineModel('open', { type: Boolean, default: false })
+const props = defineProps({ rule: { type: Object, default: null } })
+const emit = defineEmits(['save'])
+
+const tel = useTelemetry()
+const al = useAlerting()
+const draft = ref(null)
+
+watch(open, (v) => {
+  if (!v) return
+  draft.value = props.rule
+    ? JSON.parse(JSON.stringify(props.rule))
+    : { id: al.newRuleId(), name: '', query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
+}, { immediate: true })
+
+const TEMPLATES = [
+  { label: t('alerts.rule.tpl.cpu'), query: 'host_cpu_usage_percent', op: '>', threshold: 90, name: t('alerts.demo.rules.cpu.name'), summary: 'CPU {{host}} — {{value}}' },
+  { label: t('alerts.rule.tpl.disk'), query: 'host_disk_usage_percent', op: '>', threshold: 85, name: t('alerts.rule.tplName.disk'), summary: '{{host}} {{mount}}: {{value}}' },
+  { label: t('alerts.rule.tpl.mem'), query: 'container_memory_rss_bytes / container_memory_limit_bytes * 100', op: '>', threshold: 90, name: t('alerts.demo.rules.mem.name'), summary: tplText('alerts.rule.tplSummary.mem') },
+  { label: t('alerts.rule.tpl.restarts'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, name: t('alerts.rule.tplName.restarts'), summary: tplText('alerts.rule.tplSummary.restarts') },
+  { label: t('alerts.rule.tpl.logErrors'), query: 'sum by (host, project) (rate(log_lines_total{level="error"}[5m])) * 60', op: '>', threshold: 5, name: t('alerts.rule.tplName.logErrors'), summary: tplText('alerts.rule.tplSummary.logErrors') },
+  { label: t('alerts.rule.tpl.hostDown'), query: 'host_up', op: '==', threshold: 0, name: t('alerts.demo.rules.agent.name'), summary: tplText('alerts.demo.rules.agent.summary') },
+]
+function useTemplate(tp) {
+  const d = draft.value
+  Object.assign(d, { query: tp.query, op: tp.op, threshold: tp.threshold })
+  if (!d.name.trim()) d.name = tp.name
+  if (!d.summary.trim()) d.summary = tp.summary
+}
+
+const TPL_HINT = t('alerts.rule.summaryHint', TPL_VARS)
+const COND_OPTIONS = [{ value: '', label: t('alerts.rule.hasData') }, ...OPS.map((o) => ({ value: o, label: o }))]
+
+// ——— Preview ———
+const evaluation = computed(() => {
+  if (!draft.value?.query.trim()) return null
+  void tel.state.anchor
+  return evaluateRule({ ...draft.value, name: draft.value.name || t('alerts.rule.newTitle') }, metricStore(tel))
+})
+const store = computed(() => {
+  void tel.state.anchor
+  return metricStore(tel)
+})
+const chart = computed(() => {
+  const e = evaluation.value
+  if (!e || e.error) return null
+  // The chart shows the series that fire, plus a few more for context
+  const firingKeys = new Set(e.instances.map((i) => JSON.stringify({ ...i.labels, alertname: undefined, severity: undefined })))
+  const ranked = [...e.query]
+    .map((s) => ({ s, hot: firingKeys.has(JSON.stringify({ ...s.labels, __name__: undefined })) ? 1 : 0, last: s.values.findLast((v) => v != null) ?? -Infinity }))
+    .sort((a, b) => b.hot - a.hot || b.last - a.last)
+    .slice(0, 8)
+    .map((r) => r.s)
+  const names = legendNames(ranked)
+  return {
+    series: ranked.map((s, k) => ({ name: names[k], values: s.values.map((v) => (v == null ? null : v / e.format.scale)) })),
+    threshold: draft.value.op && draft.value.threshold !== '' ? { value: Number(draft.value.threshold) / e.format.scale, label: `${draft.value.op} ${draft.value.threshold}` } : null,
+  }
+})
+const labels = computed(() =>
+  store.value.times.map((ms) => new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })),
+)
+const instances = computed(() => evaluation.value?.instances ?? [])
+const sampleLabels = computed(
+  () => instances.value[0]?.labels ?? { severity: draft.value?.severity, alertname: draft.value?.name, ...Object.fromEntries((draft.value?.labels ?? []).map((l) => [l.key, l.value])) },
+)
+const routing = computed(() => al.route({ ...sampleLabels.value, severity: draft.value?.severity }))
+const routeChannels = computed(() => routing.value.channels.map((id) => al.state.channels.find((c) => c.id === id)).filter(Boolean))
+const summaryPreview = computed(() =>
+  instances.value[0] ? renderTemplate(draft.value.summary || draft.value.name, instances.value[0].labels, instances.value[0].valueText) : '',
+)
+
+const valid = computed(() => draft.value?.name.trim() && draft.value.query.trim() && !evaluation.value?.error)
+function save() {
+  if (!valid.value) return
+  const d = draft.value
+  emit('save', { ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels: d.labels.filter((l) => l.key.trim()) })
+  open.value = false
+}
+
+// Percentages: a scale up to 100 if the values do not go beyond it
+const percentMax = computed(() => {
+  const vals = (chart.value?.series ?? []).flatMap((s) => s.values).filter((v) => v != null)
+  const isPct = vals.length && evaluation.value?.format.suffix === '%'
+  return isPct && Math.max(...vals) <= 100 ? 100 : null
+})
+</script>
+
+<template>
+  <UiModal v-model:open="open" :width="1080" :max-height="840" :label="t('alerts.rule.title')">
+    <div v-if="draft" class="redit">
+      <header class="redit__head">
+        <h2>{{ rule ? t('alerts.rule.title') : t('alerts.rule.newTitle') }}</h2>
+        <button type="button" class="redit__x" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
+      </header>
+
+      <div class="redit__body">
+        <div class="redit__form">
+          <label class="k-field">
+            <span>{{ t('alerts.rule.nameLabel') }}</span>
+            <input v-model="draft.name" class="k-input" :placeholder="t('alerts.rule.namePlaceholder')" />
+          </label>
+
+          <div class="k-field">
+            <span>{{ t('alerts.rule.queryLabel') }}</span>
+            <PromqlEditor v-model="draft.query" :placeholder="t('alerts.rule.queryPlaceholder')" />
+            <div class="redit__templates">
+              <span>{{ t('alerts.rule.templates') }}</span>
+              <button v-for="tp in TEMPLATES" :key="tp.label" type="button" :title="tp.query" @click="useTemplate(tp)">{{ tp.label }}</button>
+            </div>
+          </div>
+
+          <div class="redit__grid">
+            <label class="k-field">
+              <span>{{ t('alerts.rule.condition') }}</span>
+              <span class="redit__cond">
+                <UiSelect v-model="draft.op" :options="COND_OPTIONS" />
+                <input v-if="draft.op" v-model="draft.threshold" type="number" class="k-input" :placeholder="t('alerts.rule.threshold')" />
+              </span>
+            </label>
+            <label class="k-field">
+              <span>{{ t('alerts.rule.holds') }}</span>
+              <UiSelect v-model="draft.for" :options="FOR_OPTIONS" />
+            </label>
+          </div>
+
+          <div class="k-field">
+            <span>{{ t('alerts.rule.severityLabel') }}</span>
+            <UiSegmented v-model="draft.severity" :options="SEVERITIES.map((s) => ({ value: s.value, label: s.label }))" size="sm" :label="t('alerts.severity.label')" />
+          </div>
+
+          <label class="k-field">
+            <span>{{ t('alerts.rule.summaryLabel') }} <small>— {{ TPL_HINT }}</small></span>
+            <input v-model="draft.summary" class="k-input" :placeholder="tplText('alerts.demo.rules.disk.summary')" />
+          </label>
+
+          <div class="k-field">
+            <span>{{ t('alerts.rule.extraLabels') }} <small>— {{ t('alerts.rule.extraLabelsHint') }}</small></span>
+            <div v-for="(l, i) in draft.labels" :key="i" class="redit__label">
+              <input v-model="l.key" class="k-input is-mono" :placeholder="t('alerts.rule.key')" spellcheck="false" />
+              <input v-model="l.value" class="k-input is-mono" :placeholder="t('alerts.rule.value')" spellcheck="false" />
+              <button type="button" class="redit__icon" :aria-label="t('alerts.rule.removeLabel')" @click="draft.labels.splice(i, 1)"><Trash2 :size="14" /></button>
+            </div>
+            <button type="button" class="redit__add" @click="draft.labels.push({ key: '', value: '' })"><Plus :size="14" />{{ t('alerts.rule.addLabel') }}</button>
+          </div>
+
+          <button type="button" class="k-switch" :aria-pressed="draft.enabled" @click="draft.enabled = !draft.enabled">
+            <i />{{ draft.enabled ? t('alerts.rule.enabled') : t('alerts.rule.disabled') }}
+          </button>
+        </div>
+
+        <aside class="redit__preview">
+          <h3>{{ t('alerts.rule.previewTitle') }}</h3>
+          <p v-if="!draft.query.trim()" class="redit__muted">{{ t('alerts.rule.previewEmpty') }}</p>
+          <p v-else-if="evaluation?.error" class="redit__error">{{ evaluation.error }}</p>
+          <template v-else-if="evaluation">
+            <code class="redit__expr">{{ ruleExpr(draft) }}</code>
+            <div v-if="chart?.series.length" class="redit__chart">
+              <TimeChart :series="chart.series" :labels="labels" :threshold="chart.threshold" :decimals="evaluation.format.decimals" :max="percentMax" fill="none" :height="160" />
+            </div>
+
+            <div class="redit__state">
+              <strong v-if="instances.length">
+                <UiStatusDot status="crit" />
+                {{ t('alerts.rule.willFire', instances.length) }}
+              </strong>
+              <strong v-else><UiStatusDot status="ok" />{{ t('alerts.rule.notFiring') }}</strong>
+            </div>
+            <ul v-if="instances.length" class="redit__instances">
+              <li v-for="i in instances.slice(0, 6)" :key="i.key">
+                <UiBadge :tone="i.state === 'firing' ? 'crit' : 'warn'">{{ i.state === 'firing' ? t('alerts.rule.willFireBadge') : t('alerts.status.pending') }}</UiBadge>
+                <AlertLabels :labels="i.labels" :limit="3" />
+                <b class="tnum">{{ i.valueText }}</b>
+              </li>
+              <li v-if="instances.length > 6" class="redit__muted">{{ t('alerts.rule.andMore', { n: instances.length - 6 }) }}</li>
+            </ul>
+
+            <div v-if="summaryPreview" class="redit__msg">
+              <span>{{ t('alerts.rule.message') }}</span>
+              <p>{{ summaryPreview }}</p>
+            </div>
+
+            <div class="redit__route">
+              <span>{{ t('alerts.rule.routeTo') }}</span>
+              <div>
+                <ChannelBadge v-for="c in routeChannels" :key="c.id" :channel="c" />
+                <span v-if="!routeChannels.length" class="redit__muted">{{ t('alerts.rule.routeNowhere') }}</span>
+              </div>
+            </div>
+          </template>
+        </aside>
+      </div>
+
+      <footer class="redit__foot">
+        <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid" @click="save">{{ rule ? t('common.save') : t('alerts.rule.create') }}</UiButton>
+      </footer>
+    </div>
+  </UiModal>
+</template>
+
+<style scoped>
+.redit {
+  display: flex;
+  flex-direction: column;
+  height: min(840px, calc(100dvh - 120px));
+}
+
+.redit__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px 24px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.redit__head h2 {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.redit__x,
+.redit__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--color-slate-gray);
+}
+
+.redit__x:hover,
+.redit__icon:hover {
+  color: var(--color-ink-black);
+  background: var(--hover-bg);
+}
+
+.redit__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  flex: 1;
+  min-height: 0;
+}
+
+.redit__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+}
+
+.redit__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.redit__cond {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.redit__templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+.redit__templates button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  color: var(--color-ink-soft);
+  background: var(--surface-card-mist);
+}
+
+.redit__templates button:hover {
+  background: var(--active-bg);
+}
+
+.redit__label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 32px;
+  gap: 6px;
+}
+
+.redit__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.redit__add:hover {
+  color: var(--color-ink-black);
+}
+
+.k-switch {
+  align-self: flex-start;
+}
+
+.redit__preview {
+  --surface-card-mist: var(--color-paper-white);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px;
+  border-left: 1px solid var(--border-hairline);
+  background: var(--color-fog-white);
+}
+
+.redit__preview h3 {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.redit__expr {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+  color: #1f4b85;
+  background: var(--color-paper-white);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.redit__chart {
+  padding: 10px 10px 4px;
+  border-radius: 12px;
+  background: var(--color-paper-white);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.redit__state strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.redit__instances {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.redit__instances li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.redit__instances b {
+  margin-left: auto;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.redit__msg,
+.redit__route {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.redit__msg p {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--color-ink-black);
+  background: var(--color-paper-white);
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.redit__route div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.redit__muted {
+  font-size: 12.5px;
+  color: var(--color-ash-gray);
+}
+
+.redit__error {
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
+.redit__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+@media (max-width: 899.98px) {
+  .redit__body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+
+  .redit__form,
+  .redit__preview {
+    overflow: visible;
+  }
+
+  .redit__preview {
+    border-left: 0;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .redit__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+</style>

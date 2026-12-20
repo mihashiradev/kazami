@@ -1,0 +1,79 @@
+# The help of Kazami
+
+The articles of the **Help** section (`/help`) are plain Markdown files. You can edit them in any editor
+or right on GitHub, without touching the code.
+
+```
+src/docs/
+  ru/                 ← the original, translations are checked against it
+    01-start.md
+    02-overview.md
+    …
+  uk/                 ← the same file names
+  en/
+public/docs/img/
+  ru/overview.jpg     ← screenshots of the interface in every language
+  uk/overview.jpg
+  en/overview.jpg
+```
+
+## What a file looks like
+
+```markdown
+---
+title: Hosts and containers
+description: One line under the heading and on the card in the contents.
+---
+
+The text of the article…
+
+## A section
+
+![Caption of the screenshot](hosts.jpg)
+```
+
+- **The file name** is `<number>-<address>.md`. The number sets the order in the contents, the address makes the link `/help/<address>`.
+  In translations the file name must be **exactly the same** as in `ru/`.
+- **The header** between `---` has `title` and `description`. Translate only the values, keep the keys.
+- **Headings** `##` and `###` get into the block "On this page".
+
+## What you can write
+
+| What you need | How to write it |
+| --- | --- |
+| Bold: names of buttons and sections | `**Add host**` |
+| Code, commands, names of metrics | `` `docker ps` `` or a block ```` ``` ```` |
+| Keys | `<kbd>Ctrl</kbd> <kbd>K</kbd>` |
+| A link to another article | `[Alerts](alerts)` or `[a section](hosts#adding-a-host)` |
+| A link to a page of the application | `[Sources](/sources)` |
+| A screenshot | `![Caption](file-name.jpg)`, a file from `public/docs/img/<language>/` |
+| A tip (blue callout) | `> **Tip.** Text…` |
+| A warning (orange) | `> **Important.** Text…` (every language has its own word) |
+| A table | a plain Markdown table `\| … \| … \|` |
+
+## How to translate an article
+
+1. Copy the file from `ru/` to the folder of the language under the same name.
+2. Translate the text, `title` and `description`. Do not change names of pictures, addresses of links and code.
+3. Write the names of buttons and sections as the interface has them in this language.
+4. Run the check:
+
+   ```
+   npm run docs:check
+   ```
+
+   It tells when the translation has another number of sections, tables or callouts, when a picture is lost,
+   or when a link leads to an article that does not exist.
+
+If there is no translation, the Russian article is shown with a note about it. If a language has no screenshot,
+the Russian one is shown.
+
+## A new article
+
+Create a file in `ru/` with the next number, for example `11-backups.md`, and it appears in the contents at once.
+You can choose its icon in the contents in `src/views/HelpView.vue` (the `ICONS` dictionary, by the address of the article).
+
+## Screenshots
+
+The window is about 1200 px wide, the interface is in the language of the folder. The format is JPG or PNG, the name is the one in the article.
+Labels of the page (search, "On this page", "Next") are translated in `src/i18n/locales/<language>/docs.js`.

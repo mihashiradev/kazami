@@ -1,0 +1,91 @@
+import { createI18n } from 'vue-i18n'
+
+// Interface translations. The language is chosen in "Settings" → "General" and kept in the browser.
+// Changing the language reloads the page: this way labels assembled in modules on load
+// (menus, catalogs, reference lists) are always in the same language as the rest of the interface.
+//
+// Dictionaries: src/i18n/locales/<language>/<section>.js, each exports an object by default.
+// The file name is the key namespace: locales/ru/nav.js → t('nav.overview').
+// Plurals: 'хост | хоста | хостов' (ru, uk) and 'host | hosts' (en), the call is t('ns.hosts', n), {n} in the text.
+
+export const LOCALES = [
+  { value: 'ru', label: 'Русский', tag: 'ru-RU' },
+  { value: 'uk', label: 'Українська', tag: 'uk-UA' },
+  { value: 'en', label: 'English', tag: 'en-US' },
+]
+
+const KEY = 'kazami:lang'
+const FALLBACK = 'ru'
+
+function initialLocale() {
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (LOCALES.some((l) => l.value === saved)) return saved
+  } catch {
+    /* no localStorage — the default */
+  }
+  return FALLBACK
+}
+
+// Collect the dictionaries: { ru: { nav: {...}, common: {...} }, uk: {...}, en: {...} }
+const files = import.meta.glob('./locales/*/*.js', { eager: true })
+const messages = {}
+for (const [path, mod] of Object.entries(files)) {
+  const [, lang, ns] = path.match(/\.\/locales\/([^/]+)\/([^/]+)\.js$/)
+  ;(messages[lang] ??= {})[ns] = mod.default
+}
+
+// Slavic forms: "1 хост, 2 хоста, 5 хостов". If there are two variants — as in English.
+function slavic(choice, choicesLength) {
+  const n = Math.abs(choice)
+  if (choicesLength < 3) return n === 1 ? 0 : 1
+  const a = n % 100
+  const b = n % 10
+  if (a > 10 && a < 20) return 2
+  if (b === 1) return 0
+  if (b > 1 && b < 5) return 1
+  return 2
+}
+
+export const locale = initialLocale()
+
+export const i18n = createI18n({
+  legacy: false,
+  globalInjection: true,
+  locale,
+  fallbackLocale: FALLBACK,
+  messages,
+  pluralRules: { ru: slavic, uk: slavic },
+  missingWarn: false,
+  fallbackWarn: false,
+})
+
+/** Translation outside components and in <script setup>: t('nav.overview'), t('hosts.count', n), t('x', { name }) */
+export const t = (...args) => i18n.global.t(...args)
+
+/** Whether the key exists in the current language or in the fallback */
+export const te = (key) => i18n.global.te(key) || i18n.global.te(key, FALLBACK)
+
+/** BCP 47 tag for Intl and toLocale*String: 'ru-RU' | 'uk-UA' | 'en-US' */
+export const localeTag = () => LOCALES.find((l) => l.value === locale)?.tag ?? 'ru-RU'
+
+/**
+ * Demo text saved in the browser in another language — in the current one.
+ * If value matches the translation of key in any language, return the translation in the current one; otherwise (a person's text) as is.
+ */
+export function relocalize(value, key) {
+  if (typeof value !== 'string') return value
+  return LOCALES.some((l) => i18n.global.t(key, {}, { locale: l.value }) === value) ? t(key) : value
+}
+
+export function setLocale(value) {
+  if (value === locale || !LOCALES.some((l) => l.value === value)) return
+  try {
+    localStorage.setItem(KEY, value)
+  } catch {
+    /* if it cannot be saved, it stays on this page */
+  }
+  location.reload()
+}
+
+if (typeof document !== 'undefined') document.documentElement.lang = locale

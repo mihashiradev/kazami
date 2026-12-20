@@ -1,0 +1,23 @@
+export default {
+  placeholder: 'Hosts, containers, alerts, pages…',
+  noResults: 'Nothing found for “{query}”',
+  select: 'select',
+  open: 'open',
+  anywhere: 'search from anywhere',
+  page: 'Page',
+  attention: 'Need attention',
+  hosts: '{n} host | {n} hosts',
+  sourceUnassigned: '{addr} · not assigned to a project',
+  unknownKw: 'unknown',
+  favorite: 'starred',
+  dashboardKw: 'dashboard',
+  group: {
+    pages: 'Pages',
+    dashboards: 'Dashboards',
+    hosts: 'Hosts',
+    containers: 'Containers',
+    alerts: 'Alerts',
+    projects: 'Projects',
+    sources: 'Sources',
+  },
+}

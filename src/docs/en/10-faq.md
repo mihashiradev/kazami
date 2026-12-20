@@ -1,0 +1,34 @@
+---
+title: FAQ and keyboard shortcuts
+description: Short answers to common questions.
+---
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>⌘</kbd> <kbd>K</kbd> | Search hosts, containers, alerts and sections |
+| <kbd>/</kbd> | Also opens search when the cursor isn't in an input field |
+| <kbd>Esc</kbd> | Close a dialog, a menu or log line details |
+
+## Common questions
+
+### A host went offline. What should I check?
+
+Make sure the agent container is running: `docker ps | grep kazami-agent`. If it is, check that the server can reach the hub address and that the ingest port isn't blocked by a firewall.
+
+### Why didn't I get a notification?
+
+Check three things: the alert is actually **firing**, not **pending**; **Silence** isn't turned on for it; and the route in **Notifications** leads to the right channel. The **Test** button on the channel shows whether messages get through.
+
+### How long is data kept?
+
+As long as set in **Settings → Data and backups → Retention**. A project can have its own retention period.
+
+### How do I change the interface language?
+
+**Settings → General → Language**. The page reloads in the selected language.
+
+### Where do I change my password or turn on the second factor?
+
+In **Profile**: the account menu at the bottom left → **Profile**.
