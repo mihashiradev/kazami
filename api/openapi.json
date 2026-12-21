@@ -419,6 +419,15 @@
           "me"
         ],
         "summary": "Turn the second factor off",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          }
+        },
         "responses": {
           "default": {
             "description": "",
@@ -1707,6 +1716,11 @@
             "type": "string"
           }
         },
+        "required": [
+          "enabled",
+          "provider",
+          "model"
+        ],
         "type": "object"
       },
       "AcceptIn": {
@@ -1718,6 +1732,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "name",
+          "password"
+        ],
         "type": "object"
       },
       "ApplyEvent": {
@@ -1747,6 +1765,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "type"
+        ],
         "type": "object"
       },
       "AuditPage": {
@@ -1755,16 +1776,17 @@
             "items": {
               "$ref": "#/components/schemas/AuditRecord"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "nextCursor": {
             "description": "Empty on the last page",
             "type": "string"
           }
         },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
         "type": "object"
       },
       "AuditRecord": {
@@ -1816,6 +1838,19 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "at",
+          "actorKind",
+          "actorId",
+          "actorName",
+          "ip",
+          "action",
+          "targetKind",
+          "targetId",
+          "targetName",
+          "params"
+        ],
         "type": "object"
       },
       "Change": {
@@ -1823,6 +1858,10 @@
           "from": {},
           "to": {}
         },
+        "required": [
+          "from",
+          "to"
+        ],
         "type": "object"
       },
       "ChangePasswordIn": {
@@ -1834,6 +1873,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "current",
+          "next"
+        ],
         "type": "object"
       },
       "Check": {
@@ -1848,12 +1891,13 @@
             "items": {
               "$ref": "#/components/schemas/Step"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
+        "required": [
+          "ok",
+          "steps"
+        ],
         "type": "object"
       },
       "CodeIn": {
@@ -1862,6 +1906,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "code"
+        ],
         "type": "object"
       },
       "Codes": {
@@ -1871,12 +1918,12 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
+        "required": [
+          "recoveryCodes"
+        ],
         "type": "object"
       },
       "CreateTokenIn": {
@@ -1904,6 +1951,11 @@
             "type": "string"
           }
         },
+        "required": [
+          "name",
+          "scope",
+          "days"
+        ],
         "type": "object"
       },
       "DataInput": {
@@ -1926,12 +1978,21 @@
                 "type": "integer"
               }
             },
+            "required": [
+              "metrics",
+              "logs"
+            ],
             "type": "object"
           },
           "storage": {
             "$ref": "#/components/schemas/StorageInput"
           }
         },
+        "required": [
+          "retention",
+          "backups",
+          "storage"
+        ],
         "type": "object"
       },
       "Environment": {
@@ -1946,6 +2007,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "publicUrl"
+        ],
         "type": "object"
       },
       "ErrorBody": {
@@ -1954,6 +2018,9 @@
             "$ref": "#/components/schemas/ErrorInfo"
           }
         },
+        "required": [
+          "error"
+        ],
         "type": "object"
       },
       "ErrorInfo": {
@@ -1976,6 +2043,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "code",
+          "message"
+        ],
         "type": "object"
       },
       "ForgotIn": {
@@ -1984,6 +2055,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "email"
+        ],
         "type": "object"
       },
       "Input": {
@@ -2007,6 +2081,14 @@
             "$ref": "#/components/schemas/SigninInput"
           }
         },
+        "required": [
+          "org",
+          "owner",
+          "signin",
+          "mail",
+          "data",
+          "ai"
+        ],
         "type": "object"
       },
       "Instance": {
@@ -2028,6 +2110,13 @@
             "type": "string"
           }
         },
+        "required": [
+          "configured",
+          "version",
+          "publicUrl",
+          "secretKey",
+          "passwordReset"
+        ],
         "type": "object"
       },
       "Invite": {
@@ -2058,6 +2147,13 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "expiresAt",
+          "sent"
+        ],
         "type": "object"
       },
       "InviteIn": {
@@ -2068,10 +2164,7 @@
             },
             "maxItems": 20,
             "minItems": 1,
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "lang": {
             "description": "Language of the letter, the language of the sender by default",
@@ -2086,6 +2179,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "emails",
+          "role"
+        ],
         "type": "object"
       },
       "InviteInfo": {
@@ -2110,6 +2207,14 @@
             "type": "string"
           }
         },
+        "required": [
+          "email",
+          "orgName",
+          "role",
+          "expiresAt",
+          "hasAccount",
+          "passwordMin"
+        ],
         "type": "object"
       },
       "InviteList": {
@@ -2118,12 +2223,12 @@
             "items": {
               "$ref": "#/components/schemas/Invite"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "LLMInput": {
@@ -2147,6 +2252,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "provider",
+          "model"
+        ],
         "type": "object"
       },
       "Login": {
@@ -2159,6 +2268,9 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "mfaRequired"
+        ],
         "type": "object"
       },
       "LoginIn": {
@@ -2173,6 +2285,10 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "email",
+          "password"
+        ],
         "type": "object"
       },
       "MFAState": {
@@ -2188,6 +2304,11 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "enabled",
+          "required",
+          "recoveryLeft"
+        ],
         "type": "object"
       },
       "MailCheckInput": {
@@ -2221,6 +2342,15 @@
             "type": "string"
           }
         },
+        "required": [
+          "host",
+          "port",
+          "security",
+          "user",
+          "password",
+          "from",
+          "to"
+        ],
         "type": "object"
       },
       "MailInput": {
@@ -2254,6 +2384,15 @@
             "type": "string"
           }
         },
+        "required": [
+          "enabled",
+          "host",
+          "port",
+          "security",
+          "user",
+          "password",
+          "from"
+        ],
         "type": "object"
       },
       "Me": {
@@ -2316,10 +2455,7 @@
           },
           "prefs": {
             "additionalProperties": {},
-            "type": [
-              "object",
-              "null"
-            ]
+            "type": "object"
           },
           "session": {
             "$ref": "#/components/schemas/SessionInfo"
@@ -2335,6 +2471,26 @@
             "type": "integer"
           }
         },
+        "required": [
+          "id",
+          "version",
+          "email",
+          "name",
+          "title",
+          "telegram",
+          "avatar",
+          "lang",
+          "auth",
+          "createdAt",
+          "passwordChangedAt",
+          "passwordMin",
+          "mfa",
+          "org",
+          "session",
+          "csrfToken",
+          "prefs",
+          "notify"
+        ],
         "type": "object"
       },
       "MfaIn": {
@@ -2347,6 +2503,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "challenge",
+          "code"
+        ],
         "type": "object"
       },
       "NewToken": {
@@ -2397,6 +2557,18 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "name",
+          "scope",
+          "prefix",
+          "createdBy",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt",
+          "lastUsedIp",
+          "token"
+        ],
         "type": "object"
       },
       "Notify": {
@@ -2422,6 +2594,14 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "email",
+          "telegram",
+          "onlyMine",
+          "quiet",
+          "quietFrom",
+          "quietTo"
+        ],
         "type": "object"
       },
       "NotifyPatch": {
@@ -2478,10 +2658,7 @@
               "type": "string"
             },
             "description": "Level by area: none, read or write",
-            "type": [
-              "object",
-              "null"
-            ]
+            "type": "object"
           },
           "role": {
             "type": "string"
@@ -2503,6 +2680,17 @@
             "type": "integer"
           }
         },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "tint",
+          "timezone",
+          "weekStart",
+          "timeFormat",
+          "role",
+          "permissions"
+        ],
         "type": "object"
       },
       "OrgInput": {
@@ -2527,6 +2715,12 @@
             "type": "string"
           }
         },
+        "required": [
+          "name",
+          "slug",
+          "timezone",
+          "timeFormat"
+        ],
         "type": "object"
       },
       "OwnerInput": {
@@ -2550,6 +2744,12 @@
             "type": "string"
           }
         },
+        "required": [
+          "name",
+          "email",
+          "password",
+          "lang"
+        ],
         "type": "object"
       },
       "PasswordIn": {
@@ -2558,6 +2758,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "password"
+        ],
         "type": "object"
       },
       "PrefBody": {
@@ -2566,6 +2769,9 @@
             "description": "Any JSON up to 64 KB"
           }
         },
+        "required": [
+          "value"
+        ],
         "type": "object"
       },
       "ResetIn": {
@@ -2577,6 +2783,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "token",
+          "password"
+        ],
         "type": "object"
       },
       "ResetInfo": {
@@ -2588,6 +2798,10 @@
             "type": "integer"
           }
         },
+        "required": [
+          "email",
+          "passwordMin"
+        ],
         "type": "object"
       },
       "SSOInput": {
@@ -2613,6 +2827,12 @@
             "type": "string"
           }
         },
+        "required": [
+          "provider",
+          "issuer",
+          "clientId",
+          "clientSecret"
+        ],
         "type": "object"
       },
       "SecretKey": {
@@ -2628,6 +2848,11 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "set",
+          "bits",
+          "fingerprint"
+        ],
         "type": "object"
       },
       "Security": {
@@ -2659,10 +2884,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "mfa": {
             "enum": [
@@ -2697,6 +2919,16 @@
             "type": "integer"
           }
         },
+        "required": [
+          "version",
+          "passwordLogin",
+          "passwordMin",
+          "mfa",
+          "sessionHours",
+          "idleMinutes",
+          "ipAllowlist",
+          "auditDays"
+        ],
         "type": "object"
       },
       "SessionInfo": {
@@ -2734,6 +2966,16 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "device",
+          "ip",
+          "method",
+          "createdAt",
+          "lastSeenAt",
+          "expiresAt",
+          "current"
+        ],
         "type": "object"
       },
       "SessionInfoList": {
@@ -2742,12 +2984,12 @@
             "items": {
               "$ref": "#/components/schemas/SessionInfo"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "SetPrefIn": {
@@ -2756,16 +2998,19 @@
             "description": "Any JSON up to 64 KB"
           }
         },
+        "required": [
+          "value"
+        ],
         "type": "object"
       },
       "SetSecurityIn": {
         "properties": {
           "auditDays": {
             "enum": [
-              "90",
-              "180",
-              "365",
-              "730"
+              90,
+              180,
+              365,
+              730
             ],
             "type": [
               "null",
@@ -2774,11 +3019,11 @@
           },
           "idleMinutes": {
             "enum": [
-              "0",
-              "15",
-              "30",
-              "60",
-              "240"
+              0,
+              15,
+              30,
+              60,
+              240
             ],
             "type": [
               "null",
@@ -2821,11 +3066,11 @@
           },
           "sessionHours": {
             "enum": [
-              "8",
-              "12",
-              "24",
-              "72",
-              "168"
+              8,
+              12,
+              24,
+              72,
+              168
             ],
             "type": [
               "null",
@@ -2855,10 +3100,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           },
           "issuer": {
             "type": "string"
@@ -2881,6 +3123,16 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "sso",
+          "provider",
+          "issuer",
+          "clientId",
+          "clientSecret",
+          "domains",
+          "jit",
+          "defaultRole"
+        ],
         "type": "object"
       },
       "Step": {
@@ -2896,6 +3148,11 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "id",
+          "ok",
+          "ms"
+        ],
         "type": "object"
       },
       "StorageInput": {
@@ -2958,6 +3215,10 @@
             "type": "boolean"
           }
         },
+        "required": [
+          "provider",
+          "bucket"
+        ],
         "type": "object"
       },
       "TOTPSetup": {
@@ -2971,6 +3232,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "secret",
+          "uri"
+        ],
         "type": "object"
       },
       "Token": {
@@ -3018,6 +3283,17 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "name",
+          "scope",
+          "prefix",
+          "createdBy",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt",
+          "lastUsedIp"
+        ],
         "type": "object"
       },
       "TokenList": {
@@ -3026,12 +3302,12 @@
             "items": {
               "$ref": "#/components/schemas/Token"
             },
-            "type": [
-              "array",
-              "null"
-            ]
+            "type": "array"
           }
         },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "UpdateMeIn": {
@@ -3082,6 +3358,9 @@
             "type": "string"
           }
         },
+        "required": [
+          "expiresAt"
+        ],
         "type": "object"
       }
     },

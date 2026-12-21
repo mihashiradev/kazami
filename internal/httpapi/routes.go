@@ -337,6 +337,9 @@ type passwordIn struct {
 	Password string `json:"password"`
 }
 
+// ForceRequestBody tells the OpenAPI generator that DELETE /me/mfa has a body.
+func (passwordIn) ForceRequestBody() {}
+
 func (a *api) disableMFA(ctx context.Context, c *call, in passwordIn) (empty, error) {
 	return empty{}, a.Account.DisableMFA(ctx, c.who, in.Password)
 }

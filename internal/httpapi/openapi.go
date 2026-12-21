@@ -2,8 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/swaggest/jsonschema-go"
@@ -21,7 +24,8 @@ func OpenAPI() ([]byte, error) {
 	r.Spec.SetAPIKeySecurity("session", cookieSession, openapi.InCookie,
 		"Session of a person. Requests that change something also need the "+headerCSRF+" header from GET /me")
 	r.DefaultOptions = append(r.DefaultOptions,
-		jsonschema.InterceptDefName(func(t reflect.Type, name string) string { return schemaName(t, name) }))
+		jsonschema.InterceptDefName(func(t reflect.Type, name string) string { return schemaName(t, name) }),
+		jsonschema.InterceptProp(tidyProp))
 
 	for _, rt := range (&api{}).routes() {
 		oc, err := r.NewOperationContext(rt.method, rt.path)
@@ -70,4 +74,29 @@ func schemaName(t reflect.Type, name string) string {
 	}
 	short = strings.ToUpper(short[:1]) + short[1:]
 	return strings.TrimSuffix(short, "Out")
+}
+
+// tidyProp brings a field closer to the real JSON: fields without "omitempty" are always there,
+// lists and maps are never null, and enums of numbers hold numbers.
+func tidyProp(p jsonschema.InterceptPropParams) error {
+	if !p.Processed || p.ParentSchema == nil {
+		return nil
+	}
+	tag, ok := p.Field.Tag.Lookup("json")
+	if ok && !strings.Contains(tag, ",omitempty") && !slices.Contains(p.ParentSchema.Required, p.Name) {
+		p.ParentSchema.Required = append(p.ParentSchema.Required, p.Name)
+	}
+	if kind := p.Field.Type.Kind(); kind == reflect.Slice || kind == reflect.Map {
+		p.PropertySchema.RemoveType(jsonschema.Null)
+	}
+	if p.PropertySchema.HasType(jsonschema.Integer) {
+		for i, v := range p.PropertySchema.Enum {
+			n, err := strconv.Atoi(fmt.Sprint(v))
+			if err != nil {
+				return err
+			}
+			p.PropertySchema.Enum[i] = n
+		}
+	}
+	return nil
 }
