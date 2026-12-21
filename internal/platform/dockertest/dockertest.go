@@ -14,19 +14,26 @@ func Run(t testing.TB, image, port string, env []string, args ...string) string 
 	return RunPorts(t, image, []string{port}, env, args...)[0]
 }
 
+// Start starts a container with any options of docker run until the end of the test.
+func Start(t testing.TB, image string, options []string, args ...string) (id string) {
+	t.Helper()
+	id = docker(t, append(append(append([]string{"run", "-d", "--rm"}, options...), image), args...)...)
+	// The test context is already done in Cleanup.
+	t.Cleanup(func() { _ = exec.Command("docker", "stop", "-t", "1", id).Run() }) //nolint:gosec,noctx // the id comes from docker
+	return id
+}
+
 // RunPorts is Run for several ports.
 func RunPorts(t testing.TB, image string, ports, env []string, args ...string) []string {
 	t.Helper()
-	cmd := []string{"run", "-d", "--rm"}
+	var options []string
 	for _, p := range ports {
-		cmd = append(cmd, "-p", "127.0.0.1::"+p)
+		options = append(options, "-p", "127.0.0.1::"+p)
 	}
 	for _, e := range env {
-		cmd = append(cmd, "-e", e)
+		options = append(options, "-e", e)
 	}
-	id := docker(t, append(append(cmd, image), args...)...)
-	// The test context is already done in Cleanup.
-	t.Cleanup(func() { _ = exec.Command("docker", "stop", "-t", "1", id).Run() }) //nolint:gosec,noctx // the id comes from docker
+	id := Start(t, image, options, args...)
 	addrs := make([]string, len(ports))
 	for i, p := range ports {
 		line, _, _ := strings.Cut(docker(t, "port", id, p), "\n")

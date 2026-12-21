@@ -1,5 +1,5 @@
 #!/bin/sh
-# Smoke test of the hub image: start, UI, setup and sign-in, data survives a restart, clean stop.
+# Smoke test of the hub image: start, UI, setup and sign-in, metrics, data survives kill -9 and a restart, clean stop.
 # Usage: sh deploy/smoke.sh [image]
 set -eu
 
@@ -20,7 +20,7 @@ trap cleanup EXIT
 
 # api METHOD PATH [JSON]: a call with the cookies of one browser.
 api() {
-  curl -sS -b "$jar" -c "$jar" -X "$1" -H 'Content-Type: application/json' ${3:+-d "$3"} "$base/api/v1$2"
+  curl -sS -b "$jar" -c "$jar" -X "$1" -H 'Content-Type: application/json' -H "X-Kazami-CSRF: ${csrf:-}" ${3:+-d "$3"} "$base/api/v1$2"
 }
 
 wait_ready() {
@@ -39,7 +39,7 @@ out=$(docker run --rm "$image" 2>&1) || code=$?
 [ "$code" = 2 ] || fail "exit code without environment is $code, want 2"
 echo "$out" | grep -q "openssl rand -base64 32" || fail "no hint about the key: $out"
 
-docker run -d --name "$name" --read-only --cap-drop ALL -p 127.0.0.1::8080 -v "$name:/var/lib/kazami" \
+docker run -d --name "$name" --read-only --cap-drop ALL -p 127.0.0.1::8080 -p 127.0.0.1::4318 -v "$name:/var/lib/kazami" \
   -e KAZAMI_SECRET_KEY=$key -e KAZAMI_PUBLIC_URL=http://localhost:8080 "$image" >/dev/null
 wait_ready
 curl -fsS "$base/healthz" | grep -q '"ok"' || fail "healthz"
@@ -60,8 +60,23 @@ api POST /setup/apply '{"org":{"name":"Smoke","slug":"smoke","timezone":"UTC","t
   "data":{"retention":{"metrics":30,"logs":14},"backups":false}}' | grep -q '"type":"done"' || fail "setup"
 api GET /me | grep -q '"owner@example.com"' || fail "the owner is not signed in after the setup"
 
+# Metrics: a key, one point over OTLP, a query. The point must survive kill -9.
+csrf=$(api GET /me | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p')
+token=$(api POST /orgs/smoke/ingest-keys '{"name":"smoke","project":null}' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+[ -n "$token" ] || fail "no ingest key"
+otlp=http://127.0.0.1:$(docker port "$name" 4318/tcp | head -n1 | sed 's/.*://')
+curl -fsS -o /dev/null -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"resourceMetrics":[{"scopeMetrics":[{"metrics":[
+  {"name":"smoke_test","gauge":{"dataPoints":[{"timeUnixNano":"'"$(date +%s)"'000000000","asInt":"42"}]}}]}]}]}' "$otlp/v1/metrics" || fail "OTLP"
+metric() { api GET '/orgs/smoke/prom/api/v1/query?query=last_over_time(smoke_test%5B10m%5D)' | grep -q '"42"'; }
+metric || fail "the metric is not visible"
+docker kill -s KILL "$name" >/dev/null
+docker start "$name" >/dev/null
+wait_ready
+metric || fail "the metric is lost after kill -9"
+
 docker restart -t 30 "$name" >/dev/null
 wait_ready
+metric || fail "the metric is lost after a restart"
 api GET /me | grep -q '"owner@example.com"' || fail "the session is lost after a restart"
 [ "$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$base/api/v1/nope")" = 404 ] || fail "unknown API path"
 : >"$jar"
