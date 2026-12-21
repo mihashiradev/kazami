@@ -19,6 +19,7 @@ import (
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb"
 	"github.com/prometheus/prometheus/tsdb/chunks"
+	"github.com/prometheus/prometheus/tsdb/wlog"
 	"github.com/prometheus/prometheus/util/compression"
 )
 
@@ -86,6 +87,7 @@ type Store struct {
 	now       func() time.Time
 	retention atomic.Int64 // milliseconds
 	guard     *guard
+	unsynced  atomic.Bool // there are points that a power cut would destroy
 }
 
 // Open opens or creates a store in a directory. After a crash it reads the log first.
@@ -177,7 +179,46 @@ func (s *Store) Append(ctx context.Context, series []Series) (map[Reason]int, er
 	if err := b.commit(); err != nil {
 		return b.rejected, fmt.Errorf("write metrics: %w", err)
 	}
+	s.unsynced.Store(true)
 	return b.rejected, nil
+}
+
+// Unsynced reports whether there is something for Sync.
+func (s *Store) Unsynced() bool { return s.unsynced.Load() }
+
+// Sync makes the disk keep what has been written so far. The log of Prometheus survives a crash
+// of the process, but the system itself writes it to the disk only in half a minute.
+func (s *Store) Sync() error {
+	if !s.unsynced.Swap(false) {
+		return nil
+	}
+	var errs []error
+	for _, name := range []string{"wal", wlog.WblDirName} { // points in the order of time, and late ones
+		dir := filepath.Join(s.db.Dir(), name)
+		// Only the last file changes: the previous ones are synced when they are finished.
+		_, last, err := wlog.Segments(dir)
+		if errors.Is(err, os.ErrNotExist) || err == nil && last < 0 {
+			continue
+		}
+		if err == nil {
+			err = syncFile(wlog.SegmentName(dir, last))
+		}
+		errs = append(errs, err)
+	}
+	err := errors.Join(errs...)
+	if err != nil {
+		s.unsynced.Store(true)
+		return fmt.Errorf("sync metrics: %w", err)
+	}
+	return nil
+}
+
+func syncFile(path string) error {
+	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // a file of our own directory
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
 }
 
 // batch is a request that is being written. An appender must always be finished: the store

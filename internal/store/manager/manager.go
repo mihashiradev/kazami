@@ -25,7 +25,9 @@ const (
 	idleRead   = 10 * time.Minute
 	retryAfter = time.Minute // before opening a broken store again
 
-	tidyEvery     = time.Minute
+	tidyEvery = time.Minute
+	// A power cut destroys what came after the last sync. Agents repeat the last 30 seconds.
+	syncEvery     = 5 * time.Second
 	maintainEvery = 24 * time.Hour
 	trashFor      = 24 * time.Hour
 
@@ -357,6 +359,39 @@ func (m *Manager) Run(ctx context.Context) error {
 			m.o.Log.ErrorContext(ctx, "maintenance of stores failed", "error", err)
 		}
 		next = m.o.Now().Add(maintainEvery)
+	}
+}
+
+// RunSync writes new points of all stores to the disk every few seconds.
+func (m *Manager) RunSync(ctx context.Context) error {
+	tick := time.NewTicker(syncEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-tick.C:
+			m.Sync(ctx)
+		}
+	}
+}
+
+// Sync writes new points of all stores to the disk.
+func (m *Manager) Sync(ctx context.Context) {
+	m.mu.Lock()
+	var list []*Ref
+	for _, e := range m.stores {
+		if e.store != nil && !e.closing && e.store.Unsynced() {
+			e.refs++
+			list = append(list, &Ref{Store: e.store, m: m, e: e})
+		}
+	}
+	m.mu.Unlock()
+	for _, r := range list {
+		if err := r.Sync(); err != nil {
+			m.o.Log.ErrorContext(ctx, "new metrics are not on the disk yet", "error", err)
+		}
+		r.Release()
 	}
 }
 

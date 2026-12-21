@@ -324,3 +324,16 @@ func TestLists(t *testing.T) {
 	require.Equal(t, map[string]int{"up": 2, "load": 1}, n)
 	require.True(t, slices.IsSorted(got))
 }
+
+func TestSync(t *testing.T) {
+	s := open(t, t.TempDir(), options(&clock{time.Now()}))
+	require.NoError(t, s.Sync(), "nothing to do")
+	now := s.now()
+	for _, at := range []time.Time{now, now.Add(-3 * time.Hour)} { // the second one goes to the log of late points
+		_, err := s.Append(t.Context(), []Series{{Labels: labels.FromStrings("__name__", "a"), Points: []Point{{T: at.UnixMilli(), V: 1}}}})
+		require.NoError(t, err)
+		require.True(t, s.Unsynced())
+		require.NoError(t, s.Sync())
+		require.False(t, s.Unsynced())
+	}
+}

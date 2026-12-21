@@ -19,6 +19,8 @@ import (
 const (
 	// ProjectLabel is set by the hub on every point of a project.
 	ProjectLabel = "project"
+	// HostLabel is set by the hub on data of agents.
+	HostLabel = "host"
 
 	queryTimeout   = 30 * time.Second
 	lookback       = 5 * time.Minute
