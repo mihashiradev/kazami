@@ -302,3 +302,56 @@ func TestNoLineOfLogIsLost(t *testing.T) {
 	// After its own crash the agent reads again from the last saved position, 5 seconds at most.
 	require.Less(t, repeated, 6*400)
 }
+
+// Logs come to the hub once and without holes, also when the hub is killed.
+func TestLogsSurviveCrashOfHub(t *testing.T) {
+	t.Parallel()
+	data := t.TempDir()
+	hub := startProcess(t, data, listenHost())
+	hub.setUp()
+	port := hub.port("http")
+	key := hub.api("POST", "/orgs/acme/ingest-keys", map[string]any{"kind": "agent", "name": "web-01", "project": nil})
+	startAgent(t, buildAgent(t), "http://"+hostName+":"+port, key["token"].(string), "web-01")
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Len(c, hub.api("GET", "/orgs/acme/hosts", nil)["items"], 1)
+	}, 60*time.Second, 200*time.Millisecond)
+	time.Sleep(6 * time.Second) // the agent begins with what is written from now on
+
+	const total = 10_000 // half a minute
+	writer := "kazami-test-" + id.New()
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", writer).Run() })
+	started := time.Now()
+	docker(t, "run", "-d", "--name", writer, linuxImage, "bash", "-c", fmt.Sprintf(
+		`for ((i = 1; i <= %d; i++)); do echo "line $i"; ((i %% 40)) || sleep 0.1; done; echo "ERROR the end"`, total))
+	lines := func() (seen map[string]int) {
+		seen = map[string]int{}
+		q := map[string]any{"name": []string{writer}, "from": started.Add(-time.Minute), "to": time.Now().Add(time.Minute), "limit": 1000}
+		for q["to"] != nil {
+			page := hub.api("POST", "/orgs/acme/logs/search", q)
+			for _, l := range page["lines"].([]any) {
+				seen[l.(map[string]any)["message"].(string)]++
+			}
+			q["to"] = page["next"]
+		}
+		return seen
+	}
+	time.Sleep(16 * time.Second)
+	hub.kill()
+	time.Sleep(3 * time.Second)
+	hub = startProcessAt(t, data, listenHost(), port)
+	hub.signIn()
+	kept := len(lines())
+	t.Logf("%d lines were on the disk after the crash", kept)
+	require.NotZero(t, kept)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		found := hub.api("POST", "/orgs/acme/logs/facets", map[string]any{"name": []string{writer}, "query": "error", "from": started, "to": time.Now().Add(time.Minute)})
+		assert.EqualValues(c, 1, found["lines"])
+	}, 90*time.Second, 500*time.Millisecond)
+	time.Sleep(5 * time.Second)
+	seen := lines()
+	for i := 1; i <= total; i++ {
+		require.Equal(t, 1, seen[fmt.Sprint("line ", i)], "line %d", i)
+	}
+	require.Len(t, seen, total+1)
+}
