@@ -1,6 +1,7 @@
 // Dictionary check: node tools/i18n-check.mjs [namespace ...]
 // 1) uk and en have the same keys as ru; 2) messages compile (no bare @ { } |);
-// 3) all t('ns.key') from src exist in ru; 4) how many lines with Cyrillic are left in files (a hint).
+// 3) hub texts (internal/i18n/*.toml): complete in three languages and match the interface if the key exists there too;
+// 4) all t('ns.key') from src exist in ru; 5) how many lines with Cyrillic are left in files (a hint).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -41,6 +42,32 @@ for (const lang of LANGS) {
   for (const [k, v] of Object.entries(dicts[lang])) {
     if (typeof v !== 'string') { report(`[${lang}] ${k}: not a string`); continue }
     baseCompile(v, { onError: (e) => report(`[${lang}] ${k}: syntax error in "${v}": ${e.message}`) })
+  }
+}
+
+// The hub toml has only tables and strings in double quotes
+const hubTexts = (lang) => {
+  const out = {}
+  let table = ''
+  readFileSync(join(root, `internal/i18n/${lang}.toml`), 'utf8').split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim() || line.startsWith('#')) return
+    const head = line.match(/^\[([\w.]+)\]$/)
+    const row = line.match(/^(\w+) = (".*")$/)
+    if (head) table = head[1]
+    else if (row) out[`${table}.${row[1]}`] = JSON.parse(row[2])
+    else report(`[${lang}.toml] line ${i + 1} is not parsed: ${line}`)
+  })
+  return out
+}
+if (!only.length) {
+  const hub = Object.fromEntries(LANGS.map((l) => [l, hubTexts(l)]))
+  const plain = (v) => v.replace(/\{'(.*?)'\}/g, '$1')
+  for (const lang of LANGS) {
+    for (const k of Object.keys(hub.ru)) if (!(k in hub[lang])) report(`[${lang}.toml] no key ${k}`)
+    for (const [k, v] of Object.entries(hub[lang])) {
+      if (!(k in hub.ru)) report(`[${lang}.toml] extra key ${k}`)
+      if (k in dicts[lang] && plain(dicts[lang][k]) !== v) report(`[${lang}] ${k}: "${dicts[lang][k]}" in the interface, "${v}" in the hub`)
+    }
   }
 }
 

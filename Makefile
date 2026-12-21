@@ -1,5 +1,5 @@
 # Kazami build. Needs Go 1.27+ and Node 22+.
-# "make e2e", "make proto", "make sqlc" and "make agent" appear with the stages that need them.
+# "make e2e", "make proto" and "make agent" appear with the stages that need them.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -12,8 +12,9 @@ EXE     := $(shell go env GOEXE)
 
 GOLANGCI_VERSION    := v2.16.0
 GOVULNCHECK_VERSION := v1.11.0
+SQLC_VERSION        := 1.31.1
 
-.PHONY: all ui hub image smoke test lint vuln check
+.PHONY: all ui hub image smoke generate sqlc openapi test integration lint vuln check
 
 all: ui hub
 
@@ -30,9 +31,23 @@ image:
 smoke:
 	sh deploy/smoke.sh $(IMAGE)
 
+# Generated files are committed, CI checks that they are fresh.
+generate: sqlc openapi
+
+sqlc:
+	docker run --rm -v "$(CURDIR):/src" -w //src sqlc/sqlc:$(SQLC_VERSION) generate
+
+openapi:
+	KAZAMI_UPDATE=1 go test -count=1 -run TestOpenAPIIsFresh ./internal/httpapi
+	npm run api:types
+
 # The race detector needs cgo and a C compiler.
 test:
 	CGO_ENABLED=1 go test -race ./...
+
+# Starts containers with the docker command.
+integration:
+	go test -count=1 -tags integration ./...
 
 lint:
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION) run
@@ -42,4 +57,5 @@ vuln:
 
 check: lint test
 	npm run i18n:check
+	npm run types:check
 	npm run docs:check
