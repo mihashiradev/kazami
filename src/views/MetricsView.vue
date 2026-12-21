@@ -154,7 +154,7 @@ const shareLink = () => copy(window.location.href, 'link')
     <TimeRangeControls class="hide-sm" />
   </PageTopBar>
 
-  <div class="mpage" :class="{ 'has-browser': browserOpen }">
+  <div class="mpage">
     <div class="mpage__main">
       <header class="mpage__head">
         <div>
@@ -246,17 +246,19 @@ const shareLink = () => copy(window.location.href, 'link')
 <style scoped>
 .mpage {
   container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 18px;
   padding: 32px clamp(28px, 3vw, 56px) 64px;
 }
 
-.mpage.has-browser {
-  grid-template-columns: minmax(0, 1fr) 300px;
+.mpage__browser {
+  flex: 0 0 300px;
 }
 
 .mpage__main {
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -461,13 +463,15 @@ const shareLink = () => copy(window.location.href, 'link')
   background: var(--surface-card-mist);
 }
 
+/* The container is the page itself, so only rules for nested blocks make it narrow */
 @container (max-width: 980px) {
-  .mpage.has-browser {
-    grid-template-columns: minmax(0, 1fr);
+  .mpage__main {
+    flex-basis: 100%;
   }
 
   .mpage__browser {
     position: static;
+    flex-basis: 100%;
     max-height: 420px;
     order: -1;
   }
