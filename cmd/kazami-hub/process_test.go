@@ -42,12 +42,18 @@ type process struct {
 
 func startProcess(t testing.TB, dataDir, host string) *process {
 	t.Helper()
+	return startProcessAt(t, dataDir, host, "0")
+}
+
+// startProcessAt starts the hub on a known port, so that programs find it after a restart.
+func startProcessAt(t testing.TB, dataDir, host, port string) *process {
+	t.Helper()
 	jar, err := cookiejar.New(nil)
 	require.NoError(t, err)
 	exe, err := os.Executable()
 	require.NoError(t, err)
 	p := &process{t: t, http: &http.Client{Jar: jar, Timeout: 30 * time.Second}}
-	p.cmd = exec.Command(exe, "--data-dir", dataDir, "--http-addr", host+":0", "--otlp-http-addr", host+":0", "--otlp-grpc-addr", host+":0") //nolint:noctx // killed in Cleanup
+	p.cmd = exec.Command(exe, "--data-dir", dataDir, "--http-addr", host+":"+port, "--otlp-http-addr", host+":0", "--otlp-grpc-addr", host+":0") //nolint:noctx // killed in Cleanup
 	p.cmd.Env = append(os.Environ(), envRunAsHub+"=1")
 	for _, name := range []string{"KAZAMI_SECRET_KEY", "KAZAMI_PUBLIC_URL"} {
 		p.cmd.Env = append(p.cmd.Env, name+"="+testEnv(name))

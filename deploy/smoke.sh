@@ -1,18 +1,20 @@
 #!/bin/sh
 # Smoke test of the hub image: start, UI, setup and sign-in, metrics, data survives kill -9 and a restart, clean stop.
-# Usage: sh deploy/smoke.sh [image]
+# Then the agent image: it finds the hub and sends metrics.
+# Usage: sh deploy/smoke.sh [hub image] [agent image]
 set -eu
 
 image=${1:-kazami-hub:dev}
+agent_image=${2:-kazami-agent:dev}
 name=kazami-smoke-$$
 # A key for this test only.
 jar=$(mktemp)
 password=smoke-test-password
 key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
-fail() { echo "FAIL: $*" >&2; docker logs "$name" >&2 2>/dev/null || true; exit 1; }
+fail() { echo "FAIL: $*" >&2; docker logs "$name" >&2 2>/dev/null || true; docker logs "$name-agent" >&2 2>/dev/null || true; exit 1; }
 cleanup() {
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker rm -f "$name-agent" "$name" >/dev/null 2>&1 || true
   docker volume rm "$name" >/dev/null 2>&1 || true
   rm -f "$jar"
 }
@@ -79,6 +81,27 @@ wait_ready
 metric || fail "the metric is lost after a restart"
 api GET /me | grep -q '"owner@example.com"' || fail "the session is lost after a restart"
 [ "$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$base/api/v1/nope")" = 404 ] || fail "unknown API path"
+# The agent works with the least it may have: no Docker socket, no disk of its own.
+docker run --rm --entrypoint journalctl "$agent_image" --version | grep -q systemd || fail "journalctl of the agent image"
+code=0
+docker run --rm "$agent_image" >/dev/null 2>&1 || code=$?
+[ "$code" = 2 ] || fail "exit code of the agent without settings is $code, want 2"
+csrf=$(api GET /me | sed -n 's/.*"csrfToken":"\([^"]*\)".*/\1/p')
+issued=$(api POST /orgs/smoke/ingest-keys '{"kind":"agent","name":"smoke"}')
+agent_token=$(echo "$issued" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+key_id=$(echo "$issued" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+docker run -d --name "$name-agent" --network "container:$name" --read-only --cap-drop ALL --mount type=bind,source=//,target=//host,readonly \
+  -e KAZAMI_HUB=http://localhost:8080 -e "KAZAMI_TOKEN=$agent_token" -e KAZAMI_HOSTNAME=smoke-host "$agent_image" >/dev/null
+for _ in $(seq 1 40); do
+  seen=$(api GET "/orgs/smoke/ingest-keys/$key_id/first-seen")
+  echo "$seen" | grep -q '"metricsAt":"' && break
+  sleep 0.5
+done
+echo "$seen" | grep -q '"host":"smoke-host".*"metricsAt":"' || fail "the agent has not sent metrics: $seen"
+docker stop -t 15 "$name-agent" >/dev/null
+[ "$(docker inspect -f '{{.State.ExitCode}}' "$name-agent")" = 0 ] || fail "exit code of the agent after stop"
+if docker logs "$name-agent" 2>&1 | grep -qF "$agent_token"; then fail "the token is in the log of the agent"; fi
+
 : >"$jar"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/me")" = 401 ] || fail "/me without a session"
 api POST /auth/login '{"email":"owner@example.com","password":"'$password'"}' | grep -q '"mfaRequired":false' || fail "sign-in"

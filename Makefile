@@ -1,10 +1,11 @@
 # Kazami build. Needs Go 1.27+ and Node 22+.
-# "make e2e", "make proto" and "make agent" appear with the stages that need them.
+# "make e2e" appears with the stage that needs it.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE    ?= $(shell git log -1 --format=%cI 2>/dev/null || echo unknown)
 IMAGE   ?= kazami-hub:dev
+AGENT_IMAGE ?= kazami-agent:dev
 
 PKG     := github.com/mihashiradev/kazami/internal/version
 LDFLAGS := -s -w -X $(PKG).Version=$(VERSION) -X $(PKG).Commit=$(COMMIT) -X $(PKG).Date=$(DATE)
@@ -13,10 +14,11 @@ EXE     := $(shell go env GOEXE)
 GOLANGCI_VERSION    := v2.16.0
 GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
+BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub image smoke generate sqlc openapi rbac test integration lint vuln check
+.PHONY: all ui hub agent image agent-image smoke generate sqlc proto openapi rbac test integration lint vuln check
 
-all: ui hub
+all: ui hub agent
 
 ui:
 	npm ci
@@ -25,17 +27,26 @@ ui:
 hub:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/kazami-hub$(EXE) ./cmd/kazami-hub
 
+agent:
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/kazami-agent$(EXE) ./cmd/kazami-agent
+
 image:
 	docker build -f deploy/hub.Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t $(IMAGE) .
 
+agent-image:
+	docker build -f deploy/agent.Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t $(AGENT_IMAGE) .
+
 smoke:
-	sh deploy/smoke.sh $(IMAGE)
+	sh deploy/smoke.sh $(IMAGE) $(AGENT_IMAGE)
 
 # Generated files are committed, CI checks that they are fresh.
-generate: sqlc openapi rbac
+generate: sqlc proto openapi rbac
 
 sqlc:
 	docker run --rm -v "$(CURDIR):/src" -w //src sqlc/sqlc:$(SQLC_VERSION) generate
+
+proto:
+	go run github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION) generate
 
 openapi:
 	KAZAMI_UPDATE=1 go test -count=1 -run TestOpenAPIIsFresh ./internal/httpapi

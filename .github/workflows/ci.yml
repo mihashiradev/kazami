@@ -107,4 +107,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: make image
+      - run: make agent-image
       - run: make smoke
