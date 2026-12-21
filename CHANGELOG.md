@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Stage 6: logs
+
+- Agents send logs of containers and of the system. Both are on by default, also for hosts that are already connected; Host → Manage turns them off. The label `kazami.logs=false` leaves out a container.
+- Programs send logs over OTLP: gRPC `:4317`, HTTP `:4318/v1/logs` and `/otlp/v1/logs`.
+- The Logs section: words, phrases, `prefix*`, `*part`, `-without`, `host:a,b`, `trace_id:…` and `/regexp/`; a histogram, filters with counts, fields and neighbours of a line. A rare word is found among 100 million lines in 0.14 s.
+- Live log on the page of a container; graphs link to the logs of the selected time.
+- Every project has its own store of logs on the engine of VictoriaLogs, with its own retention. Logs of agents survive `kill -9` of the hub without holes and duplicates.
+- The hub counts lines in the metric `log_lines_total` by host, source and level.
+- With less than 1 GB of free disk space the hub takes no logs, metrics go on.
+- A machine without a system log is no longer shown as one with a problem.
+
 ### Stage 5: hosts and containers
 
 - Hosts as cards, a table and a map; pages of a host and of a container with graphs; the Containers section; hosts and containers of a project.

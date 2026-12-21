@@ -20,6 +20,31 @@ Don't know PromQL? Start with the metric catalog on the left: pick a metric and 
 - The **histogram** at the top shows when log volume peaked. Select a range to narrow the search to that time.
 - Click a line to open its fields and the surrounding lines on the right.
 
+### How to search
+
+The search looks for whole words. A line has to contain all words of the query.
+
+| Query | What it finds |
+| --- | --- |
+| `timeout db` | Lines with both words |
+| `"connection reset"` | The exact phrase |
+| `time*` | Words that begin with time |
+| `*eout` | A part of a word anywhere. This is slower, so choose a shorter period |
+| `-healthcheck` | Lines without this word |
+| `host:db-01,db-02 level:error` | Filters: `host`, `level`, `project`, `type`, `name`. A minus in front excludes |
+| `trace_id:4bf92f…` | All lines of one request |
+| `/time.?out/` | A regular expression, also slow |
+
+Upper and lower case do not matter for words in the usual form: `timeout`, `Timeout` and `TIMEOUT` are the same. Type a word like `PaymentError` exactly as it is in the log.
+
+### Which logs are collected
+
+An agent sends the logs of containers and the system journal of the server from the moment it connected. Either can be turned off on the host page: **Manage → Collect logs**. The label `kazami.logs=false` leaves out a single container.
+
+Programs without an agent send logs over OTLP with a key from **Sources**.
+
+When the hub has less than 1 GB of free disk space, it stops taking logs and goes on writing metrics. Agents keep their lines and send them when there is space.
+
 > **Tip.** Log errors from the last hour are shown right on the Overview. Click the counter to open this section with the right filter applied.
 
 ## Dashboards
