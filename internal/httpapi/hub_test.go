@@ -17,9 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/mail/mailtest"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/service/account"
@@ -27,6 +29,9 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
+	"github.com/mihashiradev/kazami/internal/service/sources"
+	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 )
 
@@ -92,6 +97,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	h := &hub{t: t, path: path, log: &lockedBuffer{}, mail: mailtest.New(t)}
 	t.Cleanup(func() {
 		h.jobs.Wait()
+		require.NoError(t, h.deps.Stores.Close(context.Background()))
 		if t.Failed() {
 			t.Log(h.log.String())
 		}
@@ -105,10 +111,15 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 			h.jobs.Go(func() { _ = job(context.Background()) })
 		},
 	}
+	c.Stores = manager.New(manager.Options{
+		Dir: filepath.Dir(path), Log: c.Log, Now: h.now, Retention: core.RetentionOf(store), ProjectSeries: 1000, OrgSeries: 2000,
+	})
 	a := auth.New(c)
+	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry()})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
-		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c),
+		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),
+		Ingest: in, Sources: sources.New(c, in), Telemetry: telemetry.New(c, 0), OTLPGRPCAddr: ":4317",
 	}
 	for _, fn := range change {
 		fn(&h.deps)

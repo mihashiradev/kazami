@@ -36,18 +36,18 @@ func TestMaintenanceCommands(t *testing.T) {
 	require.Contains(t, out, "start the hub first")
 	require.NoDirExists(t, dir)
 
-	cfg, err := config.Load(config.Serve, []string{"--data-dir", dir, "--http-addr", "127.0.0.1:0"}, testEnv, os.Stderr, nil)
+	cfg, err := config.Load(config.Serve, []string{"--data-dir", dir, "--http-addr", "127.0.0.1:0", "--otlp-http-addr", "", "--otlp-grpc-addr", ""}, testEnv, os.Stderr, nil)
 	require.NoError(t, err)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	addr, done := make(chan net.Addr, 1), make(chan error, 1)
+	addr, done := make(chan map[string]net.Addr, 1), make(chan error, 1)
 	go func() {
-		done <- serve(ctx, cfg, slog.New(slog.DiscardHandler), func(a net.Addr) { addr <- a })
+		done <- serve(ctx, cfg, slog.New(slog.DiscardHandler), func(a map[string]net.Addr) { addr <- a })
 	}()
 	var base string
 	select {
 	case a := <-addr:
-		base = "http://" + a.String() + "/api/v1"
+		base = "http://" + a["http"].String() + "/api/v1"
 	case err := <-done:
 		t.Fatalf("hub did not start: %v", err)
 	case <-time.After(30 * time.Second):

@@ -33,6 +33,8 @@ type Error struct {
 	Fields     map[string]Msg
 	Permission string // the missing permission, like "org:write"
 	RetryAfter time.Duration
+	// Position is where a query is wrong, in UTF-16 units from the start.
+	Position *int
 }
 
 func (e *Error) Error() string { return e.Code }

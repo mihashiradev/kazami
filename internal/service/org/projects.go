@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/valid"
@@ -238,6 +239,7 @@ type ProjectPatch struct {
 	Tint          *string `json:"tint,omitempty" enum:"blue,green,orange,ink"`
 	Description   *string `json:"description,omitempty" maxLength:"200"`
 	RetentionDays *int64  `json:"retentionDays,omitempty" enum:"0,7,14,30,90,180" description:"0 means as in the organization"`
+	Confirm       bool    `json:"confirm,omitempty" description:"Required when data will be kept for less time: older data is deleted"`
 }
 
 func (in *ProjectPatch) check() error {
@@ -275,6 +277,7 @@ func (s *Service) UpdateProject(ctx context.Context, who *core.Identity, m *core
 		return Project{}, err
 	}
 	var out Project
+	retention := false
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		p, err := getProject(ctx, q, m, projectID)
 		if err != nil {
@@ -298,6 +301,11 @@ func (s *Service) UpdateProject(ctx context.Context, who *core.Identity, m *core
 		change(diff, "tint", &p.Tint, in.Tint)
 		change(diff, "description", &p.Description, in.Description)
 		change(diff, "retentionDays", &days, in.RetentionDays)
+		if _, retention = diff["retentionDays"]; retention && !in.Confirm {
+			if err := s.keepsLonger(ctx, q, p, days); err != nil {
+				return err
+			}
+		}
 		if len(diff) > 0 {
 			p.RetentionDays = nil
 			if days > 0 {
@@ -316,7 +324,32 @@ func (s *Service) UpdateProject(ctx context.Context, who *core.Identity, m *core
 		out, err = readProject(ctx, q, m, p.ID)
 		return err
 	})
+	if err == nil && retention {
+		s.applyRetention(m.Org.ID)
+	}
 	return out, err
+}
+
+// keepsLonger fails if the new term of a project is shorter than the one that works now.
+func (s *Service) keepsLonger(ctx context.Context, q *db.Queries, p db.Project, days int64) error {
+	org, err := q.GetRetention(ctx, p.OrgID)
+	if err != nil {
+		return err
+	}
+	term := func(days int64) int64 {
+		if days == 0 {
+			return org.MetricsDays
+		}
+		return days
+	}
+	old := int64(0)
+	if p.RetentionDays != nil {
+		old = *p.RetentionDays
+	}
+	if term(days) < term(old) {
+		return confirmRetention()
+	}
+	return nil
 }
 
 // ownsProject reports whether the caller may do what only owners of a project may:
@@ -342,11 +375,13 @@ func (s *Service) DeleteProject(ctx context.Context, who *core.Identity, m *core
 	if !ownsProject(m, projectID) {
 		return apperr.Forbidden("owner")
 	}
-	return s.Store.Tx(ctx, func(q *db.Queries) error {
+	var store manager.Key
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		p, err := getProject(ctx, q, m, projectID)
 		if err != nil {
 			return err
 		}
+		store = manager.Key{Org: p.OrgID, Store: p.StoreID}
 		if strings.TrimSpace(name) != p.Name {
 			return apperr.Field("name", "err.confirmName")
 		}
@@ -359,11 +394,25 @@ func (s *Service) DeleteProject(ctx context.Context, who *core.Identity, m *core
 				return err
 			}
 		}
+		// Programs keep sending with these keys, their data belongs to no project now.
+		if err := q.UnbindIngestKeys(ctx, db.UnbindIngestKeysParams{OrgID: p.OrgID, ProjectID: &p.ID}); err != nil {
+			return err
+		}
+		if err := q.DeleteMetricMetadata(ctx, db.DeleteMetricMetadataParams{OrgID: p.OrgID, StoreID: p.StoreID}); err != nil {
+			return err
+		}
 		if _, err := q.DeleteProject(ctx, db.DeleteProjectParams{OrgID: p.OrgID, ID: p.ID}); err != nil {
 			return err
 		}
 		return s.auditProject(ctx, q, who, m, audit.RemoveProject, p, nil, nil)
 	})
+	if err != nil {
+		return err
+	}
+	s.dropped(store)
+	// If the hub stops now, the daily round of the manager finds the files.
+	s.Go("drop-project", func(ctx context.Context) error { return s.Stores.Drop(ctx, store) })
+	return nil
 }
 
 // setGrant changes the role that an invitation gives in a project; an empty role removes it.

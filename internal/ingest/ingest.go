@@ -1,0 +1,422 @@
+// Package ingest accepts metrics from other programs: Prometheus remote write and OTLP.
+package ingest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/common/model"
+	"github.com/prometheus/prometheus/model/labels"
+	"golang.org/x/time/rate"
+
+	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/store/manager"
+	"github.com/mihashiradev/kazami/internal/store/meta"
+	"github.com/mihashiradev/kazami/internal/store/meta/db"
+	"github.com/mihashiradev/kazami/internal/store/metrics"
+)
+
+const (
+	keyCache   = time.Minute
+	touchEvery = time.Minute
+
+	// Points per second. A burst lets an agent send what it has kept during a break.
+	keyRate, keyBurst = 100_000, 2_000_000
+	orgRate, orgBurst = 300_000, 5_000_000
+
+	maxAhead      = 10 * time.Minute
+	maxLabels     = 40
+	maxLabelName  = 200
+	maxLabelValue = 1024
+
+	maxCompressed = 16 << 20
+	maxUnpacked   = 32 << 20
+	slotWait      = 5 * time.Second
+	busyRetry     = 5 * time.Second
+)
+
+// Reasons to refuse a point, in addition to those of the store.
+const (
+	TooNew       metrics.Reason = "too_new"
+	BadLabels    metrics.Reason = "labels"
+	NativeHist   metrics.Reason = "native_histogram"
+	Delta        metrics.Reason = "delta"
+	NoTracesHere metrics.Reason = "traces_unsupported"
+)
+
+// ErrKey means that the ingest key is wrong or has been revoked.
+var ErrKey = errors.New("the ingest key is missing, wrong or revoked")
+
+// BusyError asks the sender to repeat the request later.
+type BusyError struct {
+	After time.Duration
+	Cause error
+}
+
+func (e *BusyError) Error() string { return "the hub is busy, repeat later: " + e.Cause.Error() }
+
+func (e *BusyError) Unwrap() error { return e.Cause }
+
+func busy(cause error) error { return &BusyError{busyRetry, cause} }
+
+// Series is what a sender has written, before the hub adds its labels.
+type Series struct {
+	Labels []labels.Label
+	Points []metrics.Point
+}
+
+// Meta describes a metric.
+type Meta struct{ Name, Type, Unit, Help string }
+
+// Batch is one request in a common form.
+type Batch struct {
+	Series []Series
+	Meta   []Meta
+	// Rejected counts what could not be translated.
+	Rejected map[metrics.Reason]int
+}
+
+func (b *Batch) reject(why metrics.Reason, n int) {
+	if n <= 0 {
+		return
+	}
+	if b.Rejected == nil {
+		b.Rejected = map[metrics.Reason]int{}
+	}
+	b.Rejected[why] += n
+}
+
+// rejection is the last refusal of a key, shown next to it in the UI.
+type rejection struct {
+	at     time.Time
+	points int
+	reason string
+}
+
+// Service checks keys and writes batches.
+type Service struct {
+	*core.Core
+	trusted []netip.Prefix
+	slots   chan struct{}
+
+	mu       sync.Mutex
+	keys     map[string]*key // by the text of the key
+	round    int             // grows when keys are forgotten
+	perKey   map[string]*rate.Limiter
+	perOrg   map[string]*rate.Limiter
+	rejected map[string]rejection
+	known    map[manager.Key]map[string]known
+	sweepAt  time.Time
+
+	samples  *prometheus.CounterVec
+	refusals *prometheus.CounterVec
+}
+
+// key is a cached key.
+type key struct {
+	id, org, project string
+	store            manager.Key
+	until            time.Time
+	touched          time.Time
+}
+
+// Options configure the service.
+type Options struct {
+	// TrustedProxies are the networks whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
+	Registry       prometheus.Registerer
+	// Memory is the limit of the hub in bytes, 0 if there is none.
+	Memory int64
+}
+
+// New makes the service.
+func New(c *core.Core, o Options) *Service {
+	slots := 16
+	if o.Memory > 0 {
+		slots = min(slots, max(2, int(o.Memory/4/maxUnpacked)))
+	}
+	s := &Service{
+		Core: c, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
+		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
+		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
+		samples: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kazami_ingest_samples_total", Help: "Points written, by protocol.",
+		}, []string{"proto"}),
+		refusals: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kazami_ingest_rejected_total", Help: "Points refused, by reason.",
+		}, []string{"reason"}),
+	}
+	o.Registry.MustRegister(s.samples, s.refusals)
+	return s
+}
+
+// slot limits how many requests are unpacked at once.
+func (s *Service) slot(ctx context.Context) (release func(), err error) {
+	wait := time.NewTimer(slotWait)
+	defer wait.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		return func() { <-s.slots }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-wait.C:
+		return nil, busy(errors.New("too many requests at once"))
+	}
+}
+
+// authenticate finds a key by its text.
+func (s *Service) authenticate(ctx context.Context, text string, ip netip.Addr) (*key, error) {
+	if !strings.HasPrefix(text, string(crypto.TokenIngest)) {
+		return nil, ErrKey
+	}
+	now := s.Now()
+	s.mu.Lock()
+	k, round := s.keys[text], s.round
+	s.mu.Unlock()
+	if k == nil || now.After(k.until) {
+		row, err := s.Store.Read().FindIngestKey(ctx, s.Keys.TokenHashes(text))
+		if meta.NotFound(err) {
+			return nil, ErrKey
+		}
+		if err != nil {
+			return nil, err
+		}
+		found := row.IngestKey
+		k = &key{id: found.ID, org: found.OrgID, store: manager.Key{Org: found.OrgID, Store: manager.Unbound}, until: now.Add(keyCache)}
+		if found.ProjectID != nil && row.StoreID != nil {
+			k.project, k.store.Store = *found.ProjectID, *row.StoreID
+		}
+		if found.LastUsedAt != nil {
+			k.touched = time.UnixMilli(*found.LastUsedAt)
+		}
+		s.mu.Lock()
+		if s.round == round { // otherwise the key may have been revoked while it was read
+			s.keys[text] = k
+		}
+		s.mu.Unlock()
+	}
+	s.mu.Lock()
+	touch := now.Sub(k.touched) >= touchEvery
+	if touch {
+		k.touched = now
+	}
+	s.mu.Unlock()
+	if touch {
+		at := now.UnixMilli()
+		if err := s.Store.Tx(ctx, func(q *db.Queries) error {
+			return q.TouchIngestKey(ctx, db.TouchIngestKeyParams{LastUsedAt: &at, LastUsedIp: ip.String(), ID: k.id})
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return k, nil
+}
+
+// Forget makes the hub read the keys of an organization again: one of them has been revoked
+// or its project has been deleted.
+func (s *Service) Forget(org string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.round++
+	maps.DeleteFunc(s.keys, func(_ string, k *key) bool { return k.org == org })
+}
+
+// ForgetStore drops what is remembered about the metrics of a deleted project.
+func (s *Service) ForgetStore(k manager.Key) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.known, k)
+}
+
+// LastRejection returns the last refusal of a key since the start of the hub.
+func (s *Service) LastRejection(keyID string) (at time.Time, points int, reason string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r := s.rejected[keyID]
+	return r.at, r.points, r.reason
+}
+
+// allow takes points from the buckets of the key and of the organization.
+func (s *Service) allow(k *key, points int) error {
+	now := s.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if now.After(s.sweepAt) {
+		// Nothing here is needed once a sender has been silent for an hour.
+		s.sweepAt = now.Add(time.Hour)
+		maps.DeleteFunc(s.keys, func(_ string, k *key) bool { return now.After(k.until) })
+		full := func(_ string, l *rate.Limiter) bool { return l.TokensAt(now) >= float64(l.Burst()) }
+		maps.DeleteFunc(s.perKey, full)
+		maps.DeleteFunc(s.perOrg, full)
+	}
+	for _, b := range []struct {
+		all          map[string]*rate.Limiter
+		name         string
+		speed, burst int
+	}{{s.perKey, k.id, keyRate, keyBurst}, {s.perOrg, k.org, orgRate, orgBurst}} {
+		l := b.all[b.name]
+		if l == nil {
+			l = rate.NewLimiter(rate.Limit(b.speed), b.burst)
+			b.all[b.name] = l
+		}
+		r := l.ReserveN(now, min(points, b.burst))
+		if wait := r.DelayFrom(now); wait > 0 {
+			r.CancelAt(now)
+			return &BusyError{wait, errors.New("too many points per second")}
+		}
+	}
+	return nil
+}
+
+// write stores a batch. The result tells what was refused; those points must not be sent again.
+func (s *Service) write(ctx context.Context, proto string, k *key, b Batch) (map[metrics.Reason]int, error) {
+	total := 0
+	for _, one := range b.Series {
+		total += len(one.Points)
+	}
+	if err := s.allow(k, total); err != nil {
+		return nil, err
+	}
+	series := s.prepare(k, &b)
+	if len(series) > 0 {
+		ref, err := s.Stores.Write(ctx, k.store)
+		if errors.Is(err, manager.ErrUnknown) {
+			s.Forget(k.org) // the project has just been deleted, the key belongs to no project now
+		}
+		if err != nil {
+			return nil, busy(err)
+		}
+		refused, err := ref.Append(ctx, series)
+		ref.Release()
+		if err != nil {
+			return nil, err
+		}
+		for why, n := range refused {
+			b.reject(why, n)
+		}
+	}
+	if err := s.describe(ctx, k.store, b.Meta); err != nil {
+		// The points are written, so the sender must not repeat them.
+		s.Log.ErrorContext(ctx, "descriptions of metrics are not saved", "error", err)
+	}
+	s.count(proto, k, total, b.Rejected)
+	return b.Rejected, nil
+}
+
+func (s *Service) count(proto string, k *key, total int, rejected map[metrics.Reason]int) {
+	lost := 0
+	var reasons []string
+	for why, n := range rejected {
+		s.refusals.WithLabelValues(string(why)).Add(float64(n))
+		if why == metrics.Duplicate {
+			continue // a repeated request is normal
+		}
+		lost += n
+		reasons = append(reasons, string(why))
+	}
+	s.samples.WithLabelValues(proto).Add(float64(max(0, total-lost)))
+	if lost == 0 {
+		return
+	}
+	main := slices.MaxFunc(reasons, func(a, b string) int { return rejected[metrics.Reason(a)] - rejected[metrics.Reason(b)] })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rejected[k.id] = rejection{s.Now(), lost, main}
+}
+
+// prepare checks labels and times and adds the labels of the hub.
+func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
+	now := s.Now()
+	oldest, newest := now.Add(-metrics.Window).UnixMilli(), now.Add(maxAhead).UnixMilli()
+	out := make([]metrics.Series, 0, len(b.Series))
+	for _, one := range b.Series {
+		ls, ok := stamp(one.Labels, k.project)
+		if !ok {
+			b.reject(BadLabels, len(one.Points))
+			continue
+		}
+		points := one.Points[:0]
+		for _, p := range one.Points {
+			switch {
+			case p.T < oldest:
+				b.reject(metrics.TooOld, 1)
+			case p.T > newest:
+				b.reject(TooNew, 1)
+			default:
+				points = append(points, p)
+			}
+		}
+		if len(points) > 0 {
+			out = append(out, metrics.Series{Labels: ls, Points: points})
+		}
+	}
+	return out
+}
+
+// stamp makes the labels that are stored. The label "project" and labels that start with "kz_"
+// belong to the hub, a sender cannot set them.
+func stamp(in []labels.Label, project string) (labels.Labels, bool) {
+	out := make([]labels.Label, 0, len(in)+1)
+	named := false
+	has := func(name string) bool {
+		return slices.ContainsFunc(in, func(l labels.Label) bool { return l.Name == name })
+	}
+	for _, l := range in {
+		if l.Value == "" || strings.HasPrefix(l.Name, "kz_") {
+			continue
+		}
+		if l.Name == metrics.ProjectLabel {
+			for l.Name = "exported_" + l.Name; has(l.Name); {
+				l.Name = "exported_" + l.Name
+			}
+		}
+		if len(l.Name) > maxLabelName || len(l.Value) > maxLabelValue || !valid(l) {
+			return labels.EmptyLabels(), false
+		}
+		named = named || l.Name == model.MetricNameLabel
+		out = append(out, l)
+	}
+	if !named || len(out) > maxLabels {
+		return labels.EmptyLabels(), false
+	}
+	if project != "" {
+		out = append(out, labels.Label{Name: metrics.ProjectLabel, Value: project})
+	}
+	ls := labels.New(out...)
+	_, twice := ls.HasDuplicateLabelNames()
+	return ls, !twice
+}
+
+// summary lists reasons for a log of the sender.
+func summary(rejected map[metrics.Reason]int) string {
+	parts := make([]string, 0, len(rejected))
+	for _, why := range slices.Sorted(maps.Keys(rejected)) {
+		if why != metrics.Duplicate {
+			parts = append(parts, fmt.Sprintf("%s: %d", why, rejected[why]))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func lost(rejected map[metrics.Reason]int) (n int) {
+	for why, count := range rejected {
+		if why != metrics.Duplicate {
+			n += count
+		}
+	}
+	return n
+}
+
+func valid(l labels.Label) bool {
+	return l.Name != "" && utf8.ValidString(l.Name) && utf8.ValidString(l.Value)
+}

@@ -2,13 +2,13 @@ package httpapi
 
 import (
 	"net/http"
-	"net/netip"
 	"strings"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/platform/realip"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 )
@@ -56,7 +56,10 @@ func (a *api) admit(rt route, c *call) (err error) {
 	if c.who == nil {
 		return apperr.Unauthorized()
 	}
-	if c.who.Token != nil && rt.access != inOrg && rt.access != inProject {
+	if c.who.Token == nil && rt.access == tokenOrg {
+		return apperr.Unauthorized()
+	}
+	if c.who.Token != nil && rt.access != inOrg && rt.access != inProject && rt.access != tokenOrg {
 		return apperr.New(http.StatusForbidden, "session_required", "err.session")
 	}
 	// A cookie is sent by the browser itself, the header only by our UI.
@@ -70,6 +73,8 @@ func (a *api) admit(rt route, c *call) (err error) {
 	switch rt.access {
 	case inOrg, inOrgPerson:
 		c.org, err = c.who.Org(c.r.PathValue("org"), rt.area, rt.level)
+	case tokenOrg:
+		c.org, err = c.who.Org(c.who.Orgs[0].Org.Slug, rt.area, rt.level)
 	case inProject:
 		c.org, err = c.who.Project(c.r.PathValue("org"), c.r.PathValue("id"), rt.area, rt.level)
 	}
@@ -94,35 +99,8 @@ func (a *api) identify(c *call) (*core.Identity, error) {
 
 func (a *api) clientOf(r *http.Request) core.Client {
 	return core.Client{
-		IP: clientIP(r, a.TrustedProxies), UserAgent: r.UserAgent(), Lang: i18n.FromHeader(r.Header.Get("Accept-Language")),
+		IP: realip.Of(r, a.TrustedProxies), UserAgent: r.UserAgent(), Lang: i18n.FromHeader(r.Header.Get("Accept-Language")),
 	}
-}
-
-// clientIP finds the address of the client. X-Forwarded-For is a list where every proxy adds
-// the address it saw to the end, so it is read from the end while the proxies are ours.
-func clientIP(r *http.Request, trusted []netip.Prefix) netip.Addr {
-	ap, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err != nil {
-		return netip.IPv4Unspecified()
-	}
-	ip := ap.Addr().Unmap().WithZone("")
-	isProxy := func(ip netip.Addr) bool {
-		for _, p := range trusted {
-			if p.Contains(ip) {
-				return true
-			}
-		}
-		return false
-	}
-	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
-	for i := len(hops) - 1; i >= 0 && isProxy(ip); i-- {
-		next, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
-		if err != nil {
-			break
-		}
-		ip = next.Unmap().WithZone("")
-	}
-	return ip
 }
 
 // setCookie is the only way to set a cookie: it adds what every cookie of the hub must have.

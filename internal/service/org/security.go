@@ -12,16 +12,32 @@ import (
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 )
 
 const maxNetworks = 200
 
 // Service manages organizations.
-type Service struct{ *core.Core }
+type Service struct {
+	*core.Core
+	ingest Ingest
+}
+
+// Ingest is the part of the hub that accepts data. It remembers keys and projects for a while.
+type Ingest interface {
+	Forget(org string)
+	ForgetStore(k manager.Key)
+}
 
 // New makes the service.
-func New(c *core.Core) *Service { return &Service{Core: c} }
+func New(c *core.Core, ingest Ingest) *Service { return &Service{Core: c, ingest: ingest} }
+
+// dropped tells the others that a project or a whole organization is deleted.
+func (s *Service) dropped(k manager.Key) {
+	s.ingest.Forget(k.Org)
+	s.ingest.ForgetStore(k)
+}
 
 // Security is the sign-in rules of an organization.
 type Security struct {

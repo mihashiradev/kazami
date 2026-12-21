@@ -52,3 +52,6 @@ VALUES (?, ?, ?, ?, ?, ?, ?);
 -- name: CreateAIProvider :exec
 INSERT INTO ai_providers (id, org_id, provider, base_url, api_key, api_key_last4, api_key_set_at, added_by, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateRetention :exec
+UPDATE org_retention SET metrics_days = ?, logs_days = ?, updated_at = ?, version = version + 1 WHERE org_id = ?;

@@ -40,6 +40,8 @@ func OpenAPI() ([]byte, error) {
 		case inOrg, inProject:
 			oc.AddSecurity("session")
 			oc.AddSecurity("token")
+		case tokenOrg:
+			oc.AddSecurity("token")
 		}
 		if rt.area != "" {
 			oc.SetDescription("Permission: " + string(rt.area) + ":" + rt.level.String())

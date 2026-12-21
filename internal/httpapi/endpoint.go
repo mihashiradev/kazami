@@ -37,6 +37,7 @@ const (
 	inOrg                     // a member with the given permission, or an API token
 	inOrgPerson               // the same, but not a token
 	inProject                 // like inOrg, but the role in the project counts too
+	tokenOrg                  // only an API token, the organization is the one of the token
 )
 
 // route is one line of the API: both the handler and the specification come from it.
@@ -175,6 +176,10 @@ func fillParams(r *http.Request, v reflect.Value, f apperr.Fields) {
 		if name = field.Tag.Get("path"); name != "" {
 			raw = r.PathValue(name)
 		} else if name = field.Tag.Get("query"); name != "" {
+			if value.Kind() == reflect.Slice {
+				value.Set(reflect.ValueOf(r.URL.Query()[name]))
+				continue
+			}
 			raw = r.URL.Query().Get(name)
 		} else if name = field.Tag.Get("header"); name != "" {
 			raw = strings.Trim(strings.TrimPrefix(r.Header.Get(name), "W/"), `"`)
@@ -204,10 +209,11 @@ type errorInfo struct {
 	Message            string            `json:"message" description:"Text for people in the language of Accept-Language"`
 	Fields             map[string]string `json:"fields,omitempty"`
 	RequiredPermission string            `json:"requiredPermission,omitempty"`
+	Position           *int              `json:"position,omitempty" description:"Where a query is wrong, in UTF-16 units from the start"`
 }
 
 func errorInfoOf(e *apperr.Error, lang i18n.Lang) errorInfo {
-	info := errorInfo{Code: e.Code, Message: i18n.T(lang, e.Message), RequiredPermission: e.Permission}
+	info := errorInfo{Code: e.Code, Message: i18n.T(lang, e.Message), RequiredPermission: e.Permission, Position: e.Position}
 	if len(e.Fields) > 0 {
 		info.Fields = make(map[string]string, len(e.Fields))
 		for name, m := range e.Fields {

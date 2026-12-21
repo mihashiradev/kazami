@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,27 +53,32 @@ func TestCommands(t *testing.T) {
 
 func TestServeLifecycle(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
-	cfg, err := config.Load(config.Serve, []string{"--data-dir", dataDir, "--http-addr", "127.0.0.1:0"}, testEnv, io.Discard, nil)
+	cfg, err := config.Load(config.Serve, []string{"--data-dir", dataDir, "--http-addr", "127.0.0.1:0",
+		"--otlp-http-addr", "127.0.0.1:0", "--otlp-grpc-addr", "127.0.0.1:0", "--metrics-addr", "127.0.0.1:0"}, testEnv, io.Discard, nil)
 	require.NoError(t, err)
 	log := slog.New(slog.DiscardHandler)
 
 	// The second start proves that a clean stop releases everything.
 	for range 2 {
 		ctx, stop := context.WithCancel(t.Context())
-		addr, done := make(chan net.Addr, 1), make(chan error, 1)
-		go func() { done <- serve(ctx, cfg, log, func(a net.Addr) { addr <- a }) }()
+		addr, done := make(chan map[string]net.Addr, 1), make(chan error, 1)
+		go func() { done <- serve(ctx, cfg, log, func(a map[string]net.Addr) { addr <- a }) }()
 
-		var base string
+		var addrs map[string]net.Addr
 		select {
-		case a := <-addr:
-			base = "http://" + a.String()
+		case addrs = <-addr:
 		case err := <-done:
 			t.Fatalf("hub did not start: %v", err)
 		case <-time.After(30 * time.Second):
 			t.Fatal("hub did not start in time")
 		}
-		for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/instance": 200, "/api/v1/nope": 409} {
-			resp, err := http.Get(base + path) //nolint:noctx // a local test request
+		require.Contains(t, addrs, "otlp-grpc")
+		for path, want := range map[string]int{
+			"http /healthz": 200, "http /readyz": 200, "http /api/v1/instance": 200, "http /api/v1/nope": 409,
+			"otlp-http /v1/metrics": 405, "metrics /metrics": 200,
+		} {
+			name, path, _ := strings.Cut(path, " ")
+			resp, err := http.Get("http://" + addrs[name].String() + path) //nolint:noctx // a local test request
 			require.NoError(t, err)
 			require.NoError(t, resp.Body.Close())
 			require.Equal(t, want, resp.StatusCode, path)

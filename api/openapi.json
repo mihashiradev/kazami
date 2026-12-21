@@ -1489,6 +1489,215 @@
         ]
       }
     },
+    "/orgs/{org}/ingest-keys": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Ingest keys the caller may see",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Create an ingest key",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIngestKeyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKey"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ingest-keys/{id}": {
+      "delete": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Delete a revoked ingest key",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ingest-keys/{id}/revoke": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Revoke an ingest key",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/invites": {
       "post": {
         "tags": [
@@ -1696,6 +1905,93 @@
         "security": [
           {
             "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/metrics/catalog": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Metrics that have data",
+        "parameters": [
+          {
+            "name": "match[]",
+            "in": "query",
+            "description": "Selectors like up{job=\"api\"}",
+            "schema": {
+              "description": "Selectors like up{job=\"api\"}",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
           }
         ]
       }
@@ -2208,6 +2504,665 @@
         ]
       }
     },
+    "/orgs/{org}/projects/{id}/usage": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Volume of data of a project",
+        "description": "Permission: projects:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/format_query": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Format a query",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Format"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/label/{name}/values": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Values of a label",
+        "parameters": [
+          {
+            "name": "match[]",
+            "in": "query",
+            "description": "Selectors like up{job=\"api\"}",
+            "schema": {
+              "description": "Selectors like up{job=\"api\"}",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/labels": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Names of labels",
+        "parameters": [
+          {
+            "name": "match[]",
+            "in": "query",
+            "description": "Selectors like up{job=\"api\"}",
+            "schema": {
+              "description": "Selectors like up{job=\"api\"}",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/metadata": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Types and descriptions of metrics",
+        "parameters": [
+          {
+            "name": "metric",
+            "in": "query",
+            "description": "One metric, all of them by default",
+            "schema": {
+              "description": "One metric, all of them by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metadata"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/parse_query": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Check a query without running it",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Parse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/query": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Evaluate a PromQL query at a moment",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, now by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/query_range": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Evaluate a PromQL query over a period",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "Seconds or a duration like 30s",
+            "schema": {
+              "description": "Seconds or a duration like 30s",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/prom/api/v1/series": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Find series",
+        "parameters": [
+          {
+            "name": "match[]",
+            "in": "query",
+            "description": "Selectors like up{job=\"api\"}",
+            "schema": {
+              "description": "Selectors like up{job=\"api\"}",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Series"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/roles": {
       "get": {
         "tags": [
@@ -2430,6 +3385,125 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/retention": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "How long data is kept",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retention"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change how long data is kept",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRetentionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Retention"
                 }
               }
             }
@@ -2995,6 +4069,134 @@
         ]
       }
     },
+    "/query": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Evaluate a query in the organization of the token",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, now by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, now by default",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/query_range": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Evaluate a query over a period in the organization of the token",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "PromQL",
+            "schema": {
+              "description": "PromQL",
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "description": "Unix seconds or RFC 3339, an hour before the end by default",
+            "schema": {
+              "description": "Unix seconds or RFC 3339, an hour before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "Seconds or a duration like 30s",
+            "schema": {
+              "description": "Seconds or a duration like 30s",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/setup/apply": {
       "post": {
         "tags": [
@@ -3329,6 +4531,35 @@
         ],
         "type": "object"
       },
+      "Answer": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Data"
+          },
+          "kazami": {
+            "$ref": "#/components/schemas/Extra"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Remarks of the engine in English",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "data",
+          "kazami"
+        ],
+        "type": "object"
+      },
       "ApplyEvent": {
         "properties": {
           "error": {
@@ -3444,6 +4675,25 @@
         ],
         "type": "object"
       },
+      "Catalog": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "There are more metrics than fit into the answer",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "Change": {
         "properties": {
           "from": {},
@@ -3514,6 +4764,25 @@
         },
         "required": [
           "recoveryCodes"
+        ],
+        "type": "object"
+      },
+      "CreateIngestKeyIn": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "project": {
+            "description": "null or no value means that the data belongs to no project",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -3632,6 +4901,29 @@
         ],
         "type": "object"
       },
+      "Data": {
+        "properties": {
+          "result": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array"
+          },
+          "resultType": {
+            "enum": [
+              "matrix",
+              "vector",
+              "scalar"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "resultType",
+          "result"
+        ],
+        "type": "object"
+      },
       "DataInput": {
         "properties": {
           "backups": {
@@ -3690,6 +4982,25 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "Description": {
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "help",
+          "unit"
         ],
         "type": "object"
       },
@@ -3787,6 +5098,28 @@
         ],
         "type": "object"
       },
+      "Endpoints": {
+        "properties": {
+          "otlpGrpc": {
+            "description": "Host and port of OTLP/gRPC without TLS, empty if it is off",
+            "type": "string"
+          },
+          "otlpHttp": {
+            "description": "Base address of OTLP/HTTP, programs add /v1/metrics to it",
+            "type": "string"
+          },
+          "remoteWrite": {
+            "description": "Prometheus remote write 1.0",
+            "type": "string"
+          }
+        },
+        "required": [
+          "remoteWrite",
+          "otlpHttp",
+          "otlpGrpc"
+        ],
+        "type": "object"
+      },
       "Environment": {
         "properties": {
           "publicUrl": {
@@ -3831,6 +5164,13 @@
             "description": "Text for people in the language of Accept-Language",
             "type": "string"
           },
+          "position": {
+            "description": "Where a query is wrong, in UTF-16 units from the start",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
           "requiredPermission": {
             "type": "string"
           }
@@ -3838,6 +5178,35 @@
         "required": [
           "code",
           "message"
+        ],
+        "type": "object"
+      },
+      "Extra": {
+        "properties": {
+          "unit": {
+            "enum": [
+              "none",
+              "percent",
+              "bytes",
+              "bytes_counter",
+              "bytes_rate",
+              "seconds",
+              "celsius",
+              "counter",
+              "per_sec"
+            ],
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unit",
+          "warnings"
         ],
         "type": "object"
       },
@@ -3849,6 +5218,24 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "Format": {
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "data"
         ],
         "type": "object"
       },
@@ -3905,6 +5292,9 @@
           "configured": {
             "type": "boolean"
           },
+          "endpoints": {
+            "$ref": "#/components/schemas/Endpoints"
+          },
           "passwordReset": {
             "description": "Mail works, so a forgotten password can be reset",
             "type": "boolean"
@@ -3924,7 +5314,8 @@
           "version",
           "publicUrl",
           "secretKey",
-          "passwordReset"
+          "passwordReset",
+          "endpoints"
         ],
         "type": "object"
       },
@@ -4047,6 +5438,82 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Invite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Key": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "Name of the person, empty if the account is deleted",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastUsedIp": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "project": {
+            "description": "null means that the data belongs to no project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejected": {
+            "$ref": "#/components/schemas/Rejected",
+            "description": "The last refusal of data since the start of the hub"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "project",
+          "prefix",
+          "createdBy",
+          "createdAt",
+          "lastUsedAt",
+          "lastUsedIp",
+          "revokedAt",
+          "rejected"
+        ],
+        "type": "object"
+      },
+      "KeyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Key"
             },
             "type": "array"
           }
@@ -4373,6 +5840,70 @@
         ],
         "type": "object"
       },
+      "Metadata": {
+        "properties": {
+          "data": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Description"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Metric": {
+        "properties": {
+          "help": {
+            "description": "Description from the program that sends the metric",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "series": {
+            "description": "Active series, 0 if the metric was not sent in the last hours",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "counter",
+              "gauge",
+              "histogram",
+              "gaugehistogram",
+              "summary",
+              "info",
+              "stateset",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "description": "As in kazami.unit of an answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "unit",
+          "help",
+          "series"
+        ],
+        "type": "object"
+      },
       "MfaIn": {
         "properties": {
           "challenge": {
@@ -4390,6 +5921,72 @@
         "required": [
           "challenge",
           "code"
+        ],
+        "type": "object"
+      },
+      "NewKey": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "Name of the person, empty if the account is deleted",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastUsedIp": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "project": {
+            "description": "null means that the data belongs to no project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejected": {
+            "$ref": "#/components/schemas/Rejected",
+            "description": "The last refusal of data since the start of the hub"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "project",
+          "prefix",
+          "createdBy",
+          "createdAt",
+          "lastUsedAt",
+          "lastUsedIp",
+          "revokedAt",
+          "rejected",
+          "token"
         ],
         "type": "object"
       },
@@ -4677,6 +6274,50 @@
         ],
         "type": "object"
       },
+      "Parse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Parsed"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "data"
+        ],
+        "type": "object"
+      },
+      "Parsed": {
+        "properties": {
+          "text": {
+            "description": "The query in the standard format",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "matrix",
+              "vector",
+              "scalar",
+              "string"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "unit",
+          "text"
+        ],
+        "type": "object"
+      },
       "PasswordIn": {
         "properties": {
           "password": {
@@ -4835,6 +6476,61 @@
         ],
         "type": "object"
       },
+      "PromList": {
+        "properties": {
+          "data": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "data",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "Rejected": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "too_old",
+              "too_new",
+              "series_limit",
+              "org_series_limit",
+              "labels",
+              "invalid",
+              "native_histogram",
+              "delta"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "points",
+          "reason"
+        ],
+        "type": "object"
+      },
       "ResetIn": {
         "properties": {
           "password": {
@@ -4862,6 +6558,36 @@
         "required": [
           "email",
           "passwordMin"
+        ],
+        "type": "object"
+      },
+      "Retention": {
+        "properties": {
+          "logs": {
+            "description": "Days. Logs are not stored yet",
+            "format": "int64",
+            "type": "integer"
+          },
+          "metrics": {
+            "description": "Days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "metricsBytes": {
+            "description": "Space that the metrics of the organization take now",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "metrics",
+          "logs",
+          "metricsBytes"
         ],
         "type": "object"
       },
@@ -4919,6 +6645,33 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Row": {
+        "properties": {
+          "metric": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "value": {
+            "description": "The same for one moment",
+            "items": {},
+            "type": "array"
+          },
+          "values": {
+            "description": "Pairs of Unix time in seconds and a value as text",
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "metric"
         ],
         "type": "object"
       },
@@ -5317,6 +7070,34 @@
         ],
         "type": "object"
       },
+      "Series": {
+        "properties": {
+          "data": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "success"
+            ],
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "data",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "SessionInfo": {
         "properties": {
           "createdAt": {
@@ -5387,6 +7168,31 @@
         "required": [
           "value"
         ],
+        "type": "object"
+      },
+      "SetRetentionIn": {
+        "properties": {
+          "confirm": {
+            "description": "Required when a term becomes shorter: older data is deleted",
+            "type": "boolean"
+          },
+          "logs": {
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "metrics": {
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
         "type": "object"
       },
       "SetSSOIn": {
@@ -6042,6 +7848,10 @@
       },
       "UpdateProjectIn": {
         "properties": {
+          "confirm": {
+            "description": "Required when data will be kept for less time: older data is deleted",
+            "type": "boolean"
+          },
           "description": {
             "maxLength": 200,
             "type": [
@@ -6141,6 +7951,35 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Usage": {
+        "properties": {
+          "keys": {
+            "description": "Working ingest keys",
+            "format": "int64",
+            "type": "integer"
+          },
+          "metricsBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "retentionDays": {
+            "description": "How long metrics live now, with the setting of the organization",
+            "format": "int64",
+            "type": "integer"
+          },
+          "series": {
+            "description": "Active series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metricsBytes",
+          "series",
+          "keys",
+          "retentionDays"
+        ],
         "type": "object"
       },
       "User": {
@@ -6257,6 +8096,27 @@
         },
         "required": [
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "Warning": {
+        "properties": {
+          "code": {
+            "enum": [
+              "windowSmall",
+              "noMatch",
+              "projectUnavailable"
+            ],
+            "type": "string"
+          },
+          "detail": {
+            "description": "A selector without data or the name of a project whose data cannot be read",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
         ],
         "type": "object"
       }

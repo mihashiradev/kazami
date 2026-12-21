@@ -324,7 +324,7 @@ func TestProjects(t *testing.T) {
 	require.Equal(t, "Ш", res.at("letter"))
 	require.EqualValues(t, 90, res.at("retentionDays"))
 	owner.do("PATCH", at, m{"tint": "ink"}, "If-Match", "1").fails(412, "version_mismatch")
-	require.Nil(t, owner.ok("PATCH", at, m{"retentionDays": 0}).at("retentionDays"))
+	require.Nil(t, owner.ok("PATCH", at, m{"retentionDays": 0, "confirm": true}).at("retentionDays"))
 	require.Len(t, owner.do("PATCH", at, m{"name": "", "letter": "AB", "tint": "x", "retentionDays": 5}).fails(422, "validation_failed").at("error", "fields"), 4)
 
 	// A person without rights in the organization sees only their projects.

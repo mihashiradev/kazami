@@ -12,6 +12,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/valid"
 )
@@ -407,6 +408,10 @@ func (s *Service) Purge(ctx context.Context) error {
 	}
 	for _, orgID := range ids {
 		if err := s.Store.Tx(ctx, func(q *db.Queries) error { return q.DeleteOrg(ctx, orgID) }); err != nil {
+			return err
+		}
+		s.dropped(manager.Key{Org: orgID})
+		if err := s.Stores.DropOrg(ctx, orgID); err != nil {
 			return err
 		}
 		s.Log.InfoContext(ctx, "organization is deleted", "org_id", orgID)

@@ -336,6 +336,27 @@ func (q *Queries) GetSecuritySettings(ctx context.Context, orgID string) (Securi
 	return i, err
 }
 
+const updateRetention = `-- name: UpdateRetention :exec
+UPDATE org_retention SET metrics_days = ?, logs_days = ?, updated_at = ?, version = version + 1 WHERE org_id = ?
+`
+
+type UpdateRetentionParams struct {
+	MetricsDays int64
+	LogsDays    int64
+	UpdatedAt   int64
+	OrgID       string
+}
+
+func (q *Queries) UpdateRetention(ctx context.Context, arg UpdateRetentionParams) error {
+	_, err := q.db.ExecContext(ctx, updateRetention,
+		arg.MetricsDays,
+		arg.LogsDays,
+		arg.UpdatedAt,
+		arg.OrgID,
+	)
+	return err
+}
+
 const updateSecuritySettings = `-- name: UpdateSecuritySettings :execrows
 UPDATE security_settings
 SET password_login = ?, password_min = ?, mfa = ?, session_hours = ?, idle_minutes = ?, ip_allowlist = ?, audit_days = ?,

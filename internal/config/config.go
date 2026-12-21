@@ -13,6 +13,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/mihashiradev/kazami/internal/platform/memlimit"
 )
 
 // Environment variable names. There are only two by design.
@@ -47,6 +49,9 @@ type Config struct {
 	LogLevel  slog.Level
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
 	TrustedProxies Networks
+	// Addresses for programs that send data and for a Prometheus that watches the hub. Empty means off.
+	OTLPGRPCAddr, OTLPHTTPAddr, MetricsAddr string
+	MemoryLimit                             memlimit.Limit
 }
 
 // Networks is a comma-separated list of networks for a flag.
@@ -99,6 +104,11 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 	fs.StringVar(&cfg.DataDir, "data-dir", "/var/lib/kazami", "directory for all hub data")
 	if command == Serve {
 		fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
+		fs.StringVar(&cfg.OTLPGRPCAddr, "otlp-grpc-addr", ":4317", "address of the OTLP/gRPC listener, empty to turn it off")
+		fs.StringVar(&cfg.OTLPHTTPAddr, "otlp-http-addr", ":4318", "address of the OTLP/HTTP listener, empty to turn it off")
+		fs.StringVar(&cfg.MetricsAddr, "metrics-addr", "", "address of /metrics about the hub itself, off by default; it has no authentication")
+		cfg.MemoryLimit = memlimit.Limit{Percent: 80}
+		fs.Var(&cfg.MemoryLimit, "memory-limit", "memory the hub may use: a share like 80%, a size like 2GiB, or 0 for no limit")
 		fs.TextVar(&cfg.LogLevel, "log-level", slog.LevelInfo, "log level: debug, info, warn or error")
 		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed")
 	}

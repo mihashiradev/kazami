@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"time"
 
@@ -87,6 +88,27 @@ func (a *api) routes() []route {
 		{"PATCH", "/orgs/{org}/projects/{id}/members/{userId}", inProject, authz.Projects, authz.Write, "projects", "Change a role in a project", on(a.updateMember)},
 		{"DELETE", "/orgs/{org}/projects/{id}/members/{userId}", inProject, authz.Projects, authz.Write, "projects", "Take a person out of a project", on(a.removeMember)},
 
+		{"GET", "/orgs/{org}/projects/{id}/usage", inProject, authz.Projects, authz.Read, "projects", "Volume of data of a project", on(a.usage)},
+
+		{"GET", "/orgs/{org}/ingest-keys", inOrg, "", 0, "sources", "Ingest keys the caller may see", on(a.ingestKeys)},
+		{"POST", "/orgs/{org}/ingest-keys", inOrg, "", 0, "sources", "Create an ingest key", on(a.createIngestKey)},
+		{"POST", "/orgs/{org}/ingest-keys/{id}/revoke", inOrg, "", 0, "sources", "Revoke an ingest key", on(a.revokeIngestKey)},
+		{"DELETE", "/orgs/{org}/ingest-keys/{id}", inOrg, "", 0, "sources", "Delete a revoked ingest key", on(a.deleteIngestKey)},
+
+		{"GET", "/orgs/{org}/metrics/catalog", inOrg, "", 0, "metrics", "Metrics that have data", on(a.catalog)},
+		{"GET", "/orgs/{org}/prom/api/v1/query", inOrg, "", 0, "metrics", "Evaluate a PromQL query at a moment", on(a.orgQuery)},
+		{"GET", "/orgs/{org}/prom/api/v1/query_range", inOrg, "", 0, "metrics", "Evaluate a PromQL query over a period", on(a.orgQueryRange)},
+		{"GET", "/orgs/{org}/prom/api/v1/series", inOrg, "", 0, "metrics", "Find series", on(a.series)},
+		{"GET", "/orgs/{org}/prom/api/v1/labels", inOrg, "", 0, "metrics", "Names of labels", on(a.labelNames)},
+		{"GET", "/orgs/{org}/prom/api/v1/label/{name}/values", inOrg, "", 0, "metrics", "Values of a label", on(a.labelValues)},
+		{"GET", "/orgs/{org}/prom/api/v1/metadata", inOrg, "", 0, "metrics", "Types and descriptions of metrics", on(a.metadata)},
+		{"GET", "/orgs/{org}/prom/api/v1/format_query", inOrg, "", 0, "metrics", "Format a query", on(a.formatQuery)},
+		{"GET", "/orgs/{org}/prom/api/v1/parse_query", inOrg, "", 0, "metrics", "Check a query without running it", on(a.parseQuery)},
+		{"GET", "/query", tokenOrg, "", 0, "metrics", "Evaluate a query in the organization of the token", on(a.query)},
+		{"GET", "/query_range", tokenOrg, "", 0, "metrics", "Evaluate a query over a period in the organization of the token", on(a.queryRange)},
+
+		{"GET", "/orgs/{org}/settings/retention", inOrg, authz.Org, authz.Read, "org", "How long data is kept", on(a.retention)},
+		{"PATCH", "/orgs/{org}/settings/retention", inOrg, authz.Org, authz.Write, "org", "Change how long data is kept", on(a.setRetention)},
 		{"GET", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Read, "org", "Sign-in rules", on(a.security)},
 		{"PATCH", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Write, "org", "Change sign-in rules", on(a.setSecurity)},
 		{"GET", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Read, "org", "Identity provider", on(a.sso)},
@@ -112,6 +134,21 @@ type instanceOut struct {
 	PublicURL     string    `json:"publicUrl"`
 	SecretKey     secretKey `json:"secretKey"`
 	PasswordReset bool      `json:"passwordReset" description:"Mail works, so a forgotten password can be reset"`
+	Endpoints     endpoints `json:"endpoints"`
+}
+
+type endpoints struct {
+	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
+	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics to it"`
+	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
+}
+
+func (a *api) endpoints() endpoints {
+	out := endpoints{RemoteWrite: a.Link(pathWrite), OTLPHTTP: a.Link("/otlp")}
+	if _, port, err := net.SplitHostPort(a.OTLPGRPCAddr); err == nil {
+		out.OTLPGRPC = net.JoinHostPort(a.PublicURL.Hostname(), port)
+	}
+	return out
 }
 
 type secretKey struct {
@@ -123,7 +160,7 @@ type secretKey struct {
 func (a *api) instance(ctx context.Context, _ *call, _ none) (instanceOut, error) {
 	out := instanceOut{
 		Configured: a.Setup.Configured(), Version: version.Version, PublicURL: a.PublicURL.String(),
-		SecretKey: secretKey{Set: true, Bits: 256},
+		SecretKey: secretKey{Set: true, Bits: 256}, Endpoints: a.endpoints(),
 	}
 	if !out.Configured {
 		out.SecretKey.Fingerprint = a.Keys.Fingerprint()

@@ -53,6 +53,10 @@ const (
 	RevokeToken        = "revokeToken"
 	SecurityChanged    = "securityChanged"
 	IPAllowlistChanged = "ipAllowlistChanged"
+	RetentionChanged   = "retentionChanged"
+	CreateIngestKey    = "createIngestKey"
+	RevokeIngestKey    = "revokeIngestKey"
+	RemoveIngestKey    = "removeIngestKey"
 )
 
 // Kinds of actors.

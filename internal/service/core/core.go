@@ -17,6 +17,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/mail"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/service/audit"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 )
@@ -24,6 +25,7 @@ import (
 // Core is the set of dependencies of every service.
 type Core struct {
 	Store     *meta.Store
+	Stores    *manager.Manager
 	Keys      *crypto.Keys
 	Log       *slog.Logger
 	Net       safenet.Net

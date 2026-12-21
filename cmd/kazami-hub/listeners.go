@@ -1,0 +1,112 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"google.golang.org/grpc"
+
+	"github.com/mihashiradev/kazami/internal/store/manager"
+	"github.com/mihashiradev/kazami/internal/version"
+)
+
+// listeners are the addresses where the hub answers.
+type listeners struct {
+	log    *slog.Logger
+	addrs  map[string]net.Addr
+	stops  []func(context.Context) error
+	failed chan error
+}
+
+func newListeners(log *slog.Logger) *listeners {
+	return &listeners{log: log, addrs: map[string]net.Addr{}, failed: make(chan error, 4)}
+}
+
+func (l *listeners) start(ctx context.Context, name, addr string, serve func(net.Listener) error, stop func(context.Context) error) error {
+	if addr == "" {
+		return nil
+	}
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen (%s): %w", name, err)
+	}
+	l.addrs[name] = ln.Addr()
+	l.stops = append(l.stops, stop)
+	go func() { l.failed <- fmt.Errorf("%s server: %w", name, serve(ln)) }()
+	return nil
+}
+
+func (l *listeners) http(ctx context.Context, name, addr string, h http.Handler, bodyTimeout time.Duration) error {
+	srv := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       bodyTimeout,
+		IdleTimeout:       2 * time.Minute,
+		ErrorLog:          slog.NewLogLogger(l.log.Handler(), slog.LevelDebug),
+	}
+	return l.start(ctx, name, addr, srv.Serve, func(ctx context.Context) error {
+		err := srv.Shutdown(ctx)
+		if err != nil {
+			_ = srv.Close()
+		}
+		return err
+	})
+}
+
+func (l *listeners) grpc(ctx context.Context, name, addr string, srv *grpc.Server) error {
+	return l.start(ctx, name, addr, srv.Serve, func(ctx context.Context) error {
+		done := make(chan struct{})
+		go func() { srv.GracefulStop(); close(done) }()
+		select {
+		case <-done:
+			return nil
+		case <-ctx.Done():
+			srv.Stop()
+			return ctx.Err()
+		}
+	})
+}
+
+// stop finishes the requests in flight on all addresses at the same time.
+func (l *listeners) stop(ctx context.Context) error {
+	errs := make([]error, len(l.stops))
+	var wg sync.WaitGroup
+	for i, stop := range l.stops {
+		wg.Go(func() { errs[i] = stop(ctx) })
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
+
+// newRegistry holds the metrics of the hub about itself.
+func newRegistry(stores *manager.Manager) *prometheus.Registry {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	prometheus.WrapRegistererWith(prometheus.Labels{"version": version.Version, "commit": version.Commit}, reg).
+		MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_build_info", Help: "Version of the hub."}, func() float64 { return 1 }))
+	metricsKind := prometheus.Labels{"kind": "metrics"}
+	reg.MustRegister(
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_store_open", Help: "Stores open now.", ConstLabels: metricsKind},
+			func() float64 { return float64(stores.Stats().Open) }),
+		prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "kazami_store_errors_total", Help: "Failed openings of stores.", ConstLabels: metricsKind},
+			func() float64 { return float64(stores.Stats().Errors) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_head_series", Help: "Active series in open stores."},
+			func() float64 { return float64(stores.Stats().Series) }),
+	)
+	return reg
+}
+
+func metricsHandler(reg *prometheus.Registry) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	return mux
+}

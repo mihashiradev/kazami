@@ -3,22 +3,28 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
+	"math"
 	"net"
-	"net/http"
+	"os"
+	"runtime/debug"
 	"sync/atomic"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/config"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/httpapi"
+	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
+	"github.com/mihashiradev/kazami/internal/service/sources"
+	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/web"
@@ -27,12 +33,16 @@ import (
 const (
 	drainTimeout = 30 * time.Second // for HTTP requests in flight
 	closeTimeout = 60 * time.Second // for background services and storage
+
+	// Limits of active series. A store refuses new series above them and keeps the old ones.
+	projectSeries = 200_000
+	orgSeries     = 1_000_000
 )
 
 var errStopping = errors.New("hub is stopping")
 
-// serve runs the hub until ctx is done. started, if set, receives the listener address.
-func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started func(net.Addr)) (err error) {
+// serve runs the hub until ctx is done. started, if set, receives the addresses of listeners by name.
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started func(map[string]net.Addr)) (err error) {
 	log.Info("starting kazami-hub", "version", version.Version, "commit", version.Commit,
 		"data_dir", cfg.DataDir, "public_url", cfg.PublicURL.String())
 	if cfg.InsecureURL() {
@@ -53,75 +63,113 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	if err != nil {
 		return err
 	}
+	stores := manager.New(manager.Options{
+		Dir: dir.Path(), Log: log, Now: time.Now, Retention: core.RetentionOf(db),
+		ProjectSeries: projectSeries, OrgSeries: orgSeries,
+	})
 	sup := supervisor.New(ctx, log)
 	defer func() {
-		// ctx is already done here.
+		// ctx is already done and nobody writes any more.
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 		defer cancel()
-		err = errors.Join(err, sup.Stop(closeCtx), db.Close(closeCtx))
+		err = errors.Join(err, sup.Stop(closeCtx), stores.Close(closeCtx), db.Close(closeCtx))
 	}()
 	if err := db.BindKey(ctx, keys); err != nil {
 		return err
 	}
 	sup.Go("meta-maintenance", db.Maintain)
 
+	memory := setMemoryLimit(cfg)
+	if memory > 0 {
+		log.Info("memory limit", "bytes", memory)
+	}
+
 	c := newCore(cfg, db, keys, log)
 	c.Go = func(name string, job func(context.Context) error) { sup.Go(name, job) }
+	c.Stores = stores
+	registry := newRegistry(stores)
+
 	authSvc := auth.New(c)
 	setupSvc := setup.New(c, authSvc)
 	if err := setupSvc.Start(ctx); err != nil {
 		return err
 	}
-	sup.Go("housekeeping", authSvc.Housekeeping)
-
-	orgSvc := org.New(c)
-	c.Go("delete-orgs", orgSvc.Purge)
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory})
+	orgSvc := org.New(c, ingestSvc)
 
 	var stopping atomic.Bool
-	srv := &http.Server{
-		Handler: httpapi.New(httpapi.Deps{
-			Core:           c,
-			UI:             web.Handler(),
-			TrustedProxies: cfg.TrustedProxies,
-			Setup:          setupSvc,
-			Auth:           authSvc,
-			Account:        account.New(c, authSvc),
-			Org:            orgSvc,
-			Ready: func(ctx context.Context) error {
-				if stopping.Load() {
-					return errStopping
-				}
-				return db.Ping(ctx)
-			},
-		}),
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelDebug),
+	handler := httpapi.New(httpapi.Deps{
+		Core:           c,
+		UI:             web.Handler(),
+		TrustedProxies: cfg.TrustedProxies,
+		Setup:          setupSvc,
+		Auth:           authSvc,
+		Account:        account.New(c, authSvc),
+		Org:            orgSvc,
+		Ingest:         ingestSvc,
+		Sources:        sources.New(c, ingestSvc),
+		Telemetry:      telemetry.New(c, memory),
+		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,
+		Ready: func(ctx context.Context) error {
+			if stopping.Load() {
+				return errStopping
+			}
+			return db.Ping(ctx)
+		},
+	})
+
+	ls := newListeners(log)
+	drain := func() {
+		drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drainTimeout)
+		defer cancel()
+		if err := ls.stop(drainCtx); err != nil {
+			log.Warn("some requests did not finish in time", "error", err)
+		}
 	}
-	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
-	if err != nil {
-		return fmt.Errorf("listen: %w", err)
+	if err := errors.Join(
+		ls.http(ctx, "http", cfg.HTTPAddr, handler, 0),
+		ls.http(ctx, "otlp-http", cfg.OTLPHTTPAddr, ingestSvc.Handler(), time.Minute),
+		ls.grpc(ctx, "otlp-grpc", cfg.OTLPGRPCAddr, ingestSvc.GRPC()),
+		ls.http(ctx, "metrics", cfg.MetricsAddr, metricsHandler(registry), time.Minute),
+	); err != nil {
+		drain()
+		return err
 	}
-	served := make(chan error, 1)
-	go func() { served <- srv.Serve(ln) }()
-	log.Info("hub is ready", "http_addr", ln.Addr().String())
+	sup.Go("housekeeping", authSvc.Housekeeping)
+	sup.Go("stores", stores.Run)
+	c.Go("delete-orgs", orgSvc.Purge)
+
+	listen := map[string]string{}
+	for name, addr := range ls.addrs {
+		listen[name] = addr.String()
+	}
+	log.Info("hub is ready", "listen", listen)
 	if started != nil {
-		started(ln.Addr())
+		started(ls.addrs)
 	}
 
 	select {
-	case err := <-served:
-		return fmt.Errorf("http server: %w", err)
+	case err = <-ls.failed:
 	case <-ctx.Done():
 	}
-
 	log.Info("stopping")
 	stopping.Store(true)
-	drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drainTimeout)
-	defer cancel()
-	if err := srv.Shutdown(drainCtx); err != nil {
-		log.Warn("some requests did not finish in time", "error", err)
-		_ = srv.Close()
+	drain()
+	return err
+}
+
+// setMemoryLimit tells the Go runtime how much memory it may use, so that it frees memory
+// before the system kills the process. It returns the limit, 0 if there is none.
+func setMemoryLimit(cfg config.Config) int64 {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		if n := debug.SetMemoryLimit(-1); n < math.MaxInt64 { // reads the limit
+			return n
+		}
+		return 0
 	}
-	return nil
+	n := cfg.MemoryLimit.Resolve()
+	if n > 0 {
+		debug.SetMemoryLimit(n)
+	}
+	return n
 }

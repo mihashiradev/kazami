@@ -81,6 +81,22 @@ type BackupSetting struct {
 	Version     int64
 }
 
+type IngestKey struct {
+	ID         string
+	OrgID      string
+	ProjectID  *string
+	Kind       string
+	Name       string
+	Prefix     string
+	TokenHash  []byte
+	KeyID      crypto.KeyID
+	CreatedBy  *string
+	CreatedAt  int64
+	LastUsedAt *int64
+	LastUsedIp string
+	RevokedAt  *int64
+}
+
 type Instance struct {
 	ID                 int64
 	ConfiguredAt       *int64
@@ -122,6 +138,16 @@ type MailSetting struct {
 	LastTest      *string
 	UpdatedAt     int64
 	Version       int64
+}
+
+type MetricMetadatum struct {
+	OrgID     string
+	StoreID   string
+	Name      string
+	Type      string
+	Unit      string
+	Help      string
+	UpdatedAt int64
 }
 
 type MfaChallenge struct {
