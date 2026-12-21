@@ -1,0 +1,31 @@
+# "make sqlc" turns internal/store/meta/queries into typed Go code.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: internal/store/meta/migrations
+    queries: internal/store/meta/queries
+    gen:
+      go:
+        package: db
+        out: internal/store/meta/db
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        overrides:
+          - { column: "*.enabled", go_type: bool }
+          - { column: "users.mfa_enabled", go_type: bool }
+          - { column: "roles.system", go_type: bool }
+          - { column: "*.remember", go_type: bool }
+          - { column: "security_settings.password_login", go_type: bool }
+          - { column: "sso_settings.jit", go_type: bool }
+          - { column: "sso_settings.enforce", go_type: bool }
+          - { column: "org_retention.downsample_enabled", go_type: bool }
+          # Sealed values. Add new ones here and to meta.sealedColumns, so a key rotation covers them.
+          - { column: "users.mfa_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "users.mfa_pending_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "sso_settings.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "mail_settings.password", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "backup_settings.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "ai_providers.api_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "retired_keys.token_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          # Key ids.
+          - { column: "*.key_id", go_type: github.com/mihashiradev/kazami/internal/crypto.KeyID }
