@@ -1,0 +1,106 @@
+// Package config reads the settings of the agent from the environment. Everything else comes
+// from the hub.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mihashiradev/kazami/internal/crypto"
+)
+
+// Config is how the agent was started.
+type Config struct {
+	Hub      *url.URL
+	Token    string
+	Hostname string // empty means the name of the machine
+	Project  string
+	Tags     []string
+
+	// Replay is for how long accepted data is kept, to repeat it if the hub crashes.
+	Replay       time.Duration
+	BufferBytes  int64
+	Insecure     bool
+	CAFile       string
+	LogLevel     slog.Level
+	DockerSocket string
+	// HostRoot is where the root of the machine is mounted.
+	HostRoot string
+	StateDir string
+}
+
+const maxBufferMB = 1 << 20
+
+// Load reads the environment and reports all problems at once.
+func Load(getenv func(string) string) (Config, error) {
+	var errs []error
+	bad := func(name, format string, args ...any) {
+		errs = append(errs, fmt.Errorf("KAZAMI_%s "+format, append([]any{name}, args...)...))
+	}
+	get := func(name, def string) string {
+		if v := strings.TrimSpace(getenv("KAZAMI_" + name)); v != "" {
+			return v
+		}
+		return def
+	}
+	c := Config{
+		Token: get("TOKEN", ""), Hostname: get("HOSTNAME", ""), Project: get("PROJECT", ""), CAFile: get("CA_FILE", ""),
+		DockerSocket: get("DOCKER_SOCKET", "/var/run/docker.sock"), HostRoot: get("HOST_ROOT", defaultRoot()), StateDir: get("STATE_DIR", "/var/lib/kazami-agent"),
+	}
+	var err error
+	raw := get("HUB", "")
+	c.Hub, err = url.Parse(strings.TrimRight(raw, "/"))
+	switch {
+	case raw == "":
+		bad("HUB", "is not set: it is the address of the hub, for example https://kazami.example.com")
+	case err != nil || c.Hub.Scheme != "https" && c.Hub.Scheme != "http" || c.Hub.Host == "" || c.Hub.RawQuery != "" || c.Hub.User != nil:
+		bad("HUB", "must be an address like https://kazami.example.com")
+	}
+	switch {
+	case c.Token == "":
+		bad("TOKEN", "is not set: get a key in Kazami → Hosts → Add host")
+	case !strings.HasPrefix(c.Token, string(crypto.TokenIngest)):
+		bad("TOKEN", "must start with %s", crypto.TokenIngest)
+	}
+	for tag := range strings.SplitSeq(get("TAGS", ""), ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			c.Tags = append(c.Tags, tag)
+		}
+	}
+	replay := get("REPLAY_WINDOW", "30s")
+	if replay != "0" {
+		if c.Replay, err = time.ParseDuration(replay); err != nil || c.Replay < 0 || c.Replay > 10*time.Minute {
+			bad("REPLAY_WINDOW", "must be a time from 0 to 10m, for example 30s")
+		}
+	}
+	mb, err := strconv.ParseInt(get("BUFFER_MB", "256"), 10, 64)
+	if err != nil || mb < 1 || mb > maxBufferMB {
+		bad("BUFFER_MB", "must be a number of megabytes from 1")
+	}
+	c.BufferBytes = mb << 20
+	if c.Insecure, err = strconv.ParseBool(get("INSECURE_SKIP_VERIFY", "false")); err != nil {
+		bad("INSECURE_SKIP_VERIFY", "must be true or false")
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
+		bad("LOG_LEVEL", "must be debug, info, warn or error")
+	}
+	return c, errors.Join(errs...)
+}
+
+// defaultRoot is /host in a container, where the whole machine is mounted there, and / otherwise.
+func defaultRoot() string {
+	if _, err := os.Stat("/host/proc/stat"); err == nil {
+		return "/host"
+	}
+	return "/"
+}
+
+// OnHost returns the path of a file of the machine.
+func (c Config) OnHost(path string) string { return filepath.Join(c.HostRoot, path) }

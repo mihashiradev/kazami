@@ -1,0 +1,277 @@
+// Package agent watches one machine: it sends the metrics of the machine and of its containers,
+// their logs, and a report about its state.
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/mihashiradev/kazami/agent/config"
+	"github.com/mihashiradev/kazami/agent/containers"
+	"github.com/mihashiradev/kazami/agent/deliver"
+	"github.com/mihashiradev/kazami/agent/docker"
+	"github.com/mihashiradev/kazami/agent/hoststat"
+	"github.com/mihashiradev/kazami/agent/logs"
+	"github.com/mihashiradev/kazami/internal/platform/supervisor"
+	"github.com/mihashiradev/kazami/internal/version"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
+)
+
+const (
+	defaultMetrics = 15 * time.Second
+	defaultReport  = 30 * time.Second
+	// firstMetrics is soon after the start: CPU load needs two readings.
+	firstMetrics = 2 * time.Second
+	// reportGap keeps a container that restarts all the time from flooding the hub.
+	reportGap = 2 * time.Second
+	metaEvery = time.Hour
+	stopLimit = 10 * time.Second
+
+	// Batches of a queue that wait for a crash of the hub, 8 MB together.
+	windowMetrics, windowLogs = 2 << 20, 6 << 20
+	// maxSeries is how many samples go into one request.
+	maxSeries = 5000
+)
+
+// ErrRemoved means that the host was removed on the hub.
+var ErrRemoved = errors.New("the host was removed from Kazami")
+
+type agent struct {
+	conf  config.Config
+	log   *slog.Logger
+	id    string
+	name  string
+	host  *hoststat.Reader
+	boxes *containers.Tracker
+	logs  *logs.Collector
+
+	hub                 *deliver.Hub
+	disk                *deliver.Disk
+	metricsOut, logsOut *deliver.Queue
+
+	started time.Time
+	remote  atomic.Pointer[agentproto.AgentConfig]
+	report  chan struct{}
+	removed chan struct{}
+	metrics atomic.Pointer[string] // what is wrong with metrics
+	warned  []string               // only the reports use it
+}
+
+// Run works until ctx is done.
+func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
+	host, err := hoststat.New(conf.HostRoot)
+	if err != nil {
+		return err
+	}
+	a := &agent{conf: conf, log: log, host: host, started: time.Now(), name: conf.Hostname, report: make(chan struct{}, 1), removed: make(chan struct{})}
+	a.remote.Store(&agentproto.AgentConfig{})
+	if a.name == "" {
+		a.name = host.Hostname()
+	}
+	if a.id, err = hostID(filepath.Join(conf.StateDir, "host-id"), host.MachineID(), host.Hostname()); err != nil {
+		if a.id == "" {
+			return err
+		}
+		log.Warn("the state is not saved: mount a volume to "+conf.StateDir, "error", err)
+	}
+	if a.hub, err = deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, HostID: a.id, Insecure: conf.Insecure, CAFile: conf.CAFile}); err != nil {
+		return err
+	}
+	// When the place ends, old logs go first: alerts need metrics.
+	if a.disk, err = deliver.OpenDisk(filepath.Join(conf.StateDir, "buffer"), conf.BufferBytes, "logs", "metrics"); err != nil {
+		log.Warn("there is no buffer on the disk: while the hub is away, data will be lost", "error", err)
+		a.disk = nil
+	} else {
+		defer a.disk.Close()
+	}
+	queue := func(name, path, encoding string, window int) *deliver.Queue {
+		q := deliver.NewQueue(deliver.Kind{Name: name, Path: path, Encoding: encoding, Window: window}, a.hub, a.disk, conf.Replay, log)
+		q.Unknown = a.reportSoon
+		return q
+	}
+	a.metricsOut = queue("metrics", agentproto.PathMetrics, "snappy", windowMetrics)
+	a.logsOut = queue("logs", agentproto.PathLogs, "zstd", windowLogs)
+
+	engine := docker.New(conf.DockerSocket)
+	a.boxes = containers.New(engine, log)
+	positions, err := logs.OpenPositions(filepath.Join(conf.StateDir, "positions.json"))
+	if err != nil {
+		return err
+	}
+	a.logs = logs.New(logs.Options{
+		Docker: engine, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
+	})
+	a.boxes.Changed = func() { a.reportSoon(); a.logs.Wake() }
+
+	log.Info("starting kazami-agent", "version", version.Version, "hub", conf.Hub.String(), "host", a.name, "id", a.id)
+	if conf.Hub.Scheme == "http" {
+		log.Warn("the hub has no TLS: the key and the data can be read on the way")
+	}
+	if conf.Insecure {
+		log.Warn("the certificate of the hub is not checked")
+	}
+	// Collectors stop first, so that the queues get their last data and save it.
+	sources, queues := supervisor.New(ctx, log), supervisor.New(ctx, log)
+	queues.Go("send-metrics", a.metricsOut.Run)
+	queues.Go("send-logs", a.logsOut.Run)
+	sources.Go("report", a.runReports)
+	sources.Go("containers", a.boxes.Run)
+	sources.Go("metrics", a.runMetrics)
+	sources.Go("logs", a.logs.Run)
+
+	select {
+	case <-ctx.Done():
+	case <-a.removed:
+		log.Error("the host was removed from Kazami, nothing more is sent; to bring it back, restart the agent with a new key")
+		err = ErrRemoved
+	}
+	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopLimit)
+	defer cancel()
+	return errors.Join(err, sources.Stop(stop), queues.Stop(stop))
+}
+
+func (a *agent) reportSoon() {
+	select {
+	case a.report <- struct{}{}:
+	default:
+	}
+}
+
+func seconds(n uint32, def time.Duration) time.Duration {
+	if n < 5 || n > 300 {
+		return def
+	}
+	return time.Duration(n) * time.Second
+}
+
+// runReports keeps the hub informed.
+func (a *agent) runReports(ctx context.Context) error {
+	var pause deliver.Pause
+	last := ""
+	known := false
+	for {
+		err := a.sendReport(ctx)
+		var next time.Duration
+		switch {
+		case ctx.Err() != nil:
+			return nil
+		case deliver.StatusOf(err) == http.StatusGone:
+			close(a.removed)
+			return nil
+		case err != nil:
+			if text := err.Error(); text != last {
+				last = text
+				a.log.Warn("the report is not delivered", "error", err)
+			}
+			known = false
+			next = pause.After(err)
+		default:
+			pause.Reset()
+			if !known {
+				known, last = true, ""
+				a.log.Info("connected to the hub")
+			}
+			next = seconds(a.remote.Load().GetReportIntervalS(), defaultReport)
+		}
+		t := time.NewTimer(next)
+		select {
+		case <-ctx.Done():
+		case <-t.C:
+		case <-a.report:
+			gap := reportGap
+			if err != nil {
+				gap = next // a change is no reason to press the hub
+			}
+			t.Reset(gap)
+			select {
+			case <-ctx.Done():
+			case <-t.C:
+			}
+		}
+		t.Stop()
+	}
+}
+
+func (a *agent) sendReport(ctx context.Context) error {
+	raw, err := proto.Marshal(a.state())
+	if err != nil {
+		return err
+	}
+	zip, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithLowerEncoderMem(true))
+	if err != nil {
+		return err
+	}
+	answer, err := a.hub.Post(ctx, agentproto.PathReport, "zstd", zip.EncodeAll(raw, nil))
+	if err != nil {
+		return err
+	}
+	var res agentproto.ReportResponse
+	if err := proto.Unmarshal(answer, &res); err != nil {
+		return fmt.Errorf("the answer of the hub is not clear, check KAZAMI_HUB: %w", err)
+	}
+	for _, w := range res.GetWarnings() {
+		a.warnOnce(w)
+	}
+	if conf := res.GetConfig(); conf != nil {
+		a.remote.Store(conf)
+		a.logs.Apply(conf.GetLogs())
+	}
+	return nil
+}
+
+func (a *agent) state() *agentproto.Report {
+	all, engine, dockerErr := a.boxes.All()
+	facts := a.host.Facts()
+	facts.DockerVersion = engine
+	info := &agentproto.AgentInfo{Version: version.Version, StartedAtMs: a.started.UnixMilli(), InsecureTls: a.conf.Insecure}
+	problem := func(code, detail string) {
+		if detail != "" {
+			info.Problems = append(info.Problems, &agentproto.Problem{Code: code, Detail: detail})
+		}
+	}
+	if dockerErr != nil {
+		problem(agentproto.ProblemDocker, dockerErr.Error())
+	}
+	if p := a.metrics.Load(); p != nil {
+		problem(agentproto.ProblemMetrics, *p)
+	}
+	for code, text := range a.logs.Problems() {
+		problem(code, text)
+	}
+	lost := uint64(0)
+	for _, q := range []*deliver.Queue{a.metricsOut, a.logsOut} {
+		s := q.Stats()
+		problem(agentproto.ProblemRejected, s.Rejected)
+		lost += s.Dropped
+	}
+	if a.disk != nil {
+		size, dropped := a.disk.Stats()
+		info.BufferBytes, lost = uint64(max(0, size)), lost+dropped
+	}
+	if info.DroppedBatches = lost; lost > 0 {
+		problem(agentproto.ProblemBufferFull, fmt.Sprintf("%d batches were lost because the buffer was full", lost))
+	}
+	r := &agentproto.Report{HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	for i := range all {
+		r.Containers = append(r.Containers, all[i].Report())
+	}
+	return r
+}
+
+// warnOnce repeats a warning of the hub only when it has changed.
+func (a *agent) warnOnce(text string) {
+	if !slices.Contains(a.warned, text) {
+		a.warned = append(a.warned, text)
+		a.log.Warn("the hub warns", "text", text)
+	}
+}

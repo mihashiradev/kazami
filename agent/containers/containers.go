@@ -1,0 +1,376 @@
+// Package containers follows the containers of a machine: their state and their metrics.
+package containers
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mihashiradev/kazami/agent/docker"
+	"github.com/mihashiradev/kazami/agent/wire"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
+)
+
+const (
+	listEvery    = 30 * time.Second
+	inspectEvery = 5 * time.Minute
+	// settle gathers the events of one action: a restart makes four of them.
+	settle     = 300 * time.Millisecond
+	retryAfter = 5 * time.Second
+	callLimit  = 20 * time.Second
+	parallel   = 8
+)
+
+// Events that change what we know. Checks of health also make others, very often.
+var actions = []string{"create", "start", "restart", "die", "oom", "health_status", "pause", "unpause", "rename", "update", "destroy"}
+
+// Container is what is known about a container.
+type Container struct {
+	docker.Summary
+	docker.Details
+	Restarts, OOMKills uint64 // seen by the agent itself
+
+	inspected time.Time
+	cpu       uint64
+	cpuAt     time.Time
+}
+
+// Running reports whether the container works now.
+func (c *Container) Running() bool { return c.Summary.State == "running" }
+
+// Compose returns the project of Docker Compose, empty if there is none.
+func (c *Container) Compose() string { return c.Labels["com.docker.compose.project"] }
+
+// Tracker keeps the list of containers.
+type Tracker struct {
+	docker *docker.Client
+	log    *slog.Logger
+	// Changed is called after every change of the list.
+	Changed func()
+
+	mu      sync.Mutex
+	list    map[string]*Container
+	version string
+	err     error
+}
+
+// New makes a tracker.
+func New(d *docker.Client, log *slog.Logger) *Tracker {
+	return &Tracker{docker: d, log: log, Changed: func() {}, list: map[string]*Container{}, err: errors.New("not connected yet")}
+}
+
+// Run follows the engine until ctx is done.
+func (t *Tracker) Run(ctx context.Context) error {
+	for ctx.Err() == nil {
+		err := t.follow(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		t.mu.Lock()
+		fresh := t.err == nil || t.err.Error() != err.Error()
+		t.err = err
+		if fresh {
+			clear(t.list) // it would be outdated
+		}
+		t.mu.Unlock()
+		if fresh {
+			t.log.Warn("Docker is not available, containers are not visible", "error", err)
+			t.Changed()
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(retryAfter):
+		}
+	}
+	return nil
+}
+
+// follow works until the connection breaks.
+func (t *Tracker) follow(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	version, err := t.docker.Version(ctx)
+	if err != nil {
+		return err
+	}
+	ready, events, broken := make(chan struct{}), make(chan docker.Event, 256), make(chan error, 1)
+	go func() {
+		broken <- t.docker.Events(ctx, actions, func() { close(ready) }, func(e docker.Event) {
+			select {
+			case events <- e:
+			case <-ctx.Done():
+			}
+		})
+	}()
+	select {
+	case <-ready: // the list is read after this, so no change is lost
+	case err := <-broken:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if err := t.refresh(ctx, nil); err != nil {
+		return err
+	}
+	t.mu.Lock()
+	t.version, t.err = version, nil
+	t.mu.Unlock()
+	t.log.Info("connected to Docker", "version", version)
+	t.Changed()
+
+	tick := time.NewTicker(listEvery)
+	defer tick.Stop()
+	dirty := map[string]bool{}
+	var due <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case err := <-broken:
+			if err == nil {
+				err = errors.New("the connection was closed")
+			}
+			return err
+		case e := <-events:
+			t.count(e)
+			dirty[e.Actor.ID] = true
+			if due == nil {
+				due = time.After(settle)
+			}
+			continue
+		case <-due:
+		case <-tick.C:
+		}
+		due = nil
+		changed := len(dirty) > 0
+		if err := t.refresh(ctx, dirty); err != nil {
+			return err
+		}
+		clear(dirty)
+		if changed {
+			t.Changed()
+		}
+	}
+}
+
+func (t *Tracker) count(e docker.Event) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.list[e.Actor.ID]
+	if c == nil {
+		return
+	}
+	switch e.Action {
+	case "oom":
+		c.OOMKills++
+	case "restart":
+		c.Restarts++
+	}
+}
+
+// refresh reads the list, and the details of what is new or has changed.
+func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
+	ctx, cancel := context.WithTimeout(ctx, callLimit)
+	defer cancel()
+	rows, err := t.docker.List(ctx)
+	if err != nil {
+		return err
+	}
+	t.mu.Lock()
+	next := make(map[string]*Container, len(rows))
+	var look []*Container
+	for _, r := range rows {
+		one := &Container{Summary: r}
+		if old := t.list[r.ID]; old != nil {
+			*one = *old
+			one.Summary = r
+		}
+		next[r.ID] = one
+		old := t.list[r.ID]
+		if old == nil || dirty[r.ID] || old.Summary.State != r.State || time.Since(one.inspected) > inspectEvery {
+			look = append(look, one)
+		}
+	}
+	t.mu.Unlock()
+	each(look, func(c *Container) {
+		d, err := t.docker.Inspect(ctx, c.ID)
+		if err == nil {
+			c.Details, c.inspected = d, time.Now()
+		} else if !errors.Is(err, docker.ErrNotFound) && ctx.Err() == nil {
+			t.log.Warn("a container cannot be read", "container", c.Name(), "error", err)
+		}
+	})
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for id, c := range next {
+		if old := t.list[id]; old != nil { // counted while we were reading
+			c.OOMKills, c.Restarts, c.cpu, c.cpuAt = old.OOMKills, old.Restarts, old.cpu, old.cpuAt
+		}
+	}
+	t.list = next
+	return ctx.Err()
+}
+
+// each runs fn for all items, several at once.
+func each[T any](items []T, fn func(T)) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, parallel)
+	for _, item := range items {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			fn(item)
+		})
+	}
+	wg.Wait()
+}
+
+// All returns copies of all containers by name, the version of the engine and why it is not available.
+func (t *Tracker) All() ([]Container, string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := make([]Container, 0, len(t.list))
+	for _, c := range t.list {
+		out = append(out, *c)
+	}
+	slices.SortFunc(out, func(a, b Container) int { return cmp.Compare(a.Name(), b.Name()) })
+	if t.err != nil {
+		return out, "", t.err
+	}
+	return out, t.version, nil
+}
+
+// Report describes a container for the hub.
+func (c *Container) Report() *agentproto.Container {
+	ms := func(t time.Time) int64 {
+		if t.Unix() <= 0 { // the engine writes year 1 when there is no time
+			return 0
+		}
+		return t.UnixMilli()
+	}
+	out := &agentproto.Container{
+		Id: c.ID, Name: c.Name(), Image: c.Image, ImageId: c.ImageID, State: c.Summary.State,
+		ExitCode: c.Details.State.ExitCode, StartedAtMs: ms(c.Details.State.StartedAt), FinishedAtMs: ms(c.Details.State.FinishedAt),
+		RestartCount: c.RestartCount, RestartPolicy: c.HostConfig.RestartPolicy.Name, OomKilled: c.Details.State.OOMKilled,
+		ComposeProject: c.Compose(), ComposeService: c.Labels["com.docker.compose.service"],
+		MemoryLimitBytes: uint64(max(0, c.HostConfig.Memory)),
+	}
+	if h := c.health(); h != "none" {
+		out.Health = h
+	}
+	for _, p := range c.Ports {
+		out.Ports = append(out.Ports, &agentproto.Port{Container: p.PrivatePort, Host: p.PublicPort, HostIp: p.IP, Protocol: p.Type})
+	}
+	for name := range c.NetworkSettings.Networks {
+		out.Networks = append(out.Networks, name)
+	}
+	slices.Sort(out.Networks)
+	return out
+}
+
+func (c *Container) health() string {
+	if c.Details.State.Health == nil || c.Details.State.Health.Status == "" {
+		return "none"
+	}
+	return c.Details.State.Health.Status
+}
+
+// Collect reads the metrics of all containers.
+func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
+	all, _, err := t.All()
+	if err != nil {
+		return nil, nil // the report already tells about it
+	}
+	ctx, cancel := context.WithTimeout(ctx, callLimit)
+	defer cancel()
+	var mu sync.Mutex
+	var out []wire.Sample
+	var failed error
+	each(all, func(c Container) {
+		labels := wire.Labels("container", c.Name(), "image", c.Image, "compose", c.Compose())
+		var list []wire.Sample
+		add := func(name string, v float64) {
+			list = append(list, wire.Sample{Name: "container_" + name, Value: v, Labels: labels})
+		}
+		up, healthy := 0.0, 1.0
+		if c.Running() {
+			up = 1
+		}
+		if c.health() == "unhealthy" {
+			healthy = 0
+		}
+		add("up", up)
+		add("health_ok", healthy)
+		add("restarts_total", float64(uint64(c.RestartCount)+c.Restarts))
+		add("oom_kills_total", float64(c.OOMKills))
+		var err error
+		if c.Running() {
+			var s docker.Stats
+			if s, err = t.docker.Stats(ctx, c.ID); err == nil && s.MemoryStats.Usage+s.CPUStats.CPUUsage.TotalUsage > 0 {
+				t.measure(&c, s, add)
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		out = append(out, list...)
+		if err != nil && !errors.Is(err, docker.ErrNotFound) {
+			failed = err
+		}
+	})
+	return out, failed
+}
+
+func (t *Tracker) measure(c *Container, s docker.Stats, add func(string, float64)) {
+	cpu := s.CPUStats.CPUUsage.TotalUsage
+	if took := s.Read.Sub(c.cpuAt).Seconds(); !c.cpuAt.IsZero() && took > 0 && cpu >= c.cpu {
+		add("cpu_usage_percent", float64(cpu-c.cpu)/1e9/took*100)
+	}
+	t.mu.Lock()
+	if now := t.list[c.ID]; now != nil {
+		now.cpu, now.cpuAt = cpu, s.Read
+	}
+	t.mu.Unlock()
+	add("cpu_seconds_total", float64(cpu)/1e9)
+	add("memory_rss_bytes", float64(s.Memory()))
+	if s.MemoryStats.Limit > 0 {
+		add("memory_limit_bytes", float64(s.MemoryStats.Limit))
+	}
+	if len(s.Networks) > 0 { // a container in the network of the machine has none of its own
+		var rx, tx uint64
+		for _, n := range s.Networks {
+			rx, tx = rx+n.RxBytes, tx+n.TxBytes
+		}
+		add("network_receive_bytes_total", float64(rx))
+		add("network_transmit_bytes_total", float64(tx))
+	}
+	read, written := s.Disk()
+	add("disk_read_bytes_total", float64(read))
+	add("disk_written_bytes_total", float64(written))
+}
+
+// NoLogs reports whether the owner of a container asked not to collect its log.
+func (c *Container) NoLogs() bool {
+	v := strings.ToLower(c.Labels["kazami.logs"])
+	return v == "false" || v == "0" || v == "off"
+}
+
+// Meta describes the metrics of this package.
+var Meta = []wire.Meta{
+	{Name: "container_up", Type: wire.Gauge, Help: "1 if the container runs"},
+	{Name: "container_health_ok", Type: wire.Gauge, Help: "0 if the health check of the container fails"},
+	{Name: "container_restarts_total", Type: wire.Counter, Help: "How many times the container was restarted"},
+	{Name: "container_oom_kills_total", Type: wire.Counter, Help: "How many times the system killed a process of the container because of memory"},
+	{Name: "container_cpu_usage_percent", Type: wire.Gauge, Help: "CPU load, 100 is one whole processor"},
+	{Name: "container_cpu_seconds_total", Type: wire.Counter, Help: "CPU time of the container"},
+	{Name: "container_memory_rss_bytes", Type: wire.Gauge, Help: "Memory of the container without the file cache"},
+	{Name: "container_memory_limit_bytes", Type: wire.Gauge, Help: "How much memory the container may use, the memory of the machine if there is no limit"},
+	{Name: "container_network_receive_bytes_total", Type: wire.Counter, Help: "Bytes received by the container"},
+	{Name: "container_network_transmit_bytes_total", Type: wire.Counter, Help: "Bytes sent by the container"},
+	{Name: "container_disk_read_bytes_total", Type: wire.Counter, Help: "Bytes read from disks by the container"},
+	{Name: "container_disk_written_bytes_total", Type: wire.Counter, Help: "Bytes written to disks by the container"},
+}

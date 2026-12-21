@@ -1,0 +1,40 @@
+# The agent without Docker. How to install:
+#   install -m 755 kazami-agent /usr/local/bin/
+#   install -m 600 /dev/null /etc/kazami-agent.env   # then write KAZAMI_HUB=… and KAZAMI_TOKEN=… into it
+#   install -m 644 kazami-agent.service /etc/systemd/system/
+#   systemctl enable --now kazami-agent
+[Unit]
+Description=Kazami agent
+Documentation=https://github.com/mihashiradev/kazami
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/kazami-agent.env
+ExecStart=/usr/local/bin/kazami-agent
+Restart=always
+RestartSec=5
+StateDirectory=kazami-agent
+StateDirectoryMode=0700
+
+# It runs as root to read the journal, the Docker socket and all disks, but it cannot change anything.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

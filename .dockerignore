@@ -1,6 +1,8 @@
 *
 !cmd
 !internal
+!agent
+!pkg
 !web/embed.go
 !src
 !public

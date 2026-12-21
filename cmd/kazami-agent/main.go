@@ -1,0 +1,95 @@
+// Command kazami-agent watches one machine and sends what it sees to the hub.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	_ "net/http/pprof" //nolint:gosec // only on the loopback address, and only with KAZAMI_LOG_LEVEL=debug
+	"os"
+	"os/signal"
+	"runtime"
+	"runtime/debug"
+	"syscall"
+	"time"
+
+	"github.com/mihashiradev/kazami/agent"
+	"github.com/mihashiradev/kazami/agent/config"
+	"github.com/mihashiradev/kazami/internal/version"
+)
+
+const (
+	exitOK    = 0
+	exitError = 1
+	exitUsage = 2
+
+	memoryLimit = 64 << 20
+	threads     = 2
+	debugAddr   = "127.0.0.1:6061"
+)
+
+const usage = `Usage: kazami-agent [version]
+
+The agent is set up by environment variables:
+  KAZAMI_HUB        address of the hub, for example https://kazami.example.com (required)
+  KAZAMI_TOKEN      key from Kazami → Hosts → Add host (required)
+  KAZAMI_HOSTNAME   name of the host in Kazami, by default the name of the machine
+  KAZAMI_PROJECT    short name of a project, if the key belongs to none
+  KAZAMI_TAGS       tags, separated by commas
+  KAZAMI_BUFFER_MB  size of the buffer on the disk for the time when the hub is away, 256
+  KAZAMI_REPLAY_WINDOW         for how long accepted data is repeated after a crash of the hub, 30s
+  KAZAMI_CA_FILE               certificates of your own authority
+  KAZAMI_INSECURE_SKIP_VERIFY  true turns off the check of the certificate, only for tests
+  KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL
+`
+
+func main() { os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)) }
+
+func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	switch {
+	case len(args) == 1 && args[0] == "version":
+		_, _ = fmt.Fprintf(stdout, "kazami-agent %s (commit %s, built %s, %s)\n", version.Version, version.Commit, version.Date, runtime.Version())
+		return exitOK
+	case len(args) == 1 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h"):
+		_, _ = io.WriteString(stdout, usage)
+		return exitOK
+	case len(args) > 0:
+		_, _ = fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
+		return exitUsage
+	}
+	conf, err := config.Load(getenv)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "%v\n", err)
+		return exitUsage
+	}
+	log := slog.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: conf.LogLevel}))
+	if getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(memoryLimit)
+	}
+	if getenv("GOMAXPROCS") == "" {
+		runtime.GOMAXPROCS(min(threads, runtime.NumCPU()))
+	}
+	if conf.LogLevel <= slog.LevelDebug {
+		go func() {
+			srv := &http.Server{Addr: debugAddr, ReadHeaderTimeout: 10 * time.Second} // the handler of pprof
+			log.Debug("profiles are off", "error", srv.ListenAndServe())
+		}()
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err = agent.Run(ctx, conf, log)
+	if errors.Is(err, agent.ErrRemoved) {
+		// Docker would start it again and again. It waits for a person instead.
+		<-ctx.Done()
+		err = nil
+	}
+	if err != nil {
+		log.Error("the agent has stopped", "error", err)
+		return exitError
+	}
+	log.Info("stopped")
+	return exitOK
+}

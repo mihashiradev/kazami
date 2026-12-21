@@ -14,3 +14,6 @@ Makefile text eol=lf
 *.toml text eol=lf
 api/*.json text eol=lf
 internal/**/*.html text eol=lf
+# Snapshots of Linux files must stay as they are
+agent/hoststat/testdata/** -text
+*.service text eol=lf
