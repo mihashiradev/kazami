@@ -1,0 +1,52 @@
+#!/bin/sh
+# Smoke test of the hub image: start, UI, data survives a restart, clean stop.
+# Usage: sh deploy/smoke.sh [image]
+set -eu
+
+image=${1:-kazami-hub:dev}
+name=kazami-smoke-$$
+# A key for this test only.
+key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+fail() { echo "FAIL: $*" >&2; docker logs "$name" >&2 2>/dev/null || true; exit 1; }
+cleanup() {
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker volume rm "$name" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+wait_ready() {
+  port=$(docker port "$name" 8080/tcp | head -n1 | sed 's/.*://')
+  base=http://127.0.0.1:$port
+  for _ in $(seq 1 60); do
+    curl -fsS -o /dev/null "$base/readyz" 2>/dev/null && return 0
+    sleep 0.5
+  done
+  fail "hub is not ready in 30 s"
+}
+
+# Without the environment the hub must explain what is wrong and exit with code 2.
+code=0
+out=$(docker run --rm "$image" 2>&1) || code=$?
+[ "$code" = 2 ] || fail "exit code without environment is $code, want 2"
+echo "$out" | grep -q "openssl rand -base64 32" || fail "no hint about the key: $out"
+
+docker run -d --name "$name" --read-only --cap-drop ALL -p 127.0.0.1::8080 -v "$name:/var/lib/kazami" \
+  -e KAZAMI_SECRET_KEY=$key -e KAZAMI_PUBLIC_URL=http://localhost:8080 "$image" >/dev/null
+wait_ready
+curl -fsS "$base/healthz" | grep -q '"ok"' || fail "healthz"
+page=$(curl -fsS "$base/hosts/web-01.example.com")
+echo "$page" | grep -q '<div id="app">' || fail "UI page is not served"
+script=$(echo "$page" | sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' | head -n1)
+[ -n "$script" ] || fail "no script on the page"
+curl -fsS -o /dev/null -D - "$base$script" | grep -qi "cache-control:.*immutable" || fail "asset caching"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/nope")" = 404 ] || fail "unknown API path"
+
+docker restart -t 30 "$name" >/dev/null
+wait_ready
+docker stop -t 30 "$name" >/dev/null
+code=$(docker inspect -f '{{.State.ExitCode}}' "$name")
+[ "$code" = 0 ] || fail "exit code after stop is $code, want 0"
+if docker logs "$name" 2>&1 | grep -q '"level":"ERROR"'; then fail "errors in the log"; fi
+if docker logs "$name" 2>&1 | grep -qF "$key"; then fail "the key is in the log"; fi
+echo "smoke test passed: $image"

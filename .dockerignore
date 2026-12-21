@@ -1,0 +1,13 @@
+*
+!cmd
+!internal
+!web/embed.go
+!src
+!public
+!styles
+!index.html
+!vite.config.js
+!package.json
+!package-lock.json
+!go.mod
+!go.sum

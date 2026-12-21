@@ -1,4 +1,12 @@
 node_modules
-dist
 .DS_Store
 *.local
+
+# Build: the interface for go:embed and the binaries
+/web/dist/*
+!/web/dist/.gitkeep
+/bin/
+
+# Data and environment of a local hub
+/data/
+.env

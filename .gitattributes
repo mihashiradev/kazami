@@ -1,2 +1,12 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Go, SQL and build files are always LF: gofmt and Linux containers need it
+*.go text eol=lf
+*.sql text eol=lf
+*.sh text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+Makefile text eol=lf
+*Dockerfile text eol=lf
+*.yml text eol=lf
