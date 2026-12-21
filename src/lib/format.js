@@ -67,6 +67,9 @@ export function duration(minutes) {
   return t('format.d', { n: Math.floor(h / 24) })
 }
 
+/** Bytes → "512 MB"; used but less than a megabyte is "1 MB" */
+export const bytesText = (bytes) => bytesMb(bytes && Math.max(1, bytes / 1024 ** 2))
+
 /** Megabytes → "512 MB" or "1.5 GB" */
 export function bytesMb(mb) {
   if (mb == null) return '—'

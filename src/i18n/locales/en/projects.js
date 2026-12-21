@@ -240,7 +240,7 @@ export default {
     emailPlaceholder: "name{'@'}company.com",
     invite: 'Invite',
     storage: 'Data retention',
-    storageHint: 'How many days the hub keeps this project’s metrics and logs. Old data is deleted overnight.',
+    storageHint: 'How many days the hub keeps this project’s metrics and logs. Older data is deleted automatically.',
     retention: 'Retention period',
     volumeOnDisk: 'on hub disk for {n} series. | on hub disk for {n} series.',
     downsampleHint: 'For long retention, enabling 5-minute downsampling in hub settings is cheaper.',
@@ -251,13 +251,14 @@ export default {
     routesCount: '{n} route for this project | {n} routes for this project',
     generalRoutes: 'general routes apply',
     deleteTitle: 'Delete project',
-    deleteEmpty: 'The project has no hosts. Its settings, team and stored history will be deleted. Sources stay but become unknown: their new data waits to be assigned again.',
+    deleteEmpty: 'The project has no hosts. Its settings, team and stored history will be deleted. Sources and ingest keys stay, but without a project.',
     deleteBlocked:
       'The project has {n} host. Move it to another project or remove the agent — then the project can be deleted. | The project has {n} hosts. Move them to another project or remove the agents — then the project can be deleted.',
     confirmLabel: 'Type “{name}” to confirm',
     deleteForever: 'Delete forever',
     deleteProject: 'Delete project',
     asOrg: 'Same as organization',
+    usedNow: 'Currently {size} in use.',
   },
 
   // Demo data: descriptions of the starter projects and members

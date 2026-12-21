@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
+import { confirmRequired } from './settings'
 import { useAlerting } from '@/composables/useAlerting'
 import { useProjects as useDemoProjects } from '@/composables/useProjects'
 import { useSettings } from '@/composables/useSettings'
@@ -23,7 +24,11 @@ export function useProjects() {
     canEdit: () => true,
     owns: () => true,
     create: async (input) => pr.create(input),
-    update: async (p, patch) => pr.update(p.id, patch),
+    async update(p, patch, confirm = false) {
+      const org = useSettings().state.data.retention.metrics
+      if ('retentionDays' in patch && !confirm && (patch.retentionDays ?? org) < (p.retentionDays ?? org)) throw confirmRequired()
+      return pr.update(p.id, patch)
+    },
     canRemove: (p) => pr.canRemove(p.id),
     async remove(p) {
       // Sources and keys of a project are not deleted: they become unknown and wait to be assigned again
@@ -54,13 +59,16 @@ export function useProjectUsage(id) {
   const al = useAlerting()
   const src = useSources()
   const st = useSettings()
+  const pr = useDemoProjects()
   return computed(() => {
     const p = id()
     const agents = hostsOf(p).reduce((n, h) => n + 420 + h.containers.total * 36, 0)
     const external = src.sources.value.filter((s) => s.project === p).reduce((n, s) => n + (s.series ?? 0), 0)
     return {
       series: agents + external,
-      orgDays: st.state.data.retention.metrics,
+      days: pr.byId(p)?.retentionDays ?? st.state.data.retention.metrics,
+      keysTo: `/projects/${p}/sources`,
+      downsample: true,
       keys: src.state.tokens.filter((tk) => tk.project === p && !tk.revoked).length,
       routes: al.state.routes.filter((r) => r.matchers.some((m) => m.label === 'project' && m.value === p)).length,
     }

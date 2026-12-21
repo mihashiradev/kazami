@@ -21,12 +21,14 @@ export function onAccessChange({ unauthorized, mfaRequired }) {
 
 /** Hub error: message is a ready text in the interface language, fields are form field errors */
 export class ApiError extends Error {
-  constructor(status, { code, message, fields = {} }) {
+  constructor(status, { code, message, fields = {}, position }) {
     super(message)
     this.status = status
     this.code = code
     /** @type {Record<string, string>} */
     this.fields = fields ?? {}
+    /** Position of the error in the PromQL query text */
+    this.position = position
   }
 
   /** The most specific thing that can be shown in one line */
@@ -44,7 +46,7 @@ function fill(path, params = {}) {
 
 function search(query = {}) {
   const q = new URLSearchParams()
-  for (const [k, v] of Object.entries(query)) if (v != null && v !== '') q.set(k, String(v))
+  for (const [k, v] of Object.entries(query)) for (const x of [v].flat()) if (x != null && x !== '') q.append(k, String(x))
   return q.size ? `?${q}` : ''
 }
 

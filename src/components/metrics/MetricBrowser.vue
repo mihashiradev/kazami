@@ -1,26 +1,32 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowLeft, CornerDownLeft, Plus } from 'lucide-vue-next'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { METRIC_CATALOG, labelValues } from '@/data/metricsMock'
+import { useMetrics } from '@backend/metrics'
+import { useLabels } from '@/composables/useLabels'
 import { normalize } from '@/lib/format'
+import { selector } from '@/lib/promql/format'
 import { t } from '@/i18n'
 
 // Metric explorer: which metrics there are, what they mean, what labels
 // and values they have. A click on a metric or a label value builds a ready query:
 // counters are wrapped in rate(…[5m]) right away, to give a readable chart.
 const emit = defineEmits(['use'])
-const tel = useTelemetry()
+const { catalog, status } = useMetrics()
+const labels = useLabels()
 
 const query = ref('')
 const picked = ref(null)
 
-const groups = computed(() => {
+// Large organizations have thousands of metrics: we show the start of the list, search finds the rest
+const MAX_SHOWN = 300
+const found = computed(() => {
   const q = normalize(query.value.trim())
-  const list = METRIC_CATALOG.filter((m) => !q || normalize(`${m.name} ${m.help}`).includes(q))
+  return catalog.value.filter((m) => !q || normalize(`${m.name} ${m.help}`).includes(q))
+})
+const groups = computed(() => {
   const out = new Map()
-  for (const m of list) {
+  for (const m of found.value.slice(0, MAX_SHOWN)) {
     if (!out.has(m.group)) out.set(m.group, [])
     out.get(m.group).push(m)
   }
@@ -32,19 +38,22 @@ const details = computed(() => {
   if (!m) return null
   return {
     ...m,
-    labels: m.labels.map((l) => {
-      const values = labelValues(tel, m.name, l)
+    labels: labels.names(m.name).map((l) => {
+      const values = labels.values(m.name, l)
       return { name: l, values: values.slice(0, 12), more: Math.max(0, values.length - 12) }
     }),
   }
 })
+watch(picked, async (m) => {
+  if (!m) return
+  await labels.loadNames(m.name)
+  await Promise.all(labels.names(m.name).map((l) => labels.loadValues(m.name, l)))
+})
 
-function queryFor(m, matcher = '') {
-  const sel = `${m.name}${matcher ? `{${matcher}}` : ''}`
+function queryFor(m, label, value) {
+  const sel = selector(m.name, label, value)
   return m.type === 'counter' ? `rate(${sel}[5m])` : sel
 }
-
-const byValue = (m, label, value) => queryFor(m, `${label}="${value}"`)
 const use = (q, mode) => emit('use', q, mode)
 </script>
 
@@ -57,10 +66,12 @@ const use = (q, mode) => emit('use', q, mode)
           <h3>{{ group }}</h3>
           <button v-for="m in items" :key="m.name" type="button" class="mbrowse__metric" @click="picked = m">
             <code>{{ m.name }}</code>
-            <span>{{ m.help }}</span>
+            <span :title="m.help">{{ m.help }}</span>
           </button>
         </section>
-        <p v-if="!groups.length" class="mbrowse__empty">{{ t('metrics.browser.nothing') }}</p>
+        <p v-if="found.length > MAX_SHOWN || status.truncated" class="mbrowse__empty">{{ t('metrics.browser.narrow') }}</p>
+        <p v-if="status.failed" class="mbrowse__empty" role="alert">{{ status.failed }}</p>
+        <p v-else-if="status.ready && !groups.length" class="mbrowse__empty">{{ catalog.length ? t('metrics.browser.nothing') : t('metrics.browser.empty') }}</p>
       </div>
     </template>
 
@@ -69,7 +80,7 @@ const use = (q, mode) => emit('use', q, mode)
       <div class="mbrowse__scroll">
         <h3 class="mbrowse__title"><code>{{ details.name }}</code></h3>
         <p class="mbrowse__help">
-          {{ details.help }} · <span>{{ details.type === 'counter' ? t('metrics.browser.counterHint') : t('metrics.browser.gaugeHint') }}</span>
+          <template v-if="details.help">{{ details.help }} · </template><span>{{ details.type === 'counter' ? t('metrics.browser.counterHint') : t('metrics.browser.gaugeHint') }}</span>
         </p>
         <div class="mbrowse__actions">
           <button type="button" @click="use(queryFor(details), 'replace')"><CornerDownLeft :size="13" />{{ t('metrics.browser.toCurrent') }}</button>
@@ -83,8 +94,8 @@ const use = (q, mode) => emit('use', q, mode)
               v-for="v in l.values"
               :key="v"
               type="button"
-              :title="t('metrics.browser.queryTitle', { q: byValue(details, l.name, v) })"
-              @click="use(byValue(details, l.name, v), 'replace')"
+              :title="t('metrics.browser.queryTitle', { q: queryFor(details, l.name, v) })"
+              @click="use(queryFor(details, l.name, v), 'replace')"
             >
               {{ v }}
             </button>
@@ -147,7 +158,13 @@ code {
   word-break: break-all;
 }
 
+/* Descriptions from exporters can be a paragraph long: two lines are enough in the list */
 .mbrowse__metric span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
   font-size: 11.5px;
   color: var(--color-ash-gray);
 }

@@ -19,6 +19,10 @@ export default {
     share5xx: 'Доля 5xx у сервисов, %',
     loadPerCore: 'Load на ядро',
     hostsDown: 'Хосты без связи',
+    targetsDown: 'Недоступные цели Prometheus',
+    nodeCpu: 'CPU по серверам, %',
+    nodeMemory: 'Память серверов, %',
+    nodeDisks: 'Диски серверов, %',
   },
   query: {
     legend: 'Подпись рядов',
@@ -52,6 +56,7 @@ export default {
     max: 'макс.',
     rowHint: 'Клик — скрыть или показать, Alt+клик — только этот ряд',
     valueNow: 'Значение сейчас',
+    moreRows: 'Показаны первые {max} рядов из {n}.',
   },
   browser: {
     label: 'Обозреватель метрик',
@@ -64,6 +69,8 @@ export default {
     asNew: 'Новым запросом',
     queryTitle: 'Запрос: {q}',
     more: 'ещё {n}',
+    narrow: 'Показаны не все метрики — уточните поиск.',
+    empty: 'Метрик пока нет.',
   },
   editor: {
     placeholder: 'PromQL, например rate(container_restarts_total[5m])',
@@ -104,5 +111,12 @@ export default {
     log_lines_total: 'Строки логов по уровням (счётчик)',
     http_requests_total: 'HTTP-запросы сервиса (счётчик)',
     http_request_duration_seconds: 'Время ответа, 95-й перцентиль, секунды',
+  },
+  nothing: 'Метрик пока нет: на хаб ещё ничего не присылали.',
+  connect: 'Создать ключ приёма',
+  warn: {
+    windowSmall: 'окно в запросе меньше шага графика — часть данных не видна',
+    noMatch: 'Нет рядов, подходящих под {selector}',
+    projectUnavailable: 'данные проекта «{name}» сейчас недоступны',
   },
 }

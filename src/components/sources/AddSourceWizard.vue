@@ -15,6 +15,7 @@ import { KINDS, SOURCE_DETAILS } from '@/data/sourcesMock'
 import { uid, useSources } from '@/composables/useSources'
 import { hash, seeded } from '@/lib/random'
 import { richText, seriesCount } from '@/lib/sources'
+import { alloyConfig, collectorConfig, prometheusConfig } from '@/lib/ingestConfig'
 import { t } from '@/i18n'
 
 // The connection wizard: method → setup with a ready config → waiting for the first data.
@@ -95,27 +96,9 @@ const grpc = computed(() => form.value?.transport === 'grpc')
 const snippets = computed(() => {
   const f = form.value
   if (!f) return []
-  const exp = grpc.value ? 'otlp/kazami' : 'otlphttp/kazami'
   if (f.kind === 'otlp') {
     return [
-      {
-        key: 'collector',
-        label: 'Collector',
-        lang: 'yaml',
-        title: 'otel-collector.yaml',
-        code: [
-          'exporters:',
-          `  ${exp}:`,
-          `    endpoint: ${grpc.value ? HUB.otlpGrpc : HUB.otlpHttp}`,
-          '    headers:',
-          `      Authorization: Bearer ${tokenPlain.value}`,
-          '',
-          'service:',
-          '  pipelines:',
-          '    metrics: { exporters: [' + exp + '] }',
-          '    logs: { exporters: [' + exp + '] }',
-        ].join('\n'),
-      },
+      collectorConfig({ endpoint: grpc.value ? HUB.otlpGrpc : HUB.otlpHttp, token: tokenPlain.value, signals: ['metrics', 'logs'], grpc: grpc.value }),
       {
         key: 'sdk',
         label: 'SDK',
@@ -151,29 +134,8 @@ const snippets = computed(() => {
     ]
   }
   if (f.kind === 'remote_write') {
-    return [
-      {
-        key: 'prometheus',
-        label: 'Prometheus',
-        lang: 'yaml',
-        title: 'prometheus.yml',
-        code: ['remote_write:', `  - url: ${HUB.url}/api/v1/write`, '    authorization:', `      credentials: ${tokenPlain.value}`].join('\n'),
-      },
-      {
-        key: 'alloy',
-        label: 'Grafana Alloy',
-        lang: 'yaml',
-        title: 'config.alloy',
-        code: [
-          'prometheus.remote_write "kazami" {',
-          '  endpoint {',
-          `    url = "${HUB.url}/api/v1/write"`,
-          `    bearer_token = "${tokenPlain.value}"`,
-          '  }',
-          '}',
-        ].join('\n'),
-      },
-    ]
+    const to = { url: `${HUB.url}/api/v1/write`, token: tokenPlain.value }
+    return [prometheusConfig(to), alloyConfig(to)]
   }
   if (f.kind === 'syslog') {
     const host = HUB.url.replace(/^https?:\/\//, '')

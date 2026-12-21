@@ -31,8 +31,8 @@ const state = reactive({
 
 const period = computed(() => PERIODS.find((p) => p.key === state.period))
 
-function generate() {
-  const p = period.value
+/** Host series for a period: { host: { metric: values } } */
+export function hostSeries(p) {
   const series = {}
   for (const host of HOSTS) {
     series[host.id] = {}
@@ -53,7 +53,11 @@ function generate() {
       series[host.id][m.key] = values
     }
   }
-  state.series = series
+  return series
+}
+
+function generate() {
+  state.series = hostSeries(period.value)
   state.anchor = new Date()
   state.updatedAt = new Date()
 }

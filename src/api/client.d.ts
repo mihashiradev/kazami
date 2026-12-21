@@ -17,10 +17,11 @@ interface Options<O> {
 }
 
 export class ApiError extends Error {
-  constructor(status: number, info: { code: string; message: string; fields?: Record<string, string> })
+  constructor(status: number, info: { code: string; message: string; fields?: Record<string, string>; position?: number | null })
   status: number
   code: string
   fields: Record<string, string>
+  position?: number | null
   get text(): string
 }
 export function setCsrf(token: string): void

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { METRIC_CATALOG, catalogByName, labelValues } from '@/data/metricsMock'
+import { useMetrics } from '@backend/metrics'
+import { useElementSize } from '@/composables/useElementSize'
+import { useLabels } from '@/composables/useLabels'
 import { AGGREGATIONS, FUNCTIONS, RANGE_FUNCTIONS, tokenize } from '@/lib/promql/parse'
 import { t } from '@/i18n'
 
@@ -15,7 +16,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['run'])
 
-const tel = useTelemetry()
+const { catalog } = useMetrics()
+const labels = useLabels()
+const known = computed(() => new Set(catalog.value.map((m) => m.name)))
 const area = ref(null)
 const open = ref(false)
 const active = ref(0)
@@ -41,7 +44,7 @@ const highlighted = computed(() => {
     let cls = tk.type
     if (tk.type === 'ident') {
       const nextTok = toks[i + 1]
-      cls = KEYWORDS.has(tk.text) ? 'kw' : CALLS.has(tk.text) && nextTok?.text === '(' ? 'fn' : catalogByName[tk.text] ? 'metric' : 'label'
+      cls = KEYWORDS.has(tk.text) ? 'kw' : CALLS.has(tk.text) && nextTok?.text === '(' ? 'fn' : known.value.has(tk.text) ? 'metric' : 'label'
     }
     out.push({ text: tk.text, cls })
     at = tk.pos + tk.text.length
@@ -53,7 +56,7 @@ const highlighted = computed(() => {
 })
 
 // ——— Cursor context and suggestions ———
-const metricsInQuery = computed(() => [...new Set(model.value.match(/[a-zA-Z_:][\w:]*/g) ?? [])].filter((w) => catalogByName[w]))
+const metricsInQuery = computed(() => [...new Set(model.value.match(/[a-zA-Z_:][\w:]*/g) ?? [])].filter((w) => known.value.has(w)))
 
 const context = computed(() => {
   const before = model.value.slice(0, caret.value)
@@ -98,6 +101,17 @@ function metricBefore(before) {
   return m?.[1] ?? null
 }
 
+// Labels and values are requested when the cursor reaches them
+watch(
+  () => open.value && context.value,
+  (c) => {
+    if (!c) return
+    if (c.kind === 'value' && c.metric) labels.loadValues(c.metric, c.label)
+    else if (c.kind === 'label' && c.metric) labels.loadNames(c.metric)
+    else if (c.kind === 'grouping' || c.kind === 'label') for (const m of metricsInQuery.value) labels.loadNames(m)
+  },
+)
+
 const DURATIONS = ['5m', '15m', '1m', '30m', '1h', '6h', '1d']
 
 const suggestions = computed(() => {
@@ -106,15 +120,16 @@ const suggestions = computed(() => {
   const p = c.prefix.toLowerCase()
   const starts = (s) => s.toLowerCase().includes(p)
   if (c.kind === 'value') {
-    if (!c.metric || !catalogByName[c.metric]) return []
-    return labelValues(tel, c.metric, c.label)
+    if (!c.metric) return []
+    return labels
+      .values(c.metric, c.label)
       .filter(starts)
       .slice(0, 12)
       .map((v) => ({ text: v, detail: c.label, insert: `${v}"`, replace: c.prefix.length }))
   }
   if (c.kind === 'label' || c.kind === 'grouping') {
-    const labels = c.kind === 'label' && c.metric ? catalogByName[c.metric]?.labels ?? [] : [...new Set(metricsInQuery.value.flatMap((n) => catalogByName[n].labels))]
-    return labels
+    const names = c.kind === 'label' && c.metric ? labels.names(c.metric) : [...new Set(metricsInQuery.value.flatMap(labels.names))]
+    return names
       .filter(starts)
       .map((l) => ({ text: l, detail: t('metrics.editor.label'), insert: c.kind === 'label' ? `${l}="` : l, replace: c.prefix.length }))
   }
@@ -123,10 +138,12 @@ const suggestions = computed(() => {
   }
   if (c.kind === 'word') {
     if (p.length < 1) return []
-    const metrics = METRIC_CATALOG.filter((m) => starts(m.name)).map((m) => ({
+    const byName = catalog.value.filter((m) => starts(m.name))
+    // First the metrics whose name starts like this, then those with the word inside
+    const metrics = [true, false].flatMap((first) => byName.filter((m) => m.name.toLowerCase().startsWith(p) === first)).slice(0, 10).map((m) => ({
       text: m.name,
       detail: m.type === 'counter' ? t('metrics.editor.counter') : t('metrics.editor.value'),
-      help: m.help,
+      help: m.help || undefined,
       insert: m.name,
       replace: c.prefix.length,
     }))
@@ -207,7 +224,8 @@ function fit() {
   el.style.height = 'auto'
   el.style.height = `${el.scrollHeight}px`
 }
-watch(model, () => nextTick(fit))
+const { width } = useElementSize(area)
+watch([model, width], () => nextTick(fit))
 onMounted(fit)
 
 const errorMark = computed(() => {

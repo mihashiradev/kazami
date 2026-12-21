@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Stage 3: ingestion and metrics
+
+- Metrics are accepted over Prometheus remote_write 1.0 (`/api/v1/write`) and OTLP (gRPC `:4317`, HTTP `:4318` and `/otlp/v1/metrics`). Tested with Prometheus, promtool, Grafana Alloy and the OpenTelemetry Collector.
+- Every project has its own Prometheus TSDB; data of keys without a project goes to a separate storage of the organization. Idle storages are closed and opened again on demand.
+- Ingest keys: issue, revoke, delete, last use. The `project` and `host` labels are set by the hub and can't be faked by a sender.
+- Limits of active series for a project and an organization; retention per organization and per project, a shorter term has to be confirmed.
+- PromQL over all projects a person may see: queries, labels, series, metadata and a catalog of metrics; `/api/v1/query` and `/api/v1/query_range` for API tokens.
+- Metrics confirmed by the hub survive `kill -9`.
+- Flags `--otlp-grpc-addr`, `--otlp-http-addr`, `--memory-limit`, `--metrics-addr`.
+- The Metrics section, Sources → Ingest keys and Settings → Data work with the hub API; metrics have a 30-day period and a custom one.
+
 ### Stage 2: organizations, projects, roles, SSO
 
 - Several organizations on one hub: create (also with a copy of the settings), rename, switch, leave, delete. Owners and administrators may create them.

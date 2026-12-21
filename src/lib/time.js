@@ -14,6 +14,32 @@ export const clock = (ms) => new Date(ms).toLocaleTimeString(localeTag(), opts(f
 /** 14:05:31 */
 export const clockSec = (ms) => new Date(ms).toLocaleTimeString(localeTag(), opts(true))
 
+const pad = (n) => String(n).padStart(2, '0')
+
+/** How many ms local time is ahead of UTC at this moment */
+function offsetAt(ms) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: view.timeZone, hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  }).formatToParts(ms)
+  const at = (type) => Number(parts.find((p) => p.type === type).value)
+  return Date.UTC(at('year'), at('month') - 1, at('day'), at('hour'), at('minute'), at('second')) - Math.floor(ms / 1000) * 1000
+}
+
+/** A moment for <input type="datetime-local"> in the interface time zone */
+export function toInput(ms) {
+  const d = new Date(ms + offsetAt(ms))
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`
+}
+
+/** And back; NaN if the field is not filled in */
+export function fromInput(text) {
+  const wall = Date.parse(`${text}Z`)
+  if (Number.isNaN(wall)) return NaN
+  // The second pass is for dates near a clock change
+  return wall - offsetAt(wall - offsetAt(wall))
+}
+
 /** Dec 19 */
 export const dayShort = (ms) => new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', timeZone: view.timeZone })
 

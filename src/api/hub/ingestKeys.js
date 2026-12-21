@@ -1,0 +1,62 @@
+// @ts-check
+import { computed, ref } from 'vue'
+import { api } from '../client'
+import { useAuth } from './auth'
+import { INSTANCE } from './instance'
+import { useProjects } from './projects'
+import { can } from '@/lib/rbac'
+import { t } from '@/i18n'
+
+// Ingest keys: programs use them to send metrics to the hub
+const auth = useAuth()
+const org = () => auth.org.value?.slug ?? ''
+const ms = (iso) => (iso ? Date.parse(iso) : null)
+
+/** Where programs send data */
+export const endpoints = computed(() => INSTANCE.endpoints)
+/** What the hub accepts over OTLP */
+export const signals = ['metrics']
+
+export function useIngestKeys() {
+  const { projects } = useProjects()
+  const everywhere = computed(() => auth.allowed('sources', 'write'))
+  const keyOf = (k) => ({
+    ...k,
+    createdAt: ms(k.createdAt),
+    lastUsedAt: ms(k.lastUsedAt),
+    revoked: !!k.revokedAt,
+    rejected: k.rejected && { ...k.rejected, at: ms(k.rejected.at) },
+    sources: null, // the list of sources will appear together with them
+  })
+  const keys = ref(/** @type {ReturnType<typeof keyOf>[]} */ ([]))
+
+  return {
+    keys,
+    /** Projects that a key can be issued for */
+    projects: computed(() => projects.value.filter((p) => can({ perms: p.permissions }, 'sources', 'write'))),
+    /** Whether a key without a project can be issued */
+    everywhere,
+    projectOf: (key) => projects.value.find((p) => p.id === key.project) ?? null,
+    canEdit: (key) => (key.project ? can({ perms: projects.value.find((p) => p.id === key.project)?.permissions }, 'sources', 'write') : everywhere.value),
+    hint: t('sources.tokens.hintNow'),
+    noProjectHint: t('sources.tokenModal.noProjectHintNow'),
+
+    async load() {
+      keys.value = (await api('get', '/orgs/{org}/ingest-keys', { params: { org: org() } })).items.map(keyOf)
+    },
+    /** @returns {Promise<string>} the whole key — the hub gives it out once */
+    async create({ name, project }) {
+      const { token, ...key } = await api('post', '/orgs/{org}/ingest-keys', { params: { org: org() }, body: { name, ...(project && { project }) } })
+      keys.value.unshift(keyOf(key))
+      return token
+    },
+    async revoke(key) {
+      await api('post', '/orgs/{org}/ingest-keys/{id}/revoke', { params: { org: org(), id: key.id } })
+      keys.value = keys.value.map((k) => (k.id === key.id ? { ...k, revoked: true } : k))
+    },
+    async remove(key) {
+      await api('delete', '/orgs/{org}/ingest-keys/{id}', { params: { org: org(), id: key.id } })
+      keys.value = keys.value.filter((k) => k.id !== key.id)
+    },
+  }
+}

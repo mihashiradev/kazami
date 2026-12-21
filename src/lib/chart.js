@@ -20,7 +20,7 @@ export function runs(points) {
 export function monotonePath(pts) {
   const n = pts.length
   if (!n) return ''
-  if (n === 1) return `M${pts[0][0]},${pts[0][1]}`
+  if (n === 1) return `M${pts[0][0]},${pts[0][1]}h0.01` // a single point: a zero-length segment is drawn as a dot
 
   const dx = []
   const m = []

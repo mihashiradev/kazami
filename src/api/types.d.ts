@@ -1534,6 +1534,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/ingest-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ingest keys the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KeyList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create an ingest key */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateIngestKeyIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewKey"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ingest-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a revoked ingest key */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ingest-keys/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an ingest key */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/invites": {
         parameters: {
             query?: never;
@@ -1727,6 +1901,61 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/metrics/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics that have data */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Selectors like up{job="api"} */
+                    "match[]"?: string[];
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Catalog"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2095,6 +2324,481 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orgs/{org}/projects/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Volume of data of a project
+         * @description Permission: projects:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Usage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/format_query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Format a query */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Format"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/label/{name}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Values of a label */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Selectors like up{job="api"} */
+                    "match[]"?: string[];
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Names of labels */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Selectors like up{job="api"} */
+                    "match[]"?: string[];
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Types and descriptions of metrics */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description One metric, all of them by default */
+                    metric?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Metadata"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/parse_query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check a query without running it */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Parse"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate a PromQL query at a moment */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                    /** @description Unix seconds or RFC 3339, now by default */
+                    time?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Answer"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/query_range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate a PromQL query over a period */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    /** @description Seconds or a duration like 30s */
+                    step?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Answer"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/prom/api/v1/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find series */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Selectors like up{job="api"} */
+                    "match[]"?: string[];
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Series"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/roles": {
         parameters: {
             query?: never;
@@ -2260,6 +2964,97 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Role"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/settings/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long data is kept
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Retention"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change how long data is kept
+         * @description Permission: org:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SetRetentionIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Retention"];
                     };
                 };
                 default: {
@@ -2738,6 +3533,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate a query in the organization of the token */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                    /** @description Unix seconds or RFC 3339, now by default */
+                    time?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Answer"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/query_range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate a query over a period in the organization of the token */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description PromQL */
+                    query?: string;
+                    /** @description Unix seconds or RFC 3339, an hour before the end by default */
+                    start?: string;
+                    /** @description Now by default */
+                    end?: string;
+                    /** @description Seconds or a duration like 30s */
+                    step?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Answer"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup/apply": {
         parameters: {
             query?: never;
@@ -3091,6 +3988,14 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "admin" | "editor" | "viewer";
         };
+        Answer: {
+            data: components["schemas"]["Data"];
+            kazami: components["schemas"]["Extra"];
+            /** @enum {string} */
+            status: "success";
+            /** @description Remarks of the engine in English */
+            warnings?: string[];
+        };
         ApplyEvent: {
             error?: components["schemas"]["ErrorInfo"];
             /**
@@ -3124,6 +4029,11 @@ export interface components {
             targetKind: string;
             targetName: string;
         };
+        Catalog: {
+            items: components["schemas"]["Metric"][];
+            /** @description There are more metrics than fit into the answer */
+            truncated: boolean;
+        };
         Change: {
             from: unknown;
             to: unknown;
@@ -3143,6 +4053,11 @@ export interface components {
         Codes: {
             /** @description Shown only once */
             recoveryCodes: string[];
+        };
+        CreateIngestKeyIn: {
+            name: string;
+            /** @description null or no value means that the data belongs to no project */
+            project?: null | string;
         };
         CreateInput: {
             /** @description Short name of an organization to take settings from */
@@ -3177,6 +4092,11 @@ export interface components {
             /** @enum {string} */
             scope: "read" | "write" | "admin";
         };
+        Data: {
+            result: components["schemas"]["Row"][];
+            /** @enum {string} */
+            resultType: "matrix" | "vector" | "scalar";
+        };
         DataInput: {
             backups: boolean;
             retention: {
@@ -3194,6 +4114,11 @@ export interface components {
         DeleteProjectIn: {
             /** @description Exact name of what is deleted */
             name: string;
+        };
+        Description: {
+            help: string;
+            type: string;
+            unit: string;
         };
         Details: {
             contactEmail: string;
@@ -3227,6 +4152,14 @@ export interface components {
         EmailIn: {
             email: string;
         };
+        Endpoints: {
+            /** @description Host and port of OTLP/gRPC without TLS, empty if it is off */
+            otlpGrpc: string;
+            /** @description Base address of OTLP/HTTP, programs add /v1/metrics to it */
+            otlpHttp: string;
+            /** @description Prometheus remote write 1.0 */
+            remoteWrite: string;
+        };
         Environment: {
             /** @enum {string} */
             publicUrl: "ok" | "unreachable" | "tls_error" | "mismatch";
@@ -3242,10 +4175,22 @@ export interface components {
             };
             /** @description Text for people in the language of Accept-Language */
             message: string;
+            /** @description Where a query is wrong, in UTF-16 units from the start */
+            position?: null | number;
             requiredPermission?: string;
+        };
+        Extra: {
+            /** @enum {string} */
+            unit: "none" | "percent" | "bytes" | "bytes_counter" | "bytes_rate" | "seconds" | "celsius" | "counter" | "per_sec";
+            warnings: components["schemas"]["Warning"][];
         };
         ForgotIn: {
             email: string;
+        };
+        Format: {
+            data: string;
+            /** @enum {string} */
+            status: "success";
         };
         GroupMapping: {
             group: string;
@@ -3261,6 +4206,7 @@ export interface components {
         };
         Instance: {
             configured: boolean;
+            endpoints: components["schemas"]["Endpoints"];
             /** @description Mail works, so a forgotten password can be reset */
             passwordReset: boolean;
             publicUrl: string;
@@ -3305,6 +4251,27 @@ export interface components {
         };
         InviteList: {
             items: components["schemas"]["Invite"][];
+        };
+        Key: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Name of the person, empty if the account is deleted */
+            createdBy: string;
+            id: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            lastUsedIp: string;
+            name: string;
+            prefix: string;
+            /** @description null means that the data belongs to no project */
+            project: null | string;
+            /** @description The last refusal of data since the start of the hub */
+            rejected: components["schemas"]["Rejected"];
+            /** Format: date-time */
+            revokedAt: null | string;
+        };
+        KeyList: {
+            items: components["schemas"]["Key"][];
         };
         LLMInput: {
             baseUrl?: string;
@@ -3395,12 +4362,49 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "admin" | "editor" | "viewer";
         };
+        Metadata: {
+            data: {
+                [key: string]: components["schemas"]["Description"][];
+            };
+            /** @enum {string} */
+            status: "success";
+        };
+        Metric: {
+            /** @description Description from the program that sends the metric */
+            help: string;
+            name: string;
+            /** @description Active series, 0 if the metric was not sent in the last hours */
+            series: number;
+            /** @enum {string} */
+            type: "counter" | "gauge" | "histogram" | "gaugehistogram" | "summary" | "info" | "stateset" | "unknown";
+            /** @description As in kazami.unit of an answer */
+            unit: string;
+        };
         MfaIn: {
             challenge: string;
             /** @description Six digits from the app or a recovery code */
             code: string;
             /** @description Connect the account of the identity provider */
             link?: boolean;
+        };
+        NewKey: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Name of the person, empty if the account is deleted */
+            createdBy: string;
+            id: string;
+            /** Format: date-time */
+            lastUsedAt: null | string;
+            lastUsedIp: string;
+            name: string;
+            prefix: string;
+            /** @description null means that the data belongs to no project */
+            project: null | string;
+            /** @description The last refusal of data since the start of the hub */
+            rejected: components["schemas"]["Rejected"];
+            /** Format: date-time */
+            revokedAt: null | string;
+            token: string;
         };
         NewMember: {
             invite: components["schemas"]["Invite"];
@@ -3479,6 +4483,18 @@ export interface components {
             name: string;
             password: string;
         };
+        Parse: {
+            data: components["schemas"]["Parsed"];
+            /** @enum {string} */
+            status: "success";
+        };
+        Parsed: {
+            /** @description The query in the standard format */
+            text: string;
+            /** @enum {string} */
+            type: "matrix" | "vector" | "scalar" | "string";
+            unit: string;
+        };
         PasswordIn: {
             password: string;
         };
@@ -3526,6 +4542,19 @@ export interface components {
         ProjectList: {
             items: components["schemas"]["Project"][];
         };
+        PromList: {
+            data: string[];
+            /** @enum {string} */
+            status: "success";
+            truncated: boolean;
+        };
+        Rejected: {
+            /** Format: date-time */
+            at: string;
+            points: number;
+            /** @enum {string} */
+            reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta";
+        };
         ResetIn: {
             password: string;
             token: string;
@@ -3533,6 +4562,25 @@ export interface components {
         ResetInfo: {
             email: string;
             passwordMin: number;
+        };
+        Retention: {
+            /**
+             * Format: int64
+             * @description Days. Logs are not stored yet
+             */
+            logs: number;
+            /**
+             * Format: int64
+             * @description Days
+             */
+            metrics: number;
+            /**
+             * Format: int64
+             * @description Space that the metrics of the organization take now
+             */
+            metricsBytes: number;
+            /** Format: int64 */
+            version: number;
         };
         Role: {
             description: string;
@@ -3552,6 +4600,15 @@ export interface components {
         };
         RoleList: {
             items: components["schemas"]["Role"][];
+        };
+        Row: {
+            metric: {
+                [key: string]: string;
+            };
+            /** @description The same for one moment */
+            value?: unknown[];
+            /** @description Pairs of Unix time in seconds and a value as text */
+            values?: unknown[][];
         };
         SSO: {
             claims: components["schemas"]["SSOClaims"];
@@ -3675,6 +4732,14 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        Series: {
+            data: {
+                [key: string]: string;
+            }[];
+            /** @enum {string} */
+            status: "success";
+            truncated: boolean;
+        };
         SessionInfo: {
             /** Format: date-time */
             createdAt: string;
@@ -3696,6 +4761,12 @@ export interface components {
         SetPrefIn: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
+        };
+        SetRetentionIn: {
+            /** @description Required when a term becomes shorter: older data is deleted */
+            confirm?: boolean;
+            logs?: null | number;
+            metrics?: null | number;
         };
         SetSSOIn: {
             claimEmail?: null | string;
@@ -3857,6 +4928,8 @@ export interface components {
             weekStart?: 0 | 1 | null;
         };
         UpdateProjectIn: {
+            /** @description Required when data will be kept for less time: older data is deleted */
+            confirm?: boolean;
             description?: null | string;
             letter?: null | string;
             name?: null | string;
@@ -3880,6 +4953,22 @@ export interface components {
             role?: null | string;
             /** @enum {null|string} */
             status?: "active" | "disabled" | null;
+        };
+        Usage: {
+            /**
+             * Format: int64
+             * @description Working ingest keys
+             */
+            keys: number;
+            /** Format: int64 */
+            metricsBytes: number;
+            /**
+             * Format: int64
+             * @description How long metrics live now, with the setting of the organization
+             */
+            retentionDays: number;
+            /** @description Active series */
+            series: number;
         };
         User: {
             /**
@@ -3914,6 +5003,12 @@ export interface components {
         Verify: {
             /** Format: date-time */
             expiresAt: string;
+        };
+        Warning: {
+            /** @enum {string} */
+            code: "windowSmall" | "noMatch" | "projectUnavailable";
+            /** @description A selector without data or the name of a project whose data cannot be read */
+            detail: string;
         };
     };
     responses: never;

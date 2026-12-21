@@ -318,9 +318,8 @@ export default {
     none: 'No tokens.',
     howTitle: 'Using the API',
     howDescription: 'Base URL: {url}. Metric queries use PromQL.',
-    howDescriptionNow: 'Base URL: {url}. Pass the token in the Authorization header.',
-    exampleAudit: 'Example: latest audit log entries',
     example: 'Example: CPU usage of production hosts',
+    exampleSeries: 'Example: metrics with the most series',
   },
 
   security: {
@@ -374,7 +373,7 @@ export default {
     downsampleHint: 'Old points are averaged: charts over months load faster and need several times less space',
     when: 'When and to what step',
     whenHint: 'Recent data keeps the original step',
-    total: 'Total on the hub disk ≈ {size} at the current data rate.',
+    total: 'About {size} on the hub’s disk at the current data rate.',
     noDownsample: 'Without downsampling a year of metrics takes much more space — turn it on.',
     backupsTitle: 'Hub backups',
     backupsDescription: 'A snapshot of the metrics and logs database and settings. The hub can be fully restored from it.',
@@ -391,6 +390,10 @@ export default {
     ok: 'Done',
     failed: 'Failed',
     storageError: 'Storage: {error}',
+    used: 'The organization’s metrics take {size} on the hub’s disk.',
+    logsSoon: 'Takes effect once the hub accepts logs',
+    shorten: 'Shorten',
+    confirm: 'Data older than the new term will be deleted. Confirm the change.',
   },
 
   storage: {
@@ -519,6 +522,10 @@ export default {
     ssoFailed: 'refused an SSO sign-in',
     ssoLinked: 'connected the account with SSO',
     ssoUserCreated: 'signed in with SSO for the first time',
+    retentionChanged: 'changed the retention terms',
+    createIngestKey: 'created an ingest key',
+    revokeIngestKey: 'revoked an ingest key',
+    removeIngestKey: 'deleted an ingest key',
   },
 
   // Demo seed data

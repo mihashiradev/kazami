@@ -1,30 +1,34 @@
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { BookOpen, Copy, Eye, EyeOff, Link2, Play, Plus, Tag, X } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiKbd from '@/components/ui/UiKbd.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
+import TimeRangeControls from '@/components/widgets/TimeRangeControls.vue'
 import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import MetricsResult from '@/components/metrics/MetricsResult.vue'
 import MetricBrowser from '@/components/metrics/MetricBrowser.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import { useMetrics } from '@backend/metrics'
+import { useAuth } from '@/composables/useAuth'
+import { useMetricQueries } from '@/composables/useMetricQueries'
 import { usePreference } from '@/composables/usePreference'
-import { metricStore } from '@/data/metricsMock'
-import { PromqlError, parse } from '@/lib/promql/parse'
-import { evaluate } from '@/lib/promql/evaluate'
-import { labelString, legendNames, unitFormat, unitOf } from '@/lib/promql/format'
+import { REFRESH_MS, useTimeRange } from '@/composables/useTimeRange'
+import { labelString, legendNames, unitFormat } from '@/lib/promql/format'
 import { copyText } from '@/lib/code'
 import { t } from '@/i18n'
 
 // Metrics: PromQL queries and a chart of them. Several queries (A, B, C…)
-// are drawn on one chart. Queries and labels are stored in the URL, so a link
-// can be shared. A query runs on Enter and by itself once you stop typing.
+// are drawn on one chart. Queries, labels and period are stored in the URL,
+// so a link can be shared. A query runs on Enter and by itself once you stop typing.
 const route = useRoute()
 const router = useRouter()
-const tel = useTelemetry()
+const time = useTimeRange()
+const metrics = useMetrics()
+const { catalog, status } = metrics
+time.fromQuery(route.query)
 
+// Show only the examples that have metrics
 const EXAMPLES = [
   { title: t('metrics.examples.cpuByHost'), expr: 'host_cpu_usage_percent' },
   { title: t('metrics.examples.topMemory'), expr: 'topk(5, container_memory_rss_bytes)' },
@@ -36,70 +40,63 @@ const EXAMPLES = [
   { title: t('metrics.examples.share5xx'), expr: 'sum by (service) (rate(http_requests_total{code=~"5.."}[5m])) / sum by (service) (rate(http_requests_total[5m])) * 100' },
   { title: t('metrics.examples.loadPerCore'), expr: 'host_load1 / host_cpu_cores' },
   { title: t('metrics.examples.hostsDown'), expr: 'host_up == 0' },
+  { title: t('metrics.examples.targetsDown'), expr: 'up == 0' },
+  { title: t('metrics.examples.nodeCpu'), expr: '100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100' },
+  { title: t('metrics.examples.nodeMemory'), expr: '(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100' },
+  { title: t('metrics.examples.nodeDisks'), expr: '(1 - node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100' },
 ]
+const NAME = /\b(?:host|container|log|http|node)_\w+|\bup\b/g
+const examples = computed(() => {
+  const names = new Set(catalog.value.map((m) => m.name))
+  return EXAMPLES.filter((e) => e.expr.match(NAME).every((n) => names.has(n)))
+})
+// The catalog is refreshed with the chart, but at most once a minute: new metrics appear rarely
+let loadedAt = 0
+watch(
+  () => time.range.value.id,
+  () => {
+    if (Date.now() - loadedAt < 4 * REFRESH_MS) return
+    loadedAt = Date.now()
+    metrics.load()
+  },
+  { immediate: true },
+)
+const nothing = computed(() => status.ready && !status.failed && !catalog.value.length)
+const canConnect = computed(() => useAuth().allowed('sources'))
 
 // ——— Queries ———
 const LETTERS = 'ABCDEFGHIJ'
-let seq = 0
-const makeQuery = (expr = '', legend = '') => reactive({ id: ++seq, expr, legend, applied: expr, hidden: false, showLegend: !!legend })
-
 const fromUrl = [].concat(route.query.q ?? [])
 const legendsFromUrl = [].concat(route.query.l ?? [])
-const queries = reactive(
-  fromUrl.length ? fromUrl.map((q, i) => makeQuery(q, legendsFromUrl[i] ?? '')) : [makeQuery(EXAMPLES[0].expr)],
-)
+const page = useMetricQueries(fromUrl.length ? fromUrl.map((q, i) => [q ?? '', legendsFromUrl[i] ?? '']) : [[metrics.initial, '']])
+const { queries, results, busy } = page
 const active = ref(0)
 const editors = ref([])
 const browserOpen = usePreference('metrics.browser', true, [true, false])
 
 // Run: commit the text as a query (on Enter / button / typing pause)
 function run(i = null) {
-  for (const [k, q] of queries.entries()) if (i == null || i === k) q.applied = q.expr
+  const changed = queries.some((q, k) => (i == null || i === k) && q.applied !== q.expr)
+  for (const [k, q] of queries.entries()) if (i == null || i === k) page.apply(q)
+  if (!changed) page.rerun()
 }
 
-const timers = new Map()
+// The page URL mirrors the queries and period
 watch(
-  () => queries.map((q) => q.expr),
-  (exprs) =>
-    exprs.forEach((e, k) => {
-      const q = queries[k]
-      clearTimeout(timers.get(q.id))
-      timers.set(
-        q.id,
-        setTimeout(() => {
-          // By itself we run only what already parses without errors
-          try {
-            parse(q.expr)
-            q.applied = q.expr
-          } catch {
-            /* wait until typing is done */
-          }
-        }, 700),
-      )
-    }),
-)
-
-// The page URL mirrors the queries
-watch(
-  () => queries.map((q) => [q.applied, q.legend]),
-  (pairs) => {
-    const q = pairs.map((p) => p[0])
-    const l = pairs.map((p) => p[1])
-    router.replace({ query: { ...route.query, q, l: l.some(Boolean) ? l : undefined } })
-  },
-  { deep: true },
+  () => ({ q: queries.map((q) => q.applied), l: queries.map((q) => q.legend), ...time.toQuery() }),
+  ({ q, l, ...period }) => router.replace({ query: { ...route.query, ...period, q, l: l.some(Boolean) ? l : undefined } }),
 )
 
 function addQuery(expr = '') {
   if (queries.length >= LETTERS.length) return
-  queries.push(makeQuery(expr))
+  page.add(expr)
   active.value = queries.length - 1
   nextTick(() => editors.value[active.value]?.focus())
 }
 
 function removeQuery(i) {
-  queries.splice(i, 1)
-  if (!queries.length) queries.push(makeQuery())
+  page.remove(i)
+  if (!queries.length) page.add()
   active.value = Math.min(active.value, queries.length - 1)
 }
 
@@ -107,39 +104,22 @@ function useExpr(expr, mode = 'replace') {
   if (mode === 'add' && queries[active.value]?.expr.trim()) return addQuery(expr)
   const q = queries[active.value] ?? queries[0]
   q.expr = expr
-  q.applied = expr
+  page.apply(q)
   nextTick(() => editors.value[active.value]?.focus())
 }
 
-// ——— Evaluation ———
-const evaluated = computed(() => {
-  void tel.state.anchor
-  const store = metricStore(tel)
-  return queries.map((q) => {
-    if (!q.applied.trim()) return { q, empty: true }
-    try {
-      const ast = parse(q.applied)
-      const res = evaluate(ast, store)
-      const series = res.kind === 'scalar' ? [{ labels: {}, values: res.values }] : res.series
-      const maxAbs = Math.max(0, ...series.flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
-      return { q, series, warnings: res.warnings, format: unitFormat(unitOf(ast), maxAbs) }
-    } catch (e) {
-      if (e instanceof PromqlError) return { q, error: e.message, pos: e.pos }
-      return { q, error: t('metrics.runFailed', { msg: e.message }) }
-    }
-  })
-})
-
-// The error is shown for what is in the field now, not for the last executed query
-const draftError = (q) => {
-  if (!q.expr.trim() || q.expr === q.applied) return null
-  try {
-    parse(q.expr)
-    return null
-  } catch (e) {
-    return e instanceof PromqlError ? { message: e.message, pos: e.pos } : null
-  }
-}
+// ——— Responses ———
+const evaluated = computed(() =>
+  queries.map((q) => {
+    const r = results.value.byId.get(q.id) ?? { empty: true }
+    if (!r.series) return { q, ...r }
+    let maxAbs = 0
+    for (const s of r.series) for (const v of s.values) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v))
+    return { q, ...r, format: unitFormat(r.unit, maxAbs) }
+  }),
+)
+// The error refers to what is in the field now, not to the last executed query
+const errorOf = (r) => r.q.draft ?? (r.error && r.expr === r.q.expr ? { message: r.error, pos: r.pos } : null)
 
 const rows = computed(() =>
   evaluated.value.flatMap((r, k) => {
@@ -156,10 +136,7 @@ const rows = computed(() =>
   }),
 )
 
-const store = computed(() => {
-  void tel.state.anchor
-  return metricStore(tel)
-})
+const grid = computed(() => evaluated.value.find((r) => r.series && !r.q.hidden))
 
 // ——— Odds and ends ———
 const copied = ref(null)
@@ -174,7 +151,7 @@ const shareLink = () => copy(window.location.href, 'link')
 
 <template>
   <PageTopBar :title="t('metrics.title')">
-    <TelemetryControls class="hide-sm" />
+    <TimeRangeControls class="hide-sm" />
   </PageTopBar>
 
   <div class="mpage" :class="{ 'has-browser': browserOpen }">
@@ -202,7 +179,7 @@ const shareLink = () => copy(window.location.href, 'link')
             <PromqlEditor
               :ref="(el) => (editors[i] = el)"
               v-model="r.q.expr"
-              :error-pos="(draftError(r.q) ?? (r.q.expr === r.q.applied ? r : null))?.pos ?? null"
+              :error-pos="errorOf(r)?.pos ?? null"
               @run="run(i)"
               @focusin="active = i"
             />
@@ -230,9 +207,8 @@ const shareLink = () => copy(window.location.href, 'link')
             </label>
           </div>
 
-          <p v-if="draftError(r.q)" class="mquery__msg is-error">{{ draftError(r.q).message }}</p>
-          <p v-else-if="r.error && r.q.expr === r.q.applied" class="mquery__msg is-error">{{ r.error }}</p>
-          <p v-else-if="r.series && !r.series.length" class="mquery__msg">{{ t('metrics.query.noData') }}</p>
+          <p v-if="errorOf(r)" class="mquery__msg is-error" role="alert">{{ errorOf(r).message }}</p>
+          <p v-else-if="r.series && !r.series.length" class="mquery__msg">{{ r.warnings[0] ?? t('metrics.query.noData') }}</p>
           <p v-else-if="r.series" class="mquery__msg">
             {{ t('metrics.seriesCount', r.series.length) }}
             <span v-if="copied === r.q.id"> · {{ t('metrics.query.copied') }}</span>
@@ -242,20 +218,24 @@ const shareLink = () => copy(window.location.href, 'link')
 
         <div class="mqueries__actions">
           <UiButton size="sm" variant="ghost" :disabled="queries.length >= LETTERS.length" @click="addQuery()"><Plus />{{ t('metrics.query.add') }}</UiButton>
-          <UiButton size="sm" variant="primary" @click="run()"><Play />{{ t('metrics.query.run') }}</UiButton>
+          <UiButton size="sm" variant="primary" :aria-busy="busy" @click="run()"><Play />{{ t('metrics.query.run') }}</UiButton>
           <span class="mqueries__hint">{{ t('metrics.hint.keys') }} <UiKbd>Ctrl</UiKbd> <UiKbd>Space</UiKbd> {{ t('metrics.hint.suggest') }}</span>
         </div>
       </section>
 
       <!-- Examples -->
-      <div class="mexamples">
+      <div v-if="examples.length" class="mexamples">
         <span>{{ t('metrics.examplesLabel') }}</span>
-        <button v-for="e in EXAMPLES" :key="e.title" type="button" :title="e.expr" @click="useExpr(e.expr)">{{ e.title }}</button>
+        <button v-for="e in examples" :key="e.title" type="button" :title="e.expr" @click="useExpr(e.expr)">{{ e.title }}</button>
       </div>
 
-      <MetricsResult v-if="rows.length" :rows="rows" :times="store.times" :step-ms="store.stepMs" />
+      <MetricsResult v-if="rows.length" :rows="rows" :times="grid.times" :step-ms="grid.stepMs" :class="{ 'is-busy': busy }" />
       <div v-else class="mempty">
-        <p>{{ t('metrics.empty') }}</p>
+        <p v-if="nothing">
+          {{ t('metrics.nothing') }}
+          <RouterLink v-if="canConnect" to="/sources">{{ t('metrics.connect') }}</RouterLink>
+        </p>
+        <p v-else>{{ t('metrics.empty') }}</p>
       </div>
     </div>
 
@@ -459,6 +439,16 @@ const shareLink = () => copy(window.location.href, 'link')
 
 .mexamples button:hover {
   background: var(--active-bg);
+}
+
+.is-busy {
+  opacity: 0.7;
+  transition: opacity 0.2s 0.4s;
+}
+
+.mempty a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .mempty {

@@ -64,6 +64,13 @@ export function unitFormat(unit, maxAbs) {
 
 export const formatValue = (v, f) => (v == null ? '—' : `${num(v / f.scale, f.decimals)}${f.suffix ? ` ${f.suffix}` : ''}`)
 
+/** A metric selector: the name and, if needed, a label condition */
+export function selector(name, label, value) {
+  const plain = /^[a-zA-Z_:][\w:]*$/.test(name)
+  const inside = [...(plain ? [] : [JSON.stringify(name)]), ...(label ? [`${/^[a-zA-Z_]\w*$/.test(label) ? label : JSON.stringify(label)}=${JSON.stringify(value)}`] : [])]
+  return `${plain ? name : ''}${inside.length ? `{${inside.join(', ')}}` : ''}`
+}
+
 /** {host="web-01", container="nginx"}, as in Prometheus */
 export function labelString(labels) {
   const name = labels.__name__ ?? ''

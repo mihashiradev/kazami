@@ -318,9 +318,8 @@ export default {
     none: 'Токенов нет.',
     howTitle: 'Как обращаться к API',
     howDescription: 'Базовый адрес: {url}. Запросы к метрикам — на языке PromQL.',
-    howDescriptionNow: 'Базовый адрес: {url}. Токен передаётся в заголовке Authorization.',
-    exampleAudit: 'Пример: последние записи журнала изменений',
     example: 'Пример: загрузка CPU хостов прода',
+    exampleSeries: 'Пример: у каких метрик больше всего рядов',
   },
 
   security: {
@@ -391,6 +390,10 @@ export default {
     ok: 'Готово',
     failed: 'Не удалось',
     storageError: 'Хранилище: {error}',
+    used: 'Метрики организации занимают на диске хаба {size}.',
+    logsSoon: 'Начнёт действовать, когда хаб станет принимать логи',
+    shorten: 'Сократить срок',
+    confirm: 'Данные старше нового срока будут удалены. Подтвердите изменение.',
   },
 
   storage: {
@@ -519,6 +522,10 @@ export default {
     ssoFailed: 'не впустил через SSO',
     ssoLinked: 'связал аккаунт с SSO',
     ssoUserCreated: 'впервые вошёл через SSO',
+    retentionChanged: 'изменил сроки хранения',
+    createIngestKey: 'выпустил ключ приёма',
+    revokeIngestKey: 'отозвал ключ приёма',
+    removeIngestKey: 'удалил ключ приёма',
   },
 
   // Initial demo data

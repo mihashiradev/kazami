@@ -62,8 +62,9 @@ export function useProjects() {
       list.value.push(projectOf(p))
       return p.id
     },
-    async update(p, { retentionDays, ...patch }) {
-      const body = { ...patch, ...(retentionDays !== undefined && { retentionDays: retentionDays ?? 0 }) }
+    /** Without confirm the hub refuses to shorten retention: confirm_required */
+    async update(p, { retentionDays, ...patch }, confirm = false) {
+      const body = { ...patch, ...(confirm && { confirm }), ...(retentionDays !== undefined && { retentionDays: retentionDays ?? 0 }) }
       const fresh = await api('patch', '/orgs/{org}/projects/{id}', { params: { org: org(), id: p.id }, body, version: p.version }).catch(async (e) => {
         if (e.code === 'version_mismatch') await load() // someone else changed the project — show their version
         throw e
@@ -98,10 +99,22 @@ export function useProjects() {
   }
 }
 
-// Hosts, alerts and sources will appear together with their sections
+// Hosts and alerts will appear together with their sections
 /** Project summary: () => (id) => summary | null */
 export const useProjectSummary = () => () => null
 /** What the project takes up and what it affects */
-export const useProjectUsage = () => computed(() => null)
+export function useProjectUsage(id) {
+  const usage = ref(/** @type {any} */ (null))
+  watch(
+    () => [id(), byId(id())?.retentionDays],
+    async ([project]) => {
+      const u = await api('get', '/orgs/{org}/projects/{id}/usage', { params: { org: org(), id: project } }).catch(() => null)
+      if (project !== id()) return
+      usage.value = u && { series: u.series, bytes: u.metricsBytes, days: u.retentionDays, keys: u.keys, keysTo: '/sources' }
+    },
+    { immediate: true },
+  )
+  return usage
+}
 /** Header parts needed only by sections with data */
 export const projectTools = {}

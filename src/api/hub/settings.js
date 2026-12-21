@@ -6,6 +6,7 @@ import { useAuth } from './auth'
 import { loadMembers, useMembers } from './members'
 import { useOrganizations } from './organizations'
 import { systemRole } from '@/lib/rbac'
+import { bytesText } from '@/lib/format'
 import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
 
@@ -64,10 +65,44 @@ export function useOrgSettings() {
 
 /** Example API request for the "API and tokens" section */
 export const apiExample = (base) => ({
-  description: t('settings.api.howDescriptionNow', { url: base }),
-  title: t('settings.api.exampleAudit'),
-  code: `curl -H "Authorization: Bearer $KAZAMI_TOKEN" \\\n  "${base}/orgs/${org()}/audit?limit=10"`,
+  description: t('settings.api.howDescription', { url: base }),
+  title: t('settings.api.exampleSeries'),
+  code: `curl -G -H "Authorization: Bearer $KAZAMI_TOKEN" \\\n  "${base}/query" --data-urlencode 'query=topk(10, count by (__name__) ({__name__!=""}))'`,
 })
+
+/** "Data" sections the hub does not have yet: downsampling and backups */
+export const dataExtras = {}
+
+/** Retention periods of the organization */
+export function useRetention() {
+  const days = reactive({ metrics: 30, logs: 14 })
+  const bytes = ref(0)
+  let version = 0
+  const show = (r) => {
+    version = r.version
+    bytes.value = r.metricsBytes
+    Object.assign(days, { metrics: r.metrics, logs: r.logs })
+  }
+  const load = async () => show(await api('get', '/orgs/{org}/settings/retention', { params: { org: org() } }))
+  return {
+    days,
+    load,
+    canEdit: computed(() => auth.allowed('org', 'write')),
+    hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsSoon') })),
+    summary: computed(() => t('settings.data.used', { size: bytesText(bytes.value) })),
+    /** Without confirm the hub refuses to shorten a retention period: confirm_required */
+    async save(key, value, confirm) {
+      const body = { [key]: value, ...(confirm && { confirm }) }
+      show(
+        await api('patch', '/orgs/{org}/settings/retention', { params: { org: org() }, body, version }).catch(async (e) => {
+          if (e.code === 'version_mismatch') await load() // someone else has changed the retention periods: show their version
+          throw e
+        }),
+      )
+      savedAt.value = Date.now()
+    },
+  }
+}
 
 const tokenOf = (x) => ({ ...x, createdAt: ms(x.createdAt), expiresAt: ms(x.expiresAt), lastUsedAt: ms(x.lastUsedAt) })
 

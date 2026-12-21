@@ -18,6 +18,10 @@ export default {
     share5xx: '5xx share by service, %',
     loadPerCore: 'Load per core',
     hostsDown: 'Hosts offline',
+    targetsDown: 'Prometheus targets down',
+    nodeCpu: 'CPU by server, %',
+    nodeMemory: 'Server memory, %',
+    nodeDisks: 'Server disks, %',
   },
   query: {
     legend: 'Series legend',
@@ -51,6 +55,7 @@ export default {
     max: 'max',
     rowHint: 'Click to hide or show, Alt+click to show only this series',
     valueNow: 'Current value',
+    moreRows: 'Showing the first {max} of {n} series.',
   },
   browser: {
     label: 'Metrics browser',
@@ -63,6 +68,8 @@ export default {
     asNew: 'As new query',
     queryTitle: 'Query: {q}',
     more: '{n} more',
+    narrow: 'Not all metrics are shown — narrow the search.',
+    empty: 'No metrics yet.',
   },
   editor: {
     placeholder: 'PromQL, e.g. rate(container_restarts_total[5m])',
@@ -102,5 +109,12 @@ export default {
     log_lines_total: 'Log lines by level (counter)',
     http_requests_total: 'Service HTTP requests (counter)',
     http_request_duration_seconds: 'Response time, p95, seconds',
+  },
+  nothing: 'No metrics yet: nothing has been sent to the hub.',
+  connect: 'Create an ingest key',
+  warn: {
+    windowSmall: 'the query window is smaller than the chart step, so some data is not visible',
+    noMatch: 'No series match {selector}',
+    projectUnavailable: 'data of the project “{name}” is unavailable right now',
   },
 }

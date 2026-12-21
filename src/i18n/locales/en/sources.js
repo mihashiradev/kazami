@@ -97,7 +97,7 @@ export default {
 
   tokens: {
     new: 'New key',
-    hint: 'The key goes in the {header} header. A key with a project assigns every source that uses it to that project; without a project, sources wait to be assigned manually.',
+    hint: 'A key with a project binds every source that uses it to that project; without a project, sources wait to be bound by hand.',
     created: 'created {date}',
     revoked: 'revoked',
     neverUsed: 'never used',
@@ -105,6 +105,26 @@ export default {
     unused: 'not in use',
     revoke: 'Revoke',
     revokeConfirm: 'Revoke — {n} source will stop | Revoke — {n} sources will stop',
+    hintNow: 'Data sent with a project key is visible to members of that project; data sent with a key without a project is visible only to people with access to the whole organization.',
+    header: 'The key is sent in the {header} header.',
+    lastUsed: 'last data {when}',
+    revokeSure: 'Revoke for good',
+    empty: 'No keys yet. Create the first one so that Prometheus, Alloy or OpenTelemetry can send metrics.',
+    intro: 'Keys that let Prometheus, Alloy and OpenTelemetry send metrics to the hub.',
+    howTitle: 'How to connect',
+    howText: 'Add this snippet to the program’s configuration and put your key in.',
+    programs: 'Program',
+    rejected: '{n} point refused {when}: {reason} | {n} points refused {when}: {reason}',
+    reasons: {
+      too_old: 'the data is too old',
+      too_new: 'timestamps are in the future — check the clock',
+      series_limit: 'too many series in the project',
+      org_series_limit: 'too many series in the organization',
+      labels: 'too many labels, or they are too long',
+      invalid: 'invalid label names or duplicates',
+      native_histogram: 'native histograms are not supported',
+      delta: 'delta metrics are not supported, use cumulative ones',
+    },
   },
 
   view: {
@@ -189,13 +209,14 @@ export default {
     title: 'New ingest key',
     purpose: 'What’s this key for',
     purposePlaceholder: 'E.g. Collectors in k8s',
-    project: 'Project — sources using this key are assigned to it right away',
+    project: 'Project the data belongs to',
     noProject: 'No project',
     noProjectHint: 'Sources using this key will have to be assigned manually.',
     warn: 'Copy the key now — the hub only keeps its hash and won’t show it again.',
     usage: 'Pass it in the {header} header — in the OTLP exporter or in remote_write.',
     create: 'Create key',
     saved: 'I’ve saved the key',
+    noProjectHintNow: 'Only people with access to the whole organization will see this data. A source can’t be bound to a project yet, so if you know the project, choose it now.',
   },
 
   wizard: {

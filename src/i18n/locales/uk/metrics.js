@@ -18,6 +18,10 @@ export default {
     share5xx: 'Частка 5xx у сервісів, %',
     loadPerCore: 'Load на ядро',
     hostsDown: 'Хости без зв’язку',
+    targetsDown: 'Недоступні цілі Prometheus',
+    nodeCpu: 'CPU за серверами, %',
+    nodeMemory: 'Пам’ять серверів, %',
+    nodeDisks: 'Диски серверів, %',
   },
   query: {
     legend: 'Підпис рядів',
@@ -51,6 +55,7 @@ export default {
     max: 'макс.',
     rowHint: 'Клік — сховати чи показати, Alt+клік — лише цей ряд',
     valueNow: 'Значення зараз',
+    moreRows: 'Показано перші {max} рядів із {n}.',
   },
   browser: {
     label: 'Оглядач метрик',
@@ -63,6 +68,8 @@ export default {
     asNew: 'Новим запитом',
     queryTitle: 'Запит: {q}',
     more: 'ще {n}',
+    narrow: 'Показано не всі метрики — уточніть пошук.',
+    empty: 'Метрик поки немає.',
   },
   editor: {
     placeholder: 'PromQL, наприклад rate(container_restarts_total[5m])',
@@ -102,5 +109,12 @@ export default {
     log_lines_total: 'Рядки логів за рівнями (лічильник)',
     http_requests_total: 'HTTP-запити сервісу (лічильник)',
     http_request_duration_seconds: 'Час відповіді, 95-й перцентиль, секунди',
+  },
+  nothing: 'Метрик поки немає: на хаб ще нічого не надсилали.',
+  connect: 'Створити ключ приймання',
+  warn: {
+    windowSmall: 'вікно в запиті менше за крок графіка — частину даних не видно',
+    noMatch: 'Немає рядів, що відповідають {selector}',
+    projectUnavailable: 'дані проєкту «{name}» зараз недоступні',
   },
 }

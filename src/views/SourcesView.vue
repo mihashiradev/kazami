@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Ban, KeyRound, Link2, Plus, RotateCcw, Server, Trash2 } from 'lucide-vue-next'
+import { Ban, KeyRound, Link2, Plus, RotateCcw, Server } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -17,13 +17,15 @@ import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import AddSourceWizard from '@/components/sources/AddSourceWizard.vue'
+import IngestKeyList from '@/components/sources/IngestKeyList.vue'
 import TokenModal from '@/components/sources/TokenModal.vue'
+import { useIngestKeys } from '@backend/ingestKeys'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { useSources } from '@/composables/useSources'
 import { KINDS } from '@/data/sourcesMock'
 import { projectById } from '@/lib/fleet'
 import { normalize } from '@/lib/format'
-import { SOURCE_STATUS, lastSeen, rate, richText, seriesCount, seriesText, signalLabel } from '@/lib/sources'
+import { SOURCE_STATUS, lastSeen, rate, seriesCount, seriesText, signalLabel } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
 
 // Sources: everything that sends telemetry to the hub besides Kazami agents.
@@ -31,13 +33,14 @@ const route = useRoute()
 const router = useRouter()
 const tel = useTelemetry()
 const src = useSources()
+const keys = useIngestKeys()
 
 const TABS = ['sources', 'tokens']
 const tab = computed({
   get: () => (TABS.includes(route.query.tab) ? route.query.tab : 'sources'),
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'sources' ? undefined : v } }),
 })
-const activeTokens = computed(() => src.state.tokens.filter((x) => !x.revoked))
+const activeTokens = computed(() => keys.keys.value.filter((k) => !k.revoked))
 const tabs = computed(() => [
   { value: 'sources', label: t('sources.list.tabSources', { n: src.counts.value.all }) },
   { value: 'tokens', label: t('sources.list.tabTokens', { n: activeTokens.value.length }) },
@@ -119,18 +122,7 @@ function bind(s) {
 const confirmReject = ref(null)
 const wizardOpen = ref(route.query.add === '1')
 const tokenOpen = ref(false)
-const confirmToken = ref(null)
 
-const usage = (id) => src.tokenUsage.value[id] ?? []
-const usedText = (tk) => {
-  if (tk.revoked) return t('sources.tokens.revoked')
-  const live = usage(tk.id).filter((s) => s.status !== 'stale')
-  if (live.length) return t('sources.seen.now')
-  if (tk.lastUsedMin == null) return t('sources.tokens.neverUsed')
-  if (tk.lastUsedMin < 60) return t('format.minAgo', { n: tk.lastUsedMin })
-  if (tk.lastUsedMin < 1440) return t('format.hAgo', { n: Math.round(tk.lastUsedMin / 60) })
-  return t('format.dAgo', { n: Math.round(tk.lastUsedMin / 1440) })
-}
 const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
@@ -282,42 +274,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
     </template>
 
     <!-- Ingest keys -->
-    <template v-else>
-      <p class="srcs__hint">
-        <template v-for="(part, i) in richText('sources.tokens.hint', { header: 'Authorization: Bearer' })" :key="i"><code v-if="part.code">{{ part.code }}</code><template v-else>{{ part.text }}</template></template>
-      </p>
-      <ul class="tokens">
-        <li v-for="tk in src.state.tokens" :key="tk.id" class="tok" :class="{ 'is-revoked': tk.revoked }">
-          <KeyRound :size="16" class="tok__icon" />
-          <div class="tok__main">
-            <b>{{ tk.name }}</b>
-            <small class="tnum">
-              <code>{{ tk.prefix }}…</code> · {{ t('sources.tokens.created', { date: date(tk.createdAt) }) }} · {{ usedText(tk) }}
-            </small>
-          </div>
-          <span class="tok__project">
-            <template v-if="tk.project">
-              <UiLetterBadge :letter="projectById(tk.project).letter" :tint="projectById(tk.project).tint" size="xs" />
-              {{ projectById(tk.project).name }}
-            </template>
-            <span v-else class="tok__none">{{ t('sources.tokens.noProject') }}</span>
-          </span>
-          <span class="tok__users">
-            <RouterLink v-for="s in usage(tk.id)" :key="s.id" :to="`/sources/${s.id}`" class="k-chip">{{ s.name }}</RouterLink>
-            <small v-if="!usage(tk.id).length">{{ t('sources.tokens.unused') }}</small>
-          </span>
-          <span class="tok__actions">
-            <template v-if="!tk.revoked">
-              <UiButton v-if="confirmToken !== tk.id" variant="quiet" size="sm" @click="confirmToken = tk.id">{{ t('sources.tokens.revoke') }}</UiButton>
-              <UiButton v-else variant="primary" size="sm" @click="(src.revokeToken(tk.id), (confirmToken = null))">
-                {{ usage(tk.id).length ? t('sources.tokens.revokeConfirm', usage(tk.id).length) : t('sources.tokens.revoke') }}
-              </UiButton>
-            </template>
-            <UiButton v-else variant="quiet" size="sm" :title="t('common.delete')" icon-only @click="src.removeToken(tk.id)"><Trash2 /></UiButton>
-          </span>
-        </li>
-      </ul>
-    </template>
+    <IngestKeyList v-else :api="keys" />
   </div>
 
   <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
@@ -688,93 +645,6 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 }
 
 /* ——— Keys ——— */
-.srcs__hint {
-  margin-bottom: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-slate-gray);
-}
-
-.srcs__hint code,
-.tok code {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12px;
-}
-
-.tokens {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1px var(--border-hairline);
-}
-
-.tok {
-  display: grid;
-  grid-template-columns: auto minmax(200px, 1.6fr) minmax(110px, 0.8fr) minmax(0, 1.4fr) auto;
-  gap: 14px;
-  align-items: center;
-  padding: 14px 16px;
-}
-
-.tok + .tok {
-  border-top: 1px solid var(--border-hairline);
-}
-
-.tok.is-revoked .tok__main,
-.tok.is-revoked .tok__project,
-.tok.is-revoked .tok__users {
-  opacity: 0.5;
-}
-
-.tok__icon {
-  color: var(--color-slate-gray);
-}
-
-.tok__main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tok__main b {
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-.tok__main small {
-  font-size: 12px;
-  color: var(--color-slate-gray);
-}
-
-.tok__project {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
-.tok__none {
-  font-size: 12px;
-  color: #b7791f;
-}
-
-.tok__users {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.tok__users .k-chip {
-  text-decoration: none;
-}
-
-.tok__users small {
-  font-size: 12px;
-  color: var(--color-ash-gray);
-}
-
 @container (max-width: 1100px) {
   .stable__head,
   .srow {
@@ -794,15 +664,6 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 
   .unbound__meta,
   .unbound__tags {
-    display: none;
-  }
-
-  .tok {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .tok__project,
-  .tok__users {
     display: none;
   }
 }

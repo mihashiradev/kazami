@@ -4,14 +4,14 @@ import { useRouter } from 'vue-router'
 import { Check, KeyRound, Route, Trash2, UserPlus } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
-import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import RetentionPicker from '@/components/settings/RetentionPicker.vue'
 import InviteResults from '@/components/settings/InviteResults.vue'
 import { useProjectUsage, useProjects } from '@backend/projects'
 import { useAction } from '@/composables/useAction'
 import { RETENTION, ROLES, TINTS, roleLabel } from '@/lib/projectOptions'
 import { avatarColor, initials } from '@/lib/people'
-import { num } from '@/lib/format'
+import { bytesText, num } from '@/lib/format'
 import { t } from '@/i18n'
 import { liveTint } from '@/lib/tint'
 
@@ -26,7 +26,7 @@ const pr = useProjects()
 const id = computed(() => props.project.id)
 const canEdit = computed(() => pr.canEdit(props.project))
 const owns = computed(() => pr.owns(props.project)) // appoint owners and delete the project
-const usage = useProjectUsage(() => props.project.id) // null while there is no data on the hub
+const usage = useProjectUsage(() => props.project.id)
 
 // ——— General: a draft, saved with a button ———
 const draft = ref(null)
@@ -101,12 +101,8 @@ const retentionOptions = [
   { value: AS_ORG, label: t('projects.settings.asOrg') },
   ...RETENTION.map((d) => ({ value: d, label: t('projects.settings.days', { n: d }) })),
 ]
-const storing = useAction()
-const retention = computed({
-  get: () => props.project.retentionDays ?? AS_ORG,
-  set: (v) => storing.run(() => pr.update(props.project, { retentionDays: v || null })),
-})
-const days = computed(() => retention.value || usage.value?.orgDays)
+const saveRetention = (days, confirm) => pr.update(props.project, { retentionDays: days || null }, confirm)
+const days = computed(() => props.project.retentionDays || usage.value?.days)
 // Volume estimate: series of agents and external sources × points per day × ~1.4 bytes per point after compression
 const series = computed(() => usage.value?.series ?? 0)
 const volume = (days) => (series.value * 8640 * days * 1.4) / 1e9
@@ -261,10 +257,14 @@ async function remove() {
         <h2>{{ t('projects.settings.storage') }}</h2>
         <p>{{ t('projects.settings.storageHint') }}</p>
       </header>
-      <fieldset class="pset__plain" :disabled="!canEdit || storing.busy.value">
-        <UiSegmented v-model="retention" :options="retentionOptions" size="sm" :label="t('projects.settings.retention')" />
-      </fieldset>
-      <p v-if="storing.error.value" class="pset__err" role="alert">{{ storing.error.value }}</p>
+      <RetentionPicker
+        :key="project.id"
+        :value="project.retentionDays ?? AS_ORG"
+        :options="retentionOptions"
+        :disabled="!canEdit"
+        :label="t('projects.settings.retention')"
+        :save="saveRetention"
+      />
       <div v-if="series" class="volume">
         <div class="volume__bars" aria-hidden="true">
           <span
@@ -276,7 +276,8 @@ async function remove() {
         </div>
         <p class="tnum">
           ≈ <b>{{ volumeText(days) }}</b> {{ t('projects.settings.volumeOnDisk', { n: num(series, 0) }, series) }}
-          <template v-if="days >= 90">{{ t('projects.settings.downsampleHint') }}</template>
+          <template v-if="usage.bytes">{{ t('projects.settings.usedNow', { size: bytesText(usage.bytes) }) }}</template>
+          <template v-if="usage.downsample && days >= 90">{{ t('projects.settings.downsampleHint') }}</template>
         </p>
       </div>
       <p v-else class="volume__none">{{ t('projects.settings.volumeNone') }}</p>
@@ -284,14 +285,14 @@ async function remove() {
 
     <!-- Related -->
     <section v-if="usage" class="pset__links">
-      <RouterLink :to="`/projects/${project.id}/sources`" class="plink">
+      <RouterLink :to="usage.keysTo" class="plink">
         <KeyRound :size="18" />
         <span>
           <b>{{ t('projects.sources.keysTitle') }}</b>
           <small class="tnum">{{ usage.keys ? t('projects.settings.activeKeys', usage.keys) : t('projects.settings.noOwnKeys') }}</small>
         </span>
       </RouterLink>
-      <RouterLink to="/notifications?tab=routes" class="plink">
+      <RouterLink v-if="usage.routes != null" to="/notifications?tab=routes" class="plink">
         <Route :size="18" />
         <span>
           <b>{{ t('projects.settings.routesTitle') }}</b>

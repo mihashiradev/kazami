@@ -4,11 +4,10 @@ import { ArrowDown, ArrowUp } from 'lucide-vue-next'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { formatValue, labelString } from '@/lib/promql/format'
 import { mean, num } from '@/lib/format'
-import { localeTag, t } from '@/i18n'
-import { stamp } from '@/lib/time'
+import { t } from '@/i18n'
+import { clock, dayShort, stamp } from '@/lib/time'
 
 // Query result: a common chart and a table legend (value at the cursor point,
 // average, maximum) or a table of current values. A click on a legend row
@@ -21,8 +20,8 @@ const props = defineProps({
 
 const PALETTE = ['#2f5f9e', '#e0905f', '#5a9a6b', '#8a63c9', '#c9a227', '#3a9fb5', '#d0607a', '#7a8a3a', '#9a8f86', '#4f8fe6']
 const MAX_SERIES = 20
+const MAX_ROWS = 200
 
-const tel = useTelemetry()
 const hover = provideCrosshair()
 const view = ref('chart')
 const hidden = reactive(new Set())
@@ -36,14 +35,11 @@ watch(
 const colored = computed(() => props.rows.map((r, k) => ({ ...r, color: PALETTE[k % PALETTE.length] })))
 const shown = computed(() => colored.value.filter((r) => !hidden.has(r.id)).slice(0, MAX_SERIES))
 
-const labels = computed(() =>
-  props.times.map((ms) => new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })),
-)
-const axis = computed(() =>
-  tel.period.value.key === '7d'
-    ? props.times.map((ms) => new Date(ms).toLocaleDateString(localeTag(), { weekday: 'short' }))
-    : labels.value,
-)
+// Axis labels: up to a day and a half the time, beyond that the day
+const axis = computed(() => {
+  const days = props.times.at(-1) - props.times[0] > 36 * 3_600_000
+  return props.times.map(days ? dayShort : clock)
+})
 
 // All series are in their query's units; if the unit is the same for all, we label the scale
 const common = computed(() => {
@@ -142,7 +138,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
         </thead>
         <tbody>
           <tr
-            v-for="r in legend"
+            v-for="r in legend.slice(0, MAX_ROWS)"
             :key="r.id"
             :class="{ 'is-off': hidden.has(r.id) }"
             :title="`${labelString(r.labels)}\n${t('metrics.result.rowHint')}`"
@@ -177,7 +173,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r in table" :key="r.id">
+        <tr v-for="r in table.slice(0, MAX_ROWS)" :key="r.id">
           <td>
             <span class="mres__name">
               <b class="mres__letter">{{ r.letter }}</b>
@@ -188,6 +184,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
         </tr>
       </tbody>
     </table>
+    <p v-if="rows.length > MAX_ROWS" class="mres__note">{{ t('metrics.result.moreRows', { max: MAX_ROWS, n: rows.length }) }}</p>
   </section>
 </template>
 
