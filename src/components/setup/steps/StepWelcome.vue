@@ -1,35 +1,40 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { Check, KeyRound, Globe, LoaderCircle, PackageCheck, ShieldCheck } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Check, CircleAlert, KeyRound, Globe, LoaderCircle, PackageCheck, ShieldCheck } from 'lucide-vue-next'
 import KazamiMarkDraw from '@/components/brand/KazamiMarkDraw.vue'
 import SetupField from '@/components/setup/SetupField.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { useSetup } from '@/composables/useSetup'
-import { ENV, INSTANCE, SETUP_LOG_CMD } from '@/data/instance'
+import { setupBackend } from '@backend/setup'
+import { DEMO, ENV, INSTANCE, SETUP_LOG_CMD } from '@/data/instance'
 import { LOCALES, locale, setLocale, t } from '@/i18n'
 
 // Start: what the hub took from the environment, the setup code from the log and the interface language
 const setup = useSetup()
 const { draft, secrets } = setup
 
-const ENV_ROWS = [
-  { id: 'key', icon: KeyRound, label: t('setup.welcome.envKey'), value: ENV.key, ok: t('setup.welcome.envKeyOk', { bits: INSTANCE.secretKey.bits, fp: INSTANCE.secretKey.fingerprint }) },
-  { id: 'url', icon: Globe, label: t('setup.welcome.envUrl'), value: INSTANCE.publicUrl, ok: t('setup.welcome.envUrlOk') },
-  { id: 'version', icon: PackageCheck, label: t('setup.welcome.envVersion'), value: INSTANCE.version, ok: t('setup.welcome.envVersionOk') },
-]
+const env = ref(null) // the hub's response: { url, version } → { ok, text }
+const ENV_ROWS = computed(() => [
+  { id: 'key', icon: KeyRound, label: t('setup.welcome.envKey'), value: ENV.key, ok: true, text: t('setup.welcome.envKeyOk', { bits: INSTANCE.secretKey.bits, fp: INSTANCE.secretKey.fingerprint }) },
+  { id: 'url', icon: Globe, label: t('setup.welcome.envUrl'), value: INSTANCE.publicUrl, ...env.value?.url },
+  { id: 'version', icon: PackageCheck, label: t('setup.welcome.envVersion'), value: INSTANCE.version, ...env.value?.version },
+])
 
-// The environment checks "pass" one by one; on return to the step they have already passed
-const checked = ref(draft.verified ? ENV_ROWS.length : 0)
+// The rows "pass" one by one; on return to the step they have already passed
+const TOTAL = 3
+const checked = ref(0)
 let timer
-onMounted(() => {
+onMounted(async () => {
+  const answer = setupBackend.environment().catch((e) => ({ url: { ok: false, text: e.text }, version: { ok: true, text: '' } }))
+  if (!draft.verified) await new Promise((r) => (timer = setTimeout(r, 900)))
+  checked.value = 1
+  env.value = await answer
   const tick = () => {
-    if (checked.value >= ENV_ROWS.length) return
-    timer = setTimeout(() => {
-      checked.value++
-      tick()
-    }, checked.value === 0 ? 900 : 520)
+    if (checked.value >= TOTAL) return
+    checked.value++
+    timer = setTimeout(tick, draft.verified ? 0 : 520)
   }
   tick()
 })
@@ -49,7 +54,7 @@ async function verify() {
 const codeError = () => {
   const e = setup.err('code')
   if (!e) return ''
-  return secrets.code.replace('-', '').length && secrets.code.replace('-', '').length !== 8 ? t('setup.welcome.codeDemo') : e
+  return secrets.code.replace('-', '').length && secrets.code.replace('-', '').length !== 8 ? t(DEMO ? 'setup.welcome.codeDemo' : 'setup.welcome.codeFormat') : e
 }
 
 const envFile = `${ENV.key}=••••••••••••••••••••••••••••••••\n${ENV.url}=${INSTANCE.publicUrl}`
@@ -66,10 +71,11 @@ const envFile = `${ENV.key}=•••••••••••••••••�
     <div class="su-card">
       <h2>{{ t('setup.welcome.envTitle') }}</h2>
       <ul class="env">
-        <li v-for="(r, i) in ENV_ROWS" :key="r.id" class="env__row" :class="{ 'is-ok': i < checked, 'is-run': i === checked }">
+        <li v-for="(r, i) in ENV_ROWS" :key="r.id" class="env__row" :class="{ 'is-ok': i < checked && r.ok, 'is-warn': i < checked && !r.ok, 'is-run': i === checked }">
           <span class="env__state">
             <Transition name="env-state" mode="out-in">
-              <Check v-if="i < checked" key="ok" :size="14" :stroke-width="2.8" />
+              <CircleAlert v-if="i < checked && !r.ok" key="warn" :size="14" />
+              <Check v-else-if="i < checked" key="ok" :size="14" :stroke-width="2.8" />
               <LoaderCircle v-else-if="i === checked" key="run" :size="14" class="env__spin" />
               <component :is="r.icon" v-else key="idle" :size="14" />
             </Transition>
@@ -77,7 +83,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
           <span class="env__label">{{ r.label }}</span>
           <code class="env__value">{{ r.value }}</code>
           <Transition name="env-state" mode="out-in">
-            <small :key="i < checked ? 'ok' : 'wait'" class="env__note">{{ i < checked ? r.ok : i === checked ? t('setup.welcome.envChecking') : '' }}</small>
+            <small :key="i < checked ? 'ok' : 'wait'" class="env__note">{{ i < checked ? r.text : i === checked ? t('setup.welcome.envChecking') : '' }}</small>
           </Transition>
         </li>
       </ul>
@@ -90,7 +96,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
       <p class="su-muted">{{ t('setup.welcome.codeText') }}</p>
       <UiCodeBlock :code="SETUP_LOG_CMD" lang="shell" title="bash" />
       <div class="code">
-        <SetupField :label="t('setup.welcome.codeLabel')" :error="codeError()" :hint="draft.verified ? '' : t('setup.welcome.codeDemo')">
+        <SetupField :label="t('setup.welcome.codeLabel')" :error="codeError()" :hint="draft.verified ? '' : t(DEMO ? 'setup.welcome.codeDemo' : 'setup.welcome.codeAgain')">
           <input
             :value="secrets.code"
             class="k-input is-mono code__input"
@@ -106,7 +112,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
         </SetupField>
         <Transition name="env-state" mode="out-in">
           <span v-if="draft.verified" key="ok" class="code__ok"><span class="code__tick"><Check :size="14" :stroke-width="3" /></span>{{ t('setup.welcome.codeOk') }}</span>
-          <UiButton v-else key="btn" variant="primary" :disabled="verifying || checked < ENV_ROWS.length" @click="verify">
+          <UiButton v-else key="btn" variant="primary" :disabled="verifying || checked < TOTAL" @click="verify">
             <LoaderCircle v-if="verifying" class="env__spin" />
             {{ t('setup.welcome.verify') }}
           </UiButton>
@@ -150,6 +156,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
 }
 
 .env__row.is-ok,
+.env__row.is-warn,
 .env__row.is-run {
   opacity: 1;
 }
@@ -172,6 +179,15 @@ const envFile = `${ENV.key}=•••••••••••••••••�
   background: var(--status-ok);
   box-shadow: none;
   animation: env-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.env__row.is-warn .env__state {
+  color: var(--status-warn-ink, #8a5a00);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
+.env__row.is-warn .env__note {
+  color: #8a5a00;
 }
 
 @keyframes env-pop {

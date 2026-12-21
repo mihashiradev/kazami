@@ -1,43 +1,35 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, Check, LoaderCircle, Rocket, Server } from 'lucide-vue-next'
+import { ArrowRight, Check, CircleAlert, LoaderCircle, Rocket, Server } from 'lucide-vue-next'
 import KazamiMarkDraw from '@/components/brand/KazamiMarkDraw.vue'
 import SetupSummary from '@/components/setup/SetupSummary.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useSetup } from '@/composables/useSetup'
 import { ENV } from '@/data/instance'
+import { pages } from '@backend/pages'
 import { t } from '@/i18n'
 
 // Launch: a summary, then the hub applies the settings one by one, and the owner signs in to Kazami
 const emit = defineEmits(['phase'])
 const setup = useSetup()
-const { draft } = setup
+const { draft, doneTasks, failure, ownerName } = setup
 const router = useRouter()
 
 const phase = ref('review') // review | applying | done
-const doneCount = ref(0)
-const owner = ref(null)
 
 const labelOf = (id) =>
   t(`setup.finish.tasks.${id}`, { name: draft.org.name.trim(), email: draft.owner.email.trim() })
+const doneCount = computed(() => setup.tasks.value.filter((x) => doneTasks.has(x.id)).length)
 const progress = computed(() => doneCount.value / setup.tasks.value.length)
+const canAddHost = !!pages.hosts
 
-let timer
-const wait = (ms) => new Promise((r) => (timer = setTimeout(r, ms)))
 async function start() {
   phase.value = 'applying'
   emit('phase', 'applying')
-  for (let i = 0; i < setup.tasks.value.length; i++) {
-    await wait(i === 0 ? 700 : 420 + Math.random() * 260)
-    doneCount.value = i + 1
-  }
-  await wait(450)
-  owner.value = setup.apply()
-  phase.value = 'done'
-  emit('phase', 'done')
+  phase.value = (await setup.apply()) ? 'done' : 'review'
+  emit('phase', phase.value)
 }
-onBeforeUnmount(() => clearTimeout(timer))
 
 function leave(path) {
   setup.clear()
@@ -73,6 +65,7 @@ function leave(path) {
               <span class="task__label">{{ labelOf(task.id) }}</span>
             </li>
           </ol>
+          <p v-if="failure" class="su-warn" role="alert"><CircleAlert :size="15" />{{ failure }}</p>
           <UiButton variant="primary" class="finish__go" :disabled="phase === 'applying'" @click="start">
             <LoaderCircle v-if="phase === 'applying'" class="task__spin" />
             <Rocket v-else />
@@ -89,10 +82,10 @@ function leave(path) {
           <KazamiMarkDraw :delay="0.05" />
         </span>
         <h1>{{ t('setup.finish.doneTitle') }}</h1>
-        <p class="su-lead">{{ t('setup.finish.doneText', { name: owner?.name }) }}</p>
+        <p class="su-lead">{{ t(canAddHost ? 'setup.finish.doneText' : 'setup.finish.doneTextPlain', { name: ownerName }) }}</p>
         <div class="done__actions">
-          <UiButton variant="primary" @click="leave({ path: '/hosts', query: { add: '1' } })"><Server />{{ t('setup.finish.addHost') }}</UiButton>
-          <UiButton variant="ghost" @click="leave('/')">{{ t('setup.finish.openOverview') }}<ArrowRight /></UiButton>
+          <UiButton v-if="canAddHost" variant="primary" @click="leave({ path: '/hosts', query: { add: '1' } })"><Server />{{ t('setup.finish.addHost') }}</UiButton>
+          <UiButton :variant="canAddHost ? 'ghost' : 'primary'" @click="leave('/')">{{ t('setup.finish.openOverview') }}<ArrowRight /></UiButton>
         </div>
       </div>
     </Transition>

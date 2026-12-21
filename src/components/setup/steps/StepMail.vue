@@ -36,7 +36,7 @@ const to = computed(() => draft.owner.email.trim() || '—')
             :running="t('smtp.testing')"
             :ok="t('smtp.testOk', { email: to })"
             :hint="t('smtp.testTo', { email: to })"
-            @test="setup.testMail()"
+            @test="setup.test()"
           />
         </div>
         <p v-else key="off" class="su-note"><Info :size="15" />{{ t('setup.mail.off') }}</p>

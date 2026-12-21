@@ -20,11 +20,6 @@ function go(to, close) {
   close()
   router.push(to)
 }
-function logout(close) {
-  close()
-  auth.logout()
-  router.replace('/login')
-}
 </script>
 
 <template>
@@ -34,7 +29,7 @@ function logout(close) {
         <UserAvatar :email="auth.user.value.email" :name="auth.user.value.name" :size="30" />
         <span class="account__text">
           <b>{{ auth.user.value.name }}</b>
-          <small>{{ auth.role.value?.name }}</small>
+          <small>{{ auth.role.value?.name ?? auth.user.value.email }}</small>
         </span>
         <ChevronsUpDown :size="14" class="account__chev" />
       </button>
@@ -47,7 +42,7 @@ function logout(close) {
           <span class="amenu__text">
             <b>{{ auth.user.value.name }}</b>
             <small>{{ auth.user.value.email }}</small>
-            <small class="amenu__role" :title="`${auth.role.value?.name} · ${org?.name}`"><ShieldCheck :size="12" /><span>{{ auth.role.value?.name }} · {{ org?.name }}</span></small>
+            <small v-if="org" class="amenu__role" :title="`${auth.role.value?.name} · ${org.name}`"><ShieldCheck :size="12" /><span>{{ auth.role.value?.name }} · {{ org.name }}</span></small>
           </span>
         </div>
         <div class="amenu__sep" />
@@ -55,7 +50,7 @@ function logout(close) {
         <button type="button" @click="(close(), openPalette())"><Keyboard :size="16" />{{ t('account.menu.search') }}<kbd>Ctrl K</kbd></button>
         <button type="button" @click="go('/help', close)"><BookOpen :size="16" />{{ t('nav.help') }}</button>
         <div class="amenu__sep" />
-        <button type="button" class="is-danger" @click="logout(close)"><LogOut :size="16" />{{ t('account.menu.signOut') }}</button>
+        <button type="button" class="is-danger" @click="go('/logout', close)"><LogOut :size="16" />{{ t('account.menu.signOut') }}</button>
       </div>
     </template>
   </UiPopover>

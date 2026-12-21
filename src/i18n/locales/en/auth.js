@@ -36,7 +36,7 @@ export default {
     backToSignIn: 'Back to sign in',
     errEmail: 'Enter your work email',
     errPassword: 'Enter your password',
-    errCode: 'The code is 6 digits from the app',
+    errCode: 'Enter 6 digits from the app or a recovery code',
     errResetEmail: 'Enter the email your account is registered with',
     demo: 'Demo: any password of 6+ characters, any 6 digits for 2FA.',
     demoUsers: 'Owner: {owner} with a password. For SSO, enter e.g. {sso}.',

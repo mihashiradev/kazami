@@ -1,67 +1,76 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Check } from 'lucide-vue-next'
+import { encode } from 'uqr'
+import RecoveryCodes from './RecoveryCodes.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
-import { seeded } from '@/lib/random'
+import { useAuth } from '@/composables/useAuth'
+import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
-// Connecting an authenticator app: QR (demo pattern), a key for manual entry,
+// Connecting an authenticator app: QR, a key for manual entry,
 // code verification, then recovery codes, shown only once.
-const props = defineProps({ email: { type: String, required: true } })
+defineProps({ cancelLabel: { type: String, default: () => t('common.cancel') } })
 const emit = defineEmits(['done', 'cancel'])
+const auth = useAuth()
 
-const rnd = seeded(`${props.email}${Date.now()}`)
-const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-const secret = Array.from({ length: 32 }, () => ABC[Math.floor(rnd() * ABC.length)]).join('')
-const secretShown = secret.match(/.{4}/g).join(' ')
-
-// A 25×25 pattern with three "eyes" in the corners: it looks like a QR code but is not one
-const N = 25
-const cells = computed(() => {
-  const r = seeded(secret)
-  const out = []
-  const eye = (x, y) => [[0, 0], [N - 7, 0], [0, N - 7]].some(([ex, ey]) => x >= ex && x < ex + 7 && y >= ey && y < ey + 7)
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!eye(x, y) && r() > 0.52) out.push([x, y])
-  return out
-})
-const eyes = [[0, 0], [N - 7, 0], [0, N - 7]]
-
+const setup = ref(null) // { secret, uri }
+const recovery = ref(null)
 const code = ref('')
 const error = ref('')
+const busy = ref(false)
 const input = ref(null)
-const step = ref('scan') // scan | codes
-const recovery = Array.from({ length: 8 }, () => {
-  const part = () => Array.from({ length: 4 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(rnd() * 31)]).join('')
-  return `${part()}-${part()}`
+
+auth.startMfa().then(
+  async (v) => {
+    setup.value = v
+    await nextTick()
+    input.value?.focus()
+  },
+  (e) => (error.value = e.text),
+)
+const secretShown = computed(() => setup.value.secret.match(/.{1,4}/g).join(' '))
+
+// QR as a single path: cell by cell
+const qr = computed(() => {
+  const { size, data } = encode(setup.value.uri, { border: 2 })
+  const path = data.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join('')
+  return { size, path }
 })
 
-onMounted(() => nextTick(() => input.value?.focus()))
-
-function verify() {
+async function verify() {
+  if (busy.value) return
   code.value = code.value.replace(/\D/g, '').slice(0, 6)
   if (code.value.length !== 6) return (error.value = t('account.mfa.enterCode'))
   error.value = ''
-  step.value = 'codes'
+  busy.value = true
+  try {
+    recovery.value = await auth.confirmMfa(code.value)
+  } catch (e) {
+    error.value = e.text ?? String(e)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
   <div class="mfa">
-    <template v-if="step === 'scan'">
-      <svg class="mfa__qr" :viewBox="`-2 -2 ${N + 4} ${N + 4}`" role="img" :aria-label="t('account.mfa.qrLabel')">
-        <rect x="-2" y="-2" :width="N + 4" :height="N + 4" fill="#fff" />
-        <rect v-for="[x, y] in cells" :key="`${x}.${y}`" :x="x" :y="y" width="1" height="1" />
-        <g v-for="[x, y] in eyes" :key="`e${x}.${y}`">
-          <rect :x="x + 0.5" :y="y + 0.5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1" />
-          <rect :x="x + 2" :y="y + 2" width="3" height="3" />
-        </g>
+    <div v-if="recovery" class="mfa__done">
+      <p><Check :size="16" />{{ t('account.mfa.connected') }}</p>
+      <RecoveryCodes :codes="recovery" @done="emit('done')" />
+    </div>
+
+    <template v-else-if="setup">
+      <svg class="mfa__qr" :viewBox="`0 0 ${qr.size} ${qr.size}`" shape-rendering="crispEdges" role="img" :aria-label="t('account.mfa.qrLabel')">
+        <path :d="qr.path" />
       </svg>
       <div class="mfa__steps">
         <p>{{ t('account.mfa.step1') }}</p>
         <p class="mfa__key">
           {{ t('account.mfa.manualKey') }}
-          <span><code>{{ secretShown }}</code><UiCopyButton :text="secret" compact /></span>
+          <span><code>{{ secretShown }}</code><UiCopyButton :text="setup.secret" compact /></span>
         </p>
         <p>{{ t('account.mfa.step2') }}</p>
         <div class="mfa__verify">
@@ -73,28 +82,18 @@ function verify() {
             autocomplete="one-time-code"
             maxlength="7"
             placeholder="000000"
+            :aria-label="t('account.mfa.enterCode')"
             @keydown.enter="verify"
           />
-          <UiButton variant="primary" size="sm" @click="verify">{{ t('account.mfa.confirm') }}</UiButton>
-          <UiButton variant="quiet" size="sm" @click="emit('cancel')">{{ t('common.cancel') }}</UiButton>
+          <UiButton variant="primary" size="sm" :disabled="busy" @click="verify">{{ t('account.mfa.confirm') }}</UiButton>
+          <UiButton variant="quiet" size="sm" @click="emit('cancel')">{{ cancelLabel }}</UiButton>
         </div>
-        <small v-if="error" class="mfa__err">{{ error }}</small>
-        <small v-else class="mfa__demo">{{ t('account.mfa.demo') }}</small>
+        <small v-if="error" class="mfa__err" role="alert">{{ error }}</small>
+        <small v-else-if="DEMO" class="mfa__demo">{{ t('account.mfa.demo') }}</small>
       </div>
     </template>
 
-    <template v-else>
-      <div class="mfa__done">
-        <p><Check :size="16" />{{ t('account.mfa.connected') }}</p>
-        <ol class="mfa__codes tnum">
-          <li v-for="c in recovery" :key="c"><code>{{ c }}</code></li>
-        </ol>
-        <div class="spage__inline">
-          <UiCopyButton :text="recovery.join('\n')" :label="t('account.mfa.copyCodes')" />
-          <UiButton variant="primary" size="sm" @click="emit('done')">{{ t('account.mfa.savedCodes') }}</UiButton>
-        </div>
-      </div>
-    </template>
+    <small v-else-if="error" class="mfa__err" role="alert">{{ error }}</small>
   </div>
 </template>
 
@@ -112,8 +111,7 @@ function verify() {
   flex: none;
   width: 148px;
   height: 148px;
-  color: var(--color-ink-black);
-  fill: currentColor;
+  fill: var(--color-ink-black);
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px var(--border-hairline);
 }
@@ -189,29 +187,5 @@ function verify() {
   flex: none;
   margin-top: 2px;
   color: var(--status-ok);
-}
-
-.mfa__codes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 6px;
-  padding: 0;
-  list-style: none;
-}
-
-.mfa__codes code {
-  display: block;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 13px;
-  background: var(--surface-card-mist);
-}
-
-.spage__inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
 }
 </style>

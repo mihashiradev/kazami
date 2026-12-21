@@ -87,7 +87,7 @@ watch(
 
           <p class="su-warn"><TriangleAlert :size="15" />{{ t('setup.ai.warn') }}</p>
 
-          <SetupTest :result="ai.test" :label="t('setup.ai.test')" :running="t('setup.ai.testing')" :ok="t('setup.ai.testOk')" @test="setup.testAi()" />
+          <SetupTest :result="ai.test" :label="t('setup.ai.test')" :running="t('setup.ai.testing')" :ok="t('setup.ai.testOk')" @test="setup.test()" />
         </div>
         <p v-else key="off" class="su-note"><Info :size="15" />{{ t('setup.ai.off') }}</p>
       </Transition>

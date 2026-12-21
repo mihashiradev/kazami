@@ -6,6 +6,18 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "kazami-hub",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/dev-hub.mjs"],
+      "port": 18080
+    },
+    {
+      "name": "kazami-hub-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:hub", "--", "--port", "5174", "--strictPort"],
+      "port": 5174
     }
   ]
 }

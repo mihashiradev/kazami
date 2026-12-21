@@ -1,49 +1,61 @@
+import { watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import OverviewView from './views/OverviewView.vue'
+import { pages } from '@backend/pages'
 import PlaceholderView from './views/PlaceholderView.vue'
+import StubView from './views/StubView.vue'
 import { useAuth } from './composables/useAuth'
-import { isConfigured } from './data/instance'
+import { DEMO, isConfigured } from './data/instance'
 import { t } from './i18n'
+import { nextPage } from './lib/next'
 
+// A section not yet connected to the hub shows a placeholder
+const view = (name) => pages[name] ?? StubView
 const page = (path, title) => ({ path, component: PlaceholderView, meta: { title } })
+
+// Pages that only a real hub has: links from emails and the mandatory second factor
+const LINK_PAGES = [
+  { path: '/invite/:token', component: pages.invite, meta: { title: t('hub.invite.page'), bare: true, public: true, mfa: true } },
+  { path: '/reset-password/:token', component: pages.resetPassword, meta: { title: t('hub.reset.title'), bare: true, public: true, mfa: true } },
+  { path: '/mfa', component: pages.mfa, meta: { title: t('hub.mfa.title'), bare: true, mfa: true } },
+].filter((r) => r.component)
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'overview', component: OverviewView, meta: { title: t('nav.overview') } },
-    { path: '/ai/:id?', name: 'ai', component: () => import('./views/AiView.vue'), meta: { title: 'Kazami AI' } },
-    { path: '/hosts', component: () => import('./views/HostsView.vue'), meta: { title: t('nav.hosts') } },
-    { path: '/hosts/:id', component: () => import('./views/HostView.vue'), meta: { title: t('nav.page.host') } },
+    { path: '/', name: 'overview', component: view('overview'), meta: { title: t('nav.overview') } },
+    { path: '/ai/:id?', name: 'ai', component: view('ai'), meta: { title: 'Kazami AI' } },
+    { path: '/hosts', component: view('hosts'), meta: { title: t('nav.hosts') } },
+    { path: '/hosts/:id', component: view('host'), meta: { title: t('nav.page.host') } },
     {
       path: '/hosts/:id/containers/:name',
-      component: () => import('./views/ContainerView.vue'),
+      component: view('container'),
       meta: { title: t('nav.page.container') },
     },
-    { path: '/containers', component: () => import('./views/ContainersView.vue'), meta: { title: t('nav.containers') } },
+    { path: '/containers', component: view('containers'), meta: { title: t('nav.containers') } },
     { path: '/containers/:host/:name', redirect: (to) => `/hosts/${to.params.host}/containers/${to.params.name}` },
-    { path: '/metrics', component: () => import('./views/MetricsView.vue'), meta: { title: t('nav.metrics') } },
-    { path: '/logs', component: () => import('./views/LogsView.vue'), meta: { title: t('nav.logs') } },
-    { path: '/dashboards', component: () => import('./views/DashboardsView.vue'), meta: { title: t('nav.dashboards') } },
-    { path: '/dashboards/:id', component: () => import('./views/DashboardView.vue'), meta: { title: t('nav.page.dashboard') } },
-    { path: '/alerts', component: () => import('./views/AlertsView.vue'), meta: { title: t('nav.alerts') } },
+    { path: '/metrics', component: view('metrics'), meta: { title: t('nav.metrics') } },
+    { path: '/logs', component: view('logs'), meta: { title: t('nav.logs') } },
+    { path: '/dashboards', component: view('dashboards'), meta: { title: t('nav.dashboards') } },
+    { path: '/dashboards/:id', component: view('dashboard'), meta: { title: t('nav.page.dashboard') } },
+    { path: '/alerts', component: view('alerts'), meta: { title: t('nav.alerts') } },
     { path: '/alerts/routing', redirect: { path: '/notifications', query: { tab: 'routes' } } },
-    { path: '/notifications', component: () => import('./views/NotificationsView.vue'), meta: { title: t('nav.notifications') } },
+    { path: '/notifications', component: view('notifications'), meta: { title: t('nav.notifications') } },
     { path: '/notifications/:id', redirect: (to) => ({ path: '/notifications', query: { channel: to.params.id } }) },
-    { path: '/sources', component: () => import('./views/SourcesView.vue'), meta: { title: t('nav.sources') } },
-    { path: '/sources/:id', component: () => import('./views/SourceView.vue'), meta: { title: t('nav.page.source') } },
+    { path: '/sources', component: view('sources'), meta: { title: t('nav.sources') } },
+    { path: '/sources/:id', component: view('source'), meta: { title: t('nav.page.source') } },
     { path: '/unknown-sources', redirect: { path: '/sources', query: { state: 'unknown' } } },
-    { path: '/projects', component: () => import('./views/ProjectsView.vue'), meta: { title: t('nav.page.projects') } },
+    { path: '/projects', component: view('projects'), meta: { title: t('nav.page.projects') } },
     {
       // Inner project sections are nested routes, the header and tabs are shared
       path: '/projects/:id',
-      component: () => import('./views/ProjectView.vue'),
+      component: view('project'),
       children: [
-        { path: '', component: () => import('./views/project/ProjectOverview.vue'), meta: { title: t('nav.page.project'), tab: 'overview' } },
-        { path: 'hosts', component: () => import('./views/project/ProjectHosts.vue'), meta: { title: t('nav.page.projectHosts'), tab: 'hosts' } },
-        { path: 'containers', component: () => import('./views/project/ProjectContainers.vue'), meta: { title: t('nav.page.projectContainers'), tab: 'containers' } },
-        { path: 'alerts', component: () => import('./views/project/ProjectAlerts.vue'), meta: { title: t('nav.page.projectAlerts'), tab: 'alerts' } },
-        { path: 'sources', component: () => import('./views/project/ProjectSources.vue'), meta: { title: t('nav.page.projectSources'), tab: 'sources' } },
-        { path: 'settings', component: () => import('./views/project/ProjectSettings.vue'), meta: { title: t('nav.page.projectSettings'), tab: 'settings' } },
+        { path: '', component: view('projectOverview'), meta: { title: t('nav.page.project'), tab: 'overview' } },
+        { path: 'hosts', component: view('projectHosts'), meta: { title: t('nav.page.projectHosts'), tab: 'hosts' } },
+        { path: 'containers', component: view('projectContainers'), meta: { title: t('nav.page.projectContainers'), tab: 'containers' } },
+        { path: 'alerts', component: view('projectAlerts'), meta: { title: t('nav.page.projectAlerts'), tab: 'alerts' } },
+        { path: 'sources', component: view('projectSources'), meta: { title: t('nav.page.projectSources'), tab: 'sources' } },
+        { path: 'settings', component: view('projectSettings'), meta: { title: t('nav.page.projectSettings'), tab: 'settings' } },
       ],
     },
     page('/audit', t('nav.audit')),
@@ -52,18 +64,18 @@ export const router = createRouter({
       path: '/settings',
       component: () => import('./views/SettingsView.vue'),
       children: [
-        { path: '', component: () => import('./views/settings/SettingsGeneral.vue'), meta: { title: t('nav.settings'), section: 'general' } },
-        { path: 'orgs', component: () => import('./views/settings/SettingsOrgs.vue'), meta: { title: t('nav.orgs'), section: 'orgs' } },
-        { path: 'users', component: () => import('./views/settings/SettingsUsers.vue'), meta: { title: t('nav.page.users'), section: 'users' } },
-        { path: 'roles', component: () => import('./views/settings/SettingsRoles.vue'), meta: { title: t('nav.page.roles'), section: 'roles' } },
-        { path: 'sso', component: () => import('./views/settings/SettingsSso.vue'), meta: { title: t('nav.page.sso'), section: 'sso' } },
-        { path: 'ai', component: () => import('./views/settings/SettingsAi.vue'), meta: { title: t('nav.page.aiSettings'), section: 'ai' } },
-        { path: 'api', component: () => import('./views/settings/SettingsApi.vue'), meta: { title: t('nav.page.api'), section: 'api' } },
-        { path: 'security', component: () => import('./views/settings/SettingsSecurity.vue'), meta: { title: t('nav.page.security'), section: 'security' } },
-        { path: 'data', component: () => import('./views/settings/SettingsData.vue'), meta: { title: t('nav.page.data'), section: 'data' } },
+        { path: '', component: view('settingsGeneral'), meta: { title: t('nav.settings'), section: 'general' } },
+        { path: 'orgs', component: view('settingsOrgs'), meta: { title: t('nav.orgs'), section: 'orgs' } },
+        { path: 'users', component: view('settingsUsers'), meta: { title: t('nav.page.users'), section: 'users' } },
+        { path: 'roles', component: view('settingsRoles'), meta: { title: t('nav.page.roles'), section: 'roles' } },
+        { path: 'sso', component: view('settingsSso'), meta: { title: t('nav.page.sso'), section: 'sso' } },
+        { path: 'ai', component: view('settingsAi'), meta: { title: t('nav.page.aiSettings'), section: 'ai' } },
+        { path: 'api', component: view('settingsApi'), meta: { title: t('nav.page.api'), section: 'api' } },
+        { path: 'security', component: view('settingsSecurity'), meta: { title: t('nav.page.security'), section: 'security' } },
+        { path: 'data', component: view('settingsData'), meta: { title: t('nav.page.data'), section: 'data' } },
       ],
     },
-    { path: '/profile', component: () => import('./views/ProfileView.vue'), meta: { title: t('nav.profile') } },
+    { path: '/profile', component: view('profile'), meta: { title: t('nav.profile'), personal: true } },
     // Sign-in: no menu and no session check
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { title: t('nav.page.login'), bare: true, public: true } },
     // The first setup wizard: while the hub is not set up; in the demo, a test run from the sign-in page
@@ -71,29 +83,52 @@ export const router = createRouter({
     {
       path: '/logout',
       component: PlaceholderView,
-      meta: { public: true },
-      beforeEnter: () => {
-        useAuth().logout()
-        return '/login'
+      meta: { public: true, mfa: true },
+      beforeEnter: async (to) => {
+        try {
+          await useAuth().logout()
+        } catch (e) {
+          window.alert(e.text ?? String(e)) // the session is alive: silently staying on the page would be dangerous
+          return false
+        }
+        return { path: '/login', query: to.query.next ? { next: to.query.next } : {} }
       },
     },
-    { path: '/help/:slug?', component: () => import('./views/HelpView.vue'), meta: { title: t('nav.help') } },
+    ...LINK_PAGES,
+    { path: '/help/:slug?', component: view('help'), meta: { title: t('nav.help'), personal: true } },
     page('/:pathMatch(.*)*', t('nav.page.notFound')),
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
 
+const signIn = (to) => ({ path: '/login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} })
+
 // Without a session go to sign-in, remembering the destination; with a session the sign-in page is not needed
 router.beforeEach((to) => {
-  // Hub not set up yet: everything leads to the wizard; once set up, the wizard opens only in test mode
-  const configured = isConfigured()
-  if (!configured && to.path !== '/setup') return '/setup'
-  if (configured && to.path === '/setup' && to.query.test !== '1') return '/login'
-  if (to.path === '/setup') return
+  // Hub not set up yet: everything leads to the wizard; once set up, the wizard opens only in the demo
+  const setup = to.path === '/setup'
+  if (!isConfigured()) return setup ? undefined : '/setup'
+  if (setup) return DEMO && to.query.test === '1' ? undefined : '/login'
+
   const auth = useAuth()
   const signedIn = !!auth.user.value
-  if (!signedIn && !to.meta.public) return { path: '/login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }
-  if (signedIn && to.path === '/login') return auth.profile.value.prefs.startPage || '/'
+  if (!signedIn) return to.meta.public ? undefined : signIn(to)
+  // The organization requires a second factor: until there is one, only its setup is open
+  if (auth.mustSetupMfa.value) return to.meta.mfa ? undefined : '/mfa'
+  if (to.path === '/mfa') return '/'
+  // ?next= is needed here too: the person's language differs, so the page reloads after sign-in
+  if (to.path === '/login') return nextPage(to.query) || auth.profile.value.prefs.startPage || '/'
+  // A person without an organization sees only their profile and help
+  if (!auth.org.value && !to.meta.public && !to.meta.personal) return '/profile'
+})
+
+// The session ended or the rules changed while the page was open
+watch(useAuth().expired, (gone) => {
+  const now = router.currentRoute.value
+  if (gone && !now.meta.public) router.push(signIn(now))
+})
+watch(useAuth().mustSetupMfa, (must) => {
+  if (must && !router.currentRoute.value.meta.mfa) router.push('/mfa')
 })
 
 router.afterEach((to) => {

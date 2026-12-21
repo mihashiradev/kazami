@@ -15,7 +15,7 @@ export default {
     nameEmpty: 'Enter a name',
     nameTaken: 'An organization with this name already exists',
     slugEmpty: 'Address required: Latin letters, digits and hyphens',
-    slugShort: 'At least 3 characters',
+    slugShort: 'At least 2 characters',
     slugDash: 'Can’t start or end with a hyphen',
     slugTaken: 'This address is already taken',
   },

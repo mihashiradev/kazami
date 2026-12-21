@@ -3,6 +3,7 @@ node_modules
 *.local
 
 # Build: the interface for go:embed and the binaries
+/dist-demo/
 /web/dist/*
 !/web/dist/.gitkeep
 /bin/

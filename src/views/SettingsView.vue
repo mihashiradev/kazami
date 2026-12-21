@@ -3,43 +3,37 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Braces, Building2, Check, SlidersHorizontal, Database, LockKeyhole, LogIn, MessageSquareText, ShieldCheck, Users } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import { useSettings } from '@/composables/useSettings'
+import { savedAt, useSettingsNotes } from '@backend/settings'
 import { useAuth } from '@/composables/useAuth'
-import { useOrganizations } from '@/composables/useOrganizations'
 import { t } from '@/i18n'
 
 // Organization settings: sections on the left (on a phone, a scrolling strip on top),
 // section content on the right. Each section has its own URL, changes are saved right away.
 const route = useRoute()
-const st = useSettings()
 const auth = useAuth()
-const orgs = useOrganizations()
 // Organization settings are only for roles with access to users or settings
 const canSee = computed(() => auth.allowed('org') || auth.allowed('users'))
 
-const SECTIONS = computed(() => {
-  const s = st.state
-  const invited = s.users.filter((u) => u.status === 'invited').length
-  const ai = s.ai
-  const aiReady = ai.enabled && ai.model && ai.providers[ai.model.provider]?.status === 'ok'
-  return [
-    { to: '/settings', key: 'general', label: t('settings.nav.general'), icon: SlidersHorizontal },
-    { to: '/settings/orgs', key: 'orgs', label: t('settings.nav.orgs'), icon: Building2, count: orgs.orgs.value.length },
-    { to: '/settings/users', key: 'users', label: t('settings.nav.users'), icon: Users, count: s.users.length, note: invited ? t('settings.nav.waiting', invited) : '' },
-    { to: '/settings/roles', key: 'roles', label: t('settings.nav.roles'), icon: ShieldCheck, count: s.roles.length },
-    { to: '/settings/sso', key: 'sso', label: t('settings.nav.sso'), icon: LogIn, dot: s.sso.enabled ? (s.sso.lastTest?.ok ? 'ok' : 'warn') : null },
-    { to: '/settings/ai', key: 'ai', label: 'Kazami AI', icon: MessageSquareText, dot: ai.enabled ? (aiReady ? 'ok' : 'warn') : null },
-    { to: '/settings/api', key: 'api', label: t('settings.nav.api'), icon: Braces, count: s.apiTokens.length },
-    { to: '/settings/security', key: 'security', label: t('settings.nav.security'), icon: LockKeyhole },
-    { to: '/settings/data', key: 'data', label: t('settings.nav.data'), icon: Database },
-  ]
-})
-const current = computed(() => SECTIONS.value.find((s) => s.key === route.meta.section) ?? SECTIONS.value[0])
+const SECTIONS = [
+  { to: '/settings', key: 'general', label: t('settings.nav.general'), icon: SlidersHorizontal },
+  { to: '/settings/orgs', key: 'orgs', label: t('settings.nav.orgs'), icon: Building2 },
+  { to: '/settings/users', key: 'users', label: t('settings.nav.users'), icon: Users },
+  { to: '/settings/roles', key: 'roles', label: t('settings.nav.roles'), icon: ShieldCheck },
+  { to: '/settings/sso', key: 'sso', label: t('settings.nav.sso'), icon: LogIn },
+  { to: '/settings/ai', key: 'ai', label: 'Kazami AI', icon: MessageSquareText },
+  { to: '/settings/api', key: 'api', label: t('settings.nav.api'), icon: Braces },
+  { to: '/settings/security', key: 'security', label: t('settings.nav.security'), icon: LockKeyhole },
+  { to: '/settings/data', key: 'data', label: t('settings.nav.data'), icon: Database },
+]
+// Counters and marks next to the sections
+const notes = useSettingsNotes()
+const sections = computed(() => SECTIONS.map((s) => ({ ...s, ...notes.value[s.key] })))
+const current = computed(() => SECTIONS.find((s) => s.key === route.meta.section) ?? SECTIONS[0])
 
 // "Saved", briefly after each change
 const flash = ref(false)
 let timer = null
-watch(st.savedAt, () => {
+watch(savedAt, () => {
   flash.value = true
   clearTimeout(timer)
   timer = setTimeout(() => (flash.value = false), 1600)
@@ -57,7 +51,7 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
   <div class="settings">
     <header class="settings__head">
       <h1>{{ t('common.settings') }}</h1>
-      <p>{{ t('settings.intro', { org: st.state.org.name }) }}</p>
+      <p>{{ t('settings.intro', { org: auth.org.value?.name }) }}</p>
     </header>
 
     <div v-if="!canSee" class="settings__denied">
@@ -71,7 +65,7 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
     <div v-else class="settings__body">
       <nav class="snav" :aria-label="t('settings.nav.aria')">
         <RouterLink
-          v-for="s in SECTIONS"
+          v-for="s in sections"
           :key="s.key"
           :to="s.to"
           class="snav__item"

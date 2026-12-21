@@ -6,13 +6,12 @@ import UiButton from '@/components/ui/UiButton.vue'
 import KazamiLogo from '@/components/brand/KazamiLogo.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
 import { useAuth } from '@/composables/useAuth'
-import { useSettings } from '@/composables/useSettings'
+import { DEMO, INSTANCE } from '@/data/instance'
 import { t } from '@/i18n'
+import { nextPage } from '@/lib/next'
 
 // Sign-in: SSO, email and password, second factor code, password recovery.
-// Demo: the password is any 6 or more characters, the code is any 6 digits.
 const auth = useAuth()
-const st = useSettings()
 const route = useRoute()
 const router = useRouter()
 
@@ -24,13 +23,12 @@ const code = ref('')
 const error = ref('')
 const ssoHint = ref(false)
 const busy = ref(null) // null | password | sso | mfa
-const pending = ref(null) // the user waiting for the 2FA code
 
-const sso = computed(() => st.state.sso)
-const PROVIDER = { keycloak: 'Keycloak', okta: 'Okta', entra: 'Microsoft', google: 'Google', authentik: 'authentik' }
-const ssoLabel = computed(() => (sso.value.protocol === 'saml' ? 'SSO (SAML)' : PROVIDER[sso.value.provider] ?? 'SSO'))
-const passwordAllowed = computed(() => st.state.security.passwordLogin || !sso.value.enabled)
-const host = computed(() => st.state.org.publicUrl.replace(/^https?:\/\//, ''))
+const sso = auth.sso
+const passwordAllowed = auth.passwordAllowed
+const org = computed(() => (DEMO ? auth.org.value.name : ''))
+const host = computed(() => INSTANCE.publicUrl.replace(/^https?:\/\//, ''))
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const emailInput = ref(null)
 const codeInput = ref(null)
@@ -40,71 +38,56 @@ function focusStep(el) {
   el.querySelector('input')?.focus()
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const next = () => {
-  const target = typeof route.query.next === 'string' && route.query.next.startsWith('/') && !route.query.next.startsWith('//') ? route.query.next : null
-  return target
+/** Run a request: the button is busy meanwhile, a refusal goes on a line under the form */
+async function run(kind, action) {
+  if (busy.value) return
+  error.value = ''
+  ssoHint.value = false
+  busy.value = kind
+  try {
+    return await action()
+  } catch (e) {
+    error.value = e.text ?? String(e)
+    ssoHint.value = !!e.sso
+    // Time for the code ran out, the password is needed again
+    if (e.code === 'challenge_expired') (step.value = 'password'), (password.value = '')
+  } finally {
+    busy.value = null
+  }
 }
 
 async function submitPassword() {
-  error.value = ''
-  ssoHint.value = false
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) return (error.value = t('auth.login.errEmail'))
+  if (!EMAIL.test(email.value.trim())) return (error.value = t('auth.login.errEmail'))
   if (!password.value) return (error.value = t('auth.login.errPassword'))
-  busy.value = 'password'
-  await wait(650)
-  busy.value = null
-  const r = auth.checkPassword({ email: email.value, password: password.value })
-  if (r.error) {
-    error.value = r.error
-    ssoHint.value = !!r.sso
-    return
-  }
-  if (r.mfa) {
-    pending.value = r.user
-    step.value = 'mfa'
-    code.value = ''
-    return
-  }
-  finish(r.user, 'password')
+  const r = await run('password', () => auth.login({ email: email.value.trim(), password: password.value, remember: remember.value }))
+  if (!r) return
+  if (!r.mfa) return enter()
+  step.value = 'mfa'
+  code.value = ''
 }
 
+// Six digits from the app or a backup code like xxxx-xxxx
 async function submitCode() {
-  error.value = ''
-  const digits = code.value.replace(/\D/g, '')
-  if (digits.length !== 6) return (error.value = t('auth.login.errCode'))
-  busy.value = 'mfa'
-  await wait(500)
-  busy.value = null
-  finish(pending.value, 'password')
+  const v = code.value.trim()
+  if (!/^\d{6}$/.test(v) && !/^[a-z0-9]{4}-?[a-z0-9]{4}$/i.test(v)) return (error.value = t('auth.login.errCode'))
+  if (await run('mfa', () => auth.confirmLogin(v).then(() => true))) enter()
 }
 function onCodeInput() {
-  code.value = code.value.replace(/\D/g, '').slice(0, 6)
-  if (code.value.length === 6) submitCode()
+  code.value = code.value.replace(/\s/g, '')
+  if (/^\d{6}$/.test(code.value)) submitCode()
 }
 
 async function signInSso() {
-  error.value = ''
-  busy.value = 'sso'
-  await wait(1300) // "redirect" to the IdP and back
-  busy.value = null
-  const r = auth.ssoUser(email.value)
-  if (r.error) return (error.value = r.error)
-  finish(r.user, 'sso')
+  if (await run('sso', () => auth.loginSso(email.value, remember.value).then(() => true))) enter()
 }
 
-function finish(user, method) {
-  const start = auth.start(user, { method, remember: remember.value })
-  router.replace(next() ?? start)
+function enter() {
+  router.replace(nextPage(route.query) || auth.profile.value.prefs.startPage || '/')
 }
 
 async function sendReset() {
-  error.value = ''
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) return (error.value = t('auth.login.errResetEmail'))
-  busy.value = 'password'
-  await wait(700)
-  busy.value = null
-  step.value = 'sent'
+  if (!EMAIL.test(email.value.trim())) return (error.value = t('auth.login.errResetEmail'))
+  if (await run('password', () => auth.forgotPassword(email.value.trim()).then(() => true))) step.value = 'sent'
 }
 function back() {
   step.value = 'password'
@@ -140,17 +123,17 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
           <section v-if="step === 'password'" key="password" class="form">
             <header>
               <h1>{{ t('auth.login.title') }}</h1>
-              <p>{{ st.state.org.name }} · {{ host }}</p>
+              <p>{{ [org, host].filter(Boolean).join(' · ') }}</p>
             </header>
 
-            <UiButton v-if="sso.enabled" variant="primary" class="form__wide" :class="{ 'is-hinted': ssoHint }" :disabled="!!busy" @click="signInSso">
+            <UiButton v-if="sso" variant="primary" class="form__wide" :class="{ 'is-hinted': ssoHint }" :disabled="!!busy" @click="signInSso">
               <LoaderCircle v-if="busy === 'sso'" class="is-spin" />
               <LogIn v-else />
-              {{ busy === 'sso' ? t('auth.login.ssoRedirect', { provider: ssoLabel }) : t('auth.login.ssoSignIn', { provider: ssoLabel }) }}
+              {{ busy === 'sso' ? t('auth.login.ssoRedirect', { provider: sso.label }) : t('auth.login.ssoSignIn', { provider: sso.label }) }}
             </UiButton>
 
             <template v-if="passwordAllowed">
-              <div v-if="sso.enabled" class="form__or"><span>{{ t('auth.login.or') }}</span></div>
+              <div v-if="sso" class="form__or"><span>{{ t('auth.login.or') }}</span></div>
               <label class="k-field">
                 <span>{{ t('auth.login.email') }}</span>
                 <input
@@ -164,14 +147,14 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
                 />
               </label>
               <label class="k-field">
-                <span class="form__label">{{ t('auth.login.password') }} <button type="button" class="form__link" @click="(step = 'forgot'), (error = '')">{{ t('auth.login.forgot') }}</button></span>
+                <span class="form__label">{{ t('auth.login.password') }} <button v-if="INSTANCE.passwordReset" type="button" class="form__link" @click="(step = 'forgot'), (error = '')">{{ t('auth.login.forgot') }}</button></span>
                 <SecretInput v-model="password" :mono="false" autocomplete="current-password" :invalid="!!error && !ssoHint" @enter="submitPassword" />
               </label>
               <label class="form__remember">
                 <input v-model="remember" type="checkbox" />
                 <span>{{ t('auth.login.remember') }}</span>
               </label>
-              <UiButton :variant="sso.enabled ? 'ghost' : 'primary'" class="form__wide" :disabled="!!busy" @click="submitPassword">
+              <UiButton :variant="sso ? 'ghost' : 'primary'" class="form__wide" :disabled="!!busy" @click="submitPassword">
                 <LoaderCircle v-if="busy === 'password'" class="is-spin" />
                 {{ t('auth.login.signIn') }}
               </UiButton>
@@ -184,16 +167,17 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
             <button type="button" class="form__back" @click="back"><ArrowLeft :size="15" />{{ t('common.back') }}</button>
             <header>
               <h1>{{ t('auth.login.mfaTitle') }}</h1>
-              <p>{{ t('auth.login.mfaText', { email: pending?.email }) }}</p>
+              <p>{{ t('auth.login.mfaText', { email }) }}</p>
             </header>
             <input
               ref="codeInput"
               v-model="code"
               class="k-input form__code tnum"
-              inputmode="numeric"
               autocomplete="one-time-code"
-              placeholder="000 000"
-              maxlength="6"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="000000"
+              maxlength="9"
               :aria-label="t('auth.login.mfaCode')"
               @input="onCodeInput"
               @keydown.enter="submitCode"
@@ -237,14 +221,14 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
         </Transition>
       </div>
 
-      <!-- Temporary, for testing: the first setup wizard -->
-      <RouterLink :to="{ path: '/setup', query: { test: '1' } }" class="login__setup">
+      <!-- Demo: take a look at the first setup wizard -->
+      <RouterLink v-if="DEMO" :to="{ path: '/setup', query: { test: '1' } }" class="login__setup">
         <Wand2 :size="15" />
         <span>{{ t('setup.loginButton') }}</span>
         <small>{{ t('setup.loginHint') }}</small>
       </RouterLink>
 
-      <footer class="login__foot">
+      <footer v-if="DEMO" class="login__foot">
         <span>{{ t('auth.login.demo') }}</span>
         <span>{{ t('auth.login.demoUsers', { owner: 'danil@kazami.local', sso: 'igor@kazami.local' }) }}</span>
       </footer>

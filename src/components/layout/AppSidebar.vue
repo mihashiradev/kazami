@@ -8,11 +8,9 @@ import { computed } from 'vue'
 import { MAIN_NAV, ALL_PROJECTS, SETTINGS_NAV } from '@/config/navigation'
 import AccountMenu from '@/components/account/AccountMenu.vue'
 import { useAuth } from '@/composables/useAuth'
-import { DASH_ICONS, colorValue, useDashboards } from '@/composables/useDashboards'
-import { PROJECTS } from '@/data/mock'
+import { useOrganizations } from '@/composables/useOrganizations'
 import { useLayout } from '@/composables/useLayout'
-import { useAlerting } from '@/composables/useAlerting'
-import { useSources } from '@/composables/useSources'
+import { useShell } from '@backend/shell'
 import { t } from '@/i18n'
 
 const { sidebarOpen, openPalette, closeSidebar } = useLayout()
@@ -20,32 +18,16 @@ const { sidebarOpen, openPalette, closeSidebar } = useLayout()
 // "Settings" is seen by those who have access to users or organization settings
 const auth = useAuth()
 const canSettings = computed(() => auth.allowed('org') || auth.allowed('users'))
+const { current: org } = useOrganizations()
 
-// Favorite dashboards come from the builder; order: recently changed first
-const dash = useDashboards()
-const favorites = computed(() =>
-  dash.list
-    .filter((d) => d.favorite)
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .map((d) => ({ to: `/dashboards/${d.id}`, label: d.title, icon: DASH_ICONS[d.icon], iconColor: colorValue(d.color) })),
-)
-
-// The counter on "Alerts" is how many are firing and not yet acknowledged
-const alerting = useAlerting()
-const firing = computed(() => alerting.active.value.filter((a) => a.status === 'firing').length)
-// …and on "Sources", how many are not bound to projects
-const sources = useSources()
-const nav = computed(() =>
-  MAIN_NAV.map((item) =>
-    item.to === '/alerts' ? { ...item, count: firing.value } : item.to === '/sources' ? { ...item, count: sources.counts.value.unknown } : item,
-  ),
-)
+const { counts, projects, favorites } = useShell()
+const nav = computed(() => MAIN_NAV.map((item) => ({ ...item, count: counts.value[item.to] })))
 </script>
 
 <template>
   <aside class="sidebar" :class="{ 'is-open': sidebarOpen }" :aria-label="t('layout.sidebar.navigation')">
     <div class="sidebar__top">
-      <OrgSwitcher />
+      <OrgSwitcher v-if="org" />
       <UiButton icon-only size="sm" class="sidebar__icon" :aria-label="t('common.search')" :title="t('layout.sidebar.searchHint')" @click="openPalette">
         <Search />
       </UiButton>
@@ -55,29 +37,32 @@ const nav = computed(() =>
     </div>
 
     <div class="sidebar__scroll">
-      <nav :aria-label="t('layout.sidebar.main')">
-        <SidebarGroup>
-          <SidebarItem v-for="item in nav" :key="item.to" v-bind="item" />
+      <!-- Without an organization there are no sections: only the profile and help -->
+      <template v-if="org">
+        <nav :aria-label="t('layout.sidebar.main')">
+          <SidebarGroup>
+            <SidebarItem v-for="item in nav" :key="item.to" v-bind="item" />
+          </SidebarGroup>
+        </nav>
+
+        <SidebarGroup :title="t('layout.sidebar.projects')">
+          <SidebarItem
+            v-for="p in projects"
+            :key="p.id"
+            :to="`/projects/${p.id}`"
+            :label="p.name"
+            :badge="{ letter: p.letter, tint: p.tint }"
+          />
+          <SidebarItem v-bind="ALL_PROJECTS" exact />
         </SidebarGroup>
-      </nav>
 
-      <SidebarGroup :title="t('layout.sidebar.projects')">
-        <SidebarItem
-          v-for="p in PROJECTS"
-          :key="p.id"
-          :to="`/projects/${p.id}`"
-          :label="p.name"
-          :badge="{ letter: p.letter, tint: p.tint }"
-        />
-        <SidebarItem v-bind="ALL_PROJECTS" exact />
-      </SidebarGroup>
-
-      <SidebarGroup :title="t('layout.sidebar.favorites')">
-        <SidebarItem v-for="f in favorites" :key="f.to" v-bind="f" exact />
-        <RouterLink v-if="!favorites.length" to="/dashboards" class="sidebar__hint">
-          {{ t('layout.sidebar.favoritesHint') }}
-        </RouterLink>
-      </SidebarGroup>
+        <SidebarGroup v-if="favorites" :title="t('layout.sidebar.favorites')">
+          <SidebarItem v-for="f in favorites" :key="f.to" v-bind="f" exact />
+          <RouterLink v-if="!favorites.length" to="/dashboards" class="sidebar__hint">
+            {{ t('layout.sidebar.favoritesHint') }}
+          </RouterLink>
+        </SidebarGroup>
+      </template>
     </div>
 
     <div class="sidebar__bottom">

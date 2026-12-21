@@ -107,7 +107,7 @@ const keyPh = computed(() => (s.provider === 'r2' ? t('settings.storage.r2KeyIdP
                 :running="t('setup.data.testing')"
                 :ok="t('setup.data.testOk', { url: urlOf(s) })"
                 :hint="urlOf(s)"
-                @test="setup.testStorage()"
+                @test="setup.test()"
               />
             </div>
           </Transition>

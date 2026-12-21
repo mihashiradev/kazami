@@ -19,6 +19,17 @@ export const PROVIDERS = [
 ]
 export const providerById = (id) => PROVIDERS.find((p) => p.id === id)
 
+/** Key format check; the real one is done by the hub with a request to the provider */
+export function keyError(providerId, key) {
+  const p = providerById(providerId)
+  const k = key.trim()
+  if (!k) return providerId === 'local' ? null : t('settings.ai.keyEmpty')
+  if (/\s/.test(k)) return t('settings.ai.keySpaces')
+  if (p.keyPrefix && !k.startsWith(p.keyPrefix)) return t('settings.ai.keyPrefix', { provider: p.name, prefix: p.keyPrefix })
+  if (k.length < 20) return t('settings.ai.keyShort')
+  return null
+}
+
 const quality = (key, tone) => ({ label: t(`llm.quality.${key}.label`), tone, text: t(`llm.quality.${key}.text`) })
 export const QUALITY = {
   high: quality('high', 'ok'),

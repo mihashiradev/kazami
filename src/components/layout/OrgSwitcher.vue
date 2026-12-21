@@ -10,7 +10,7 @@ import { useOrganizations } from '@/composables/useOrganizations'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
-const { orgs, current, select } = useOrganizations()
+const { orgs, current, canManage, select } = useOrganizations()
 const router = useRouter()
 
 const open = ref(false)
@@ -76,7 +76,7 @@ function onSearchKey(e) {
   } else if (e.key === 'Enter') {
     e.preventDefault()
     if (n) choose(filtered.value[active.value])
-    else if (query.value.trim()) startCreate()
+    else if (canManage && query.value.trim()) startCreate()
   }
 }
 
@@ -126,7 +126,7 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
               <UiLetterBadge :name="o.name" :tint="o.tint" size="md" />
               <span class="org-item__text">
                 <span class="org-item__name">{{ o.name }}</span>
-                <small>{{ hostsLabel(o.hosts) }}</small>
+                <small v-if="o.hosts != null">{{ hostsLabel(o.hosts) }}</small>
               </span>
               <Check v-if="o.id === current.id" class="org-item__check" />
             </button>
@@ -134,17 +134,19 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
         </ul>
         <p v-else class="org-empty">{{ t('orgs.nothingFound') }}</p>
 
-        <div class="org-panel__sep" />
-        <button type="button" class="org-item org-item--add" @click="startCreate">
-          <span class="org-add"><Plus /></span>
-          <span class="org-item__name">
-            {{ query.trim() && !filtered.length ? t('orgs.createNamed', { name: query.trim() }) : t('orgs.create') }}
-          </span>
-        </button>
-        <button type="button" class="org-item org-item--add" @click="manage">
-          <span class="org-add is-plain"><Settings2 /></span>
-          <span class="org-item__name">{{ t('orgs.manage') }}</span>
-        </button>
+        <template v-if="canManage">
+          <div class="org-panel__sep" />
+          <button type="button" class="org-item org-item--add" @click="startCreate">
+            <span class="org-add"><Plus /></span>
+            <span class="org-item__name">
+              {{ query.trim() && !filtered.length ? t('orgs.createNamed', { name: query.trim() }) : t('orgs.create') }}
+            </span>
+          </button>
+          <button type="button" class="org-item org-item--add" @click="manage">
+            <span class="org-add is-plain"><Settings2 /></span>
+            <span class="org-item__name">{{ t('orgs.manage') }}</span>
+          </button>
+        </template>
       </div>
 
       <CreateOrgForm v-else key="create" ref="createForm" :initial-name="draftName" @cancel="backToList" @created="created" />

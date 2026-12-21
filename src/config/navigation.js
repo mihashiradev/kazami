@@ -17,8 +17,6 @@ import {
   BookOpen,
   LayoutGrid,
 } from 'lucide-vue-next'
-import { UNKNOWN_SOURCES } from '@/data/mock'
-import { fleet } from '@/lib/fleet'
 import { t } from '@/i18n'
 
 export const MAIN_NAV = [
@@ -29,15 +27,9 @@ export const MAIN_NAV = [
   { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards') },
-  { to: '/alerts', label: t('nav.alerts'), icon: Bell, count: fleet.firing.length, keywords: t('nav.kw.alerts') },
+  { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts') },
   { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') },
-  {
-    to: '/sources',
-    label: t('nav.sources'),
-    icon: Waypoints,
-    count: UNKNOWN_SOURCES.length,
-    keywords: t('nav.kw.sources'),
-  },
+  { to: '/sources', label: t('nav.sources'), icon: Waypoints, keywords: t('nav.kw.sources') },
 ]
 
 export const ALL_PROJECTS = { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid }

@@ -1,6 +1,6 @@
 import { createI18n } from 'vue-i18n'
 
-// Interface translations. The language is chosen in "Settings" → "General" and kept in the browser.
+// Interface translations. The language is chosen in the profile and kept in the browser; with a hub, also in the account.
 // Changing the language reloads the page: this way labels assembled in modules on load
 // (menus, catalogs, reference lists) are always in the same language as the rest of the interface.
 //
@@ -24,7 +24,10 @@ function initialLocale() {
   } catch {
     /* no localStorage — the default */
   }
-  return FALLBACK
+  // First visit: the browser's language. The demo always starts in Russian
+  if (import.meta.env.VITE_DEMO === '1') return FALLBACK
+  const own = navigator.languages.map((l) => l.slice(0, 2).toLowerCase()).find((l) => LOCALES.some((x) => x.value === l))
+  return own ?? 'en'
 }
 
 // Collect the dictionaries: { ru: { nav: {...}, common: {...} }, uk: {...}, en: {...} }
@@ -83,7 +86,7 @@ export function setLocale(value) {
   try {
     localStorage.setItem(KEY, value)
   } catch {
-    /* if it cannot be saved, it stays on this page */
+    return // without storage a reload would bring back the previous language
   }
   location.reload()
 }

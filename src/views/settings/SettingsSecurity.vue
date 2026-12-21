@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
@@ -7,13 +7,21 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiTagsInput from '@/components/ui/UiTagsInput.vue'
-import { tr, useSettings } from '@/composables/useSettings'
+import { useSecurity } from '@backend/settings'
+import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
 import { stamp } from '@/lib/time'
 
 // Security: password sign-in, second factor, sessions, access by IP and the audit log
-const st = useSettings()
-const sec = st.state.security
+const { rules: sec, errors, error, audit, load, lockout, withoutMfa } = useSecurity()
+const ready = ref(false)
+const failed = ref('')
+load().then(
+  () => (ready.value = true),
+  (e) => (failed.value = e.text ?? String(e)),
+)
+// Show a refusal at the field; if the field is not on screen, on a line at the top
+const topError = computed(() => (Object.keys(errors.value).some((k) => ['passwordMin', 'mfa', 'ipAllowlist'].includes(k)) ? '' : error.value))
 
 const mfaOptions = [
   { value: 'off', label: t('settings.security.mfaOff') },
@@ -24,17 +32,13 @@ const sessionOptions = [8, 12, 24, 72, 168].map((h) => ({ value: h, label: h < 2
 const idleOptions = [15, 30, 60, 240, 0].map((m) => ({ value: m, label: m === 0 ? t('settings.security.stayIn') : m < 60 ? t('format.min', { n: m }) : t('format.h', { n: m / 60 }) }))
 const auditOptions = [90, 180, 365, 730].map((d) => ({ value: d, label: d < 365 ? t('settings.daysShort', { n: d }) : d === 365 ? t('settings.security.year') : t('settings.security.twoYears') }))
 
-// Without a password the only way in is SSO: without working SSO this would lock everyone out
-const lockout = computed(() => !sec.passwordLogin && !(st.state.sso.enabled && st.state.sso.lastTest?.ok))
-const badIps = computed(() => sec.ipAllowlist.filter((ip) => !/^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$|^[0-9a-f:]+(\/\d{1,3})?$/i.test(ip)))
-const withoutMfa = computed(() => {
-  const need = (u) => sec.mfa === 'all' || (sec.mfa === 'admins' && ['owner', 'admin'].includes(u.role))
-  return st.state.users.filter((u) => u.status === 'active' && u.auth === 'password' && !u.mfa && need(u)).length
-})
+const badIps = computed(() => sec.ipAllowlist.filter((ip) => !isNetwork(ip)))
 </script>
 
 <template>
-  <div class="spage">
+  <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
+  <div v-else-if="ready" class="spage">
+    <p v-if="topError" class="sec__warn is-full" role="alert"><TriangleAlert :size="15" />{{ topError }}</p>
     <SettingsSection :title="t('settings.security.loginTitle')">
       <div>
         <SettingRow :label="t('settings.security.passwordLogin')" :hint="t('settings.security.passwordLoginHint')">
@@ -42,11 +46,13 @@ const withoutMfa = computed(() => {
         </SettingRow>
         <SettingRow v-if="sec.passwordLogin" :label="t('settings.security.passwordMin')">
           <input v-model.number="sec.passwordMin" class="k-input spage__num tnum" type="number" min="8" max="64" />
+          <small v-if="errors.passwordMin" class="spage__err">{{ errors.passwordMin }}</small>
         </SettingRow>
         <SettingRow :label="t('settings.security.mfa')" :hint="t('settings.security.mfaHint')">
           <UiSegmented v-model="sec.mfa" :options="mfaOptions" size="sm" :label="t('settings.security.mfa')" />
         </SettingRow>
       </div>
+      <p v-if="errors.mfa" class="spage__err" role="alert">{{ errors.mfa }}</p>
       <p v-if="lockout" class="sec__warn"><TriangleAlert :size="15" />{{ t('settings.security.lockout') }}</p>
       <p v-if="withoutMfa" class="sec__note">
         {{ t('settings.security.withoutMfa', withoutMfa) }}
@@ -58,7 +64,7 @@ const withoutMfa = computed(() => {
         <SettingRow :label="t('settings.security.sessionLength')" :hint="t('settings.security.sessionLengthHint')">
           <UiSelect v-model="sec.sessionHours" :options="sessionOptions" />
         </SettingRow>
-        <SettingRow :label="t('settings.security.idle')" :hint="t('settings.security.idleHint', { role: st.roleName('viewer') })">
+        <SettingRow :label="t('settings.security.idle')" :hint="t('settings.security.idleHint', { role: t('rbac.roles.viewer.name') })">
           <UiSelect v-model="sec.idleMinutes" :options="idleOptions" />
         </SettingRow>
       </div>
@@ -67,6 +73,7 @@ const withoutMfa = computed(() => {
     <SettingsSection :title="t('settings.security.ipTitle')" :description="t('settings.security.ipDescription')">
       <UiTagsInput v-model="sec.ipAllowlist" :placeholder="t('settings.security.ipPlaceholder')" />
       <p v-if="badIps.length" class="spage__err">{{ t('settings.security.badIps', { list: badIps.join(', ') }) }}</p>
+      <p v-else-if="errors.ipAllowlist" class="spage__err" role="alert">{{ errors.ipAllowlist }}</p>
     </SettingsSection>
 
     <SettingsSection :title="t('settings.security.auditTitle')" :description="t('settings.security.auditDescription')">
@@ -75,10 +82,10 @@ const withoutMfa = computed(() => {
           <UiSelect v-model="sec.auditDays" :options="auditOptions" />
         </SettingRow>
       </div>
-      <ul v-if="st.state.audit.length" class="spage__list">
-        <li v-for="a in st.state.audit.slice(0, 8)" :key="a.id" class="aud">
+      <ul v-if="audit.length" class="spage__list">
+        <li v-for="a in audit" :key="a.id" class="aud">
           <time class="tnum">{{ stamp(a.at) }}</time>
-          <span><b>{{ a.by }}</b> {{ tr(a.action, a.params) }}<template v-if="a.target"> · <code>{{ a.target }}</code></template></span>
+          <span><b>{{ a.by }}</b> {{ a.action }}<template v-if="a.target"> · <code>{{ a.target }}</code></template></span>
         </li>
       </ul>
       <p v-else class="spage__muted">{{ t('settings.security.auditEmpty') }}</p>

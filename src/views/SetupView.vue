@@ -1,6 +1,5 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical } from 'lucide-vue-next'
 import KazamiLogo from '@/components/brand/KazamiLogo.vue'
 import SetupSummary from '@/components/setup/SetupSummary.vue'
@@ -14,18 +13,15 @@ import StepData from '@/components/setup/steps/StepData.vue'
 import StepAi from '@/components/setup/steps/StepAi.vue'
 import StepFinish from '@/components/setup/steps/StepFinish.vue'
 import { STEPS, useSetup } from '@/composables/useSetup'
-import { isConfigured } from '@/data/instance'
+import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
 // First setup wizard: steps on the left, form in the center, installation summary on the right.
 // The hub opens it until it is set up; in the demo, by a button on the sign-in page (test run).
 const setup = useSetup()
 const { draft } = setup
-const route = useRoute()
-const router = useRouter()
 
 const VIEWS = { welcome: StepWelcome, org: StepOrg, owner: StepOwner, signin: StepSignin, mail: StepMail, data: StepData, ai: StepAi, finish: StepFinish }
-const test = computed(() => isConfigured() || route.query.test === '1')
 const step = computed(() => STEPS[draft.step])
 const phase = ref('review') // on the last step: review | applying | done
 
@@ -99,8 +95,8 @@ const locked = computed(() => phase.value !== 'review')
         </button>
       </nav>
       <div class="rail__foot">
-        <p v-if="test" class="rail__test"><FlaskConical :size="14" /><span><b>{{ t('setup.testBadge') }}</b>{{ t('setup.testNote') }}</span></p>
-        <RouterLink v-if="test && phase === 'review'" to="/login" class="rail__exit"><ArrowLeft :size="14" />{{ t('setup.exit') }}</RouterLink>
+        <p v-if="DEMO" class="rail__test"><FlaskConical :size="14" /><span><b>{{ t('setup.testBadge') }}</b>{{ t('setup.testNote') }}</span></p>
+        <RouterLink v-if="DEMO && phase === 'review'" to="/login" class="rail__exit"><ArrowLeft :size="14" />{{ t('setup.exit') }}</RouterLink>
       </div>
     </aside>
 

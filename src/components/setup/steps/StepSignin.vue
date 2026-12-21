@@ -102,7 +102,7 @@ const redirect = ssoRedirect()
             <div class="jit">
               <UiSwitch v-model="s.jit">{{ t('setup.signin.jit') }}</UiSwitch>
             </div>
-            <SetupTest :result="s.test" :label="t('setup.signin.test')" :running="t('setup.signin.testing')" :ok="t('setup.signin.testOk')" @test="setup.testSso()" />
+            <SetupTest :result="s.test" :label="t('setup.signin.test')" :running="t('setup.signin.testing')" :ok="t('setup.signin.testOk')" @test="setup.test()" />
           </div>
         </div>
       </Transition>

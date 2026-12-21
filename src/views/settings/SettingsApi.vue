@@ -8,14 +8,26 @@ import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { useSettings } from '@/composables/useSettings'
+import { apiExample, useApiTokens } from '@backend/settings'
+import { INSTANCE } from '@/data/instance'
 import { timeAgo } from '@/lib/format'
 import { localeTag, t } from '@/i18n'
 
 // API tokens for automation: Terraform, CI, scripts.
 // Not to be confused with data ingest keys, those live in "Sources".
-const st = useSettings()
-const tokens = computed(() => st.state.apiTokens)
+const api = useApiTokens()
+const tokens = api.tokens
+const ready = ref(false)
+const error = ref('')
+async function run(action) {
+  error.value = ''
+  try {
+    return await action()
+  } catch (e) {
+    error.value = e.text ?? String(e)
+  }
+}
+run(api.load).then(() => (ready.value = true))
 
 const SCOPES = {
   read: { label: t('settings.api.scopeRead'), tone: 'muted', hint: t('settings.api.scopeReadHint') },
@@ -45,9 +57,14 @@ async function start() {
   await nextTick()
   nameInput.value?.focus()
 }
-function create() {
-  if (!name.value.trim()) return
-  created.value = st.createToken({ name: name.value, scope: scope.value, days: days.value })
+const busy = ref(false)
+async function create() {
+  if (!name.value.trim() || busy.value) return
+  busy.value = true
+  const made = await run(() => api.create({ name: name.value.trim(), scope: scope.value, days: days.value }))
+  busy.value = false
+  if (!made) return
+  created.value = made
   creating.value = false
 }
 
@@ -60,19 +77,16 @@ const expiry = (tok) => {
   if (d <= 14) return { text: t('settings.api.expiresIn', { n: d }), tone: 'warn' }
   return { text: t('settings.api.until', { date: date(tok.expiresAt) }), tone: '' }
 }
-const used = (tok) => (tok.lastUsedMin == null ? t('settings.api.notUsed') : t('settings.api.used', { ago: timeAgo(Math.max(1, tok.lastUsedMin)) }))
+const used = (tok) =>
+  tok.lastUsedAt == null ? t('settings.api.notUsed') : t('settings.api.used', { ago: timeAgo(Math.max(1, Math.round((Date.now() - tok.lastUsedAt) / 60000))) })
 const confirmRevoke = ref(null)
 function revoke(tok) {
   if (confirmRevoke.value !== tok.id) return (confirmRevoke.value = tok.id)
-  st.revokeToken(tok)
+  run(() => api.revoke(tok))
   confirmRevoke.value = null
 }
 
-const apiBase = computed(() => `${st.state.org.publicUrl.replace(/\/$/, '')}/api/v1`)
-const example = computed(
-  () => `curl -H "Authorization: Bearer $KAZAMI_TOKEN" \\
-  "${apiBase.value}/query?query=host_cpu_usage_percent{project=\\"prod\\"}"`,
-)
+const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/api/v1`))
 </script>
 
 <template>
@@ -103,7 +117,7 @@ const example = computed(
             <UiSelect v-model="days" :options="expiryOptions" />
           </label>
           <div class="newtok__actions">
-            <UiButton variant="primary" size="sm" :disabled="!name.trim()" @click="create">{{ t('common.create') }}</UiButton>
+            <UiButton variant="primary" size="sm" :disabled="!name.trim() || busy" @click="create">{{ t('common.create') }}</UiButton>
             <UiButton variant="quiet" size="sm" @click="creating = false">{{ t('common.cancel') }}</UiButton>
           </div>
         </div>
@@ -120,6 +134,8 @@ const example = computed(
         </div>
       </Transition>
 
+      <p v-if="error" class="spage__err" role="alert">{{ error }}</p>
+
       <ul v-if="tokens.length" class="spage__list">
         <li v-for="tok in tokens" :key="tok.id" class="tok">
           <Braces :size="16" class="tok__icon" />
@@ -135,11 +151,11 @@ const example = computed(
           </UiButton>
         </li>
       </ul>
-      <p v-else class="spage__muted">{{ t('settings.api.none') }}</p>
+      <p v-else-if="ready && !error" class="spage__muted">{{ t('settings.api.none') }}</p>
     </SettingsSection>
 
-    <SettingsSection class="is-full" :title="t('settings.api.howTitle')" :description="t('settings.api.howDescription', { url: apiBase })">
-      <UiCodeBlock :code="example" lang="shell" :title="t('settings.api.example')" />
+    <SettingsSection class="is-full" :title="t('settings.api.howTitle')" :description="how.description">
+      <UiCodeBlock :code="how.code" lang="shell" :title="how.title" />
     </SettingsSection>
   </div>
 </template>

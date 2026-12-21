@@ -7,7 +7,9 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
-import { ORG_TINTS, slugify, useOrganizations } from '@/composables/useOrganizations'
+import { useOrganizations } from '@/composables/useOrganizations'
+import { ORG_TINTS } from '@/lib/orgs'
+import { SLUG_MAX, slugify } from '@/lib/slug'
 import { useSettings } from '@/composables/useSettings'
 import { t } from '@/i18n'
 
@@ -60,7 +62,7 @@ const nameError = computed(() => {
 })
 const slugError = computed(() => {
   if (!slug.value) return t('orgs.err.slugEmpty')
-  if (slug.value.length < 3) return t('orgs.err.slugShort')
+  if (slug.value.length < 2) return t('orgs.err.slugShort')
   if (/^-|-$/.test(slug.value)) return t('orgs.err.slugDash')
   if (orgs.slugTaken(slug.value)) return t('orgs.err.slugTaken')
   return ''
@@ -123,7 +125,7 @@ function submit() {
           <span>{{ t('orgs.modal.slug') }}</span>
           <span class="corg__slug">
             <span class="corg__prefix">{{ host }}/o/</span>
-            <input :value="slug" class="corg__slug-input" maxlength="32" spellcheck="false" @input="onSlug" @keydown.enter="submit" />
+            <input :value="slug" class="corg__slug-input" :maxlength="SLUG_MAX" spellcheck="false" @input="onSlug" @keydown.enter="submit" />
           </span>
           <small v-if="(tried || slugTouched) && slugError" class="corg__err">{{ slugError }}</small>
         </label>

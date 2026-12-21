@@ -4,6 +4,7 @@ import { Info } from 'lucide-vue-next'
 import SetupField from '@/components/setup/SetupField.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
 import { PASSWORD_MIN, strength, useSetup } from '@/composables/useSetup'
+import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
 // Owner: the first user with full rights
@@ -47,7 +48,7 @@ onMounted(() => nameInput.value?.focus())
       </div>
     </div>
 
-    <p class="su-note"><Info :size="15" />{{ t('setup.owner.demo') }}</p>
+    <p v-if="DEMO" class="su-note"><Info :size="15" />{{ t('setup.owner.demo') }}</p>
   </section>
 </template>
 

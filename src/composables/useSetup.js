@@ -1,11 +1,10 @@
-import { computed, reactive, watch } from 'vue'
-import { useSettings } from '@/composables/useSettings'
-import { useOrganizations } from '@/composables/useOrganizations'
-import { useAuth } from '@/composables/useAuth'
-import { INSTANCE, markConfigured } from '@/data/instance'
-import { MODELS, providerById } from '@/data/llm'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { setupBackend } from '@backend/setup'
+import { INSTANCE } from '@/data/instance'
+import { keyError } from '@/data/llm'
 import { secretError, storageSeed, validate as validateStorage } from '@/data/s3'
-import { TIMEZONES } from '@/lib/timezones'
+import { isSlug, slugify } from '@/lib/slug'
+import { localTz } from '@/lib/timezones'
 import { t } from '@/i18n'
 
 // The first setup wizard: a draft of all settings, checks by step and applying.
@@ -18,11 +17,6 @@ export const PASSWORD_MIN = 12
 const DRAFT_KEY = 'kazami:setup:draft'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
-
-const guessTz = () => {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return TIMEZONES.includes(tz) ? tz : 'UTC'
-}
 
 // Backup storage for a new installation: the structure is as in the settings, but without demo keys
 function freshStorage() {
@@ -40,7 +34,7 @@ function fresh() {
     step: 0,
     reached: 0,
     verified: false,
-    org: { name: '', slug: '', slugEdited: false, timezone: guessTz(), timeFormat: '24' },
+    org: { name: '', slug: '', slugEdited: false, timezone: localTz, timeFormat: '24' },
     owner: { name: '', email: '' },
     signin: { sso: false, provider: 'keycloak', issuer: '', clientId: 'kazami', domains: [], jit: true, defaultRole: 'viewer', test: null },
     mail: { enabled: true, host: '', port: 587, security: 'starttls', user: '', from: '', test: null },
@@ -62,6 +56,10 @@ function load() {
 const draft = reactive(load())
 // Secrets only in memory
 const secrets = reactive({ code: '', password: '', password2: '', ssoSecret: '', smtpPassword: '', s3Secret: '', aiKey: '' })
+// Errors returned by the hub: { step: { field: text } }. They live until the first edit
+const refused = reactive({})
+const FIELD = { clientSecret: 'secret' } // fields that are named differently in the form
+const ownerName = ref('')
 // On which steps "Next" has already been pressed: from then on errors are shown
 const shown = reactive({})
 
@@ -74,6 +72,12 @@ watch(
       /* without storage, until a reload */
     }
   },
+  { deep: true },
+)
+
+watch(
+  () => [draft.org, draft.owner, draft.signin, draft.mail, draft.data, draft.ai, secrets],
+  () => Object.keys(refused).forEach((k) => delete refused[k]),
   { deep: true },
 )
 
@@ -94,20 +98,6 @@ watch(
   () => [draft.ai.provider, draft.ai.baseUrl, secrets.aiKey],
   () => draft.ai.test?.state !== 'running' && (draft.ai.test = null),
 )
-
-// A short name from the name: Latin letters, digits and hyphens
-const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', ґ: 'g', д: 'd', е: 'e', ё: 'e', є: 'ye', ж: 'zh', з: 'z', и: 'i', і: 'i', ї: 'yi', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
-export const slugify = (s) =>
-  s
-    .toLowerCase()
-    .split('')
-    .map((ch) => TRANSLIT[ch] ?? ch)
-    .join('')
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/, '')
 
 /** Password strength 0…4: length, variety of characters */
 export function strength(p) {
@@ -132,7 +122,7 @@ function errorsOf(step) {
   } else if (step === 'org') {
     const n = d.org.name.trim()
     if (n.length < 2 || n.length > 60) e.name = t('setup.org.nameErr')
-    if (!/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])$/.test(d.org.slug)) e.slug = t('setup.org.slugErr')
+    if (!isSlug(d.org.slug)) e.slug = t('setup.org.slugErr')
   } else if (step === 'owner') {
     if (!d.owner.name.trim()) e.name = t('setup.owner.nameErr')
     if (!EMAIL.test(d.owner.email.trim())) e.email = t('setup.owner.emailErr')
@@ -151,7 +141,7 @@ function errorsOf(step) {
   } else if (step === 'data' && d.data.backups) {
     Object.assign(e, storageErrors())
   } else if (step === 'ai' && d.ai.enabled) {
-    const err = useSettings().keyError(d.ai.provider, secrets.aiKey)
+    const err = keyError(d.ai.provider, secrets.aiKey)
     if (err) e.key = err
     if (d.ai.provider === 'local' && !/^https?:\/\/\S+/.test(d.ai.baseUrl.trim())) e.baseUrl = t('setup.ai.baseUrlErr')
   }
@@ -190,7 +180,7 @@ export function useSetup() {
   clampToValid()
   const step = computed(() => STEPS[draft.step])
   const errors = computed(() => errorsOf(step.value))
-  const err = (field) => (shown[step.value] ? errors.value[field] ?? '' : '')
+  const err = (field) => refused[step.value]?.[field] ?? (shown[step.value] ? errors.value[field] ?? '' : '')
 
   function go(i) {
     if (i < 0 || i >= STEPS.length || i > draft.reached) return
@@ -223,23 +213,25 @@ export function useSetup() {
     if (!draft.org.slugEdited) draft.org.slug = slugify(v)
   }
 
-  // ——— Connection checks (in the demo, by whether the fields are filled in, with a delay) ———
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-  async function runTest(section, ms, check) {
-    shown[step.value] = true
+  // ——— Connection checks ———
+  /** Check a step's settings: the fields first, then the service itself */
+  async function test() {
+    const section = step.value
+    shown[section] = true
+    const wrong = Object.values(errors.value)[0]
+    if (wrong) return (draft[section].test = { state: 'fail', error: wrong })
     draft[section].test = { state: 'running' }
-    await wait(ms)
-    const error = check()
-    draft[section].test = error ? { state: 'fail', error } : { state: 'ok', at: Date.now() }
+    try {
+      const error = await setupBackend.check(section, draft, secrets)
+      draft[section].test = error ? { state: 'fail', error } : { state: 'ok', at: Date.now() }
+    } catch (e) {
+      draft[section].test = { state: 'fail', error: e.text ?? String(e) }
+      if (e.code === 'setup_token') askCodeAgain(e)
+    }
   }
-  const firstError = () => Object.values(errorsOf(step.value))[0] ?? null
-  const testSso = () => runTest('signin', 1300, firstError)
-  const testMail = () => runTest('mail', 1500, firstError)
-  const testStorage = () => runTest('data', 1400, firstError)
-  const testAi = () => runTest('ai', 1200, firstError)
 
   // ——— Setup code ———
-  /** The code from the hub log: 8 letters and digits, a hyphen in the middle. In the demo any such code works */
+  /** The code from the hub log: 8 letters and digits, a hyphen in the middle */
   function formatCode(v) {
     const raw = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
     return raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw
@@ -247,9 +239,14 @@ export function useSetup() {
   async function verifyCode() {
     shown.welcome = true
     if (secrets.code.replace('-', '').length !== 8) return false
-    await wait(700)
-    draft.verified = true
-    return true
+    try {
+      await setupBackend.verify(secrets.code)
+      draft.verified = true
+      return true
+    } catch (e) {
+      refused.welcome = { code: e.text ?? String(e) }
+      return false
+    }
   }
 
   // ——— Applying ———
@@ -266,80 +263,39 @@ export function useSetup() {
     ].filter((x) => x.on),
   )
 
-  function apply() {
-    const st = useSettings()
-    const s = st.state
-    const d = draft
-    const now = Date.now()
-    const last4 = (v) => ({ last4: v.trim().slice(-4), setAt: now })
-
-    // Organization; the public address comes from the environment
-    Object.assign(s.org, { name: d.org.name.trim(), slug: d.org.slug, timezone: d.org.timezone, timeFormat: d.org.timeFormat, publicUrl: INSTANCE.publicUrl })
-    const orgs = useOrganizations()
-    if (orgs.current.value) orgs.current.value.name = s.org.name
-
-    // Owner: a new user, or a promotion of an existing one with the same email
-    const email = d.owner.email.trim().toLowerCase()
-    let owner = s.users.find((u) => u.email === email)
-    if (owner) Object.assign(owner, { name: d.owner.name.trim(), role: 'owner', status: 'active', auth: 'password' })
-    else {
-      owner = { id: email, name: d.owner.name.trim(), email, role: 'owner', status: 'active', auth: 'password', mfa: false, lastMin: 0, createdAt: now }
-      s.users.unshift(owner)
+  const failure = ref('')
+  const doneTasks = reactive(new Set())
+  /** The hub applies the settings and signs in as the owner. false — it did not work, the reason is in failure */
+  async function apply() {
+    failure.value = ''
+    doneTasks.clear()
+    try {
+      ownerName.value = await setupBackend.apply(draft, secrets, (id) => doneTasks.add(id))
+      return true
+    } catch (e) {
+      showFailure(e)
+      return false
     }
-    if (!s.org.supportEmail) s.org.supportEmail = email
-
-    // Sign-in
-    s.security.passwordLogin = true
-    s.sso.enabled = d.signin.sso
-    if (d.signin.sso) {
-      Object.assign(s.sso, { protocol: 'oidc', provider: d.signin.provider, jit: d.signin.jit, defaultRole: d.signin.defaultRole, domains: [...d.signin.domains] })
-      Object.assign(s.sso.oidc, { issuer: d.signin.issuer.trim(), clientId: d.signin.clientId.trim(), secret: last4(secrets.ssoSecret) })
-      s.sso.lastTest = d.signin.test?.state === 'ok' ? { ok: true, at: d.signin.test.at, by: owner.name } : null
+  }
+  function showFailure(e) {
+    if (e.code === 'setup_token') return askCodeAgain(e)
+    for (const [field, text] of Object.entries(e.fields ?? {})) {
+      const [s, name] = field.split('.')
+      ;(refused[s] ??= {})[FIELD[name] ?? name] = text
     }
-
-    // Mail
-    s.mail = {
-      enabled: d.mail.enabled,
-      host: d.mail.host.trim(),
-      port: Number(d.mail.port),
-      security: d.mail.security,
-      user: d.mail.user.trim(),
-      password: d.mail.user.trim() && secrets.smtpPassword ? last4(secrets.smtpPassword) : null,
-      from: d.mail.from.trim(),
-      lastTest: d.mail.test?.state === 'ok' ? { ok: true, at: d.mail.test.at, by: owner.name } : null,
-    }
-
-    // Data
-    Object.assign(s.data.retention, d.data.retention)
-    s.data.backups.enabled = d.data.backups
-    if (d.data.backups) {
-      const storage = JSON.parse(JSON.stringify(d.data.storage))
-      storage[storage.provider].secret = last4(secrets.s3Secret)
-      storage.lastTest = d.data.test?.state === 'ok' ? { ok: true, at: d.data.test.at, provider: storage.provider, fingerprint: null, ms: 92, by: owner.name } : null
-      s.data.backups.storage = storage
-    }
-
-    // Kazami AI
-    s.ai.enabled = d.ai.enabled
-    if (d.ai.enabled) {
-      const p = d.ai.provider
-      const slot = s.ai.providers[p]
-      slot.key = secrets.aiKey.trim() ? { last4: secrets.aiKey.trim().slice(-4), addedAt: now, by: owner.name } : { last4: null, addedAt: now, by: owner.name }
-      slot.status = 'ok'
-      slot.checkedAt = now
-      if (p === 'local') slot.baseUrl = d.ai.baseUrl.trim()
-      s.ai.model = { provider: p, id: d.ai.model }
-      const fast = MODELS.find((m) => m.provider === p && m.fast)
-      s.ai.fastModel = fast ? { provider: p, id: fast.id } : { provider: p, id: d.ai.model }
-    }
-
-    st.log('settings.audit.setupDone')
-    markConfigured()
-
-    // Sign in as the owner
-    const auth = useAuth()
-    auth.start(owner, { method: 'password', remember: true })
-    return owner
+    // The hub did not accept a field: go back to its step
+    const bad = STEPS.findIndex((s) => refused[s])
+    if (bad >= 0) (draft.step = bad), (shown[STEPS[bad]] = true)
+    else failure.value = e.text ?? String(e)
+  }
+  // The code is confirmed for an hour: if the wizard was closed for long, it is needed again
+  async function askCodeAgain(e) {
+    draft.verified = false
+    draft.step = 0
+    secrets.code = ''
+    shown.welcome = true
+    await nextTick() // editing the fields above clears old errors
+    refused.welcome = { code: e.text }
   }
 
   /** After a successful launch the draft is no longer needed */
@@ -354,7 +310,5 @@ export function useSetup() {
     }
   }
 
-  const providerName = computed(() => providerById(draft.ai.provider)?.name)
-
-  return { draft, secrets, step, errors, err, go, next, skip, setName, formatCode, verifyCode, testSso, testMail, testStorage, testAi, tasks, apply, clear, providerName }
+  return { draft, secrets, step, errors, err, go, next, skip, setName, formatCode, verifyCode, test, tasks, doneTasks, failure, apply, ownerName, clear }
 }

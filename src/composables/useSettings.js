@@ -1,6 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { systemRoles } from '@/lib/rbac'
-import { providerById } from '@/data/llm'
+import { keyError, providerById } from '@/data/llm'
 import { seeded } from '@/lib/random'
 import { storageSeed, validate as validateStorage } from '@/data/s3'
 import { relocalize, t, te } from '@/i18n'
@@ -321,16 +321,7 @@ export function useSettings() {
     },
 
     // ——— Kazami AI ———
-    /** Key format check: the real check is done by the hub with a request to the provider */
-    keyError(providerId, key) {
-      const p = providerById(providerId)
-      const k = key.trim()
-      if (!k) return providerId === 'local' ? null : t('settings.ai.keyEmpty')
-      if (/\s/.test(k)) return t('settings.ai.keySpaces')
-      if (p.keyPrefix && !k.startsWith(p.keyPrefix)) return t('settings.ai.keyPrefix', { provider: p.name, prefix: p.keyPrefix })
-      if (k.length < 20) return t('settings.ai.keyShort')
-      return null
-    },
+    keyError,
     setKey(providerId, key) {
       const slot = state.ai.providers[providerId]
       const k = key.trim()
