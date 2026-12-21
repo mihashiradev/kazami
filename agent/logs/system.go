@@ -25,14 +25,24 @@ const (
 	maxEntry       = 1 << 20
 )
 
+// errNoSystemLog is not a problem: small systems and Docker Desktop have no log at all.
+var errNoSystemLog = errors.New("there is neither a journal nor /var/log/syslog")
+
 // system reads the journal of systemd, or the file of syslog where there is no journal.
 func (c *Collector) system(ctx context.Context, since time.Time) {
+	said := ""
 	for ctx.Err() == nil {
 		err := c.systemOnce(ctx, since)
 		if ctx.Err() != nil {
 			return
 		}
-		c.Log.Warn("the system log is not readable", "error", err)
+		if text := err.Error(); text != said {
+			c.Log.Warn("the system log is not readable", "error", err)
+			said = text
+		}
+		if errors.Is(err, errNoSystemLog) {
+			err = nil
+		}
 		c.problem(agentproto.ProblemJournal, err)
 		select {
 		case <-ctx.Done():
@@ -54,7 +64,7 @@ func (c *Collector) systemOnce(ctx context.Context, since time.Time) error {
 			return c.file(ctx, path)
 		}
 	}
-	return errors.New("there is neither a journal nor /var/log/syslog")
+	return errNoSystemLog
 }
 
 func (c *Collector) systemResource() []wire.Label {
