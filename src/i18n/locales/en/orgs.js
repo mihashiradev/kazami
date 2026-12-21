@@ -35,5 +35,6 @@ export default {
     badEmails: 'Doesn’t look like an address: {list}',
     invitesSent: '{n} invite will be sent after creation, role: Engineer | {n} invites will be sent after creation, role: Engineer',
     switchTo: 'Switch to the new organization right away',
+    copyHintNow: 'We’ll copy roles, SSO settings, security rules and retention. SSO stays off until you turn it on.',
   },
 }

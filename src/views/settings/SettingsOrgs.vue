@@ -11,14 +11,17 @@ import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { ORG_TINTS } from '@/lib/orgs'
-import { useSettings } from '@/composables/useSettings'
+import { useAction } from '@/composables/useAction'
+import { systemRole } from '@/lib/rbac'
 import { normalize } from '@/lib/format'
 import { locale, localeTag, t } from '@/i18n'
 
 // Organizations the user belongs to: create, switch,
 // rename, change the color, leave or delete
 const org = useOrganizations()
-const st = useSettings()
+const { busy, error, run } = useAction()
+org.load().catch((e) => (error.value = e.text ?? String(e)))
+const roleName = (o) => (systemRole(o.role)?.name ?? o.roleName).toLowerCase()
 
 const query = ref('')
 const createOpen = ref(false)
@@ -40,7 +43,6 @@ const since = (ms) => {
   if (locale === 'en') return d.toLocaleDateString(localeTag(), { month: 'long', year: 'numeric' })
   return d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^\d+\s/, '').replace(/\s?(г|р)\.$/, '')
 }
-const canEdit = (o) => ['owner', 'admin'].includes(o.role)
 
 function flash(id) {
   highlight.value = id
@@ -50,14 +52,8 @@ function onCreated(o) {
   query.value = ''
   flash(o.id)
 }
-function switchTo(o) {
-  org.select(o.id)
-  flash(o.id)
-}
-
-// The current organization name also lives in the "General" settings, keep them in sync
-function syncName(o) {
-  if (o.id === org.current.value.id) st.state.org.name = o.name
+async function switchTo(o) {
+  if (await run(() => org.select(o))) flash(o.id)
 }
 
 // ——— Renaming right in the row ———
@@ -71,11 +67,9 @@ async function startRename(o, close) {
   await nextTick()
   editInput.value?.[0]?.select()
 }
-function saveRename(o) {
-  if (draft.value.trim()) {
-    org.rename(o.id, draft.value)
-    syncName(o)
-  }
+async function saveRename(o) {
+  const name = draft.value.trim()
+  if (name && name !== o.name && !(await run(() => org.rename(o, name)))) return
   editing.value = null
 }
 
@@ -83,9 +77,9 @@ function saveRename(o) {
 const confirmLeave = ref(null)
 function leave(o, close) {
   if (confirmLeave.value !== o.id) return (confirmLeave.value = o.id)
-  org.leave(o.id)
   confirmLeave.value = null
   close()
+  run(() => org.leave(o))
 }
 
 // ——— Deletion: a window where the name is typed ———
@@ -97,17 +91,15 @@ async function askDelete(o, close) {
   close()
   toDelete.value = o
   typed.value = ''
+  error.value = ''
   deleteOpen.value = true
   await nextTick()
   setTimeout(() => typedInput.value?.focus(), 60)
 }
 const typedOk = computed(() => toDelete.value && typed.value.trim() === toDelete.value.name)
-function confirmDelete() {
+async function confirmDelete() {
   if (!typedOk.value) return
-  const wasCurrent = toDelete.value.id === org.current.value.id
-  org.remove(toDelete.value.id)
-  if (wasCurrent) st.state.org.name = org.current.value.name
-  deleteOpen.value = false
+  if (await run(() => org.remove(toDelete.value, typed.value.trim()))) deleteOpen.value = false
 }
 watch(deleteOpen, (v) => !v && (toDelete.value = null))
 </script>
@@ -120,11 +112,12 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
         {{ t('settings.orgs.separate') }}
       </template>
       <template #actions>
-        <UiButton variant="primary" size="sm" @click="createOpen = true"><Plus />{{ t('settings.orgs.create') }}</UiButton>
+        <UiButton v-if="org.canCreate.value" variant="primary" size="sm" @click="createOpen = true"><Plus />{{ t('settings.orgs.create') }}</UiButton>
       </template>
 
       <UiSearchInput v-if="org.orgs.value.length > 5" v-model="query" :placeholder="t('settings.orgs.find')" class="orgs__search" />
 
+      <p v-if="error && !deleteOpen" class="spage__err" role="alert">{{ error }}</p>
       <TransitionGroup tag="ul" name="orow" class="spage__list orgs">
         <li v-for="o in list" :key="o.id" class="orow" :class="{ 'is-new': highlight === o.id, 'is-current': o.id === org.current.value.id }">
           <UiLetterBadge :name="o.name" :tint="o.tint" size="lg" />
@@ -135,12 +128,12 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
                 ref="editInput"
                 v-model="draft"
                 class="k-input"
-                maxlength="40"
+                maxlength="60"
                 :aria-label="t('settings.orgs.nameAria')"
                 @keydown.enter="saveRename(o)"
                 @keydown.esc="editing = null"
               />
-              <UiButton variant="primary" size="sm" :disabled="!draft.trim()" @click="saveRename(o)">{{ t('common.save') }}</UiButton>
+              <UiButton variant="primary" size="sm" :disabled="busy || !draft.trim()" @click="saveRename(o)">{{ t('common.save') }}</UiButton>
               <UiButton variant="quiet" size="sm" icon-only :title="t('common.cancel')" @click="editing = null"><X /></UiButton>
             </div>
             <b v-else>
@@ -148,11 +141,11 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
               <UiBadge v-if="o.id === org.current.value.id" tone="ok">{{ t('settings.orgs.current') }}</UiBadge>
             </b>
             <small class="tnum">
-              {{ hosts(o.hosts) }} · {{ people(o.members) }} · {{ t('settings.orgs.youAre', { role: st.roleName(o.role).toLowerCase() }) }} · {{ t('settings.orgs.since', { date: since(o.createdAt) }) }}
+              <template v-if="o.hosts != null">{{ hosts(o.hosts) }} · </template><template v-if="o.members">{{ people(o.members) }} · </template>{{ t('settings.orgs.youAre', { role: roleName(o) }) }} · {{ t('settings.orgs.since', { date: since(o.createdAt) }) }}
             </small>
           </div>
 
-          <UiButton v-if="o.id !== org.current.value.id" variant="ghost" size="sm" class="orow__switch" @click="switchTo(o)">
+          <UiButton v-if="o.id !== org.current.value.id" variant="ghost" size="sm" class="orow__switch" :disabled="busy || o.ipAllowed === false" :title="o.ipAllowed === false ? t('settings.orgs.ipClosed') : ''" @click="switchTo(o)">
             <ArrowLeftRight />{{ t('settings.orgs.switch') }}
           </UiButton>
           <span v-else class="orow__switch" />
@@ -163,10 +156,10 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
             </template>
             <template #default="{ close }">
               <div class="omenu">
-                <button v-if="o.id !== org.current.value.id" type="button" class="only-narrow" @click="(switchTo(o), close())">
+                <button v-if="o.id !== org.current.value.id" type="button" class="only-narrow" :disabled="o.ipAllowed === false" @click="(switchTo(o), close())">
                   <ArrowLeftRight :size="15" />{{ t('settings.orgs.switch') }}
                 </button>
-                <template v-if="canEdit(o)">
+                <template v-if="org.canEdit(o)">
                   <button type="button" @click="startRename(o, close)"><Pencil :size="15" />{{ t('settings.orgs.rename') }}</button>
                   <div class="omenu__tints" role="radiogroup" :aria-label="t('settings.orgs.color')">
                     <span>{{ t('settings.orgs.color') }}</span>
@@ -179,7 +172,7 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
                       class="omenu__tint"
                       :class="{ 'is-on': o.tint === tint }"
                       :title="tint"
-                      @click="org.setTint(o.id, tint)"
+                      @click="run(() => org.setTint(o, tint))"
                     >
                       <UiLetterBadge :name="o.name" :tint="tint" size="sm" />
                     </button>
@@ -223,9 +216,10 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
         <span>{{ t('settings.orgs.typeToConfirm') }}</span>
         <input ref="typedInput" v-model="typed" class="k-input" :placeholder="toDelete.name" @keydown.enter="confirmDelete" />
       </label>
+      <p v-if="error" class="spage__err" role="alert">{{ error }}</p>
       <footer class="del__foot">
         <UiButton variant="ghost" @click="deleteOpen = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" class="del__btn" :disabled="!typedOk" @click="confirmDelete"><Trash2 />{{ t('settings.orgs.deleteForever') }}</UiButton>
+        <UiButton variant="primary" class="del__btn" :disabled="busy || !typedOk" @click="confirmDelete"><Trash2 />{{ t('settings.orgs.deleteForever') }}</UiButton>
       </footer>
     </div>
   </UiModal>

@@ -3,37 +3,32 @@ import { computed, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
-import { useProjects } from '@/composables/useProjects'
-import { useAlerting } from '@/composables/useAlerting'
-import { useSources } from '@/composables/useSources'
-import { projectLevel, projectSummary } from '@/lib/projects'
+import { pages } from '@backend/pages'
+import { projectTools as tools, useProjectSummary, useProjects } from '@backend/projects'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
 // Project: header in the project color, summary and inner sections (nested routes).
+// While the hub does not return hosts, there is no summary, and tabs are only for connected sections.
 const route = useRoute()
 const router = useRouter()
 const pr = useProjects()
-const al = useAlerting()
-const src = useSources()
+const { ready } = pr
+const summaryOf = useProjectSummary()
 
 const project = computed(() => pr.byId(route.params.id))
-const summary = computed(() =>
-  project.value ? projectSummary(project.value.id, { alerts: al.active.value, sources: src.sources.value }) : null,
-)
-const level = computed(() => summary.value && projectLevel(summary.value))
+const summary = computed(() => (project.value ? summaryOf(project.value.id) : null))
 
 const TABS = ['overview', 'hosts', 'containers', 'alerts', 'sources', 'settings']
 const tab = computed(() => route.meta.tab ?? 'overview')
+const page = (v) => pages[`project${v[0].toUpperCase()}${v.slice(1)}`]
 const tabs = computed(() => {
-  const s = summary.value
+  const s = summary.value ?? {}
   return [
     { value: 'overview', label: t('projects.page.tabOverview') },
     { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts}` },
@@ -41,7 +36,7 @@ const tabs = computed(() => {
     { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
     { value: 'sources', label: `${t('projects.stat.sources')} · ${s.sources}` },
     { value: 'settings', label: t('common.settings') },
-  ]
+  ].filter((o) => page(o.value))
 })
 function openTab(v) {
   router.push(`/projects/${route.params.id}${v === 'overview' ? '' : `/${v}`}`)
@@ -55,6 +50,7 @@ onBeforeRouteUpdate((to, from) => {
 
 const facts = computed(() => {
   const s = summary.value
+  if (!s) return []
   return [
     {
       key: 'hosts',
@@ -84,20 +80,20 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
 
 <template>
   <PageTopBar :title="project?.name ?? t('projects.page.fallbackTitle')" :crumbs="crumbs">
-    <TelemetryControls class="hide-sm" />
-    <UiButton v-if="project" variant="primary" size="sm" @click="wizardOpen = true">
+    <component :is="tools.telemetry" v-if="tools.telemetry" class="hide-sm" />
+    <UiButton v-if="project && tools.addHost" variant="primary" size="sm" @click="wizardOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('projects.page.addHost') }}</span>
     </UiButton>
   </PageTopBar>
 
-  <div v-if="!project" class="proj-page proj-page--missing">
+  <div v-if="!project && ready" class="proj-page proj-page--missing">
     <h1>{{ t('projects.page.notFound') }}</h1>
     <p>{{ t('projects.page.notFoundText', { id: route.params.id }) }}</p>
     <UiButton as="RouterLink" to="/projects" variant="primary">{{ t('projects.page.allProjects') }}</UiButton>
   </div>
 
-  <div v-else class="proj-page">
+  <div v-else-if="project" class="proj-page">
     <header class="proj-head tint-live" :style="liveTint(project.tint)">
       <div class="proj-head__main">
         <UiLetterBadge :letter="project.letter" :tint="project.tint" size="lg" />
@@ -108,19 +104,19 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
       </div>
 
       <div class="proj-head__side">
-        <span class="proj-head__level" :class="`is-${level}`">
-          <UiStatusDot :status="level" />
-          {{ t(`projects.level.${level}`) }}
+        <span v-if="summary" class="proj-head__level" :class="`is-${summary.level}`">
+          <UiStatusDot :status="summary.level" />
+          {{ t(`projects.level.${summary.level}`) }}
         </span>
         <MemberStack :members="project.members" :to="`/projects/${project.id}/settings#members`" />
       </div>
 
-      <ul class="proj-head__facts">
+      <ul v-if="facts.length" class="proj-head__facts">
         <li v-for="f in facts" :key="f.key" :class="f.tone && `is-${f.tone}`">{{ f.text }}</li>
       </ul>
     </header>
 
-    <nav class="proj-tabs" :aria-label="t('projects.page.sections')">
+    <nav v-if="tabs.length > 1" class="proj-tabs" :aria-label="t('projects.page.sections')">
       <UiSegmented :model-value="tab" :options="tabs" :label="t('projects.page.sections')" @update:model-value="openTab" />
     </nav>
 
@@ -131,7 +127,7 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
     </RouterView>
   </div>
 
-  <AddHostWizard v-if="project" v-model:open="wizardOpen" :project="project.id" />
+  <component :is="tools.addHost" v-if="project && tools.addHost" v-model:open="wizardOpen" :project="project.id" />
 </template>
 
 <style scoped>

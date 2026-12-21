@@ -5,8 +5,9 @@ import { Check, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
-import { PROJECTS } from '@/data/mock'
-import { TINTS, useProjects } from '@/composables/useProjects'
+import { useProjects } from '@backend/projects'
+import { useAction } from '@/composables/useAction'
+import { TINTS } from '@/lib/projectOptions'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
@@ -15,6 +16,7 @@ import { t } from '@/i18n'
 const open = defineModel('open', { type: Boolean, default: false })
 const router = useRouter()
 const pr = useProjects()
+const { busy, error, run } = useAction()
 
 const name = ref('')
 const tint = ref('blue')
@@ -25,18 +27,20 @@ watch(open, async (v) => {
   if (!v) return
   name.value = ''
   description.value = ''
+  error.value = ''
   // A color no project has yet, so the new project stands out in the menu
-  tint.value = TINTS.find((tn) => !PROJECTS.some((p) => p.tint === tn.value))?.value ?? 'blue'
+  tint.value = TINTS.find((tn) => !pr.projects.value.some((p) => p.tint === tn.value))?.value ?? 'blue'
   await nextTick()
   input.value?.focus()
 })
 
-const taken = computed(() => PROJECTS.some((p) => p.name.toLowerCase() === name.value.trim().toLowerCase()))
+const taken = computed(() => pr.projects.value.some((p) => p.name.toLowerCase() === name.value.trim().toLowerCase()))
 const valid = computed(() => name.value.trim().length > 0 && !taken.value)
 
-function create() {
+async function create() {
   if (!valid.value) return
-  const id = pr.create({ name: name.value, tint: tint.value, description: description.value.trim() })
+  const id = await run(() => pr.create({ name: name.value.trim(), tint: tint.value, description: description.value.trim() }))
+  if (!id) return
   open.value = false
   router.push(`/projects/${id}`)
 }
@@ -83,9 +87,11 @@ function create() {
         </label>
       </div>
 
+      <p v-if="error" class="cpm__err cpm__fail" role="alert">{{ error }}</p>
+
       <footer class="cpm__foot">
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="create">{{ t('projects.create.submit') }}</UiButton>
+        <UiButton variant="primary" :disabled="busy || !valid" @click="create">{{ t('projects.create.submit') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -174,5 +180,9 @@ function create() {
   justify-content: flex-end;
   gap: 8px;
   padding: 14px 24px 20px;
+}
+
+.cpm__fail {
+  padding: 0 24px 12px;
 }
 </style>

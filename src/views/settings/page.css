@@ -35,6 +35,14 @@
   border-top: 1px solid var(--border-hairline);
 }
 
+/* A group of fields that can be turned off as a whole */
+.plain {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .spage__inline {
   display: flex;
   flex-wrap: wrap;

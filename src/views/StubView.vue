@@ -10,6 +10,8 @@ const route = useRoute()
 const auth = useAuth()
 const inside = computed(() => !!route.meta.section)
 const links = computed(() => [
+  ...(auth.org.value ? [{ to: '/projects', label: t('nav.page.projects') }] : []),
+  ...(auth.allowed('users') ? [{ to: '/settings/users', label: t('nav.page.users') }] : []),
   { to: '/profile', label: t('hub.stub.profile') },
   ...(auth.allowed('org') ? [{ to: '/settings/api', label: t('hub.stub.api') }, { to: '/settings/security', label: t('hub.stub.security') }] : []),
 ])

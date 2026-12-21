@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref } from 'vue'
 import { ArrowLeft, X } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import { useAction } from '@/composables/useAction'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { t } from '@/i18n'
 
@@ -11,17 +12,22 @@ import { t } from '@/i18n'
 const props = defineProps({
   initialName: { type: String, default: '' },
   dismiss: { type: String, default: 'back' }, // back | close
-  switchTo: { type: Boolean, default: true }, // switch to the new organization at once
 })
 const emit = defineEmits(['cancel', 'created'])
-const { create } = useOrganizations()
+const { create, select } = useOrganizations()
+const { busy, error, run } = useAction()
 
 const name = ref(props.initialName)
 const input = ref(null)
 onMounted(() => nextTick(() => input.value?.focus()))
 
-function submit() {
-  const org = create(name.value, { switchTo: props.switchTo })
+async function submit() {
+  if (!name.value.trim()) return
+  const org = await run(async () => {
+    const created = await create(name.value.trim())
+    await select(created)
+    return created
+  })
   if (org) emit('created', org)
 }
 defineExpose({ focus: () => input.value?.focus() })
@@ -44,14 +50,15 @@ defineExpose({ focus: () => input.value?.focus() })
         class="org-create__input"
         :placeholder="t('orgs.namePlaceholder')"
         :aria-label="t('orgs.namePlaceholder')"
-        maxlength="40"
+        maxlength="60"
         @keydown.enter.prevent="submit"
       />
     </div>
-    <p class="org-create__hint">{{ t('orgs.hint') }}</p>
+    <p v-if="error" class="org-create__err" role="alert">{{ error }}</p>
+    <p v-else class="org-create__hint">{{ t('orgs.hint') }}</p>
     <div class="org-create__actions">
       <UiButton size="sm" @click="emit('cancel')">{{ t('common.cancel') }}</UiButton>
-      <UiButton size="sm" variant="primary" :disabled="!name.trim()" @click="submit">{{ t('common.create') }}</UiButton>
+      <UiButton size="sm" variant="primary" :disabled="busy || !name.trim()" @click="submit">{{ t('common.create') }}</UiButton>
     </div>
   </form>
 </template>
@@ -112,6 +119,12 @@ defineExpose({ focus: () => input.value?.focus() })
   outline: 0;
   background: transparent;
   font-size: 14px;
+}
+
+.org-create__err {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--status-crit);
 }
 
 .org-create__hint {

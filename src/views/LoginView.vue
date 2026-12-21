@@ -11,11 +11,13 @@ import { t } from '@/i18n'
 import { nextPage } from '@/lib/next'
 
 // Sign-in: SSO, email and password, second factor code, password recovery.
+// The page URL may carry ?org= (whose SSO to offer), ?sso= (why it failed)
+// and ?link=1 (first SSO sign-in to an existing account: confirm with the password once).
 const auth = useAuth()
 const route = useRoute()
 const router = useRouter()
 
-const step = ref('password') // password | mfa | forgot | sent
+const step = ref('password') // password | sso | link | mfa | forgot | sent
 const email = ref(auth.lastEmail())
 const password = ref('')
 const remember = ref(true)
@@ -25,14 +27,31 @@ const ssoHint = ref(false)
 const busy = ref(null) // null | password | sso | mfa
 
 const sso = auth.sso
+const ssoByEmail = auth.ssoByEmail
+const link = ref(null) // { email, orgName }: which account the sign-in is being linked to
 const passwordAllowed = auth.passwordAllowed
 const org = computed(() => (DEMO ? auth.org.value.name : ''))
 const host = computed(() => INSTANCE.publicUrl.replace(/^https?:\/\//, ''))
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const SSO_FAILURES = ['off', 'provider', 'denied', 'expired', 'email', 'unverified', 'domain', 'noAccount', 'otherAccount', 'disabled', 'ip', 'tooMany', 'internal']
+
 const emailInput = ref(null)
 const codeInput = ref(null)
 onMounted(() => nextTick(() => emailInput.value?.focus()))
+const { org: orgSlug, sso: ssoFailure, link: linkAsked } = route.query
+// Could not find out about SSO: password sign-in remains
+auth.loadSso(typeof orgSlug === 'string' ? orgSlug : undefined).catch(() => {})
+const ssoError = ssoFailure || linkAsked ? t(`auth.sso.err.${SSO_FAILURES.includes(ssoFailure) ? ssoFailure : linkAsked ? 'expired' : 'internal'}`) : ''
+if (ssoFailure) error.value = ssoError
+if (linkAsked) {
+  auth.pendingLink().then(
+    (v) => ((link.value = v), (email.value = v.email), (step.value = 'link')),
+    () => (error.value = ssoError),
+  )
+}
+// Highlight the password field only if it is the cause
+const passwordBad = computed(() => !!error.value && !ssoHint.value && error.value !== ssoError)
 // Steps change with animation: focus once the new field is in place
 function focusStep(el) {
   el.querySelector('input')?.focus()
@@ -50,7 +69,7 @@ async function run(kind, action) {
     error.value = e.text ?? String(e)
     ssoHint.value = !!e.sso
     // Time for the code ran out, the password is needed again
-    if (e.code === 'challenge_expired') (step.value = 'password'), (password.value = '')
+    if (e.code === 'challenge_expired') (step.value = link.value ? 'link' : 'password'), (password.value = '')
   } finally {
     busy.value = null
   }
@@ -78,7 +97,15 @@ function onCodeInput() {
 }
 
 async function signInSso() {
-  if (await run('sso', () => auth.loginSso(email.value, remember.value).then(() => true))) enter()
+  if (await run('sso', () => auth.loginSso(email.value, remember.value, nextPage(route.query)).then(() => true))) enter()
+}
+// Several organizations have SSO: the email domain will find the provider
+async function findSso() {
+  if (!EMAIL.test(email.value.trim())) return step.value === 'sso' ? (error.value = t('auth.login.errEmail')) : (step.value = 'sso')
+  await run('sso', async () => {
+    await auth.findSso(email.value.trim())
+    await auth.loginSso(email.value, remember.value, nextPage(route.query))
+  })
 }
 
 function enter() {
@@ -90,7 +117,7 @@ async function sendReset() {
   if (await run('password', () => auth.forgotPassword(email.value.trim()).then(() => true))) step.value = 'sent'
 }
 function back() {
-  step.value = 'password'
+  step.value = link.value && step.value === 'mfa' ? 'link' : 'password'
   error.value = ''
   password.value = ''
 }
@@ -132,8 +159,14 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
               {{ busy === 'sso' ? t('auth.login.ssoRedirect', { provider: sso.label }) : t('auth.login.ssoSignIn', { provider: sso.label }) }}
             </UiButton>
 
+            <UiButton v-else-if="ssoByEmail" variant="ghost" class="form__wide" :class="{ 'is-hinted': ssoHint }" :disabled="!!busy" @click="findSso">
+              <LoaderCircle v-if="busy === 'sso'" class="is-spin" />
+              <LogIn v-else />
+              {{ t('auth.login.ssoSignIn', { provider: t('auth.sso.generic') }) }}
+            </UiButton>
+
             <template v-if="passwordAllowed">
-              <div v-if="sso" class="form__or"><span>{{ t('auth.login.or') }}</span></div>
+              <div v-if="sso || ssoByEmail" class="form__or"><span>{{ t('auth.login.or') }}</span></div>
               <label class="k-field">
                 <span>{{ t('auth.login.email') }}</span>
                 <input
@@ -148,7 +181,7 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
               </label>
               <label class="k-field">
                 <span class="form__label">{{ t('auth.login.password') }} <button v-if="INSTANCE.passwordReset" type="button" class="form__link" @click="(step = 'forgot'), (error = '')">{{ t('auth.login.forgot') }}</button></span>
-                <SecretInput v-model="password" :mono="false" autocomplete="current-password" :invalid="!!error && !ssoHint" @enter="submitPassword" />
+                <SecretInput v-model="password" :mono="false" autocomplete="current-password" :invalid="passwordBad" @enter="submitPassword" />
               </label>
               <label class="form__remember">
                 <input v-model="remember" type="checkbox" />
@@ -160,6 +193,41 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
               </UiButton>
             </template>
             <p v-else class="form__note">{{ t('auth.login.passwordDisabled') }}</p>
+          </section>
+
+          <!-- Email, to find the provider -->
+          <section v-else-if="step === 'sso'" key="sso" class="form">
+            <button type="button" class="form__back" @click="back"><ArrowLeft :size="15" />{{ t('common.back') }}</button>
+            <header>
+              <h1>{{ t('auth.sso.title') }}</h1>
+              <p>{{ t('auth.sso.text') }}</p>
+            </header>
+            <label class="k-field">
+              <span>{{ t('auth.login.email') }}</span>
+              <input v-model.trim="email" class="k-input" type="email" autocomplete="username" :placeholder="t('auth.login.emailPlaceholder')" @keydown.enter="findSso" />
+            </label>
+            <UiButton variant="primary" class="form__wide" :disabled="!!busy" @click="findSso">
+              <LoaderCircle v-if="busy === 'sso'" class="is-spin" />
+              {{ t('auth.sso.next') }}
+            </UiButton>
+          </section>
+
+          <!-- First SSO sign-in to an existing account -->
+          <section v-else-if="step === 'link'" key="link" class="form">
+            <button type="button" class="form__back" @click="(link = null), auth.forgetLink(), back()"><ArrowLeft :size="15" />{{ t('common.back') }}</button>
+            <header>
+              <h1>{{ t('auth.sso.linkTitle') }}</h1>
+              <p>{{ t('auth.sso.linkText', { org: link.orgName, email: link.email }) }}</p>
+            </header>
+            <input type="email" :value="link.email" autocomplete="username" hidden readonly />
+            <label class="k-field">
+              <span>{{ t('auth.login.password') }}</span>
+              <SecretInput v-model="password" :mono="false" autocomplete="current-password" :invalid="!!error" @enter="submitPassword" />
+            </label>
+            <UiButton variant="primary" class="form__wide" :disabled="!!busy" @click="submitPassword">
+              <LoaderCircle v-if="busy === 'password'" class="is-spin" />
+              {{ t('auth.sso.linkConfirm') }}
+            </UiButton>
           </section>
 
           <!-- Second factor -->

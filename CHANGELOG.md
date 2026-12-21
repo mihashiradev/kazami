@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Stage 2: organizations, projects, roles, SSO
+
+- Several organizations on one hub: create (also with a copy of the settings), rename, switch, leave, delete. Owners and administrators may create them.
+- Members and invitations: roles, access to projects, disabling, removal, reset of the second factor. The last owner can't be lost.
+- Custom roles and one table of rights in Go; the UI gets the same table from a generated file.
+- Projects with their own members, roles and retention; deleting asks for the exact name.
+- Sign-in through OpenID Connect and SAML 2.0: a role by groups, accounts created at the first sign-in, "SSO only" mode, a connection check and a test sign-in. Tested with Keycloak.
+- An existing account of an owner or of a member of several organizations is connected to SSO only after its password is entered.
+- Settings → General, Organizations, Users, Roles, SSO and the Projects section work with the hub API.
+
 ### Stage 1: key, setup wizard, sign-in
 
 - Secrets are sealed with keys derived from `KAZAMI_SECRET_KEY`; the hub refuses to start with a wrong key, `rotate-key` re-seals everything.

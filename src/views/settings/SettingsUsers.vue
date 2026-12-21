@@ -2,23 +2,28 @@
 import { computed, ref } from 'vue'
 import { Ban, KeyRound, LogIn, MailPlus, MoreHorizontal, RotateCcw, ShieldCheck, ShieldOff, Trash2, UserPlus } from 'lucide-vue-next'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
+import InviteResults from '@/components/settings/InviteResults.vue'
 import InviteUserModal from '@/components/settings/InviteUserModal.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import UiModal from '@/components/ui/UiModal.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { useSettings } from '@/composables/useSettings'
-import { useProjects } from '@/composables/useProjects'
+import { useMembers } from '@backend/members'
+import { useAction, useLoad } from '@/composables/useAction'
+import { useAuth } from '@/composables/useAuth'
 import { avatarColor, initials } from '@/lib/people'
 import { normalize, timeAgo } from '@/lib/format'
 import { localeTag, t } from '@/i18n'
 
 // Organization users: role, projects, sign-in method, second factor, activity
-const st = useSettings()
-const pr = useProjects()
+const st = useMembers()
+const auth = useAuth()
+const { ready, failed } = useLoad(st.load)
+const { busy, error, run } = useAction()
 
 const query = ref('')
 const status = ref('all')
@@ -33,19 +38,16 @@ const statusOptions = computed(() => [
   ...(count('invited') ? [{ value: 'invited', label: t('settings.users.filterInvited', { n: count('invited') }) }] : []),
   ...(count('disabled') ? [{ value: 'disabled', label: t('settings.users.filterDisabled', { n: count('disabled') }) }] : []),
 ])
-const roleOptions = computed(() => st.state.roles.map((r) => ({ value: r.id, label: r.name })))
-
-// A user's projects come from project teams
-const projectsOf = (email) => pr.projects.value.filter((p) => p.members.some((m) => m.email === email))
+const roleOptions = computed(() => st.giveable.value.map((r) => ({ value: r.id, label: r.name })))
 
 const RANK = { active: 0, invited: 1, disabled: 2 }
-const ROLE_RANK = ['owner', 'admin']
+const roleRank = (id) => ['owner', 'admin'].indexOf(id) + 1 || 3
 const shown = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   return users.value
     .filter((u) => status.value === 'all' || u.status === status.value)
     .filter((u) => tokens.every((w) => normalize(`${u.name} ${u.email} ${st.roleName(u.role)}`).includes(w)))
-    .sort((a, b) => RANK[a.status] - RANK[b.status] || (ROLE_RANK.indexOf(b.role) - ROLE_RANK.indexOf(a.role)) || a.name.localeCompare(b.name, localeTag()))
+    .sort((a, b) => RANK[a.status] - RANK[b.status] || roleRank(a.role) - roleRank(b.role) || a.name.localeCompare(b.name, localeTag()))
 })
 
 const seen = (u) => {
@@ -61,26 +63,44 @@ const ago = (ms) => {
 }
 
 const noMfa = computed(() => users.value.filter((u) => u.status === 'active' && !u.mfa && u.auth === 'password').length)
-const mfaRequired = (u) => st.state.security.mfa === 'all' || (st.state.security.mfa === 'admins' && ['owner', 'admin'].includes(u.role))
 
-function remove(u, close) {
-  if (confirmRemove.value !== u.email) return (confirmRemove.value = u.email)
-  for (const p of projectsOf(u.email)) pr.removeMember(p.id, u.email)
-  st.removeUser(u)
-  confirmRemove.value = null
+/** Menu item: close the menu and run */
+function act(close, action) {
   close()
+  return run(action)
+}
+function remove(u, close) {
+  if (confirmRemove.value !== u.id) return (confirmRemove.value = u.id)
+  confirmRemove.value = null
+  act(close, () => st.remove(u))
+}
+
+// A refusal returns the list to the previous role
+const attempt = ref(0)
+async function setRole(u, role) {
+  if (!(await run(() => st.setRole(u, role)))) attempt.value++
+}
+
+// The email did not go out again: show the link
+const links = ref([])
+const linksOpen = ref(false)
+async function resend(u, close) {
+  const items = await act(close, () => st.resend(u))
+  links.value = (items ?? []).filter((i) => !i.sent)
+  linksOpen.value = links.value.length > 0
 }
 </script>
 
 <template>
-  <div class="spage">
+  <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
+  <div v-else-if="ready" class="spage">
     <SettingsSection :title="t('settings.nav.users')" class="is-full">
       <template #description>
         {{ t('settings.users.count', users.length) }}
         <template v-if="st.state.sso.enabled && st.state.sso.jit">{{ t('settings.users.jitNote') }}</template>
       </template>
       <template #actions>
-        <UiButton variant="primary" size="sm" @click="inviteOpen = true"><UserPlus />{{ t('settings.users.invite') }}</UiButton>
+        <UiButton v-if="st.canEdit.value" variant="primary" size="sm" @click="inviteOpen = true"><UserPlus />{{ t('settings.users.invite') }}</UiButton>
       </template>
 
       <div class="users__bar">
@@ -88,10 +108,11 @@ function remove(u, close) {
         <UiSegmented v-model="status" :options="statusOptions" size="sm" :label="t('settings.users.statusAria')" />
       </div>
 
+      <p v-if="error" class="spage__err" role="alert">{{ error }}</p>
       <p v-if="noMfa" class="users__hint">
         <ShieldOff :size="14" />
         {{ t('settings.users.noMfa', noMfa) }}
-        <RouterLink to="/settings/security">{{ t('settings.users.require2fa') }}</RouterLink>
+        <RouterLink v-if="auth.allowed('org', 'write')" to="/settings/security">{{ t('settings.users.require2fa') }}</RouterLink>
       </p>
 
       <ul class="spage__list users">
@@ -107,7 +128,7 @@ function remove(u, close) {
           </span>
 
           <span class="urow__projects">
-            <UiLetterBadge v-for="p in projectsOf(u.email)" :key="p.id" :letter="p.letter" :tint="p.tint" size="sm" :title="p.name" />
+            <UiLetterBadge v-for="p in st.projectsOf(u)" :key="p.id" :letter="p.letter" :tint="p.tint" size="sm" :title="p.name" />
           </span>
 
           <span class="urow__auth" :title="u.auth === 'sso' ? t('settings.users.viaSso') : t('settings.users.viaPassword')">
@@ -115,26 +136,26 @@ function remove(u, close) {
             <KeyRound v-else :size="14" />
             {{ u.auth === 'sso' ? 'SSO' : t('settings.users.password') }}
             <ShieldCheck v-if="u.mfa" :size="14" class="urow__mfa" :title="t('settings.users.mfaOn')" />
-            <ShieldOff v-else-if="u.auth === 'password' && u.status === 'active'" :size="14" :class="mfaRequired(u) ? 'urow__nomfa is-crit' : 'urow__nomfa'" :title="t('settings.users.mfaOff')" />
+            <ShieldOff v-else-if="u.auth === 'password' && u.status === 'active'" :size="14" :class="st.needsMfa(u) ? 'urow__nomfa is-crit' : 'urow__nomfa'" :title="t('settings.users.mfaOff')" />
           </span>
 
           <span class="urow__role">
-            <span v-if="st.isLastOwner(u)" class="urow__fixed" :title="t('settings.users.lastOwner')">{{ st.roleName('owner') }}</span>
-            <UiSelect v-else :model-value="u.role" :options="roleOptions" size="sm" :disabled="u.status === 'disabled'" @update:model-value="(v) => st.setRole(u, v)" />
+            <UiSelect v-if="st.canEdit.value && st.canSetRole(u)" :key="attempt" :model-value="u.role" :options="roleOptions" size="sm" :disabled="busy" @update:model-value="(v) => setRole(u, v)" />
+            <span v-else class="urow__fixed" :title="st.isLastOwner(u) ? t('settings.users.lastOwner') : ''">{{ st.roleName(u.role) }}</span>
           </span>
 
-          <UiPopover :width="230" align="end" @update:open="(v) => !v && (confirmRemove = null)">
+          <UiPopover v-if="st.canEdit.value" :width="230" align="end" @update:open="(v) => !v && (confirmRemove = null)">
             <template #trigger="{ toggle }">
-              <UiButton variant="quiet" size="sm" icon-only :title="t('settings.actions')" :disabled="st.isLastOwner(u)" @click="toggle"><MoreHorizontal /></UiButton>
+              <UiButton variant="quiet" size="sm" icon-only :title="t('settings.actions')" :disabled="busy || st.isSelf(u) || !st.canManage(u)" @click="toggle"><MoreHorizontal /></UiButton>
             </template>
             <template #default="{ close }">
               <div class="umenu">
-                <button v-if="u.status === 'invited'" type="button" @click="(st.resend(u), close())"><MailPlus :size="15" />{{ t('settings.users.resend') }}</button>
-                <button v-if="u.status === 'active' && u.mfa" type="button" @click="(st.resetMfa(u), close())"><RotateCcw :size="15" />{{ t('settings.users.resetMfa') }}</button>
-                <button v-if="u.status === 'active'" type="button" @click="(st.setStatus(u, 'disabled'), close())"><Ban :size="15" />{{ t('settings.users.disable') }}</button>
-                <button v-if="u.status === 'disabled'" type="button" @click="(st.setStatus(u, 'active'), close())"><RotateCcw :size="15" />{{ t('settings.users.enable') }}</button>
+                <button v-if="u.status === 'invited'" type="button" @click="resend(u, close)"><MailPlus :size="15" />{{ t('settings.users.resend') }}</button>
+                <button v-if="u.status === 'active' && u.mfa" type="button" @click="act(close, () => st.resetMfa(u))"><RotateCcw :size="15" />{{ t('settings.users.resetMfa') }}</button>
+                <button v-if="u.status === 'active'" type="button" @click="act(close, () => st.setStatus(u, 'disabled'))"><Ban :size="15" />{{ t('settings.users.disable') }}</button>
+                <button v-if="u.status === 'disabled'" type="button" @click="act(close, () => st.setStatus(u, 'active'))"><RotateCcw :size="15" />{{ t('settings.users.enable') }}</button>
                 <button type="button" class="is-danger" @click="remove(u, close)">
-                  <Trash2 :size="15" />{{ confirmRemove === u.email ? t('settings.users.confirmRemove') : u.status === 'invited' ? t('settings.users.revokeInvite') : t('settings.users.removeFromOrg') }}
+                  <Trash2 :size="15" />{{ confirmRemove === u.id ? t('settings.users.confirmRemove') : u.status === 'invited' ? t('settings.users.revokeInvite') : t('settings.users.removeFromOrg') }}
                 </button>
               </div>
             </template>
@@ -146,10 +167,28 @@ function remove(u, close) {
   </div>
 
   <InviteUserModal v-model:open="inviteOpen" />
+  <UiModal v-model:open="linksOpen" :width="520" :label="t('settings.users.resend')">
+    <div class="users__links">
+      <InviteResults :items="links" />
+      <UiButton variant="primary" @click="linksOpen = false">{{ t('common.done') }}</UiButton>
+    </div>
+  </UiModal>
 </template>
 
 <style scoped src="./page.css"></style>
 <style scoped>
+.users__links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 24px;
+}
+
+.users__links > :first-child {
+  align-self: stretch;
+}
+
 .users__bar {
   display: flex;
   flex-wrap: wrap;

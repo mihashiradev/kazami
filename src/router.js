@@ -12,10 +12,12 @@ import { nextPage } from './lib/next'
 const view = (name) => pages[name] ?? StubView
 const page = (path, title) => ({ path, component: PlaceholderView, meta: { title } })
 
-// Pages that only a real hub has: links from emails and the mandatory second factor
+// Pages that only a real hub has: links from emails, the SSO test sign-in
+// and the mandatory second factor
 const LINK_PAGES = [
   { path: '/invite/:token', component: pages.invite, meta: { title: t('hub.invite.page'), bare: true, public: true, mfa: true } },
   { path: '/reset-password/:token', component: pages.resetPassword, meta: { title: t('hub.reset.title'), bare: true, public: true, mfa: true } },
+  { path: '/sso-test', component: pages.ssoTest, meta: { title: t('auth.sso.testDone'), bare: true, public: true, mfa: true } },
   { path: '/mfa', component: pages.mfa, meta: { title: t('hub.mfa.title'), bare: true, mfa: true } },
 ].filter((r) => r.component)
 
@@ -50,7 +52,10 @@ export const router = createRouter({
       path: '/projects/:id',
       component: view('project'),
       children: [
-        { path: '', component: view('projectOverview'), meta: { title: t('nav.page.project'), tab: 'overview' } },
+        // Until the summary is connected, a project opens on settings
+        pages.projectOverview
+          ? { path: '', component: pages.projectOverview, meta: { title: t('nav.page.project'), tab: 'overview' } }
+          : { path: '', redirect: (to) => `/projects/${to.params.id}/settings` },
         { path: 'hosts', component: view('projectHosts'), meta: { title: t('nav.page.projectHosts'), tab: 'hosts' } },
         { path: 'containers', component: view('projectContainers'), meta: { title: t('nav.page.projectContainers'), tab: 'containers' } },
         { path: 'alerts', component: view('projectAlerts'), meta: { title: t('nav.page.projectAlerts'), tab: 'alerts' } },

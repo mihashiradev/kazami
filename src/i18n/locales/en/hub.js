@@ -28,6 +28,8 @@ export default {
     textAccount: 'Your role is “{role}”. {email} already has an account, so no new password is needed.',
     accept: 'Accept invitation',
     signIn: 'Sign in as {email}',
+    textSso: 'Your role is “{role}”. This organization uses SSO: sign in with its provider as {email}.',
+    orPassword: 'or with a password',
   },
   reset: {
     title: 'New password',

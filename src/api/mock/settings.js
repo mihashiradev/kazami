@@ -1,4 +1,8 @@
-import { computed } from 'vue'
+import { computed, reactive, ref, toRef } from 'vue'
+import GeneralHub from '@/components/settings/demo/GeneralHub.vue'
+import GeneralMail from '@/components/settings/demo/GeneralMail.vue'
+import GeneralOverview from '@/components/settings/demo/GeneralOverview.vue'
+import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { tr, useSettings } from '@/composables/useSettings'
 import { t } from '@/i18n'
@@ -25,6 +29,29 @@ export function useSettingsNotes() {
       api: { count: s.apiTokens.length },
     }
   })
+}
+
+/** "General" sections the hub does not have yet */
+export const generalExtras = { mail: GeneralMail, overview: GeneralOverview, hub: GeneralHub }
+
+export function useOrgSettings() {
+  const org = st.state.org
+  const { current, rename } = useOrganizations()
+  return {
+    form: reactive({
+      // The name is visible in the switcher at the top left: keep them together
+      name: computed({ get: () => org.name, set: (v) => v.trim() && ((org.name = v), rename(current.value, v)) }),
+      contactEmail: toRef(org, 'supportEmail'),
+      timezone: toRef(org, 'timezone'),
+      weekStart: toRef(org, 'weekStart'),
+      timeFormat: toRef(org, 'timeFormat'),
+    }),
+    slug: org.slug,
+    errors: ref({}),
+    error: ref(''),
+    canEdit: computed(() => useAuth().allowed('org', 'write')),
+    load: async () => {},
+  }
 }
 
 export const apiExample = (base) => ({

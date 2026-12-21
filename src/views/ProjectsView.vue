@@ -2,52 +2,41 @@
 import { computed, ref } from 'vue'
 import { ArrowRight, Plus } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
 import CreateProjectModal from '@/components/projects/CreateProjectModal.vue'
-import { useProjects } from '@/composables/useProjects'
-import { useAlerting } from '@/composables/useAlerting'
-import { useSources } from '@/composables/useSources'
-import { hostsOf, projectLevel, projectSummary } from '@/lib/projects'
-import { isProblemHost } from '@/lib/hostRows'
+import { projectTools as tools, useProjectSummary, useProjects } from '@backend/projects'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
 // All projects of the organization: the state of each in one card and a strip of hosts,
 // a square per machine, so that a problem host is visible without averaging.
+// While the hub does not return hosts, there is no summary (s), and the card shows only the project itself.
 const pr = useProjects()
-const al = useAlerting()
-const src = useSources()
+const { canCreate, ready } = pr
+const summaryOf = useProjectSummary()
 const createOpen = ref(false)
 
 const RANK = { crit: 0, warn: 1, ok: 2 }
 
 const cards = computed(() =>
   pr.projects.value
-    .map((p) => {
-      const s = projectSummary(p.id, { alerts: al.active.value, sources: src.sources.value })
-      const strip = hostsOf(p.id)
-        .map((h) => ({ id: h.id, state: !h.online ? 'off' : isProblemHost(h) ? 'warn' : 'ok' }))
-        .sort((a, b) => ['off', 'warn', 'ok'].indexOf(a.state) - ['off', 'warn', 'ok'].indexOf(b.state))
-      return { ...p, s, level: projectLevel(s), strip }
-    })
-    .sort((a, b) => b.s.hosts - a.s.hosts),
+    .map((p) => ({ ...p, s: summaryOf(p.id) }))
+    .sort((a, b) => (b.s?.hosts ?? 0) - (a.s?.hosts ?? 0)),
 )
 const totals = computed(() => ({
-  hosts: cards.value.reduce((n, c) => n + c.s.hosts, 0),
-  firing: cards.value.reduce((n, c) => n + c.s.firing, 0),
-  attention: cards.value.filter((c) => c.level !== 'ok').length,
+  hosts: cards.value.reduce((n, c) => n + (c.s?.hosts ?? 0), 0),
+  attention: cards.value.filter((c) => c.s && c.s.level !== 'ok').length,
 }))
-const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.level] - RANK[b.level])[0])
+const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.level] - RANK[b.s?.level])[0])
 </script>
 
 <template>
   <PageTopBar :title="t('projects.list.title')">
-    <TelemetryControls class="hide-sm" />
-    <UiButton variant="primary" size="sm" @click="createOpen = true">
+    <component :is="tools.telemetry" v-if="tools.telemetry" class="hide-sm" />
+    <UiButton v-if="canCreate" variant="primary" size="sm" @click="createOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('projects.list.newProject') }}</span>
     </UiButton>
@@ -57,7 +46,7 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.lev
     <header class="projs__head">
       <h1>{{ t('projects.list.title') }}</h1>
       <p class="tnum">
-        {{ t('projects.list.projectCount', cards.length) }} · {{ t('projects.list.hostCount', totals.hosts) }}
+        {{ t('projects.list.projectCount', cards.length) }}<template v-if="cards[0]?.s"> · {{ t('projects.list.hostCount', totals.hosts) }}</template>
         <template v-if="totals.attention">
           ·
           <RouterLink :to="`/projects/${firstAttention.id}`" class="is-warn">
@@ -71,9 +60,9 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.lev
       <RouterLink v-for="c in cards" :key="c.id" :to="`/projects/${c.id}`" class="pcard tint-live" :style="liveTint(c.tint)">
         <div class="pcard__top">
           <UiLetterBadge :letter="c.letter" :tint="c.tint" size="lg" />
-          <span class="pcard__level" :class="`is-${c.level}`">
-            <UiStatusDot :status="c.level" />
-            {{ t(`projects.level.${c.level}`) }}
+          <span v-if="c.s" class="pcard__level" :class="`is-${c.s.level}`">
+            <UiStatusDot :status="c.s.level" />
+            {{ t(`projects.level.${c.s.level}`) }}
           </span>
         </div>
 
@@ -82,11 +71,11 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.lev
           <p>{{ c.description || t('projects.list.noDescription') }}</p>
         </div>
 
-        <div v-if="c.strip.length" class="pcard__strip" :aria-label="t('projects.list.stripLabel', { online: c.s.online, total: c.s.hosts })">
-          <i v-for="h in c.strip" :key="h.id" :class="`is-${h.state}`" :title="h.id" />
+        <div v-if="c.s?.strip.length" class="pcard__strip" :aria-label="t('projects.list.stripLabel', { online: c.s.online, total: c.s.hosts })">
+          <i v-for="h in c.s.strip" :key="h.id" :class="`is-${h.state}`" :title="h.id" />
         </div>
 
-        <dl class="pcard__stats">
+        <dl v-if="c.s" class="pcard__stats">
           <div>
             <dt>{{ t('projects.stat.hosts') }}</dt>
             <dd class="tnum" :class="{ 'is-crit': c.s.offline }">{{ c.s.online }}<small>/{{ c.s.hosts }}</small></dd>
@@ -111,12 +100,13 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.lev
         </div>
       </RouterLink>
 
-      <button key="__new" type="button" class="pcard pcard--new" @click="createOpen = true">
+      <button v-if="canCreate" key="__new" type="button" class="pcard pcard--new" @click="createOpen = true">
         <span class="pcard__plus"><Plus :size="20" /></span>
         <b>{{ t('projects.list.newProject') }}</b>
         <small>{{ t('projects.list.newHint') }}</small>
       </button>
     </TransitionGroup>
+    <p v-if="ready && !cards.length && !canCreate" class="projs__none">{{ t('projects.list.none') }}</p>
   </div>
 
   <CreateProjectModal v-model:open="createOpen" />
@@ -150,6 +140,11 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.lev
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 3px;
+}
+
+.projs__none {
+  font-size: 14px;
+  color: var(--color-slate-gray);
 }
 
 .projs__grid {

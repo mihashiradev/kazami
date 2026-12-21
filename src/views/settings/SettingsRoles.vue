@@ -5,20 +5,30 @@ import SettingsSection from '@/components/settings/SettingsSection.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { useSettings } from '@/composables/useSettings'
+import { useMembers } from '@backend/members'
+import { useAction, useLoad } from '@/composables/useAction'
 import { LEVELS, RESOURCES, levelLabel } from '@/lib/rbac'
 import { t } from '@/i18n'
 
 // Roles and rights (RBAC): system roles are immutable, custom ones are built from access levels
 // for each section. A click on a cell of a custom role switches: none → view → edit.
-const st = useSettings()
+const st = useMembers()
+const { canEdit } = st
+const { ready, failed } = useLoad(st.load)
+const { busy, error, run } = useAction()
+const changes = useAction() // clicks on the matrix come in a row, they do not block the form
+const editable = (role) => canEdit.value && !role.system
 const roles = computed(() => st.state.roles)
 
 const NEXT = { none: 'read', read: 'write', write: 'none' }
 const ICON = { none: Minus, read: Eye, write: Pencil }
 function cycle(role, key) {
-  if (role.system) return
-  st.setPerm(role, key, NEXT[role.perms[key] ?? 'none'])
+  if (!editable(role)) return
+  update(role, { perms: { [key]: NEXT[role.perms[key] ?? 'none'] } })
+}
+async function update(role, patch) {
+  changes.error.value = ''
+  await st.updateRole(role, patch).catch((e) => (changes.error.value = e.text ?? String(e)))
 }
 
 // ——— New role ———
@@ -29,14 +39,16 @@ const nameInput = ref(null)
 const nameTaken = computed(() => roles.value.some((r) => r.name.toLowerCase() === newName.value.trim().toLowerCase()))
 async function startCreate() {
   creating.value = true
+  error.value = ''
   newName.value = ''
   await nextTick()
   nameInput.value?.focus()
 }
 const highlight = ref(null)
-function create() {
+async function create() {
   if (!newName.value.trim() || nameTaken.value) return
-  const role = st.createRole({ name: newName.value, from: newFrom.value })
+  const role = await run(() => st.createRole({ name: newName.value.trim(), from: newFrom.value }))
+  if (!role) return
   creating.value = false
   highlight.value = role.id
   setTimeout(() => (highlight.value = null), 2200)
@@ -46,32 +58,34 @@ const fromOptions = computed(() => roles.value.map((r) => ({ value: r.id, label:
 const confirmDel = ref(null)
 function remove(role) {
   if (confirmDel.value !== role.id) return (confirmDel.value = role.id)
-  st.removeRole(role)
   confirmDel.value = null
+  run(() => st.removeRole(role))
 }
 </script>
 
 <template>
-  <div class="spage">
+  <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
+  <div v-else-if="ready" class="spage">
     <SettingsSection
       class="is-full"
       :title="t('settings.roles.title')"
       :description="t('settings.roles.description')"
     >
       <template #actions>
-        <UiButton v-if="!creating" variant="ghost" size="sm" @click="startCreate"><Plus />{{ t('settings.roles.custom') }}</UiButton>
+        <UiButton v-if="canEdit && !creating" variant="ghost" size="sm" @click="startCreate"><Plus />{{ t('settings.roles.custom') }}</UiButton>
       </template>
 
       <Transition name="drop">
         <div v-if="creating" class="newrole">
           <input ref="nameInput" v-model="newName" class="k-input" :placeholder="t('settings.roles.namePlaceholder')" maxlength="32" @keydown.enter="create" @keydown.esc="creating = false" />
           <UiSelect v-model="newFrom" :options="fromOptions" />
-          <UiButton variant="primary" size="sm" :disabled="!newName.trim() || nameTaken" @click="create">{{ t('common.create') }}</UiButton>
+          <UiButton variant="primary" size="sm" :disabled="busy || !newName.trim() || nameTaken" @click="create">{{ t('common.create') }}</UiButton>
           <UiButton variant="quiet" size="sm" @click="creating = false">{{ t('common.cancel') }}</UiButton>
           <small v-if="nameTaken" class="spage__err">{{ t('settings.roles.taken') }}</small>
         </div>
       </Transition>
 
+      <p v-if="error" class="spage__err" role="alert">{{ error }}</p>
       <ul class="spage__list">
         <li v-for="r in roles" :key="r.id" class="role" :class="{ 'is-new': highlight === r.id }">
           <div class="role__main">
@@ -79,15 +93,15 @@ function remove(role) {
               {{ r.name }}
               <UiBadge v-if="r.system" tone="muted"><Lock :size="10" />{{ t('settings.roles.system') }}</UiBadge>
             </b>
-            <input v-if="!r.system" v-model="r.description" class="role__desc" :placeholder="t('settings.roles.descriptionPlaceholder')" maxlength="120" />
+            <input v-if="editable(r)" :value="r.description" class="role__desc" :placeholder="t('settings.roles.descriptionPlaceholder')" maxlength="120" @change="(e) => update(r, { description: e.target.value })" />
             <small v-else>{{ r.description }}</small>
           </div>
           <RouterLink to="/settings/users" class="role__users tnum">
-            {{ t('settings.roles.people', st.usersWithRole(r.id)) }}
+            {{ t('settings.roles.people', r.users) }}
           </RouterLink>
-          <UiButton v-if="!r.system" :variant="confirmDel === r.id ? 'ghost' : 'quiet'" size="sm" :icon-only="confirmDel !== r.id" :title="confirmDel === r.id ? '' : t('settings.roles.deleteRole')" class="role__del" @click="remove(r)">
+          <UiButton v-if="editable(r)" :disabled="busy" :variant="confirmDel === r.id ? 'ghost' : 'quiet'" size="sm" :icon-only="confirmDel !== r.id" :title="confirmDel === r.id ? '' : t('settings.roles.deleteRole')" class="role__del" @click="remove(r)">
             <Trash2 />
-            <template v-if="confirmDel === r.id">{{ st.usersWithRole(r.id) ? t('settings.roles.deleteConfirmUsers') : t('settings.roles.deleteConfirm') }}</template>
+            <template v-if="confirmDel === r.id">{{ r.users ? t('settings.roles.deleteConfirmUsers') : t('settings.roles.deleteConfirm') }}</template>
           </UiButton>
           <span v-else class="role__del" />
         </li>
@@ -95,6 +109,7 @@ function remove(role) {
     </SettingsSection>
 
     <SettingsSection class="is-full" :title="t('settings.roles.permsTitle')" :description="t('settings.roles.permsDescription')">
+      <p v-if="changes.error.value" class="spage__err" role="alert">{{ changes.error.value }}</p>
       <div class="matrix-wrap">
         <table class="matrix">
           <thead>
@@ -111,11 +126,11 @@ function remove(role) {
               </th>
               <td v-for="r in roles" :key="r.id" :class="{ 'is-custom': !r.system }">
                 <component
-                  :is="r.system ? 'span' : 'button'"
-                  :type="r.system ? undefined : 'button'"
+                  :is="editable(r) ? 'button' : 'span'"
+                  :type="editable(r) ? 'button' : undefined"
                   class="cell"
                   :class="`is-${r.perms[res.key] ?? 'none'}`"
-                  :title="t(r.system ? 'settings.roles.cell' : 'settings.roles.cellEditable', { role: r.name, resource: res.label, level: levelLabel(r.perms[res.key] ?? 'none') })"
+                  :title="t(editable(r) ? 'settings.roles.cellEditable' : 'settings.roles.cell', { role: r.name, resource: res.label, level: levelLabel(r.perms[res.key] ?? 'none') })"
                   @click="cycle(r, res.key)"
                 >
                   <component :is="ICON[r.perms[res.key] ?? 'none']" :size="13" />

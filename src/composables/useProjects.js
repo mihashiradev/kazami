@@ -1,23 +1,15 @@
 import { computed, reactive, watch } from 'vue'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { LOCALES, t } from '@/i18n'
+import { slugify as slug } from '@/lib/slug'
+
+export { RETENTION, ROLES, TINTS, roleLabel } from '@/lib/projectOptions'
 
 // Projects: the passport (description, color), the team with roles and retention settings.
 // The projects themselves are in PROJECTS (read by the menu, badges, filters), here is
 // what is visible only inside a project, and the edits that survive a reload.
 
 export const ME = t('projects.demo.people.danil')
-
-export const ROLES = ['owner', 'admin', 'editor', 'viewer'].map((value) => ({
-  value,
-  label: t(`projects.roles.${value}`),
-  hint: t(`projects.roles.${value}Hint`),
-}))
-export const roleLabel = (r) => ROLES.find((x) => x.value === r)?.label ?? r
-
-export const TINTS = ['green', 'blue', 'orange', 'ink'].map((value) => ({ value, label: t(`projects.tints.${value}`) }))
-
-export const RETENTION = [7, 14, 30, 90, 180]
 
 const DAY = 86400000
 const person = (name, email, role, extra = {}) => ({ name, email, role, ...extra })
@@ -131,15 +123,9 @@ const metaOf = (id) =>
   (state.meta[id] ??= { description: '', createdAt: Date.now(), retentionDays: 30, members: [person(ME, 'danil@kazami.local', 'owner', { lastMin: 0 })] })
 
 /** id from the name: "Mobile API" → mobile-api */
-const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya', ь: '', ъ: '', і: 'i', ї: 'yi', є: 'ye', ґ: 'g' }
 export function slugify(name) {
-  const base = [...name.trim().toLowerCase()]
-    .map((ch) => TRANSLIT[ch] ?? ch)
-    .join('')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24)
-  let id = base || 'project'
+  const base = slug(name).slice(0, 24).replace(/-+$/, '') || 'project'
+  let id = base
   for (let n = 2; PROJECTS.some((p) => p.id === id); n++) id = `${base}-${n}`
   return id
 }

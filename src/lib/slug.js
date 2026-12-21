@@ -9,6 +9,7 @@ export const slugify = (s) =>
     .map((ch) => TRANSLIT[ch] ?? ch)
     .join('')
     .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, SLUG_MAX)

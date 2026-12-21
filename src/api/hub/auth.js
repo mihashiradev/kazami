@@ -2,7 +2,8 @@
 import { computed, reactive, ref, shallowRef, toRefs } from 'vue'
 import { api, onAccessChange, setCsrf } from '../client'
 import { savedAt, useAutosave } from './autosave'
-import { can } from '@/lib/rbac'
+import { can, systemRole } from '@/lib/rbac'
+import { ssoLabel } from '@/lib/ssoProviders'
 import { setTimeView } from '@/lib/time'
 import { locale, setLocale, t } from '@/i18n'
 
@@ -16,6 +17,7 @@ const expired = ref(false) // the session ended by itself, not by the "Sign out"
 const sessions = ref(/** @type {any[]} */ ([]))
 let version = 0
 let challenge = ''
+let linking = false // the password is entered to link the account to the provider sign-in
 
 // ——— Profile: the screen edits these objects, changes go to the hub by themselves ———
 const person = reactive({ name: '', title: '', telegram: '', avatar: '' })
@@ -23,6 +25,7 @@ const prefs = reactive({ timezone: 'org', timeFormat: 'org', startPage: '/' })
 const notify = reactive({ email: true, telegram: false, onlyMine: true, quiet: false, quietFrom: '23:00', quietTo: '08:00' })
 const passwordChangedAt = ref(/** @type {number | null} */ (null))
 const recoveryLeft = ref(0)
+const projects = ref(/** @type {any[]} */ ([])) // my roles in projects, filled by projects.js
 const profile = reactive({ ...toRefs(person), prefs, notify, passwordChangedAt, recoveryLeft })
 
 const TELEGRAM = /^@?[a-zA-Z0-9_]{5,32}$/
@@ -117,13 +120,15 @@ const user = computed(() => {
 const org = computed(() => me.value?.org ?? null)
 const role = computed(() => {
   const o = org.value
-  return o && { id: o.role, name: t(`rbac.roles.${o.role}.name`), description: t(`rbac.roles.${o.role}.description`), perms: o.permissions }
+  return o && { id: o.role, name: o.roleName, description: '', ...systemRole(o.role), perms: o.permissions }
 })
 const policy = computed(() => ({
   passwordMin: me.value?.passwordMin ?? 12,
   mfaRequired: !!me.value?.mfa.required,
   ssoManaged: me.value?.auth === 'sso',
 }))
+const ssoWays = ref('none')
+const ssoOption = shallowRef(/** @type {{ url: string, label: string } | null} */ (null))
 const mustSetupMfa = computed(() => !!me.value && me.value.mfa.required && !me.value.mfa.enabled)
 
 export function useAuth() {
@@ -133,7 +138,7 @@ export function useAuth() {
     role,
     profile: computed(() => profile),
     policy,
-    projects: computed(() => []),
+    projects,
     allowed: (resource, need = 'read') => can(role.value, resource, need),
     profileOf: (email) => (email === me.value?.email ? profile : { avatar: '' }),
     expired,
@@ -144,20 +149,51 @@ export function useAuth() {
     reload,
 
     // ——— Sign-in ———
-    sso: computed(() => null),
-    passwordAllowed: computed(() => true),
+    sso: computed(() => ssoOption.value),
+    /** Several organizations have single sign-on: the hub finds the right one by the email domain */
+    ssoByEmail: computed(() => ssoWays.value === 'many'),
+    passwordAllowed: computed(() => true), // the owner can always sign in with a password
+    /** Which single sign-on to offer. org is the organization's short name from the page address */
+    async loadSso(org) {
+      const { ways, option } = await api('get', '/auth/sso', { query: { org } })
+      ssoWays.value = ways
+      ssoOption.value = option && { url: option.url, label: ssoLabel(option.provider) }
+    },
+    async findSso(email) {
+      const option = await api('post', '/auth/sso/find', { body: { email } })
+      ssoOption.value = { url: option.url, label: ssoLabel(option.provider) }
+    },
+    /** Whose provider sign-in is waiting for a password: { email, orgName } */
+    async pendingLink() {
+      const link = await api('get', '/auth/sso/link')
+      linking = true
+      return link
+    },
+    /** Changed their mind about linking: the usual sign-in follows */
+    forgetLink: () => (linking = false),
     lastEmail: () => localStorage.getItem(LAST_EMAIL_KEY) ?? '',
     /** Email and password. Returns { mfa }: whether a code is also needed */
     async login({ email, password, remember }) {
-      const r = await api('post', '/auth/login', { body: { email, password, remember } })
+      const r = await api('post', '/auth/login', { body: { email, password, remember, ...(linking && { link: true }) } }).catch((e) => {
+        throw Object.assign(e, { sso: e.code === 'password_login_disabled' })
+      })
       challenge = r.challenge ?? ''
-      if (!r.mfaRequired) await reload()
+      if (!r.mfaRequired) (linking = false), await reload()
       return { mfa: r.mfaRequired }
     },
     async confirmLogin(code) {
-      await api('post', '/auth/mfa', { body: { challenge, code } })
+      await api('post', '/auth/mfa', { body: { challenge, code, ...(linking && { link: true }) } })
       challenge = ''
+      linking = false
       await reload()
+    },
+    /** Takes you to the provider's page, so the promise never resolves */
+    loginSso(_email, remember, next) {
+      const url = new URL(ssoOption.value?.url ?? '/login', location.origin)
+      if (remember) url.searchParams.set('remember', '1')
+      if (next) url.searchParams.set('next', next)
+      location.assign(url)
+      return new Promise(() => {})
     },
     forgotPassword: (email) => api('post', '/auth/password/forgot', { body: { email } }),
     async logout() {

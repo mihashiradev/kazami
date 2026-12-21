@@ -1,4 +1,5 @@
 import { ref, computed, watch } from 'vue'
+import { useSettings } from '@/composables/useSettings'
 import { ORGS } from '@/data/mock'
 import { slugify } from '@/lib/slug'
 import { ORG_TINTS } from '@/lib/orgs'
@@ -41,60 +42,57 @@ const current = computed(() => orgs.value.find((o) => o.id === currentId.value) 
 const byId = (id) => orgs.value.find((o) => o.id === id)
 const clean = (name) => name.trim().replace(/\s+/g, ' ')
 
-function select(id) {
-  currentId.value = id
-}
+// The "General" settings also show the name of the current organization
+const st = useSettings()
+watch(
+  () => current.value.name,
+  (name) => (st.state.org.name = name),
+)
 
-function create(name, { switchTo = true, tint, slug, members = 1, copiedFrom = null } = {}) {
+async function create(name, { tint, slug, copyFrom = null } = {}) {
   const n = clean(name)
-  if (!n) return null
   const org = withMeta({
     id: `org-${Date.now().toString(36)}`,
     name: n,
     hosts: 0,
     tint: ORG_TINTS.includes(tint) ? tint : ORG_TINTS[orgs.value.length % ORG_TINTS.length],
     slug: slug || slugify(n) || `org-${orgs.value.length + 1}`,
-    members,
-    copiedFrom,
+    copiedFrom: copyFrom,
     createdAt: Date.now(),
   })
   orgs.value.push(org)
-  if (switchTo) currentId.value = org.id
   return org
 }
 
-function rename(id, name) {
-  const n = clean(name)
-  const org = byId(id)
-  if (org && n) org.name = n
-}
-
-function setTint(id, tint) {
-  const org = byId(id)
-  if (org && ORG_TINTS.includes(tint)) org.tint = tint
-}
-
-// Delete or leave: the last organization cannot be left; if we are leaving the current one, switch
-function drop(id) {
-  if (orgs.value.length < 2) return false
-  orgs.value = orgs.value.filter((o) => o.id !== id)
-  if (currentId.value === id) currentId.value = orgs.value[0].id
-  return true
+// Delete or leave: if we are leaving the current one, switch
+async function drop(o) {
+  orgs.value = orgs.value.filter((x) => x.id !== o.id)
+  if (currentId.value === o.id) currentId.value = orgs.value[0].id
 }
 
 export function useOrganizations() {
   return {
     orgs,
     current,
-    canManage: true, // whether organizations can be created and managed
-    select,
+    canCreate: computed(() => true),
+    load: async () => {},
+    select: async (o) => (currentId.value = o.id),
     create,
-    rename,
-    setTint,
+    async invite(o, emails) {
+      byId(o.id).members += emails.length
+      return emails.map((email) => ({ id: email, email, sent: true }))
+    },
+    async rename(o, name) {
+      byId(o.id).name = clean(name)
+    },
+    async setTint(o, tint) {
+      byId(o.id).tint = tint
+    },
     remove: drop,
     leave: drop,
-    // Only an owner deletes; an owner cannot just leave and has to transfer ownership first
     slugTaken: (slug) => orgs.value.some((o) => o.slug === slug),
+    canEdit: (o) => ['owner', 'admin'].includes(o.role),
+    // Only an owner deletes; an owner cannot just leave and has to transfer ownership first
     canDelete: (o) => o.role === 'owner' && orgs.value.length > 1,
     canLeave: (o) => o.role !== 'owner' && orgs.value.length > 1,
   }

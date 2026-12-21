@@ -15,8 +15,8 @@ export default {
     sources: { label: 'Sources and ingest keys', hint: 'Connecting sources, issuing keys' },
     ai: { label: 'Kazami AI', hint: 'AI chats over monitoring data' },
     projects: { label: 'Projects', hint: 'Creating projects and their settings' },
-    users: { label: 'Users and roles', hint: 'Invitations, roles, SSO' },
-    org: { label: 'Organization settings', hint: 'Hub, retention, backups, LLM keys, API tokens' },
+    users: { label: 'Users and roles', hint: 'Invitations and roles' },
+    org: { label: 'Organization settings', hint: 'Hub, SSO, retention, backups, LLM keys, API tokens' },
   },
   roles: {
     owner: { name: 'Owner', description: 'Full access, including deleting the organization and transferring ownership' },

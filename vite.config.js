@@ -29,6 +29,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     // npm run dev:hub: requests go to a hub running alongside. Its KAZAMI_PUBLIC_URL is the URL of this server
-    server: demo ? {} : { proxy: { '/api': process.env.KAZAMI_HUB_URL ?? 'http://localhost:18080' } },
+    server: demo ? {} : { proxy: Object.fromEntries(['/api', '/auth/oidc', '/auth/saml'].map((p) => [p, process.env.KAZAMI_HUB_URL ?? 'http://localhost:18080'])) },
   }
 })

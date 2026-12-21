@@ -1,6 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch, watchEffect } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Braces, Building2, Check, SlidersHorizontal, Database, LockKeyhole, LogIn, MessageSquareText, ShieldCheck, Users } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import { savedAt, useSettingsNotes } from '@backend/settings'
@@ -10,25 +10,31 @@ import { t } from '@/i18n'
 // Organization settings: sections on the left (on a phone, a scrolling strip on top),
 // section content on the right. Each section has its own URL, changes are saved right away.
 const route = useRoute()
+const router = useRouter()
 const auth = useAuth()
-// Organization settings are only for roles with access to users or settings
-const canSee = computed(() => auth.allowed('org') || auth.allowed('users'))
+// A section is visible to those with access to its area; one's own organizations to everyone
+const canSee = computed(() => current.value.key === 'orgs' || auth.allowed(current.value.area))
 
 const SECTIONS = [
-  { to: '/settings', key: 'general', label: t('settings.nav.general'), icon: SlidersHorizontal },
+  { to: '/settings', key: 'general', area: 'org', label: t('settings.nav.general'), icon: SlidersHorizontal },
   { to: '/settings/orgs', key: 'orgs', label: t('settings.nav.orgs'), icon: Building2 },
-  { to: '/settings/users', key: 'users', label: t('settings.nav.users'), icon: Users },
-  { to: '/settings/roles', key: 'roles', label: t('settings.nav.roles'), icon: ShieldCheck },
-  { to: '/settings/sso', key: 'sso', label: t('settings.nav.sso'), icon: LogIn },
-  { to: '/settings/ai', key: 'ai', label: 'Kazami AI', icon: MessageSquareText },
-  { to: '/settings/api', key: 'api', label: t('settings.nav.api'), icon: Braces },
-  { to: '/settings/security', key: 'security', label: t('settings.nav.security'), icon: LockKeyhole },
-  { to: '/settings/data', key: 'data', label: t('settings.nav.data'), icon: Database },
+  { to: '/settings/users', key: 'users', area: 'users', label: t('settings.nav.users'), icon: Users },
+  { to: '/settings/roles', key: 'roles', area: 'users', label: t('settings.nav.roles'), icon: ShieldCheck },
+  { to: '/settings/sso', key: 'sso', area: 'org', label: t('settings.nav.sso'), icon: LogIn },
+  { to: '/settings/ai', key: 'ai', area: 'org', label: 'Kazami AI', icon: MessageSquareText },
+  { to: '/settings/api', key: 'api', area: 'org', label: t('settings.nav.api'), icon: Braces },
+  { to: '/settings/security', key: 'security', area: 'org', label: t('settings.nav.security'), icon: LockKeyhole },
+  { to: '/settings/data', key: 'data', area: 'org', label: t('settings.nav.data'), icon: Database },
 ]
 // Counters and marks next to the sections
 const notes = useSettingsNotes()
-const sections = computed(() => SECTIONS.map((s) => ({ ...s, ...notes.value[s.key] })))
+const sections = computed(() => SECTIONS.filter((s) => !s.area || auth.allowed(s.area)).map((s) => ({ ...s, ...notes.value[s.key] })))
 const current = computed(() => SECTIONS.find((s) => s.key === route.meta.section) ?? SECTIONS[0])
+
+// The role sees only people: open them right away
+watchEffect(() => {
+  if (current.value.key === 'general' && !canSee.value && auth.allowed('users')) router.replace('/settings/users')
+})
 
 // "Saved", briefly after each change
 const flash = ref(false)
@@ -54,15 +60,7 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
       <p>{{ t('settings.intro', { org: auth.org.value?.name }) }}</p>
     </header>
 
-    <div v-if="!canSee" class="settings__denied">
-      <LockKeyhole :size="20" />
-      <i18n-t keypath="settings.denied" tag="p">
-        <template #role>{{ auth.role.value?.name }}</template>
-        <template #link><RouterLink to="/profile">{{ t('settings.deniedLink') }}</RouterLink></template>
-      </i18n-t>
-    </div>
-
-    <div v-else class="settings__body">
+    <div class="settings__body">
       <nav class="snav" :aria-label="t('settings.nav.aria')">
         <RouterLink
           v-for="s in sections"
@@ -80,7 +78,15 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
         </RouterLink>
       </nav>
 
-      <div class="settings__main">
+      <div v-if="!canSee" class="settings__denied">
+        <LockKeyhole :size="20" />
+        <i18n-t keypath="settings.denied" tag="p">
+          <template #role>{{ auth.role.value?.name }}</template>
+          <template #link><RouterLink to="/profile">{{ t('settings.deniedLink') }}</RouterLink></template>
+        </i18n-t>
+      </div>
+
+      <div v-else class="settings__main">
         <RouterView v-slot="{ Component, route: r }">
           <Transition name="sfade" mode="out-in">
             <component :is="Component" :key="r.meta.section" />

@@ -3,6 +3,9 @@ import { computed, reactive, ref } from 'vue'
 import { api } from '../client'
 import { savedAt, useAutosave } from './autosave'
 import { useAuth } from './auth'
+import { loadMembers, useMembers } from './members'
+import { useOrganizations } from './organizations'
+import { systemRole } from '@/lib/rbac'
 import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
 
@@ -14,7 +17,50 @@ const org = () => auth.org.value?.slug ?? ''
 const ms = (iso) => (iso ? Date.parse(iso) : null)
 
 /** Labels for the sections of the settings menu: { section: { count, note, dot } } */
-export const useSettingsNotes = () => computed(() => ({}))
+export function useSettingsNotes() {
+  const { orgs } = useOrganizations()
+  const { state } = useMembers()
+  if (auth.allowed('users') && !state.loaded) loadMembers().catch(() => {})
+  return computed(() => {
+    const invited = state.users.filter((u) => u.status === 'invited').length
+    return {
+      orgs: { count: orgs.value.length },
+      ...(state.loaded && {
+        users: { count: state.users.length, note: invited ? t('settings.nav.waiting', invited) : '' },
+        roles: { count: state.roles.length },
+      }),
+    }
+  })
+}
+
+/** "General" sections the hub does not have yet: mail, Overview appearance, updates */
+export const generalExtras = {}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const ORG_FIELDS = ['name', 'contactEmail', 'timezone', 'weekStart', 'timeFormat']
+
+export function useOrgSettings() {
+  const form = reactive({ name: '', contactEmail: '', timezone: 'UTC', weekStart: 1, timeFormat: '24' })
+  let version = 0
+  async function load() {
+    const o = await api('get', '/orgs/{org}', { params: { org: org() } })
+    version = o.version
+    saver.reset(Object.fromEntries(ORG_FIELDS.map((k) => [k, o[k]])))
+  }
+  const saver = useAutosave(
+    form,
+    async (body) => {
+      const fresh = await api('patch', '/orgs/{org}', { params: { org: org() }, body, version }).catch(async (e) => {
+        if (e.code === 'version_mismatch') await load() // someone else changed the settings — show their version
+        throw e
+      })
+      version = fresh.version
+      await Promise.all([auth.reload(), useOrganizations().load()]) // name in the menu, time zone and clock format
+    },
+    { valid: (k, v) => (k === 'name' ? v.trim().length > 1 : k === 'contactEmail' ? !v || EMAIL.test(v) : true) },
+  )
+  return { form, slug: org(), errors: saver.errors, error: saver.error, canEdit: computed(() => auth.allowed('org', 'write')), load }
+}
 
 /** Example API request for the "API and tokens" section */
 export const apiExample = (base) => ({
@@ -45,7 +91,13 @@ export function useApiTokens() {
   }
 }
 
+// The log holds the id of a system role or the name of a custom one
+/** @param {any} p */
+const auditParams = (p) => ({ ...p, ...(p?.role && { role: systemRole(p.role)?.name ?? p.role }) })
+
 export function useSecurity() {
+  const { state: members, needsMfa } = useMembers()
+  const ssoWorks = ref(false)
   const rules = reactive({ passwordLogin: true, passwordMin: 12, mfa: 'off', sessionHours: 12, idleMinutes: 60, ipAllowlist: /** @type {string[]} */ ([]), auditDays: 365 })
   const audit = ref(/** @type {any[]} */ ([]))
   let version = 0
@@ -58,6 +110,7 @@ export function useSecurity() {
         throw e
       })
       version = fresh.version
+      members.mfa = fresh.mfa
       await Promise.all([loadAudit(), 'mfa' in body || 'passwordMin' in body ? auth.reload() : null])
     },
     {
@@ -72,14 +125,20 @@ export function useSecurity() {
       id: a.id,
       at: ms(a.at),
       by: a.actorName || t('auth.system'),
-      action: t(`settings.audit.${a.action}`, a.params ?? {}),
+      action: t(`settings.audit.${a.action}`, auditParams(a.params)),
       target: a.targetName === a.actorName ? '' : a.targetName,
     }))
   }
 
   async function load() {
-    const [{ version: v, ...values }] = await Promise.all([api('get', '/orgs/{org}/settings/security', { params: { org: org() } }), loadAudit()])
+    const [{ version: v, ...values }] = await Promise.all([
+      api('get', '/orgs/{org}/settings/security', { params: { org: org() } }),
+      loadAudit(),
+      api('get', '/orgs/{org}/settings/sso', { params: { org: org() } }).then((s) => (ssoWorks.value = s.enabled && !!s.lastTest?.ok)),
+      auth.allowed('users') ? loadMembers() : null,
+    ])
     version = v
+    members.mfa = values.mfa
     saver.reset(values)
   }
 
@@ -89,8 +148,8 @@ export function useSecurity() {
     error: saver.error,
     audit,
     load,
-    // There is no single sign-on yet: the hub will not let you turn off passwords and explains why
-    lockout: computed(() => !rules.passwordLogin),
-    withoutMfa: computed(() => 0),
+    // Without a password the only way in is SSO: until it is verified, only owners can sign in
+    lockout: computed(() => !rules.passwordLogin && !ssoWorks.value),
+    withoutMfa: computed(() => members.users.filter((u) => u.status === 'active' && u.auth === 'password' && !u.mfa && needsMfa(u)).length),
   }
 }

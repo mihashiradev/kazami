@@ -1,19 +1,23 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Check, UserPlus, X } from 'lucide-vue-next'
+import { Check, LoaderCircle, UserPlus, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
-import { PROJECTS } from '@/data/mock'
-import { useSettings } from '@/composables/useSettings'
-import { useProjects } from '@/composables/useProjects'
+import InviteResults from './InviteResults.vue'
+import { useMembers } from '@backend/members'
+import { useProjects } from '@backend/projects'
+import { useAction } from '@/composables/useAction'
+import { useAuth } from '@/composables/useAuth'
 import { t } from '@/i18n'
 
 // Invite to the organization: several addresses at once, a role and projects.
 // A person joins the projects with the same role (it can be changed in the project settings).
 const open = defineModel('open', { type: Boolean, default: false })
-const st = useSettings()
+const st = useMembers()
 const pr = useProjects()
+const auth = useAuth()
+const { busy, error, run } = useAction()
 
 const text = ref('')
 const role = ref('editor')
@@ -27,6 +31,7 @@ watch(open, async (v) => {
   role.value = 'editor'
   projects.value = []
   done.value = null
+  error.value = ''
   await nextTick()
   area.value?.focus()
 })
@@ -45,16 +50,9 @@ const toggleProject = (id) => {
   const i = projects.value.indexOf(id)
   i >= 0 ? projects.value.splice(i, 1) : projects.value.push(id)
 }
-// A project has no custom organization roles: take the closest system one
-const projectRole = computed(() => (['owner', 'admin', 'editor', 'viewer'].includes(role.value) ? role.value : 'viewer'))
-
-function send() {
+async function send() {
   if (!fresh.value.length) return
-  for (const e of fresh.value) {
-    st.invite({ email: e, role: role.value })
-    for (const p of projects.value) pr.invite(p, { email: e, role: projectRole.value === 'owner' ? 'admin' : projectRole.value })
-  }
-  done.value = fresh.value.length
+  done.value = (await run(() => st.invite({ emails: fresh.value, role: role.value, projects: projects.value }))) ?? null
 }
 </script>
 
@@ -62,7 +60,7 @@ function send() {
   <UiModal v-model:open="open" :width="560" :label="t('settings.invite.aria')">
     <div class="inv">
       <header class="inv__head">
-        <h2><UserPlus :size="18" />{{ t('settings.invite.title', { org: st.state.org.name }) }}</h2>
+        <h2><UserPlus :size="18" />{{ t('settings.invite.title', { org: auth.org.value?.name }) }}</h2>
         <button type="button" class="inv__x" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
       </header>
 
@@ -93,26 +91,25 @@ function send() {
           </div>
         </div>
 
-        <div class="k-field">
+        <div v-if="pr.projects.value.length" class="k-field">
           <span>{{ t('settings.invite.projects') }}</span>
           <div class="inv__projects">
-            <button v-for="p in PROJECTS" :key="p.id" type="button" :class="{ 'is-on': projects.includes(p.id) }" @click="toggleProject(p.id)">
+            <button v-for="p in pr.projects.value" :key="p.id" type="button" :class="{ 'is-on': projects.includes(p.id) }" @click="toggleProject(p.id)">
               <UiLetterBadge :letter="p.letter" :tint="p.tint" size="sm" />{{ p.name }}
               <Check v-if="projects.includes(p.id)" :size="14" class="inv__check" />
             </button>
           </div>
         </div>
+        <p v-if="error" class="inv__err" role="alert">{{ error }}</p>
       </div>
 
-      <div v-else class="inv__body inv__done">
-        <p><Check :size="18" /> {{ t('settings.invite.sent', done) }}</p>
-        <small>{{ t('settings.invite.sentNote') }}</small>
-      </div>
+      <div v-else class="inv__body"><InviteResults :items="done" /></div>
 
       <footer class="inv__foot">
         <template v-if="!done">
           <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-          <UiButton variant="primary" :disabled="!fresh.length || bad.length > 0" @click="send">
+          <UiButton variant="primary" :disabled="busy || !fresh.length || bad.length > 0" @click="send">
+            <LoaderCircle v-if="busy" class="is-spin" />
             {{ fresh.length > 1 ? t('settings.invite.sendN', { n: fresh.length }) : t('settings.invite.send') }}
           </UiButton>
         </template>
@@ -223,23 +220,6 @@ function send() {
   color: var(--status-ok);
 }
 
-.inv__done p {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-}
-
-.inv__done p svg {
-  color: var(--status-ok);
-}
-
-.inv__done small {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-slate-gray);
-}
-
 .inv__foot {
   display: flex;
   justify-content: flex-end;
@@ -250,6 +230,16 @@ function send() {
 @media (max-width: 520px) {
   .inv__roles {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.is-spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

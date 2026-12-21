@@ -6,10 +6,10 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { ROLES, RETENTION, TINTS, roleLabel, useProjects } from '@/composables/useProjects'
-import { useSources } from '@/composables/useSources'
-import { useAlerting } from '@/composables/useAlerting'
-import { hostsOf } from '@/lib/projects'
+import InviteResults from '@/components/settings/InviteResults.vue'
+import { useProjectUsage, useProjects } from '@backend/projects'
+import { useAction } from '@/composables/useAction'
+import { RETENTION, ROLES, TINTS, roleLabel } from '@/lib/projectOptions'
 import { avatarColor, initials } from '@/lib/people'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
@@ -23,9 +23,10 @@ const props = defineProps({
 
 const router = useRouter()
 const pr = useProjects()
-const src = useSources()
-const al = useAlerting()
 const id = computed(() => props.project.id)
+const canEdit = computed(() => pr.canEdit(props.project))
+const owns = computed(() => pr.owns(props.project)) // appoint owners and delete the project
+const usage = useProjectUsage(() => props.project.id) // null while there is no data on the hub
 
 // ——— General: a draft, saved with a button ———
 const draft = ref(null)
@@ -41,7 +42,8 @@ const dirty = computed(
 )
 const nameError = computed(() => (draft.value.name.trim() ? '' : t('projects.settings.nameEmpty')))
 const saved = ref(false)
-function save() {
+const saving = useAction()
+async function save() {
   if (nameError.value) return
   const d = draft.value
   const patch = {
@@ -50,7 +52,7 @@ function save() {
     tint: d.tint,
     description: d.description.trim(),
   }
-  pr.update(id.value, patch)
+  if (!(await saving.run(() => pr.update(props.project, patch)))) return
   // props are not updated yet: take the draft from what was saved
   draft.value = { ...patch }
   saved.value = true
@@ -59,17 +61,27 @@ function save() {
 
 // ——— Team ———
 const members = computed(() =>
-  props.project.members.map((m) => ({ ...m, initials: initials(m.name), color: avatarColor(m.email), lastOwner: pr.isLastOwner(id.value, m.email) })),
+  props.project.members.map((m) => ({ ...m, initials: initials(m.name), color: avatarColor(m.email), lastOwner: pr.isLastOwner(props.project, m) })),
 )
-const roleOptions = ROLES.map((r) => ({ value: r.value, label: r.label }))
+const roleOptions = computed(() => ROLES.filter((r) => r.value !== 'owner' || owns.value).map((r) => ({ value: r.value, label: r.label })))
+const manages = (m) => canEdit.value && !m.lastOwner && (m.role !== 'owner' || owns.value)
+const team = useAction()
+const attempt = ref(0) // a refusal returns the list to the previous role
+async function setRole(m, role) {
+  if (!(await team.run(() => pr.setRole(props.project, m, role)))) attempt.value++
+}
 const inviteEmail = ref('')
 const inviteRole = ref('editor')
 const inviteError = ref('')
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-function invite() {
+const link = ref(null) // an invitation that did not go out by email: the link is handed over manually
+async function invite() {
   const email = inviteEmail.value.trim().toLowerCase()
   if (!EMAIL.test(email)) return (inviteError.value = t('projects.settings.emailTypo'))
-  if (!pr.invite(id.value, { email, role: inviteRole.value })) return (inviteError.value = t('projects.settings.alreadyMember'))
+  if (props.project.members.some((m) => m.email === email)) return (inviteError.value = t('projects.settings.alreadyMember'))
+  const sent = await team.run(() => pr.invite(props.project, { email, role: inviteRole.value }))
+  if (!sent) return
+  link.value = sent.url ? sent : null
   inviteEmail.value = ''
   inviteError.value = ''
 }
@@ -84,29 +96,28 @@ const lastSeen = (m) => {
 }
 
 // ——— Retention ———
-const retentionOptions = RETENTION.map((d) => ({ value: d, label: t('projects.settings.days', { n: d }) }))
+const AS_ORG = 0
+const retentionOptions = [
+  { value: AS_ORG, label: t('projects.settings.asOrg') },
+  ...RETENTION.map((d) => ({ value: d, label: t('projects.settings.days', { n: d }) })),
+]
+const storing = useAction()
 const retention = computed({
-  get: () => props.project.retentionDays,
-  set: (v) => pr.update(id.value, { retentionDays: v }),
+  get: () => props.project.retentionDays ?? AS_ORG,
+  set: (v) => storing.run(() => pr.update(props.project, { retentionDays: v || null })),
 })
+const days = computed(() => retention.value || usage.value?.orgDays)
 // Volume estimate: series of agents and external sources × points per day × ~1.4 bytes per point after compression
-const series = computed(() => {
-  const agents = hostsOf(id.value).reduce((n, h) => n + 420 + h.containers.total * 36, 0)
-  const ext = src.sources.value.filter((s) => s.project === id.value).reduce((n, s) => n + (s.series ?? 0), 0)
-  return agents + ext
-})
+const series = computed(() => usage.value?.series ?? 0)
 const volume = (days) => (series.value * 8640 * days * 1.4) / 1e9
 const volumeText = (days) => {
   const gb = volume(days)
   return gb >= 1000 ? t('projects.settings.tb', { n: num(gb / 1000, 1) }) : t('format.gb', { n: num(gb, gb >= 10 ? 0 : 1) })
 }
 
-// ——— Related ———
-const keyCount = computed(() => src.state.tokens.filter((tk) => tk.project === id.value && !tk.revoked).length)
-const routeCount = computed(() => al.state.routes.filter((r) => r.matchers.some((m) => m.label === 'project' && m.value === id.value)).length)
-
 // ——— Danger zone ———
-const canRemove = computed(() => pr.canRemove(id.value))
+const canRemove = computed(() => pr.canRemove(props.project))
+const removing = useAction()
 const confirmText = ref('')
 const confirming = ref(false)
 const confirmInput = ref(null)
@@ -115,13 +126,10 @@ async function startRemove() {
   await nextTick()
   confirmInput.value?.focus()
 }
-function remove() {
-  if (confirmText.value.trim() !== props.project.name) return
-  // Sources and keys of a project are not deleted: they become unknown and wait to be assigned again
-  for (const s of src.sources.value) if (s.project === id.value) src.update(s.id, { project: null })
-  for (const tk of src.state.tokens) if (tk.project === id.value) tk.project = null
-  pr.remove(id.value)
-  router.push('/projects')
+async function remove() {
+  const name = confirmText.value.trim()
+  if (name !== props.project.name) return
+  if (await removing.run(() => pr.remove(props.project, name))) router.push('/projects')
 }
 </script>
 
@@ -134,7 +142,7 @@ function remove() {
         <p>{{ t('projects.settings.generalHint') }}</p>
       </header>
 
-      <div class="pset__general">
+      <fieldset class="pset__general pset__plain" :disabled="!canEdit">
         <div class="pset__preview tint-live" :style="liveTint(draft.tint)">
           <UiLetterBadge :letter="draft.letter || draft.name" :tint="draft.tint" size="lg" />
           <span>{{ draft.name || t('projects.settings.untitled') }}</span>
@@ -145,7 +153,7 @@ function remove() {
             <label class="k-field pset__name">
               <span>{{ t('projects.form.name') }}</span>
               <input v-model="draft.name" class="k-input" maxlength="40" />
-              <small v-if="nameError" class="pset__err">{{ nameError }}</small>
+              <small v-if="nameError || saving.fields.value.name" class="pset__err">{{ nameError || saving.fields.value.name }}</small>
             </label>
             <label class="k-field pset__letter">
               <span>{{ t('projects.settings.letter') }}</span>
@@ -173,15 +181,16 @@ function remove() {
             <span>{{ t('projects.form.description') }}</span>
             <textarea v-model="draft.description" class="k-input" rows="2" maxlength="200" :placeholder="t('projects.form.descriptionPlaceholder')" />
           </label>
-          <div class="pset__actions">
-            <UiButton variant="primary" size="sm" :disabled="!dirty || !!nameError" @click="save">{{ t('common.save') }}</UiButton>
+          <p v-if="saving.error.value && !saving.fields.value.name" class="pset__err" role="alert">{{ saving.error.value }}</p>
+          <div v-if="canEdit" class="pset__actions">
+            <UiButton variant="primary" size="sm" :disabled="saving.busy.value || !dirty || !!nameError" @click="save">{{ t('common.save') }}</UiButton>
             <UiButton v-if="dirty" variant="ghost" size="sm" @click="resetDraft">{{ t('common.undo') }}</UiButton>
             <Transition name="fade">
               <span v-if="saved" class="pset__saved"><Check :size="14" />{{ t('projects.settings.saved') }}</span>
             </Transition>
           </div>
         </div>
-      </div>
+      </fieldset>
     </section>
 
     <!-- Team -->
@@ -200,37 +209,43 @@ function remove() {
             <b>{{ m.name }}</b>
             <small>{{ m.email }}<template v-if="lastSeen(m)"> · {{ lastSeen(m) }}</template></small>
           </span>
-          <span v-if="m.lastOwner" class="team__role" :title="t('projects.settings.lastOwnerRole')">{{ roleLabel(m.role) }}</span>
+          <span v-if="!manages(m)" class="team__role" :title="m.lastOwner ? t('projects.settings.lastOwnerRole') : ''">{{ roleLabel(m.role) }}</span>
           <UiSelect
             v-else
+            :key="attempt"
             :model-value="m.role"
             :options="roleOptions"
             size="sm"
             class="team__select"
-            @update:model-value="(v) => pr.setRole(project.id, m.email, v)"
+            :disabled="team.busy.value"
+            @update:model-value="(v) => setRole(m, v)"
           />
           <UiButton
+            v-if="canEdit"
             variant="quiet"
             size="sm"
             icon-only
-            :disabled="m.lastOwner"
+            :disabled="team.busy.value || !manages(m)"
             :title="m.lastOwner ? t('projects.settings.lastOwnerRemove') : m.invited ? t('projects.settings.cancelInvite') : t('projects.settings.removeMember')"
-            @click="pr.removeMember(project.id, m.email)"
+            @click="team.run(() => pr.removeMember(project, m))"
           >
             <Trash2 />
           </UiButton>
         </li>
       </ul>
 
-      <div class="invite">
+      <div v-if="canEdit" class="invite">
         <label class="k-field invite__email">
           <span>{{ t('projects.settings.inviteLabel') }}</span>
           <input v-model="inviteEmail" class="k-input" type="email" :placeholder="t('projects.settings.emailPlaceholder')" @keydown.enter="invite" />
           <small v-if="inviteError" class="pset__err">{{ inviteError }}</small>
         </label>
         <UiSelect v-model="inviteRole" :options="roleOptions" class="invite__role" />
-        <UiButton variant="ghost" @click="invite"><UserPlus />{{ t('projects.settings.invite') }}</UiButton>
+        <UiButton variant="ghost" :disabled="team.busy.value" @click="invite"><UserPlus />{{ t('projects.settings.invite') }}</UiButton>
       </div>
+
+      <p v-if="team.error.value" class="pset__err" role="alert">{{ team.error.value }}</p>
+      <InviteResults v-if="link" :items="[link]" />
 
       <dl class="roles">
         <template v-for="r in ROLES" :key="r.value">
@@ -246,44 +261,47 @@ function remove() {
         <h2>{{ t('projects.settings.storage') }}</h2>
         <p>{{ t('projects.settings.storageHint') }}</p>
       </header>
-      <UiSegmented v-model="retention" :options="retentionOptions" size="sm" :label="t('projects.settings.retention')" />
+      <fieldset class="pset__plain" :disabled="!canEdit || storing.busy.value">
+        <UiSegmented v-model="retention" :options="retentionOptions" size="sm" :label="t('projects.settings.retention')" />
+      </fieldset>
+      <p v-if="storing.error.value" class="pset__err" role="alert">{{ storing.error.value }}</p>
       <div v-if="series" class="volume">
         <div class="volume__bars" aria-hidden="true">
           <span
             v-for="d in RETENTION"
             :key="d"
-            :class="{ 'is-on': d === retention }"
+            :class="{ 'is-on': d === days }"
             :style="{ height: `${Math.max(6, (volume(d) / volume(RETENTION.at(-1))) * 100)}%` }"
           />
         </div>
         <p class="tnum">
-          ≈ <b>{{ volumeText(retention) }}</b> {{ t('projects.settings.volumeOnDisk', { n: num(series, 0) }, series) }}
-          <template v-if="retention >= 90">{{ t('projects.settings.downsampleHint') }}</template>
+          ≈ <b>{{ volumeText(days) }}</b> {{ t('projects.settings.volumeOnDisk', { n: num(series, 0) }, series) }}
+          <template v-if="days >= 90">{{ t('projects.settings.downsampleHint') }}</template>
         </p>
       </div>
       <p v-else class="volume__none">{{ t('projects.settings.volumeNone') }}</p>
     </section>
 
     <!-- Related -->
-    <section class="pset__links">
+    <section v-if="usage" class="pset__links">
       <RouterLink :to="`/projects/${project.id}/sources`" class="plink">
         <KeyRound :size="18" />
         <span>
           <b>{{ t('projects.sources.keysTitle') }}</b>
-          <small class="tnum">{{ keyCount ? t('projects.settings.activeKeys', keyCount) : t('projects.settings.noOwnKeys') }}</small>
+          <small class="tnum">{{ usage.keys ? t('projects.settings.activeKeys', usage.keys) : t('projects.settings.noOwnKeys') }}</small>
         </span>
       </RouterLink>
       <RouterLink to="/notifications?tab=routes" class="plink">
         <Route :size="18" />
         <span>
           <b>{{ t('projects.settings.routesTitle') }}</b>
-          <small class="tnum">{{ routeCount ? t('projects.settings.routesCount', routeCount) : t('projects.settings.generalRoutes') }}</small>
+          <small class="tnum">{{ usage.routes ? t('projects.settings.routesCount', usage.routes) : t('projects.settings.generalRoutes') }}</small>
         </span>
       </RouterLink>
     </section>
 
     <!-- Danger zone -->
-    <section class="pset__card pset__danger">
+    <section v-if="owns" class="pset__card pset__danger">
       <header class="pset__head">
         <h2>{{ t('projects.settings.deleteTitle') }}</h2>
         <p v-if="canRemove">{{ t('projects.settings.deleteEmpty') }}</p>
@@ -297,11 +315,12 @@ function remove() {
             <span>{{ t('projects.settings.confirmLabel', { name: project.name }) }}</span>
             <input ref="confirmInput" v-model="confirmText" class="k-input" @keydown.enter="remove" />
           </label>
-          <UiButton variant="primary" class="danger__btn" :disabled="confirmText.trim() !== project.name" @click="remove">{{ t('projects.settings.deleteForever') }}</UiButton>
+          <UiButton variant="primary" class="danger__btn" :disabled="removing.busy.value || confirmText.trim() !== project.name" @click="remove">{{ t('projects.settings.deleteForever') }}</UiButton>
           <UiButton variant="ghost" @click="(confirming = false), (confirmText = '')">{{ t('common.cancel') }}</UiButton>
         </template>
         <UiButton v-else variant="ghost" class="danger__start" @click="startRemove"><Trash2 />{{ t('projects.settings.deleteProject') }}</UiButton>
       </div>
+      <p v-if="removing.error.value" class="pset__err" role="alert">{{ removing.error.value }}</p>
     </section>
   </div>
 </template>
@@ -706,5 +725,12 @@ function remove() {
   .pset__links {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.pset__plain {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 </style>

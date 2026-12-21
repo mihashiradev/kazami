@@ -6,11 +6,13 @@ import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import CreateOrgForm from '@/components/orgs/CreateOrgForm.vue'
+import { useAction } from '@/composables/useAction'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
-const { orgs, current, canManage, select } = useOrganizations()
+const { orgs, current, canCreate, select } = useOrganizations()
+const { error, run } = useAction()
 const router = useRouter()
 
 const open = ref(false)
@@ -31,14 +33,15 @@ watch(open, async (v) => {
   if (!v) return
   mode.value = 'list'
   query.value = ''
+  error.value = ''
   active.value = Math.max(0, orgs.value.findIndex((o) => o.id === current.value.id))
   await nextTick()
   searchInput.value?.focus()
 })
 
-function choose(org) {
-  select(org.id)
-  open.value = false
+async function choose(org) {
+  if (org.ipAllowed === false) return
+  if (await run(() => select(org))) open.value = false
 }
 
 const draftName = ref('')
@@ -76,7 +79,7 @@ function onSearchKey(e) {
   } else if (e.key === 'Enter') {
     e.preventDefault()
     if (n) choose(filtered.value[active.value])
-    else if (canManage && query.value.trim()) startCreate()
+    else if (canCreate.value && query.value.trim()) startCreate()
   }
 }
 
@@ -120,13 +123,15 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
               class="org-item"
               :class="{ 'is-active': i === active }"
               :aria-selected="o.id === current.id"
+              :disabled="o.ipAllowed === false"
               @click="choose(o)"
               @mouseenter="active = i"
             >
               <UiLetterBadge :name="o.name" :tint="o.tint" size="md" />
               <span class="org-item__text">
                 <span class="org-item__name">{{ o.name }}</span>
-                <small v-if="o.hosts != null">{{ hostsLabel(o.hosts) }}</small>
+                <small v-if="o.ipAllowed === false">{{ t('settings.orgs.ipClosed') }}</small>
+                <small v-else-if="o.hosts != null">{{ hostsLabel(o.hosts) }}</small>
               </span>
               <Check v-if="o.id === current.id" class="org-item__check" />
             </button>
@@ -134,19 +139,19 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
         </ul>
         <p v-else class="org-empty">{{ t('orgs.nothingFound') }}</p>
 
-        <template v-if="canManage">
-          <div class="org-panel__sep" />
-          <button type="button" class="org-item org-item--add" @click="startCreate">
-            <span class="org-add"><Plus /></span>
-            <span class="org-item__name">
-              {{ query.trim() && !filtered.length ? t('orgs.createNamed', { name: query.trim() }) : t('orgs.create') }}
-            </span>
-          </button>
-          <button type="button" class="org-item org-item--add" @click="manage">
-            <span class="org-add is-plain"><Settings2 /></span>
-            <span class="org-item__name">{{ t('orgs.manage') }}</span>
-          </button>
-        </template>
+        <p v-if="error" class="org-empty" role="alert">{{ error }}</p>
+
+        <div class="org-panel__sep" />
+        <button v-if="canCreate" type="button" class="org-item org-item--add" @click="startCreate">
+          <span class="org-add"><Plus /></span>
+          <span class="org-item__name">
+            {{ query.trim() && !filtered.length ? t('orgs.createNamed', { name: query.trim() }) : t('orgs.create') }}
+          </span>
+        </button>
+        <button type="button" class="org-item org-item--add" @click="manage">
+          <span class="org-add is-plain"><Settings2 /></span>
+          <span class="org-item__name">{{ t('orgs.manage') }}</span>
+        </button>
       </div>
 
       <CreateOrgForm v-else key="create" ref="createForm" :initial-name="draftName" @cancel="backToList" @created="created" />
@@ -295,5 +300,10 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
 .org-mode-leave-to {
   opacity: 0;
   transform: translateX(-8px);
+}
+
+.org-item:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 </style>

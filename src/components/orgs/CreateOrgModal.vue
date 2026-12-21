@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Building2, X } from 'lucide-vue-next'
+import { Building2, LoaderCircle, X } from 'lucide-vue-next'
+import InviteResults from '@/components/settings/InviteResults.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
@@ -10,7 +11,8 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { ORG_TINTS } from '@/lib/orgs'
 import { SLUG_MAX, slugify } from '@/lib/slug'
-import { useSettings } from '@/composables/useSettings'
+import { useAction } from '@/composables/useAction'
+import { DEMO, INSTANCE } from '@/data/instance'
 import { t } from '@/i18n'
 
 // Creating an organization from the settings: name and address, color, what to start with,
@@ -18,7 +20,7 @@ import { t } from '@/i18n'
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['created'])
 const orgs = useOrganizations()
-const st = useSettings()
+const { busy, error, fields, run } = useAction()
 
 const name = ref('')
 const slug = ref('')
@@ -29,6 +31,7 @@ const copyFrom = ref(null)
 const invites = ref('')
 const switchTo = ref(true)
 const tried = ref(false)
+const created = ref(null) // { org, invites }: the organization is ready, only the links are left to pass on
 const nameInput = ref(null)
 
 watch(open, async (v) => {
@@ -38,10 +41,13 @@ watch(open, async (v) => {
   slugTouched.value = false
   tint.value = ORG_TINTS[orgs.orgs.value.length % ORG_TINTS.length]
   start.value = 'empty'
-  copyFrom.value = orgs.current.value.id
+  copyFrom.value = copyOptions.value.find((o) => o.value === orgs.current.value.slug)?.value ?? copyOptions.value[0]?.value
   invites.value = ''
   switchTo.value = true
   tried.value = false
+  created.value = null
+  error.value = ''
+  fields.value = {}
   await nextTick()
   setTimeout(() => nameInput.value?.focus(), 60)
 })
@@ -53,26 +59,26 @@ function onSlug(e) {
   slug.value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')
 }
 
-const host = computed(() => st.state.org.publicUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))
+const host = computed(() => INSTANCE.publicUrl.replace(/^https?:\/\//, '').replace(/\/$/, ''))
 const nameError = computed(() => {
   const n = name.value.trim()
   if (!n) return t('orgs.err.nameEmpty')
   if (orgs.orgs.value.some((o) => o.name.toLowerCase() === n.toLowerCase())) return t('orgs.err.nameTaken')
-  return ''
+  return fields.value.name ?? ''
 })
 const slugError = computed(() => {
   if (!slug.value) return t('orgs.err.slugEmpty')
   if (slug.value.length < 2) return t('orgs.err.slugShort')
   if (/^-|-$/.test(slug.value)) return t('orgs.err.slugDash')
   if (orgs.slugTaken(slug.value)) return t('orgs.err.slugTaken')
-  return ''
+  return fields.value.slug ?? ''
 })
 
 const startOptions = [
   { value: 'empty', label: t('orgs.modal.startEmpty') },
   { value: 'copy', label: t('orgs.modal.startCopy') },
 ]
-const copyOptions = computed(() => orgs.orgs.value.filter((o) => ['owner', 'admin'].includes(o.role)).map((o) => ({ value: o.id, label: o.name })))
+const copyOptions = computed(() => orgs.orgs.value.filter((o) => ['owner', 'admin'].includes(o.role)).map((o) => ({ value: o.slug, label: o.name })))
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const emails = computed(() => [...new Set(invites.value.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean))])
@@ -80,20 +86,22 @@ const badEmails = computed(() => emails.value.filter((e) => !EMAIL.test(e)))
 
 const valid = computed(() => !nameError.value && !slugError.value && !badEmails.value.length)
 
-function submit() {
+watch([name, slug], () => (fields.value = {}))
+async function submit() {
   tried.value = true
-  if (!valid.value) return
-  const org = orgs.create(name.value, {
-    switchTo: switchTo.value,
-    tint: tint.value,
-    slug: slug.value,
-    members: 1 + emails.value.length,
-    copiedFrom: start.value === 'copy' ? copyFrom.value : null,
-  })
+  if (!valid.value || busy.value) return
+  const org = await run(() => orgs.create(name.value.trim(), { tint: tint.value, slug: slug.value, copyFrom: start.value === 'copy' ? copyFrom.value : null }))
   if (!org) return
-  if (switchTo.value) st.state.org.name = org.name
-  open.value = false
   emit('created', org)
+  if (!emails.value.length) return finish(org)
+  // The organization already exists, so a refusal with invites does not cancel it: it stays on screen
+  const invites = (await run(() => orgs.invite(org, emails.value))) ?? []
+  if (!error.value && invites.every((i) => i.sent)) return finish(org)
+  created.value = { org, invites }
+}
+async function finish(org) {
+  if (switchTo.value && !(await run(() => orgs.select(org)))) return
+  open.value = false
 }
 </script>
 
@@ -105,26 +113,30 @@ function submit() {
         <button type="button" class="corg__x" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
       </header>
 
-      <div class="corg__body">
+      <div v-if="created" class="corg__body">
+        <InviteResults v-if="created.invites.length" :items="created.invites" />
+        <p v-if="error" class="corg__err" role="alert">{{ error }}</p>
+      </div>
+      <div v-else class="corg__body">
         <!-- How it will look in the switcher -->
         <div class="corg__preview">
           <UiLetterBadge :name="name.trim() || '?'" :tint="tint" size="lg" />
           <span>
             <b>{{ name.trim() || t('orgs.namePlaceholder') }}</b>
-            <small class="tnum">{{ host }}/o/{{ slug || 'adres' }}</small>
+            <small class="tnum">{{ host }}/login?org={{ slug || '…' }}</small>
           </span>
         </div>
 
         <label class="k-field">
           <span>{{ t('orgs.modal.name') }}</span>
-          <input ref="nameInput" v-model="name" class="k-input" maxlength="40" :placeholder="t('orgs.modal.nameExample')" @keydown.enter="submit" />
+          <input ref="nameInput" v-model="name" class="k-input" maxlength="60" :placeholder="t('orgs.modal.nameExample')" @keydown.enter="submit" />
           <small v-if="tried && nameError" class="corg__err">{{ nameError }}</small>
         </label>
 
         <label class="k-field">
           <span>{{ t('orgs.modal.slug') }}</span>
           <span class="corg__slug">
-            <span class="corg__prefix">{{ host }}/o/</span>
+            <span class="corg__prefix">{{ host }}/login?org=</span>
             <input :value="slug" class="corg__slug-input" :maxlength="SLUG_MAX" spellcheck="false" @input="onSlug" @keydown.enter="submit" />
           </span>
           <small v-if="(tried || slugTouched) && slugError" class="corg__err">{{ slugError }}</small>
@@ -153,7 +165,7 @@ function submit() {
           <UiSegmented v-model="start" :options="startOptions" size="sm" :label="t('orgs.modal.start')" />
           <div v-if="start === 'copy'" class="corg__copy">
             <UiSelect v-model="copyFrom" :options="copyOptions" />
-            <small>{{ t('orgs.modal.copyHint') }}</small>
+            <small>{{ t(DEMO ? 'orgs.modal.copyHint' : 'orgs.modal.copyHintNow') }}</small>
           </div>
           <small v-else>{{ t('orgs.modal.emptyHint') }}</small>
         </div>
@@ -168,11 +180,15 @@ function submit() {
         </label>
 
         <UiSwitch v-model="switchTo">{{ t('orgs.modal.switchTo') }}</UiSwitch>
+        <p v-if="error && !Object.keys(fields).length" class="corg__err" role="alert">{{ error }}</p>
       </div>
 
-      <footer class="corg__foot">
+      <footer v-if="created" class="corg__foot">
+        <UiButton variant="primary" :disabled="busy" @click="finish(created.org)">{{ t('common.done') }}</UiButton>
+      </footer>
+      <footer v-else class="corg__foot">
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="tried && !valid" @click="submit">{{ t('orgs.create') }}</UiButton>
+        <UiButton variant="primary" :disabled="busy || (tried && !valid)" @click="submit"><LoaderCircle v-if="busy" class="is-spin" />{{ t('orgs.create') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -325,6 +341,16 @@ function submit() {
 
   .corg__foot {
     padding: 12px 18px 18px;
+  }
+}
+
+.is-spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

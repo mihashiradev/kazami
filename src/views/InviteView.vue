@@ -8,6 +8,8 @@ import SecretInput from '@/components/settings/SecretInput.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { acceptInvite, getInvite } from '@/api/hub/links'
 import { useAuth } from '@/composables/useAuth'
+import { systemRole } from '@/lib/rbac'
+import { ssoLabel } from '@/lib/ssoProviders'
 import { t } from '@/i18n'
 
 // Invitation by link: a new person sets a name and password, one who already has an account confirms
@@ -56,6 +58,9 @@ async function accept() {
     busy.value = false
   }
 }
+const roleName = computed(() => systemRole(invite.value.role)?.name ?? invite.value.role)
+// Signing in with the provider accepts the invitation by itself: the email is confirmed there
+const viaSso = () => location.assign(invite.value.sso.url)
 const signIn = () => router.push({ path: me.value ? '/logout' : '/login', query: { next: route.fullPath } })
 </script>
 
@@ -65,10 +70,12 @@ const signIn = () => router.push({ path: me.value ? '/logout' : '/login', query:
   <AuthPage
     v-else-if="invite"
     :title="t('hub.invite.title', { org: invite.orgName })"
-    :text="t(invite.hasAccount ? 'hub.invite.textAccount' : 'hub.invite.textNew', { role: t(`rbac.roles.${invite.role}.name`), email: invite.email })"
+    :text="t(invite.hasAccount ? 'hub.invite.textAccount' : invite.passwordAllowed ? 'hub.invite.textNew' : 'hub.invite.textSso', { role: roleName, email: invite.email })"
     :error="error"
   >
-    <template v-if="!invite.hasAccount">
+    <UiButton v-if="invite.sso && !invite.hasAccount" variant="primary" class="apage__go" @click="viaSso">{{ t('auth.login.ssoSignIn', { provider: ssoLabel(invite.sso.provider) }) }}</UiButton>
+    <template v-if="!invite.hasAccount && invite.passwordAllowed">
+      <p v-if="invite.sso" class="invite__or">{{ t('hub.invite.orPassword') }}</p>
       <input type="email" :value="invite.email" autocomplete="username" hidden readonly />
       <SetupField :label="t('setup.owner.name')" :error="errors.name">
         <input v-model="form.name" class="k-input" maxlength="80" autocomplete="name" :placeholder="t('setup.owner.namePh')" @keydown.enter="accept" />
@@ -80,7 +87,15 @@ const signIn = () => router.push({ path: me.value ? '/logout' : '/login', query:
         <SecretInput v-model="form.repeat" :mono="false" autocomplete="new-password" :invalid="!!errors.repeat" @enter="accept" />
       </SetupField>
     </template>
-    <UiButton v-if="!invite.hasAccount || mine" variant="primary" class="apage__go" :disabled="busy" @click="accept">{{ t('hub.invite.accept') }}</UiButton>
-    <UiButton v-else variant="primary" class="apage__go" @click="signIn">{{ t('hub.invite.signIn', { email: invite.email }) }}</UiButton>
+    <UiButton v-if="invite.hasAccount ? mine : invite.passwordAllowed" :variant="invite.sso && !invite.hasAccount ? 'ghost' : 'primary'" class="apage__go" :disabled="busy" @click="accept">{{ t('hub.invite.accept') }}</UiButton>
+    <UiButton v-else-if="invite.hasAccount" variant="primary" class="apage__go" @click="signIn">{{ t('hub.invite.signIn', { email: invite.email }) }}</UiButton>
   </AuthPage>
 </template>
+
+<style scoped>
+.invite__or {
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-slate-gray);
+}
+</style>

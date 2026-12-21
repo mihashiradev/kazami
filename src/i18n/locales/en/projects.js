@@ -67,6 +67,7 @@ export default {
     failedContainers: '{n} failing',
     open: 'Open',
     newHint: 'Separate hosts, alerts, keys and team — e.g. for a new environment or client',
+    none: 'You haven’t been added to any project yet.',
   },
 
   page: {
@@ -250,12 +251,13 @@ export default {
     routesCount: '{n} route for this project | {n} routes for this project',
     generalRoutes: 'general routes apply',
     deleteTitle: 'Delete project',
-    deleteEmpty: 'The project is empty: its settings, team and routing rules will be deleted. Source data stays in the hub as unknown.',
+    deleteEmpty: 'The project has no hosts. Its settings, team and stored history will be deleted. Sources stay but become unknown: their new data waits to be assigned again.',
     deleteBlocked:
       'The project has {n} host. Move it to another project or remove the agent — then the project can be deleted. | The project has {n} hosts. Move them to another project or remove the agents — then the project can be deleted.',
     confirmLabel: 'Type “{name}” to confirm',
     deleteForever: 'Delete forever',
     deleteProject: 'Delete project',
+    asOrg: 'Same as organization',
   },
 
   // Demo data: descriptions of the starter projects and members

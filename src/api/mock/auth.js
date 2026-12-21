@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { setActor, useSettings } from '@/composables/useSettings'
 import { roleLabel, useProjects } from '@/composables/useProjects'
 import { can } from '@/lib/rbac'
+import { ssoLabel } from '@/lib/ssoProviders'
 import { setTimeView } from '@/lib/time'
 import { seeded } from '@/lib/random'
 import { setLocale, t } from '@/i18n'
@@ -72,7 +73,6 @@ function browserName() {
   return os ? `${b} · ${os}` : b
 }
 
-const PROVIDER = { keycloak: 'Keycloak', okta: 'Okta', entra: 'Microsoft', google: 'Google', authentik: 'authentik' }
 const codes = () => {
   const rnd = seeded(`codes${Date.now()}`)
   const part = () => Array.from({ length: 4 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(rnd() * 31)]).join('')
@@ -161,7 +161,14 @@ export function useAuth() {
     reload: async () => {},
 
     // ——— Sign-in ———
-    sso: computed(() => st.sso.enabled && { label: st.sso.protocol === 'saml' ? 'SSO (SAML)' : (PROVIDER[st.sso.provider] ?? 'SSO') }),
+    sso: computed(() => st.sso.enabled && { label: st.sso.protocol === 'saml' ? 'SSO (SAML)' : ssoLabel(st.sso.provider) }),
+    ssoByEmail: ref(false),
+    loadSso: async () => {},
+    findSso: async () => {},
+    pendingLink: async () => {
+      throw refuse(t('auth.sso.err.expired'))
+    },
+    forgetLink: () => {},
     passwordAllowed: computed(() => st.security.passwordLogin || !st.sso.enabled),
     lastEmail: () => localStorage.getItem(LAST_EMAIL_KEY) ?? '',
     async login({ email, password, remember }) {
