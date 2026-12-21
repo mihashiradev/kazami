@@ -14,6 +14,15 @@ WHERE org_id = ? AND version = ?;
 INSERT INTO sso_settings (org_id, enabled, provider, issuer, client_id, secret, secret_last4, secret_set_at, jit, default_role, domains, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- name: CopySSOSettings :exec
+-- Everything but the secret; it stays off until the secret is entered and checked.
+INSERT INTO sso_settings (org_id, enabled, protocol, provider, issuer, client_id, scopes, claim_email, claim_name, claim_groups,
+                          saml_metadata_url, saml_fingerprint, jit, default_role, enforce, domains, updated_at)
+SELECT sqlc.arg(new_org), 0, src.protocol, src.provider, src.issuer, src.client_id, src.scopes, src.claim_email, src.claim_name,
+       src.claim_groups, src.saml_metadata_url, src.saml_fingerprint, src.jit, sqlc.arg(default_role), src.enforce,
+       src.domains, sqlc.arg(now)
+FROM sso_settings AS src WHERE src.org_id = sqlc.arg(from_org);
+
 -- name: GetSSOSettings :one
 SELECT * FROM sso_settings WHERE org_id = ?;
 
@@ -29,6 +38,9 @@ SELECT * FROM mail_settings WHERE org_id = ?;
 SELECT mail_settings.* FROM mail_settings JOIN orgs ON orgs.id = mail_settings.org_id
 WHERE mail_settings.enabled = 1 AND orgs.state = 'active'
 ORDER BY orgs.created_at LIMIT 1;
+
+-- name: GetRetention :one
+SELECT * FROM org_retention WHERE org_id = ?;
 
 -- name: CreateRetention :exec
 INSERT INTO org_retention (org_id, metrics_days, logs_days, updated_at) VALUES (?, ?, ?, ?);

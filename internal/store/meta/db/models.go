@@ -149,13 +149,14 @@ type Org struct {
 }
 
 type OrgMember struct {
-	OrgID     string
-	UserID    string
-	RoleID    string
-	Status    string
-	InvitedBy *string
-	InvitedAt *int64
-	JoinedAt  int64
+	OrgID      string
+	UserID     string
+	RoleID     string
+	Status     string
+	InvitedBy  *string
+	InvitedAt  *int64
+	JoinedAt   int64
+	DisabledAt *int64
 }
 
 type OrgRetention struct {
@@ -175,6 +176,28 @@ type PasswordReset struct {
 	ExpiresAt int64
 }
 
+type Project struct {
+	OrgID         string
+	ID            string
+	StoreID       string
+	Name          string
+	Letter        string
+	Tint          string
+	Description   string
+	RetentionDays *int64
+	CreatedAt     int64
+	UpdatedAt     int64
+	Version       int64
+}
+
+type ProjectMember struct {
+	OrgID     string
+	ProjectID string
+	UserID    string
+	Role      string
+	CreatedAt int64
+}
+
 type RetiredKey struct {
 	KeyID     crypto.KeyID
 	TokenKey  crypto.Secret
@@ -182,14 +205,15 @@ type RetiredKey struct {
 }
 
 type Role struct {
-	ID        string
-	OrgID     *string
-	Name      string
-	Perms     string
-	System    bool
-	CreatedAt int64
-	UpdatedAt int64
-	Version   int64
+	ID          string
+	OrgID       *string
+	Name        string
+	Perms       string
+	System      bool
+	CreatedAt   int64
+	UpdatedAt   int64
+	Version     int64
+	Description string
 }
 
 type SecuritySetting struct {
@@ -226,6 +250,24 @@ type SetupToken struct {
 	ExpiresAt int64
 }
 
+type SsoGroupMapping struct {
+	OrgID     string
+	GroupName string
+	RoleID    string
+	Position  int64
+}
+
+type SsoIdentity struct {
+	OrgID      string
+	Protocol   string
+	Issuer     string
+	Subject    string
+	UserID     string
+	Confirmed  bool
+	CreatedAt  int64
+	LastUsedAt int64
+}
+
 type SsoSetting struct {
 	OrgID           string
 	Enabled         bool
@@ -241,7 +283,6 @@ type SsoSetting struct {
 	ClaimName       string
 	ClaimGroups     string
 	SamlMetadataUrl string
-	SamlEntityID    string
 	SamlFingerprint string
 	Jit             bool
 	DefaultRole     string
@@ -250,6 +291,11 @@ type SsoSetting struct {
 	LastTest        *string
 	UpdatedAt       int64
 	Version         int64
+}
+
+type SsoUsed struct {
+	IDHash    []byte
+	ExpiresAt int64
 }
 
 type User struct {
@@ -261,8 +307,6 @@ type User struct {
 	Avatar            []byte
 	Lang              string
 	Auth              string
-	SsoIssuer         *string
-	SsoSubject        *string
 	PasswordHash      *string
 	PasswordChangedAt *int64
 	MfaEnabled        bool

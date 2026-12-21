@@ -36,6 +36,7 @@ func TestDomains(t *testing.T) {
 func TestCheck(t *testing.T) {
 	doc := map[string]any{}
 	keys := `{"keys":[{}]}`
+	keycloak := false // it gives the same answer about the secret and about the grant
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/.well-known/openid-configuration") && r.URL.Path != "/gone/.well-known/openid-configuration":
@@ -43,7 +44,14 @@ func TestCheck(t *testing.T) {
 		case r.URL.Path == "/keys":
 			_, _ = w.Write([]byte(keys))
 		case r.URL.Path == "/token":
-			if user, pass, _ := r.BasicAuth(); user != "kazami" || pass != "right" {
+			user, pass, _ := r.BasicAuth()
+			right := user == "kazami" && pass == "right"
+			if keycloak && (!right || r.FormValue("grant_type") == "client_credentials") {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"error":"unauthorized_client"}`))
+				return
+			}
+			if !right {
 				w.WriteHeader(http.StatusUnauthorized)
 				_, _ = w.Write([]byte(`{"error":"invalid_client"}`))
 				return
@@ -66,6 +74,11 @@ func TestCheck(t *testing.T) {
 	steps, reason := run(srv.URL, "right")
 	require.Empty(t, reason)
 	require.Equal(t, 3, steps)
+	_, reason = run(srv.URL, "wrong")
+	require.Equal(t, "sso.fail.client", reason)
+	keycloak = true
+	_, reason = run(srv.URL, "right")
+	require.Empty(t, reason)
 	_, reason = run(srv.URL, "wrong")
 	require.Equal(t, "sso.fail.client", reason)
 	_, reason = run(srv.URL+"/other", "right")

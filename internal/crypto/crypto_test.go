@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"bytes"
 	"encoding/base32"
 	"encoding/json"
 	"fmt"
@@ -207,4 +208,23 @@ func TestTOTPURI(t *testing.T) {
 	require.Equal(t,
 		"otpauth://totp/Kazami%20Hub:a@b.c?algorithm=SHA1&digits=6&issuer=Kazami%20Hub&period=30&secret=ABC",
 		TOTPURI("ABC", "Kazami Hub", "a@b.c"))
+}
+
+func TestSign(t *testing.T) {
+	a, err := Derive(bytes.Repeat([]byte{1}, 32))
+	require.NoError(t, err)
+	b, err := Derive(bytes.Repeat([]byte{2}, 32))
+	require.NoError(t, err)
+	v := a.Sign("sso", []byte("hello"))
+	got, ok := a.Verify("sso", v)
+	require.True(t, ok)
+	require.Equal(t, "hello", string(got))
+	_, ok = b.Verify("sso", v)
+	require.False(t, ok, "another key")
+	_, ok = a.Verify("link", v)
+	require.False(t, ok, "another purpose")
+	for _, bad := range []string{"", ".", v + "x", "x" + v, strings.TrimSuffix(v, v[len(v)-1:]), "aGVsbG8."} {
+		_, ok = a.Verify("sso", bad)
+		require.False(t, ok, bad)
+	}
 }

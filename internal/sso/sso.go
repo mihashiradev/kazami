@@ -1,12 +1,13 @@
-// Package sso connects identity providers. For now it validates and checks an OpenID
-// Connect provider; signing in through it comes with the next stage.
+// Package sso talks to identity providers: OpenID Connect and SAML 2.0. It checks their
+// settings, sends people there and turns the answer into a profile. What the profile may do
+// in Kazami is decided by the auth service.
 package sso
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"net/http"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"slices"
@@ -18,6 +19,21 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 )
 
+// Protocols.
+const (
+	ProtocolOIDC = "oidc"
+	ProtocolSAML = "saml"
+)
+
+// Paths of the hub that identity providers know.
+const (
+	OIDCStart    = "/auth/oidc/start"
+	OIDCCallback = "/auth/oidc/callback"
+	SAMLStart    = "/auth/saml/start"
+	SAMLACS      = "/auth/saml/acs"
+	SAMLMetadata = "/auth/saml/metadata" // also the entity ID of the hub
+)
+
 const (
 	timeout    = 10 * time.Second
 	maxBody    = 1 << 20
@@ -25,35 +41,123 @@ const (
 )
 
 var (
-	reURL     = regexp.MustCompile(`^https://[^\s/]+\S*$`)
-	reDomain  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
-	providers = []string{"keycloak", "okta", "entra", "google", "authentik", "other"}
+	reURL    = regexp.MustCompile(`^https://[^\s/]+\S*$`)
+	reDomain = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
 )
 
-// OIDC is an application at an OpenID Connect provider.
-type OIDC struct {
-	Provider     string
-	Issuer       string
-	ClientID     string
-	ClientSecret string
+// Claims are the names of claims or attributes with personal data.
+type Claims struct {
+	Email, Name, Groups string
 }
 
-// Validate normalizes the fields and reports problems with the texts of the UI.
-func (o *OIDC) Validate(f apperr.Fields) {
-	o.Issuer, o.ClientID, o.ClientSecret = strings.TrimSpace(o.Issuer), strings.TrimSpace(o.ClientID), strings.TrimSpace(o.ClientSecret)
-	if !slices.Contains(providers, o.Provider) {
-		f.Add("provider", "err.value")
-	}
-	if u, err := url.Parse(o.Issuer); err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || !reURL.MatchString(o.Issuer) {
-		f.Add("issuer", "setup.signin.issuerErr")
-	}
-	if o.ClientID == "" || len(o.ClientID) > 256 {
-		f.Add("clientId", "setup.signin.clientIdErr")
-	}
-	if len(o.ClientSecret) < 8 || len(o.ClientSecret) > 1024 {
-		f.Add("clientSecret", "setup.signin.secretErr")
-	}
+// Config is how one organization signs people in.
+type Config struct {
+	Protocol string
+	OIDC     OIDC
+	SAML     SAML
+	Claims   Claims
 }
+
+// Ready reports whether everything needed for a sign-in is filled in.
+func (c Config) Ready() bool {
+	if c.Protocol == ProtocolSAML {
+		return c.SAML.MetadataURL != ""
+	}
+	return c.OIDC.Issuer != "" && c.OIDC.ClientID != "" && c.OIDC.ClientSecret != ""
+}
+
+// Flow is what the hub remembers between sending a person to the provider and the answer.
+type Flow struct {
+	State     string `json:"s"`
+	Nonce     string `json:"n,omitempty"`
+	Verifier  string `json:"v,omitempty"`
+	RequestID string `json:"r,omitempty"`
+}
+
+// Verified says how much the provider vouches for an address.
+type Verified int
+
+// Unknown means that the provider says nothing about it.
+const (
+	Unknown Verified = iota
+	Yes
+	No
+)
+
+// Profile is a person as the provider describes them.
+type Profile struct {
+	Issuer, Subject string
+	Email, Name     string
+	Verified        Verified
+	Groups          []string
+}
+
+// Codes of failed sign-ins. The sign-in page has a text for each of them.
+const (
+	CodeProvider = "provider" // the provider is unreachable or its answer makes no sense
+	CodeDenied   = "denied"   // the provider did not let the person in
+	CodeExpired  = "expired"  // the sign-in took too long or was started in another browser
+	CodeEmail    = "email"    // the profile has no address
+)
+
+// Error is a failed sign-in. The cause is for the log only.
+type Error struct {
+	Code  string
+	Cause error
+}
+
+func (e *Error) Error() string { return fmt.Sprintf("%s: %v", e.Code, e.Cause) }
+
+func (e *Error) Unwrap() error { return e.Cause }
+
+func fail(code, format string, args ...any) error {
+	return &Error{Code: code, Cause: fmt.Errorf(format, args...)}
+}
+
+func reason(m *apperr.Msg) error {
+	return fail(CodeProvider, "%s %v", m.Key, m.Params)
+}
+
+// Check tries the settings without a person.
+func (c Config) Check(ctx context.Context, n safenet.Net) check.Result {
+	if c.Protocol == ProtocolSAML {
+		return c.SAML.Check(ctx, n)
+	}
+	return c.OIDC.Check(ctx, n)
+}
+
+// Start begins a sign-in: it completes the flow and returns the address of the provider.
+func (c Config) Start(ctx context.Context, n safenet.Net, hub *url.URL, f *Flow) (string, error) {
+	n.Timeout = timeout
+	if c.Protocol == ProtocolSAML {
+		return c.SAML.start(ctx, n, hub, f)
+	}
+	return c.OIDC.start(ctx, n, hub, f)
+}
+
+// Finish reads the answer of the provider: the query of the OIDC callback or the form of the SAML one.
+func (c Config) Finish(ctx context.Context, n safenet.Net, hub *url.URL, f Flow, answer url.Values) (Profile, error) {
+	n.Timeout = timeout
+	var p Profile
+	var err error
+	if c.Protocol == ProtocolSAML {
+		p, err = c.SAML.finish(ctx, n, hub, f, answer, c.Claims)
+	} else {
+		p, err = c.OIDC.finish(ctx, n, hub, f, answer, c.Claims)
+	}
+	if err != nil {
+		return p, err
+	}
+	p.Email = strings.ToLower(strings.TrimSpace(p.Email))
+	p.Name = strings.Join(strings.Fields(p.Name), " ")
+	if p.Subject == "" {
+		return p, fail(CodeProvider, "the profile has no subject")
+	}
+	return p, nil
+}
+
+// SameGroup compares names of groups. Keycloak writes a group as a path: "/sre".
+func SameGroup(a, b string) bool { return strings.TrimPrefix(a, "/") == strings.TrimPrefix(b, "/") }
 
 // Domains normalizes a list of mail domains, dropping duplicates.
 func Domains(list []string) (domains []string, ok bool) {
@@ -70,106 +174,16 @@ func Domains(list []string) (domains []string, ok bool) {
 	return out, len(out) <= maxDomains
 }
 
-// Check loads the provider metadata and signing keys, then tries the client secret.
-func (o OIDC) Check(ctx context.Context, n safenet.Net) check.Result {
-	n.Timeout = timeout
-	return o.check(ctx, n.Client())
+func validURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Hostname() != "" && u.User == nil && u.Fragment == "" && reURL.MatchString(s)
 }
 
-func (o OIDC) check(ctx context.Context, client *http.Client) check.Result {
-	var r check.Result
-	var doc struct {
-		Issuer        string   `json:"issuer"`
-		Authorization string   `json:"authorization_endpoint"`
-		Token         string   `json:"token_endpoint"`
-		JWKS          string   `json:"jwks_uri"`
-		AuthMethods   []string `json:"token_endpoint_auth_methods_supported"`
-	}
-	r.Do("discovery", func() *apperr.Msg {
-		status, reason := getJSON(ctx, client, strings.TrimRight(o.Issuer, "/")+"/.well-known/openid-configuration", &doc)
-		if reason != nil {
-			return reason
-		}
-		if status != http.StatusOK || doc.Issuer == "" {
-			return check.Fail("sso.fail.discovery", "status", status)
-		}
-		if strings.TrimRight(doc.Issuer, "/") != strings.TrimRight(o.Issuer, "/") {
-			return check.Fail("sso.fail.issuer", "issuer", doc.Issuer)
-		}
-		for _, endpoint := range []string{doc.Authorization, doc.Token, doc.JWKS} {
-			if !reURL.MatchString(endpoint) {
-				return check.Fail("sso.fail.endpoints")
-			}
-		}
-		return nil
-	})
-	r.Do("keys", func() *apperr.Msg {
-		var jwks struct {
-			Keys []json.RawMessage `json:"keys"`
-		}
-		status, reason := getJSON(ctx, client, doc.JWKS, &jwks)
-		if reason != nil {
-			return reason
-		}
-		if status != http.StatusOK || len(jwks.Keys) == 0 {
-			return check.Fail("sso.fail.keys")
-		}
-		return nil
-	})
-	r.Do("client", func() *apperr.Msg {
-		// Most providers do not allow this grant to a web application, but they check the
-		// secret first. Only "invalid_client" means that the id or the secret is wrong.
-		form := url.Values{"grant_type": {"client_credentials"}}
-		basic := len(doc.AuthMethods) == 0 || slices.Contains(doc.AuthMethods, "client_secret_basic")
-		if !basic {
-			form.Set("client_id", o.ClientID)
-			form.Set("client_secret", o.ClientSecret)
-		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, doc.Token, strings.NewReader(form.Encode()))
-		if err != nil {
-			return check.Fail("sso.fail.endpoints")
-		}
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.Header.Set("Accept", "application/json")
-		if basic {
-			req.SetBasicAuth(url.QueryEscape(o.ClientID), url.QueryEscape(o.ClientSecret))
-		}
-		var body struct {
-			Error string `json:"error"`
-		}
-		status, reason := doJSON(client, req, &body)
-		if reason != nil {
-			return reason
-		}
-		if status == http.StatusUnauthorized && body.Error != "unauthorized_client" || body.Error == "invalid_client" {
-			return check.Fail("sso.fail.client")
-		}
-		if status >= http.StatusInternalServerError {
-			return check.Fail("sso.fail.discovery", "status", status)
-		}
-		return nil
-	})
-	return r
-}
+var errNoAnswer = errors.New("the answer is empty")
 
-func getJSON(ctx context.Context, client *http.Client, address string, into any) (int, *apperr.Msg) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return 0, check.Fail("sso.fail.endpoints")
+func decodeBase64(s string) ([]byte, error) {
+	if s == "" {
+		return nil, errNoAnswer
 	}
-	return doJSON(client, req, into)
-}
-
-func doJSON(client *http.Client, req *http.Request, into any) (int, *apperr.Msg) {
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, check.Network(err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	if err != nil {
-		return 0, check.Network(err)
-	}
-	_ = json.Unmarshal(raw, into) // the caller checks the fields it needs
-	return resp.StatusCode, nil
+	return base64.StdEncoding.DecodeString(strings.NewReplacer("\r", "", "\n", "", " ", "").Replace(s))
 }

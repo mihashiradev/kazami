@@ -37,7 +37,7 @@ func OpenAPI() ([]byte, error) {
 		switch rt.access {
 		case personal, personalMFA, inOrgPerson:
 			oc.AddSecurity("session")
-		case inOrg:
+		case inOrg, inProject:
 			oc.AddSecurity("session")
 			oc.AddSecurity("token")
 		}

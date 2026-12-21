@@ -9,12 +9,31 @@ ssoAccount = "This account signs in with SSO."
 [auth.login]
 errEmail = "Enter your work email"
 
+[auth.sso]
+notFound = "SSO isn’t set up for this domain."
+
+[auth.sso.err]
+denied = "The identity provider didn’t let you into Kazami."
+disabled = "Access is turned off. Contact the administrator of the organization."
+domain = "Email addresses of this domain can’t be used in the organization."
+email = "The provider didn’t send your email. The administrator should check the token fields."
+expired = "The sign-in took too long or was started in another browser. Try again."
+internal = "Couldn’t sign in. Try again."
+ip = "The organization doesn’t allow signing in from this address."
+noAccount = "There’s no one with this email in the organization. Ask the administrator for an invitation."
+off = "SSO isn’t set up here."
+otherAccount = "This email already has an account in another organization. Sign in there as usual and accept the invitation."
+provider = "The identity provider didn’t answer or gave a wrong answer. Try again; if it doesn’t help, contact your administrator."
+tooMany = "Too many attempts. Wait a few minutes."
+unverified = "The provider doesn’t confirm that this email is yours. Verify it there or ask the administrator to add the domain to the allowed ones."
+
 [err]
 badRequest = "The request is malformed"
 challenge = "The time to enter the code is over. Sign in again."
 clock = "A time like 22:00"
 code = "The code didn’t match. Check the time on your phone."
 configured = "The hub is already set up"
+confirmName = "The name doesn’t match"
 credentials = "Wrong email or password"
 csrf = "The request was refused: it didn’t come from a Kazami page. Reload the page."
 domains = "Enter domains like company.com"
@@ -24,12 +43,14 @@ internal = "Something went wrong in the hub. See its log for details."
 inviteLogin = "There is already an account for {email}. Sign in to it and open the link again."
 ip = "The organization doesn’t accept connections from this address"
 ipSelf = "Your own address {ip} is not on the list, so you would lose access"
+lastOwner = "The only owner can’t be demoted, disabled or removed"
 link = "The link doesn’t work: it has expired or has been used"
 long = "No longer than {n} characters"
 mailOff = "Mail isn’t set up on this hub. An administrator can set a new password for you."
 members = "Already in the organization: {list}"
 mfaOff = "The second factor is not on"
 mfaOn = "The second factor is already on"
+mfaOtherOrgs = "This person also belongs to organizations where you can’t manage users. Only an admin of all of them can reset the second factor."
 mfaPolicy = "The organization requires a second factor, so it can’t be turned off"
 mfaSetup = "The organization requires a second factor. Set it up to continue."
 mfaStart = "Start over: the code for the app has expired"
@@ -40,12 +61,14 @@ passwordLong = "The password is longer than {n} characters"
 passwordSame = "The new password is the same as the old one"
 range = "From {min} to {max}"
 rateLimited = "Too many attempts. Wait {minutes} min."
+self = "You can’t do this to yourself: ask another admin"
 session = "Only a signed-in person can do this, not an API token"
 setupCode = "The code didn’t match. Use the latest one from the hub log."
 setupCodeOld = "The code has expired. Get a new one: kazami-hub setup-code"
 setupRequired = "The hub is not set up yet"
 setupToken = "Enter the setup code again"
 stale = "Someone else has changed this. Reload the page and try again."
+systemRole = "Built-in roles can’t be changed"
 telegram = "Telegram is not linked yet"
 tooLarge = "The request is too large"
 tooMany = "No more than {n} allowed"
@@ -92,10 +115,21 @@ refused = "The server refused the connection. Check the address and port."
 timeout = "The server didn’t answer in time"
 tls = "Couldn’t set up a secure connection. Check the port and encryption."
 
+[orgs.err]
+nameTaken = "An organization with this name already exists"
+slugTaken = "This address is already taken"
+
 [profile.photo]
 broken = "Couldn’t open the image"
 notImage = "Must be an image: JPG, PNG or WebP"
 tooBig = "File is larger than 10 MB"
+
+[projects.create]
+nameTaken = "A project with this name already exists"
+
+[projects.settings]
+alreadyMember = "This person is already in the project"
+lastOwnerRole = "The only owner can’t be demoted or removed"
 
 [s3.errors]
 awsKeyId = "Access Key ID is 20 characters and starts with AKIA"
@@ -132,9 +166,29 @@ keyPrefix = "{provider} keys start with «{prefix}»"
 keyShort = "The key is too short — copied only partly?"
 keySpaces = "The key must not contain spaces"
 
+[settings.orgs]
+onlyOne = "This is your only organization."
+ownerCantLeave = "The owner can’t leave — transfer ownership first."
+
+[settings.roles]
+taken = "This role already exists"
+
 [settings.security]
 badIps = "Not an address or subnet: {list}"
 lockout = "SSO isn’t set up or tested — without password sign-in nobody can get into Kazami."
+
+[settings.sso]
+errFingerprint = "Enter a SHA-256 fingerprint: 64 hexadecimal digits"
+errGroup = "Enter the name of the group"
+errGroupTwice = "The group “{group}” is listed twice"
+errIssuer = "Issuer must start with https://"
+errMetadata = "Enter the IdP metadata URL (https://…)"
+errSecret = "Client secret is not set"
+incomplete = "Fill in the connection before checking it"
+needsTest = "Check the connection first, or only owners will be able to sign in"
+noOwner = "The owner role can’t be given through SSO"
+onlyWay = "Passwords are turned off in Security, so SSO is the only way in. Turn passwords on first."
+samlHttps = "SAML works only with a public address on https://"
 
 [setup.ai]
 baseUrlErr = "The URL must start with http:// or https://"
@@ -166,8 +220,12 @@ passwordErr = "Enter the password for this username"
 portErr = "The port must be between 1 and 65535"
 
 [sso.fail]
+binding = "The provider doesn’t accept HTTP-Redirect sign-ins"
+certificate = "The metadata has no signing certificate"
 client = "The provider didn’t accept the client ID or secret"
 discovery = "The provider didn’t return its OpenID Connect description (status {status}). Check the issuer."
 endpoints = "The provider description lacks the required addresses"
+fingerprint = "The certificate in the metadata doesn’t match the fingerprint"
 issuer = "The provider calls itself differently: {issuer}"
 keys = "Couldn’t read the signing keys of the provider"
+metadata = "Couldn’t read the provider metadata. Check the address."

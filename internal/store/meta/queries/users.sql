@@ -39,6 +39,12 @@ UPDATE users SET mfa_last_step = sqlc.arg(step) WHERE id = sqlc.arg(id) AND mfa_
 -- name: SetRecoveryHashes :exec
 UPDATE users SET recovery_hashes = ?, updated_at = ? WHERE id = ?;
 
+-- name: SetCurrentOrg :exec
+UPDATE users SET current_org_id = sqlc.narg(org_id) WHERE id = sqlc.arg(id);
+
+-- name: ForgetCurrentOrg :exec
+UPDATE users SET current_org_id = NULL WHERE id = sqlc.arg(id) AND current_org_id = sqlc.arg(org_id);
+
 -- name: TouchUser :exec
 UPDATE users SET last_seen_at = ? WHERE id = ?;
 

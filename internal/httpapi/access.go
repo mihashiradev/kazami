@@ -56,7 +56,7 @@ func (a *api) admit(rt route, c *call) (err error) {
 	if c.who == nil {
 		return apperr.Unauthorized()
 	}
-	if c.who.Token != nil && rt.access != inOrg {
+	if c.who.Token != nil && rt.access != inOrg && rt.access != inProject {
 		return apperr.New(http.StatusForbidden, "session_required", "err.session")
 	}
 	// A cookie is sent by the browser itself, the header only by our UI.
@@ -67,8 +67,11 @@ func (a *api) admit(rt route, c *call) (err error) {
 	if c.who.MFASetupRequired && rt.access != personalMFA {
 		return apperr.New(http.StatusForbidden, "mfa_setup_required", "err.mfaSetup")
 	}
-	if rt.access == inOrg || rt.access == inOrgPerson {
+	switch rt.access {
+	case inOrg, inOrgPerson:
 		c.org, err = c.who.Org(c.r.PathValue("org"), rt.area, rt.level)
+	case inProject:
+		c.org, err = c.who.Project(c.r.PathValue("org"), c.r.PathValue("id"), rt.area, rt.level)
 	}
 	return err
 }

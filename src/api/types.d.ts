@@ -278,6 +278,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ways to sign in through an identity provider */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Short name of an organization */
+                    org?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SSOInfo"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find the identity provider of an address */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["EmailIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SSOOption"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Connection of accounts that waits for a password */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PendingLink"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/instance": {
         parameters: {
             query?: never;
@@ -995,6 +1134,209 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My organizations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SummaryList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create an organization */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgInfo"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Organization settings
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Details"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an organization, owners only
+         * @description Permission: org:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeleteOrgIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change organization settings
+         * @description Permission: org:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateOrgIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Details"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/orgs/{org}/api-tokens": {
         parameters: {
             query?: never;
@@ -1346,6 +1688,592 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave an organization */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projects the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProjectList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a project
+         * @description Permission: projects:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateProjectIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project
+         * @description Permission: projects:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a project
+         * @description Permission: projects:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DeleteProjectIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a project
+         * @description Permission: projects:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProjectIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Project"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/projects/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a person to a project
+         * @description Permission: projects:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AddMemberIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewMember"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/projects/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a person out of a project
+         * @description Permission: projects:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    /** @description Id of a person or of an invitation */
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a role in a project
+         * @description Permission: projects:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    /** @description Id of a person or of an invitation */
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMemberIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Member"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roles
+         * @description Permission: users:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a role
+         * @description Permission: users:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRoleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Role"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a role
+         * @description Permission: users:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a role
+         * @description Permission: users:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRoleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Role"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/orgs/{org}/settings/security": {
         parameters: {
             query?: never;
@@ -1435,6 +2363,379 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/orgs/{org}/settings/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Identity provider
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SSO"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the identity provider, all rights of an administrator are needed
+         * @description Permission: org:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SetSSOIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SSO"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/settings/sso/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the connection to the identity provider
+         * @description Permission: org:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SSO"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make an organization current */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members and invitations
+         * @description Permission: users:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a person
+         * @description Permission: users:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change a role or turn access off
+         * @description Permission: users:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateUserIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["User"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/users/{id}/reset-mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn the second factor of a person off
+         * @description Permission: users:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/setup/apply": {
@@ -1785,6 +3086,11 @@ export interface components {
             name: string;
             password: string;
         };
+        AddMemberIn: {
+            email: string;
+            /** @enum {string} */
+            role: "owner" | "admin" | "editor" | "viewer";
+        };
         ApplyEvent: {
             error?: components["schemas"]["ErrorInfo"];
             /**
@@ -1838,6 +3144,29 @@ export interface components {
             /** @description Shown only once */
             recoveryCodes: string[];
         };
+        CreateInput: {
+            /** @description Short name of an organization to take settings from */
+            copyFrom?: string;
+            name: string;
+            /** @description Made from the name when empty; cannot be changed later */
+            slug?: string;
+            /** @description Make it the current organization */
+            switch?: boolean;
+            /** @enum {string} */
+            tint?: "blue" | "green" | "orange" | "ink";
+        };
+        CreateProjectIn: {
+            description?: string;
+            name: string;
+            /** @enum {string} */
+            tint: "blue" | "green" | "orange" | "ink";
+        };
+        CreateRoleIn: {
+            description?: string;
+            /** @description Id of the role whose permissions are copied */
+            from: string;
+            name: string;
+        };
         CreateTokenIn: {
             /**
              * @description Lifetime, 0 means no limit
@@ -1858,6 +3187,46 @@ export interface components {
             };
             storage: components["schemas"]["StorageInput"];
         };
+        DeleteOrgIn: {
+            /** @description Exact name of what is deleted */
+            name: string;
+        };
+        DeleteProjectIn: {
+            /** @description Exact name of what is deleted */
+            name: string;
+        };
+        Details: {
+            contactEmail: string;
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            name: string;
+            /** @description Level by area: none, read or write */
+            permissions: {
+                [key: string]: string;
+            };
+            /** @description Id of the role of the caller */
+            role: string;
+            /** @description Name of the role; for built-in roles it is the id */
+            roleName: string;
+            slug: string;
+            /** @enum {string} */
+            timeFormat: "24" | "12";
+            timezone: string;
+            /** @enum {string} */
+            tint: "blue" | "green" | "orange" | "ink";
+            /** Format: int64 */
+            version: number;
+            /**
+             * Format: int64
+             * @description 0 is Sunday, 1 is Monday
+             * @enum {integer}
+             */
+            weekStart: 0 | 1;
+        };
+        EmailIn: {
+            email: string;
+        };
         Environment: {
             /** @enum {string} */
             publicUrl: "ok" | "unreachable" | "tls_error" | "mismatch";
@@ -1877,6 +3246,10 @@ export interface components {
         };
         ForgotIn: {
             email: string;
+        };
+        GroupMapping: {
+            group: string;
+            role: string;
         };
         Input: {
             ai: components["schemas"]["AIInput"];
@@ -1914,6 +3287,7 @@ export interface components {
              * @enum {string}
              */
             lang?: "ru" | "uk" | "en";
+            projects?: components["schemas"]["ProjectGrant"][];
             role: string;
         };
         InviteInfo: {
@@ -1922,8 +3296,12 @@ export interface components {
             expiresAt: string;
             hasAccount: boolean;
             orgName: string;
+            passwordAllowed: boolean;
             passwordMin: number;
+            /** @description Name of the role; for built-in roles it is the id */
             role: string;
+            /** @description Signing in this way accepts the invitation */
+            sso: components["schemas"]["SSOOption"];
         };
         InviteList: {
             items: components["schemas"]["Invite"][];
@@ -1942,6 +3320,8 @@ export interface components {
         };
         LoginIn: {
             email: string;
+            /** @description Connect the account of the identity provider */
+            link?: boolean;
             password: string;
             remember?: boolean;
         };
@@ -2001,10 +3381,30 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        Member: {
+            email: string;
+            /** @description Id of the person, or of the invitation while it is not accepted */
+            id: string;
+            invited: boolean;
+            /** Format: date-time */
+            invitedAt: null | string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            /** @description Empty until the invitation is accepted */
+            name: string;
+            /** @enum {string} */
+            role: "owner" | "admin" | "editor" | "viewer";
+        };
         MfaIn: {
             challenge: string;
             /** @description Six digits from the app or a recovery code */
             code: string;
+            /** @description Connect the account of the identity provider */
+            link?: boolean;
+        };
+        NewMember: {
+            invite: components["schemas"]["Invite"];
+            member: components["schemas"]["Member"];
         };
         NewToken: {
             /** Format: date-time */
@@ -2040,19 +3440,30 @@ export interface components {
             telegram?: null | boolean;
         };
         OrgInfo: {
+            /** Format: date-time */
+            createdAt: string;
             id: string;
             name: string;
             /** @description Level by area: none, read or write */
             permissions: {
                 [key: string]: string;
             };
+            /** @description Id of the role of the caller */
             role: string;
+            /** @description Name of the role; for built-in roles it is the id */
+            roleName: string;
             slug: string;
-            timeFormat: string;
+            /** @enum {string} */
+            timeFormat: "24" | "12";
             timezone: string;
-            tint: string;
-            /** Format: int64 */
-            weekStart: number;
+            /** @enum {string} */
+            tint: "blue" | "green" | "orange" | "ink";
+            /**
+             * Format: int64
+             * @description 0 is Sunday, 1 is Monday
+             * @enum {integer}
+             */
+            weekStart: 0 | 1;
         };
         OrgInput: {
             name: string;
@@ -2071,9 +3482,49 @@ export interface components {
         PasswordIn: {
             password: string;
         };
+        PendingLink: {
+            email: string;
+            orgName: string;
+        };
         PrefBody: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
+        };
+        Project: {
+            /** Format: date-time */
+            createdAt: string;
+            description: string;
+            /** @description Short name, never changes */
+            id: string;
+            letter: string;
+            members: components["schemas"]["Member"][];
+            name: string;
+            /** @description What the caller may do here: the wider of the roles in the organization and in the project */
+            permissions: {
+                [key: string]: string;
+            };
+            /**
+             * @description null means as in the organization
+             * @enum {null|integer}
+             */
+            retentionDays: 7 | 14 | 30 | 90 | 180 | null;
+            /**
+             * @description Role of the caller in this project, empty if there is none
+             * @enum {string}
+             */
+            role: "" | "owner" | "admin" | "editor" | "viewer";
+            /** @enum {string} */
+            tint: "blue" | "green" | "orange" | "ink";
+            /** Format: int64 */
+            version: number;
+        };
+        ProjectGrant: {
+            id: string;
+            /** @enum {string} */
+            role: "owner" | "admin" | "editor" | "viewer";
+        };
+        ProjectList: {
+            items: components["schemas"]["Project"][];
         };
         ResetIn: {
             password: string;
@@ -2083,6 +3534,71 @@ export interface components {
             email: string;
             passwordMin: number;
         };
+        Role: {
+            description: string;
+            id: string;
+            /** @description For built-in roles it is the id */
+            name: string;
+            /** @description Level by area: none, read or write */
+            permissions: {
+                [key: string]: string;
+            };
+            /** @description Built in, cannot be changed */
+            system: boolean;
+            /** Format: int64 */
+            users: number;
+            /** Format: int64 */
+            version: number;
+        };
+        RoleList: {
+            items: components["schemas"]["Role"][];
+        };
+        SSO: {
+            claims: components["schemas"]["SSOClaims"];
+            defaultRole: string;
+            /** @description Whom to create and to offer SSO; empty means any domain */
+            domains: string[];
+            enabled: boolean;
+            /** @description Only owners may use a password */
+            enforce: boolean;
+            hub: components["schemas"]["SSOHub"];
+            /** @description Create people at their first sign-in */
+            jit: boolean;
+            /** @description Null after a change of the connection */
+            lastTest: components["schemas"]["SSOTest"];
+            mappings: components["schemas"]["GroupMapping"][];
+            oidc: components["schemas"]["SSOOIDC"];
+            /** @enum {string} */
+            protocol: "oidc" | "saml";
+            /** @enum {string} */
+            provider: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other";
+            saml: components["schemas"]["SSOSAML"];
+            /** Format: int64 */
+            version: number;
+        };
+        SSOClaims: {
+            email: string;
+            /** @description Empty when the provider has no groups */
+            groups: string;
+            name: string;
+        };
+        SSOHub: {
+            acsUrl: string;
+            /** @description Also the address of the metadata */
+            entityId: string;
+            redirectUrl: string;
+            /** @description SAML needs a public address with HTTPS */
+            samlAvailable: boolean;
+        };
+        SSOInfo: {
+            /** @description Only for one way, or for the asked organization */
+            option: components["schemas"]["SSOOption"];
+            /**
+             * @description With many the person types an address first
+             * @enum {string}
+             */
+            ways: "none" | "one" | "many";
+        };
         SSOInput: {
             clientId: string;
             clientSecret: string;
@@ -2090,11 +3606,47 @@ export interface components {
             /** @enum {string} */
             provider: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other";
         };
+        SSOOIDC: {
+            clientId: string;
+            issuer: string;
+            scopes: string[];
+            secret: components["schemas"]["SecretSet"];
+        };
+        SSOOption: {
+            /** @description Kind of the provider, saml for any SAML one */
+            provider: string;
+            /** @description Page of the hub that sends the browser to the provider */
+            url: string;
+        };
+        SSOSAML: {
+            /** @description SHA-256 of the signing certificate; empty trusts the metadata */
+            fingerprint: string;
+            metadataUrl: string;
+        };
+        SSOTest: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            /** @description From here on only after a test sign-in */
+            email?: string;
+            error?: string;
+            groups?: string[];
+            ok: boolean;
+            role?: string;
+        };
         SecretKey: {
             bits: number;
             /** @description Only while the hub is not configured */
             fingerprint: string;
             set: boolean;
+        };
+        SecretSet: {
+            last4: string;
+            /**
+             * Format: date-time
+             * @description Null when there is no secret
+             */
+            setAt: null | string;
         };
         Security: {
             /**
@@ -2144,6 +3696,28 @@ export interface components {
         SetPrefIn: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
+        };
+        SetSSOIn: {
+            claimEmail?: null | string;
+            claimGroups?: null | string;
+            claimName?: null | string;
+            clientId?: null | string;
+            defaultRole?: null | string;
+            domains?: null | string[];
+            enabled?: null | boolean;
+            enforce?: null | boolean;
+            fingerprint?: null | string;
+            issuer?: null | string;
+            jit?: null | boolean;
+            mappings?: null | components["schemas"]["GroupMapping"][];
+            metadataUrl?: null | string;
+            /** @enum {null|string} */
+            protocol?: "oidc" | "saml" | null;
+            /** @enum {null|string} */
+            provider?: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other" | null;
+            scopes?: null | string[];
+            /** @description Never returned */
+            secret?: null | string;
         };
         SetSecurityIn: {
             /** @enum {null|integer} */
@@ -2196,6 +3770,42 @@ export interface components {
             storageClass?: string;
             verifyTls?: boolean;
         };
+        Summary: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            /** @description False when the organization does not accept connections from this address */
+            ipAllowed: boolean;
+            /**
+             * Format: int64
+             * @description People with access
+             */
+            members: number;
+            name: string;
+            /** @description Level by area: none, read or write */
+            permissions: {
+                [key: string]: string;
+            };
+            /** @description Id of the role of the caller */
+            role: string;
+            /** @description Name of the role; for built-in roles it is the id */
+            roleName: string;
+            slug: string;
+            /** @enum {string} */
+            timeFormat: "24" | "12";
+            timezone: string;
+            /** @enum {string} */
+            tint: "blue" | "green" | "orange" | "ink";
+            /**
+             * Format: int64
+             * @description 0 is Sunday, 1 is Monday
+             * @enum {integer}
+             */
+            weekStart: 0 | 1;
+        };
+        SummaryList: {
+            items: components["schemas"]["Summary"][];
+        };
         TOTPSetup: {
             /** @description Base32 key for manual input */
             secret: string;
@@ -2229,6 +3839,77 @@ export interface components {
             name?: null | string;
             telegram?: null | string;
             title?: null | string;
+        };
+        UpdateMemberIn: {
+            /** @enum {string} */
+            role: "owner" | "admin" | "editor" | "viewer";
+        };
+        UpdateOrgIn: {
+            /** @description An empty string removes it */
+            contactEmail?: null | string;
+            name?: null | string;
+            /** @enum {null|string} */
+            timeFormat?: "24" | "12" | null;
+            timezone?: null | string;
+            /** @enum {null|string} */
+            tint?: "blue" | "green" | "orange" | "ink" | null;
+            /** @enum {null|integer} */
+            weekStart?: 0 | 1 | null;
+        };
+        UpdateProjectIn: {
+            description?: null | string;
+            letter?: null | string;
+            name?: null | string;
+            /**
+             * @description 0 means as in the organization
+             * @enum {null|integer}
+             */
+            retentionDays?: 0 | 7 | 14 | 30 | 90 | 180 | null;
+            /** @enum {null|string} */
+            tint?: "blue" | "green" | "orange" | "ink" | null;
+        };
+        UpdateRoleIn: {
+            description?: null | string;
+            name?: null | string;
+            /** @description New level by area: none, read or write */
+            permissions?: {
+                [key: string]: string;
+            };
+        };
+        UpdateUserIn: {
+            role?: null | string;
+            /** @enum {null|string} */
+            status?: "active" | "disabled" | null;
+        };
+        User: {
+            /**
+             * @description How the person signs in
+             * @enum {string}
+             */
+            auth: "password" | "sso";
+            /** Format: date-time */
+            disabledAt: null | string;
+            email: string;
+            /** @description Id of the person, or of the invitation while it is not accepted */
+            id: string;
+            /** Format: date-time */
+            inviteExpiresAt: null | string;
+            /** Format: date-time */
+            invitedAt: null | string;
+            invitedBy: string;
+            /** Format: date-time */
+            joinedAt: null | string;
+            /** Format: date-time */
+            lastSeenAt: null | string;
+            mfa: boolean;
+            /** @description Empty until the invitation is accepted */
+            name: string;
+            role: string;
+            /** @enum {string} */
+            status: "active" | "disabled" | "invited";
+        };
+        UserList: {
+            items: components["schemas"]["User"][];
         };
         Verify: {
             /** Format: date-time */

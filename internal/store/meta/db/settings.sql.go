@@ -11,6 +11,33 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 )
 
+const copySSOSettings = `-- name: CopySSOSettings :exec
+INSERT INTO sso_settings (org_id, enabled, protocol, provider, issuer, client_id, scopes, claim_email, claim_name, claim_groups,
+                          saml_metadata_url, saml_fingerprint, jit, default_role, enforce, domains, updated_at)
+SELECT ?1, 0, src.protocol, src.provider, src.issuer, src.client_id, src.scopes, src.claim_email, src.claim_name,
+       src.claim_groups, src.saml_metadata_url, src.saml_fingerprint, src.jit, ?2, src.enforce,
+       src.domains, ?3
+FROM sso_settings AS src WHERE src.org_id = ?4
+`
+
+type CopySSOSettingsParams struct {
+	NewOrg      string
+	DefaultRole string
+	Now         int64
+	FromOrg     string
+}
+
+// Everything but the secret; it stays off until the secret is entered and checked.
+func (q *Queries) CopySSOSettings(ctx context.Context, arg CopySSOSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, copySSOSettings,
+		arg.NewOrg,
+		arg.DefaultRole,
+		arg.Now,
+		arg.FromOrg,
+	)
+	return err
+}
+
 const createAIProvider = `-- name: CreateAIProvider :exec
 INSERT INTO ai_providers (id, org_id, provider, base_url, api_key, api_key_last4, api_key_set_at, added_by, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -233,8 +260,28 @@ func (q *Queries) GetMailSettings(ctx context.Context, orgID string) (MailSettin
 	return i, err
 }
 
+const getRetention = `-- name: GetRetention :one
+SELECT org_id, metrics_days, logs_days, downsample_enabled, downsample_after_days, downsample_step, updated_at, version FROM org_retention WHERE org_id = ?
+`
+
+func (q *Queries) GetRetention(ctx context.Context, orgID string) (OrgRetention, error) {
+	row := q.db.QueryRowContext(ctx, getRetention, orgID)
+	var i OrgRetention
+	err := row.Scan(
+		&i.OrgID,
+		&i.MetricsDays,
+		&i.LogsDays,
+		&i.DownsampleEnabled,
+		&i.DownsampleAfterDays,
+		&i.DownsampleStep,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getSSOSettings = `-- name: GetSSOSettings :one
-SELECT org_id, enabled, protocol, provider, issuer, client_id, secret, secret_last4, secret_set_at, scopes, claim_email, claim_name, claim_groups, saml_metadata_url, saml_entity_id, saml_fingerprint, jit, default_role, enforce, domains, last_test, updated_at, version FROM sso_settings WHERE org_id = ?
+SELECT org_id, enabled, protocol, provider, issuer, client_id, secret, secret_last4, secret_set_at, scopes, claim_email, claim_name, claim_groups, saml_metadata_url, saml_fingerprint, jit, default_role, enforce, domains, last_test, updated_at, version FROM sso_settings WHERE org_id = ?
 `
 
 func (q *Queries) GetSSOSettings(ctx context.Context, orgID string) (SsoSetting, error) {
@@ -255,7 +302,6 @@ func (q *Queries) GetSSOSettings(ctx context.Context, orgID string) (SsoSetting,
 		&i.ClaimName,
 		&i.ClaimGroups,
 		&i.SamlMetadataUrl,
-		&i.SamlEntityID,
 		&i.SamlFingerprint,
 		&i.Jit,
 		&i.DefaultRole,

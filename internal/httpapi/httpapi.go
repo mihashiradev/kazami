@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
+	"github.com/mihashiradev/kazami/internal/sso"
 )
 
 const (
@@ -70,11 +71,13 @@ func New(d Deps) http.Handler {
 			a.fail(w, r, apperr.NotFound())
 		})
 	}
+	a.ssoPages(mux)
 	mux.Handle("/", d.UI)
 
 	// Browsers tell where a request comes from; pages of other sites may not change anything here.
 	origin := http.NewCrossOriginProtection()
-	_ = origin.AddTrustedOrigin(d.PublicURL.String()) // checked at start, always valid
+	_ = origin.AddTrustedOrigin(d.PublicURL.String())      // checked at start, always valid
+	origin.AddInsecureBypassPattern("POST " + sso.SAMLACS) // the form comes from the provider and is signed by it
 	origin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, apperr.New(http.StatusForbidden, "cross_origin", "err.csrf"))
 	}))

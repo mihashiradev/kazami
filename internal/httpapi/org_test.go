@@ -50,6 +50,9 @@ func TestInvites(t *testing.T) {
 	require.Len(t, ann.do("POST", "/invites/"+token, m{"name": "", "password": "short"}).fails(422, "validation_failed").at("error", "fields"), 2)
 	ann.ok("POST", "/invites/"+token, m{"name": "Ann", "password": guestPassword})
 	require.Equal(t, "editor", ann.signedIn()["org"].(m)["role"])
+	for _, u := range b.ok("GET", "/orgs/acme/users", nil).at("items").([]any) {
+		require.NotNil(t, u.(m)["lastSeenAt"], "accepting an invitation is a visit")
+	}
 	h.client().do("POST", "/invites/"+token, m{"name": "Eve", "password": guestPassword}).fails(404, "link_expired")
 
 	b.do("POST", "/orgs/acme/invites", m{"emails": []string{"ann@example.com"}, "role": "viewer"}).fails(422, "validation_failed")

@@ -14,7 +14,7 @@ GOLANGCI_VERSION    := v2.16.0
 GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 
-.PHONY: all ui hub image smoke generate sqlc openapi test integration lint vuln check
+.PHONY: all ui hub image smoke generate sqlc openapi rbac test integration lint vuln check
 
 all: ui hub
 
@@ -32,7 +32,7 @@ smoke:
 	sh deploy/smoke.sh $(IMAGE)
 
 # Generated files are committed, CI checks that they are fresh.
-generate: sqlc openapi
+generate: sqlc openapi rbac
 
 sqlc:
 	docker run --rm -v "$(CURDIR):/src" -w //src sqlc/sqlc:$(SQLC_VERSION) generate
@@ -40,6 +40,9 @@ sqlc:
 openapi:
 	KAZAMI_UPDATE=1 go test -count=1 -run TestOpenAPIIsFresh ./internal/httpapi
 	npm run api:types
+
+rbac:
+	KAZAMI_UPDATE=1 go test -count=1 -run TestRBACFileIsFresh ./internal/authz
 
 # The race detector needs cgo and a C compiler.
 test:

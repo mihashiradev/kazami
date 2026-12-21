@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/netip"
 	"net/url"
@@ -45,11 +46,66 @@ type Client struct {
 // Membership is an organization of the caller.
 type Membership struct {
 	Org      db.Org
-	Role     string
+	Role     db.Role
 	Security db.SecuritySetting
 	Perms    authz.Perms
+	// Projects holds the roles the caller has in single projects, by project.
+	Projects map[string]string
+	// Scope narrows everything when the caller is an API token.
+	Scope string
 	// IPAllowed is false when the address of the caller is not in the allowlist.
 	IPAllowed bool
+	// PasswordBlocked means that the organization lets this person in only through SSO.
+	PasswordBlocked bool
+}
+
+// IsOwner reports whether the caller owns the organization.
+func (m *Membership) IsOwner() bool { return m.Role.ID == authz.Owner }
+
+// InProject returns what the caller may do with the things of a project: the wider
+// of the role in the organization and the role in the project.
+func (m *Membership) InProject(project string) authz.Perms {
+	own := authz.ProjectRole(m.Projects[project])
+	if m.Scope != "" {
+		own = own.WithScope(m.Scope)
+	}
+	return m.Perms.With(own)
+}
+
+// OrgInfo is an organization as its member sees it.
+type OrgInfo struct {
+	ID          string            `json:"id"`
+	Slug        string            `json:"slug"`
+	Name        string            `json:"name"`
+	Tint        string            `json:"tint" enum:"blue,green,orange,ink"`
+	Timezone    string            `json:"timezone"`
+	WeekStart   int64             `json:"weekStart" enum:"0,1" description:"0 is Sunday, 1 is Monday"`
+	TimeFormat  string            `json:"timeFormat" enum:"24,12"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	Role        string            `json:"role" description:"Id of the role of the caller"`
+	RoleName    string            `json:"roleName" description:"Name of the role; for built-in roles it is the id"`
+	Permissions map[string]string `json:"permissions" description:"Level by area: none, read or write"`
+}
+
+// Info describes the organization to its member.
+func (m *Membership) Info() OrgInfo {
+	return OrgInfo{
+		ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone, WeekStart: m.Org.WeekStart,
+		TimeFormat: m.Org.TimeFormat, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
+	}
+}
+
+// ProjectGrant is a role in a project that an invitation gives.
+type ProjectGrant struct {
+	ID   string `json:"id"`
+	Role string `json:"role" enum:"owner,admin,editor,viewer"`
+}
+
+// ParseGrants reads the stored projects of an invitation.
+func ParseGrants(raw string) ([]ProjectGrant, error) {
+	list := []ProjectGrant{}
+	err := json.Unmarshal([]byte(raw), &list)
+	return list, err
 }
 
 // Identity is an authenticated caller: a person with a session or an API token.
@@ -94,6 +150,23 @@ func (i *Identity) Org(slug string, area authz.Area, need authz.Level) (*Members
 		return m, nil
 	}
 	return nil, apperr.NotFound()
+}
+
+// Project finds an organization and checks the permission in one of its projects. A project
+// the caller may not even look at seems not to exist.
+func (i *Identity) Project(slug, project string, area authz.Area, need authz.Level) (*Membership, error) {
+	m, err := i.Org(slug, area, authz.None)
+	if err != nil {
+		return nil, err
+	}
+	p := m.InProject(project)
+	if !p.Allow(authz.Projects, authz.Read) {
+		return nil, apperr.NotFound()
+	}
+	if !p.Allow(area, need) {
+		return nil, apperr.Forbidden(string(area) + ":" + need.String())
+	}
+	return m, nil
 }
 
 // Current is the organization the person works in now, nil if there is none.

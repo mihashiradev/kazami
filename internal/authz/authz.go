@@ -1,6 +1,8 @@
 // Package authz is the permission model: areas, levels and roles.
-// It mirrors src/lib/rbac.js of the UI.
+// "make rbac" turns these tables into src/lib/rbac.generated.js of the UI.
 package authz
+
+import "maps"
 
 // Area is a part of the product that a role gives access to.
 type Area string
@@ -33,9 +35,22 @@ const (
 	Write
 )
 
-func (l Level) String() string { return [...]string{"none", "read", "write"}[l] }
+var levelNames = [...]string{"none", "read", "write"}
 
-// Roles that exist in every organization and cannot be changed.
+func (l Level) String() string { return levelNames[l] }
+
+// ParseLevel reads the name of a level.
+func ParseLevel(s string) (Level, bool) {
+	for i, name := range levelNames {
+		if name == s {
+			return Level(i), true
+		}
+	}
+	return None, false
+}
+
+// Roles that exist in every organization and cannot be changed. A person may also have
+// one of them in a project.
 const (
 	Owner  = "owner"
 	Admin  = "admin"
@@ -65,26 +80,100 @@ func (p Perms) Strings() map[string]string {
 	return out
 }
 
-func all(level Level, except Perms) Perms {
-	p := Perms{}
+// ParsePerms reads stored or received levels. Unknown areas and levels are reported in bad.
+func ParsePerms(in map[string]string) (p Perms, bad []string) {
+	p = Perms{}
+	for name, level := range in {
+		l, ok := ParseLevel(level)
+		if !ok || !IsArea(name) {
+			bad = append(bad, name)
+			continue
+		}
+		p[Area(name)] = l
+	}
+	return p, bad
+}
+
+// IsArea reports whether an area exists.
+func IsArea(name string) bool {
 	for _, a := range Areas {
+		if string(a) == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Covers reports whether p allows everything that other allows. Nobody may give
+// another person more than they have themselves.
+func (p Perms) Covers(other Perms) bool {
+	for a, l := range other {
+		if p[a] < l {
+			return false
+		}
+	}
+	return true
+}
+
+// With returns the wider of two sets of permissions.
+func (p Perms) With(other Perms) Perms {
+	out := maps.Clone(p)
+	if out == nil {
+		out = Perms{}
+	}
+	for a, l := range other {
+		out[a] = max(out[a], l)
+	}
+	return out
+}
+
+// Width orders roles from narrow to wide: the sum of all levels.
+func (p Perms) Width() int {
+	n := 0
+	for _, l := range p {
+		n += int(l)
+	}
+	return n
+}
+
+func all(areas []Area, level Level, except Perms) Perms {
+	p := Perms{}
+	for _, a := range areas {
 		p[a] = level
 	}
-	for a, l := range except {
-		p[a] = l
-	}
+	maps.Copy(p, except)
 	return p
 }
 
-// SystemRole returns the permissions of a built-in role, nil if there is no such role.
+// SystemRoles lists the built-in roles, the widest first.
+var SystemRoles = []string{Owner, Admin, Editor, Viewer}
+
+// SystemRole returns the permissions of a built-in role in an organization, nil if there is no such role.
 func SystemRole(id string) Perms {
 	switch id {
 	case Owner, Admin:
-		return all(Write, nil)
+		return all(Areas, Write, nil)
 	case Editor:
-		return all(Write, Perms{Notifications: Read, Sources: Read, Projects: Read, Users: None, Org: None})
+		return all(Areas, Write, Perms{Notifications: Read, Sources: Read, Projects: Read, Users: None, Org: None})
 	case Viewer:
-		return all(Read, Perms{Sources: None, Users: None, Org: None})
+		return all(Areas, Read, Perms{Sources: None, Users: None, Org: None})
+	}
+	return nil
+}
+
+// ProjectAreas are the areas whose things belong to a project.
+var ProjectAreas = []Area{Hosts, Telemetry, Dashboards, Alerts, Incidents, Sources, Projects}
+
+// ProjectRole returns what a role in a project adds there to the role in the organization,
+// nil if there is no such role.
+func ProjectRole(id string) Perms {
+	switch id {
+	case Owner, Admin:
+		return all(ProjectAreas, Write, nil)
+	case Editor:
+		return all(ProjectAreas, Read, Perms{Hosts: Write, Dashboards: Write, Incidents: Write})
+	case Viewer:
+		return all(ProjectAreas, Read, nil)
 	}
 	return nil
 }
@@ -93,14 +182,14 @@ func SystemRole(id string) Perms {
 // "read" only reads, "write" does not manage people and organization settings,
 // "admin" may do what the creator may.
 func (p Perms) WithScope(scope string) Perms {
-	limit := all(None, nil)
+	limit := Perms{}
 	switch scope {
 	case ScopeRead:
-		limit = all(Read, nil)
+		limit = all(Areas, Read, nil)
 	case ScopeWrite:
-		limit = all(Write, Perms{Users: Read, Org: Read})
+		limit = all(Areas, Write, Perms{Users: Read, Org: Read})
 	case ScopeAdmin:
-		limit = all(Write, nil)
+		limit = all(Areas, Write, nil)
 	}
 	out := Perms{}
 	for _, a := range Areas {

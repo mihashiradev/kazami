@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -20,10 +21,21 @@ const (
 )
 
 // Memberships loads active organizations of a person.
-func Memberships(ctx context.Context, q *db.Queries, userID string, ip netip.Addr) ([]Membership, error) {
-	rows, err := q.ListMemberships(ctx, userID)
+func Memberships(ctx context.Context, q *db.Queries, user db.User, ip netip.Addr) ([]Membership, error) {
+	rows, err := q.ListMemberships(ctx, user.ID)
 	if err != nil {
 		return nil, err
+	}
+	projects, err := q.ListUserProjectRoles(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	byOrg := map[string]map[string]string{}
+	for _, p := range projects {
+		if byOrg[p.OrgID] == nil {
+			byOrg[p.OrgID] = map[string]string{}
+		}
+		byOrg[p.OrgID][p.ProjectID] = p.Role
 	}
 	out := make([]Membership, 0, len(rows))
 	for _, r := range rows {
@@ -31,12 +43,49 @@ func Memberships(ctx context.Context, q *db.Queries, userID string, ip netip.Add
 		if err != nil {
 			return nil, fmt.Errorf("ip allowlist of %s: %w", r.Org.Slug, err)
 		}
+		perms, err := RolePerms(r.Role)
+		if err != nil {
+			return nil, err
+		}
+		blocked := !r.SecuritySetting.PasswordLogin
+		if r.SsoEnabled && r.SsoEnforce && !blocked {
+			domain, err := InDomains(r.SsoDomains, user.Email)
+			if err != nil {
+				return nil, err
+			}
+			blocked = r.SsoLinked || domain
+		}
 		out = append(out, Membership{
-			Org: r.Org, Role: r.RoleID, Security: r.SecuritySetting,
-			Perms: authz.SystemRole(r.RoleID), IPAllowed: InAllowlist(list, ip),
+			Org: r.Org, Role: r.Role, Security: r.SecuritySetting, Perms: perms, Projects: byOrg[r.Org.ID],
+			IPAllowed: InAllowlist(list, ip),
+			// The owner always has a way in, even when the identity provider is down.
+			PasswordBlocked: blocked && r.Role.ID != authz.Owner,
 		})
 	}
 	return out, nil
+}
+
+// RolePerms returns the permissions of a role: from the code for system roles, from the database for others.
+func RolePerms(r db.Role) (authz.Perms, error) {
+	if r.System {
+		return authz.SystemRole(r.ID), nil
+	}
+	var levels map[string]string
+	if err := json.Unmarshal([]byte(r.Perms), &levels); err != nil {
+		return nil, fmt.Errorf("permissions of role %s: %w", r.ID, err)
+	}
+	// An area from a newer version is not an error: this version simply does not know it.
+	p, _ := authz.ParsePerms(levels)
+	return p, nil
+}
+
+// InDomains reports whether the domain of an address is in a stored list.
+func InDomains(raw, email string) (bool, error) {
+	var domains []string
+	if err := json.Unmarshal([]byte(raw), &domains); err != nil {
+		return false, err
+	}
+	return slices.Contains(domains, email[strings.LastIndexByte(email, '@')+1:]), nil
 }
 
 // ParseAllowlist reads the stored list of networks.
@@ -66,8 +115,7 @@ func PolicyOf(orgs []Membership) Policy {
 	p := Policy{PasswordLogin: true, PasswordMin: valid.PasswordMin, SessionHours: 12, IdleMinutes: 60}
 	for i, m := range orgs {
 		s := m.Security
-		// The owner always has a way in, even when the identity provider is down.
-		if !s.PasswordLogin && m.Role != authz.Owner {
+		if m.PasswordBlocked {
 			p.PasswordLogin = false
 		}
 		if i == 0 {
@@ -78,7 +126,7 @@ func PolicyOf(orgs []Membership) Policy {
 		if s.IdleMinutes > 0 && (p.IdleMinutes == 0 || s.IdleMinutes < p.IdleMinutes) {
 			p.IdleMinutes = s.IdleMinutes
 		}
-		if s.Mfa == MFAAll || s.Mfa == MFAAdmins && authz.IsAdmin(m.Role) {
+		if s.Mfa == MFAAll || s.Mfa == MFAAdmins && authz.IsAdmin(m.Role.ID) {
 			p.MFA = true
 		}
 	}

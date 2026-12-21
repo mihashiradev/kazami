@@ -104,8 +104,22 @@ func (q *Queries) EnableMFA(ctx context.Context, arg EnableMFAParams) error {
 	return err
 }
 
+const forgetCurrentOrg = `-- name: ForgetCurrentOrg :exec
+UPDATE users SET current_org_id = NULL WHERE id = ?1 AND current_org_id = ?2
+`
+
+type ForgetCurrentOrgParams struct {
+	ID    string
+	OrgID *string
+}
+
+func (q *Queries) ForgetCurrentOrg(ctx context.Context, arg ForgetCurrentOrgParams) error {
+	_, err := q.db.ExecContext(ctx, forgetCurrentOrg, arg.ID, arg.OrgID)
+	return err
+}
+
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, title, telegram, avatar, lang, auth, sso_issuer, sso_subject, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE id = ?
+SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
@@ -120,8 +134,6 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.Avatar,
 		&i.Lang,
 		&i.Auth,
-		&i.SsoIssuer,
-		&i.SsoSubject,
 		&i.PasswordHash,
 		&i.PasswordChangedAt,
 		&i.MfaEnabled,
@@ -141,7 +153,7 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, title, telegram, avatar, lang, auth, sso_issuer, sso_subject, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE email = ?
+SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -156,8 +168,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Avatar,
 		&i.Lang,
 		&i.Auth,
-		&i.SsoIssuer,
-		&i.SsoSubject,
 		&i.PasswordHash,
 		&i.PasswordChangedAt,
 		&i.MfaEnabled,
@@ -236,6 +246,20 @@ type RehashUserPasswordParams struct {
 
 func (q *Queries) RehashUserPassword(ctx context.Context, arg RehashUserPasswordParams) error {
 	_, err := q.db.ExecContext(ctx, rehashUserPassword, arg.NewHash, arg.ID, arg.OldHash)
+	return err
+}
+
+const setCurrentOrg = `-- name: SetCurrentOrg :exec
+UPDATE users SET current_org_id = ?1 WHERE id = ?2
+`
+
+type SetCurrentOrgParams struct {
+	OrgID *string
+	ID    string
+}
+
+func (q *Queries) SetCurrentOrg(ctx context.Context, arg SetCurrentOrgParams) error {
+	_, err := q.db.ExecContext(ctx, setCurrentOrg, arg.OrgID, arg.ID)
 	return err
 }
 

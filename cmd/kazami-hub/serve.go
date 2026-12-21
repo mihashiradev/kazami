@@ -74,6 +74,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	}
 	sup.Go("housekeeping", authSvc.Housekeeping)
 
+	orgSvc := org.New(c)
+	c.Go("delete-orgs", orgSvc.Purge)
+
 	var stopping atomic.Bool
 	srv := &http.Server{
 		Handler: httpapi.New(httpapi.Deps{
@@ -83,7 +86,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 			Setup:          setupSvc,
 			Auth:           authSvc,
 			Account:        account.New(c, authSvc),
-			Org:            org.New(c),
+			Org:            orgSvc,
 			Ready: func(ctx context.Context) error {
 				if stopping.Load() {
 					return errStopping

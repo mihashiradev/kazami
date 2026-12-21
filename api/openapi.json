@@ -214,6 +214,116 @@
         }
       }
     },
+    "/auth/sso": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Ways to sign in through an identity provider",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "query",
+            "description": "Short name of an organization",
+            "schema": {
+              "description": "Short name of an organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSOInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sso/find": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Find the identity provider of an address",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSOOption"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sso/link": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Connection of accounts that waits for a password",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingLink"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/instance": {
       "get": {
         "tags": [
@@ -878,6 +988,250 @@
         ]
       }
     },
+    "/orgs": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "My organizations",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Create an organization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgInfo"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Organization settings",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Details"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Delete an organization, owners only",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteOrgIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change organization settings",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrgIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Details"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/api-tokens": {
       "get": {
         "tags": [
@@ -1306,6 +1660,791 @@
         ]
       }
     },
+    "/orgs/{org}/leave": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Leave an organization",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/projects": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Projects the caller may see",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Create a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/projects/{id}": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Project",
+        "description": "Permission: projects:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Delete a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteProjectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Change a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/projects/{id}/members": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Add a person to a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMemberIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewMember"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/projects/{id}/members/{userId}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Take a person out of a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "description": "Id of a person or of an invitation",
+            "required": true,
+            "schema": {
+              "description": "Id of a person or of an invitation",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Change a role in a project",
+        "description": "Permission: projects:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "description": "Id of a person or of an invitation",
+            "required": true,
+            "schema": {
+              "description": "Id of a person or of an invitation",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/roles": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Roles",
+        "description": "Permission: users:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Create a role",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/roles/{id}": {
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Delete a role",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change a role",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/settings/security": {
       "get": {
         "tags": [
@@ -1413,6 +2552,437 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/sso": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Identity provider",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change the identity provider, all rights of an administrator are needed",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSSOIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/sso/test": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Check the connection to the identity provider",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SSO"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/switch": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Make an organization current",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/users": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Members and invitations",
+        "description": "Permission: users:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/users/{id}": {
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Remove a person",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change a role or turn access off",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/users/{id}/reset-mfa": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Turn the second factor of a person off",
+        "description": "Permission: users:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           }
         },
         "security": [
@@ -1738,6 +3308,27 @@
         ],
         "type": "object"
       },
+      "AddMemberIn": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ],
+        "type": "object"
+      },
       "ApplyEvent": {
         "properties": {
           "error": {
@@ -1926,6 +3517,89 @@
         ],
         "type": "object"
       },
+      "CreateInput": {
+        "properties": {
+          "copyFrom": {
+            "description": "Short name of an organization to take settings from",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": "string"
+          },
+          "slug": {
+            "description": "Made from the name when empty; cannot be changed later",
+            "type": "string"
+          },
+          "switch": {
+            "description": "Make it the current organization",
+            "type": "boolean"
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateProjectIn": {
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "tint"
+        ],
+        "type": "object"
+      },
+      "CreateRoleIn": {
+        "properties": {
+          "description": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "from": {
+            "description": "Id of the role whose permissions are copied",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "from"
+        ],
+        "type": "object"
+      },
       "CreateTokenIn": {
         "properties": {
           "days": {
@@ -1995,6 +3669,124 @@
         ],
         "type": "object"
       },
+      "DeleteOrgIn": {
+        "properties": {
+          "name": {
+            "description": "Exact name of what is deleted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeleteProjectIn": {
+        "properties": {
+          "name": {
+            "description": "Exact name of what is deleted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "Details": {
+        "properties": {
+          "contactEmail": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Level by area: none, read or write",
+            "type": "object"
+          },
+          "role": {
+            "description": "Id of the role of the caller",
+            "type": "string"
+          },
+          "roleName": {
+            "description": "Name of the role; for built-in roles it is the id",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "timeFormat": {
+            "enum": [
+              "24",
+              "12"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "description": "0 is Sunday, 1 is Monday",
+            "enum": [
+              0,
+              1
+            ],
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "tint",
+          "timezone",
+          "weekStart",
+          "timeFormat",
+          "createdAt",
+          "role",
+          "roleName",
+          "permissions",
+          "version",
+          "contactEmail"
+        ],
+        "type": "object"
+      },
+      "EmailIn": {
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "Environment": {
         "properties": {
           "publicUrl": {
@@ -2057,6 +3849,23 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "GroupMapping": {
+        "properties": {
+          "group": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "role"
         ],
         "type": "object"
       },
@@ -2175,6 +3984,12 @@
             ],
             "type": "string"
           },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectGrant"
+            },
+            "type": "array"
+          },
           "role": {
             "type": "string"
           }
@@ -2200,11 +4015,19 @@
           "orgName": {
             "type": "string"
           },
+          "passwordAllowed": {
+            "type": "boolean"
+          },
           "passwordMin": {
             "type": "integer"
           },
           "role": {
+            "description": "Name of the role; for built-in roles it is the id",
             "type": "string"
+          },
+          "sso": {
+            "$ref": "#/components/schemas/SSOOption",
+            "description": "Signing in this way accepts the invitation"
           }
         },
         "required": [
@@ -2213,7 +4036,9 @@
           "role",
           "expiresAt",
           "hasAccount",
-          "passwordMin"
+          "passwordMin",
+          "passwordAllowed",
+          "sso"
         ],
         "type": "object"
       },
@@ -2277,6 +4102,10 @@
         "properties": {
           "email": {
             "type": "string"
+          },
+          "link": {
+            "description": "Connect the account of the identity provider",
+            "type": "boolean"
           },
           "password": {
             "type": "string"
@@ -2493,6 +4322,57 @@
         ],
         "type": "object"
       },
+      "Member": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the person, or of the invitation while it is not accepted",
+            "type": "string"
+          },
+          "invited": {
+            "type": "boolean"
+          },
+          "invitedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Empty until the invitation is accepted",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "invited",
+          "invitedAt",
+          "lastSeenAt"
+        ],
+        "type": "object"
+      },
       "MfaIn": {
         "properties": {
           "challenge": {
@@ -2501,11 +4381,30 @@
           "code": {
             "description": "Six digits from the app or a recovery code",
             "type": "string"
+          },
+          "link": {
+            "description": "Connect the account of the identity provider",
+            "type": "boolean"
           }
         },
         "required": [
           "challenge",
           "code"
+        ],
+        "type": "object"
+      },
+      "NewMember": {
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/Invite"
+          },
+          "member": {
+            "$ref": "#/components/schemas/Member"
+          }
+        },
+        "required": [
+          "member",
+          "invite"
         ],
         "type": "object"
       },
@@ -2647,6 +4546,10 @@
       },
       "OrgInfo": {
         "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -2661,21 +4564,41 @@
             "type": "object"
           },
           "role": {
+            "description": "Id of the role of the caller",
+            "type": "string"
+          },
+          "roleName": {
+            "description": "Name of the role; for built-in roles it is the id",
             "type": "string"
           },
           "slug": {
             "type": "string"
           },
           "timeFormat": {
+            "enum": [
+              "24",
+              "12"
+            ],
             "type": "string"
           },
           "timezone": {
             "type": "string"
           },
           "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
             "type": "string"
           },
           "weekStart": {
+            "description": "0 is Sunday, 1 is Monday",
+            "enum": [
+              0,
+              1
+            ],
             "format": "int64",
             "type": "integer"
           }
@@ -2688,7 +4611,9 @@
           "timezone",
           "weekStart",
           "timeFormat",
+          "createdAt",
           "role",
+          "roleName",
           "permissions"
         ],
         "type": "object"
@@ -2763,6 +4688,21 @@
         ],
         "type": "object"
       },
+      "PendingLink": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "orgName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "orgName"
+        ],
+        "type": "object"
+      },
       "PrefBody": {
         "properties": {
           "value": {
@@ -2771,6 +4711,127 @@
         },
         "required": [
           "value"
+        ],
+        "type": "object"
+      },
+      "Project": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Short name, never changes",
+            "type": "string"
+          },
+          "letter": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "What the caller may do here: the wider of the roles in the organization and in the project",
+            "type": "object"
+          },
+          "retentionDays": {
+            "description": "null means as in the organization",
+            "enum": [
+              7,
+              14,
+              30,
+              90,
+              180
+            ],
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "role": {
+            "description": "Role of the caller in this project, empty if there is none",
+            "enum": [
+              "",
+              "owner",
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "letter",
+          "tint",
+          "description",
+          "retentionDays",
+          "createdAt",
+          "role",
+          "permissions",
+          "members"
+        ],
+        "type": "object"
+      },
+      "ProjectGrant": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ProjectList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -2801,6 +4862,216 @@
         "required": [
           "email",
           "passwordMin"
+        ],
+        "type": "object"
+      },
+      "Role": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "For built-in roles it is the id",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Level by area: none, read or write",
+            "type": "object"
+          },
+          "system": {
+            "description": "Built in, cannot be changed",
+            "type": "boolean"
+          },
+          "users": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "description",
+          "system",
+          "permissions",
+          "users"
+        ],
+        "type": "object"
+      },
+      "RoleList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SSO": {
+        "properties": {
+          "claims": {
+            "$ref": "#/components/schemas/SSOClaims"
+          },
+          "defaultRole": {
+            "type": "string"
+          },
+          "domains": {
+            "description": "Whom to create and to offer SSO; empty means any domain",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enforce": {
+            "description": "Only owners may use a password",
+            "type": "boolean"
+          },
+          "hub": {
+            "$ref": "#/components/schemas/SSOHub"
+          },
+          "jit": {
+            "description": "Create people at their first sign-in",
+            "type": "boolean"
+          },
+          "lastTest": {
+            "$ref": "#/components/schemas/SSOTest",
+            "description": "Null after a change of the connection"
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMapping"
+            },
+            "type": "array"
+          },
+          "oidc": {
+            "$ref": "#/components/schemas/SSOOIDC"
+          },
+          "protocol": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "keycloak",
+              "okta",
+              "entra",
+              "google",
+              "authentik",
+              "other"
+            ],
+            "type": "string"
+          },
+          "saml": {
+            "$ref": "#/components/schemas/SSOSAML"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "enabled",
+          "protocol",
+          "provider",
+          "oidc",
+          "saml",
+          "claims",
+          "jit",
+          "defaultRole",
+          "domains",
+          "enforce",
+          "mappings",
+          "hub",
+          "lastTest"
+        ],
+        "type": "object"
+      },
+      "SSOClaims": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "groups": {
+            "description": "Empty when the provider has no groups",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "groups"
+        ],
+        "type": "object"
+      },
+      "SSOHub": {
+        "properties": {
+          "acsUrl": {
+            "type": "string"
+          },
+          "entityId": {
+            "description": "Also the address of the metadata",
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string"
+          },
+          "samlAvailable": {
+            "description": "SAML needs a public address with HTTPS",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "redirectUrl",
+          "acsUrl",
+          "entityId",
+          "samlAvailable"
+        ],
+        "type": "object"
+      },
+      "SSOInfo": {
+        "properties": {
+          "option": {
+            "$ref": "#/components/schemas/SSOOption",
+            "description": "Only for one way, or for the asked organization"
+          },
+          "ways": {
+            "description": "With many the person types an address first",
+            "enum": [
+              "none",
+              "one",
+              "many"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "ways",
+          "option"
         ],
         "type": "object"
       },
@@ -2835,6 +5106,101 @@
         ],
         "type": "object"
       },
+      "SSOOIDC": {
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secret": {
+            "$ref": "#/components/schemas/SecretSet"
+          }
+        },
+        "required": [
+          "issuer",
+          "clientId",
+          "secret",
+          "scopes"
+        ],
+        "type": "object"
+      },
+      "SSOOption": {
+        "properties": {
+          "provider": {
+            "description": "Kind of the provider, saml for any SAML one",
+            "type": "string"
+          },
+          "url": {
+            "description": "Page of the hub that sends the browser to the provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "url"
+        ],
+        "type": "object"
+      },
+      "SSOSAML": {
+        "properties": {
+          "fingerprint": {
+            "description": "SHA-256 of the signing certificate; empty trusts the metadata",
+            "type": "string"
+          },
+          "metadataUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadataUrl",
+          "fingerprint"
+        ],
+        "type": "object"
+      },
+      "SSOTest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "email": {
+            "description": "From here on only after a test sign-in",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "at",
+          "by"
+        ],
+        "type": "object"
+      },
       "SecretKey": {
         "properties": {
           "bits": {
@@ -2852,6 +5218,26 @@
           "set",
           "bits",
           "fingerprint"
+        ],
+        "type": "object"
+      },
+      "SecretSet": {
+        "properties": {
+          "last4": {
+            "type": "string"
+          },
+          "setAt": {
+            "description": "Null when there is no secret",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "last4",
+          "setAt"
         ],
         "type": "object"
       },
@@ -3001,6 +5387,135 @@
         "required": [
           "value"
         ],
+        "type": "object"
+      },
+      "SetSSOIn": {
+        "properties": {
+          "claimEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claimGroups": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claimName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "defaultRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "enforce": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "fingerprint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jit": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "mappings": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMapping"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "metadataUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "protocol": {
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "keycloak",
+              "okta",
+              "entra",
+              "google",
+              "authentik",
+              "other"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "secret": {
+            "description": "Never returned",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
         "type": "object"
       },
       "SetSecurityIn": {
@@ -3221,6 +5736,105 @@
         ],
         "type": "object"
       },
+      "Summary": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ipAllowed": {
+            "description": "False when the organization does not accept connections from this address",
+            "type": "boolean"
+          },
+          "members": {
+            "description": "People with access",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Level by area: none, read or write",
+            "type": "object"
+          },
+          "role": {
+            "description": "Id of the role of the caller",
+            "type": "string"
+          },
+          "roleName": {
+            "description": "Name of the role; for built-in roles it is the id",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "timeFormat": {
+            "enum": [
+              "24",
+              "12"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": "string"
+          },
+          "weekStart": {
+            "description": "0 is Sunday, 1 is Monday",
+            "enum": [
+              0,
+              1
+            ],
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "tint",
+          "timezone",
+          "weekStart",
+          "timeFormat",
+          "createdAt",
+          "role",
+          "roleName",
+          "permissions",
+          "members",
+          "ipAllowed"
+        ],
+        "type": "object"
+      },
+      "SummaryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Summary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "TOTPSetup": {
         "properties": {
           "secret": {
@@ -3349,6 +5963,289 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "UpdateMemberIn": {
+        "properties": {
+          "role": {
+            "enum": [
+              "owner",
+              "admin",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "UpdateOrgIn": {
+        "properties": {
+          "contactEmail": {
+            "description": "An empty string removes it",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 2,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeFormat": {
+            "enum": [
+              "24",
+              "12"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "weekStart": {
+            "enum": [
+              0,
+              1
+            ],
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UpdateProjectIn": {
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "letter": {
+            "maxLength": 1,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "retentionDays": {
+            "description": "0 means as in the organization",
+            "enum": [
+              0,
+              7,
+              14,
+              30,
+              90,
+              180
+            ],
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "tint": {
+            "enum": [
+              "blue",
+              "green",
+              "orange",
+              "ink"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UpdateRoleIn": {
+        "properties": {
+          "description": {
+            "maxLength": 120,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "permissions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "New level by area: none, read or write",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateUserIn": {
+        "properties": {
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "User": {
+        "properties": {
+          "auth": {
+            "description": "How the person signs in",
+            "enum": [
+              "password",
+              "sso"
+            ],
+            "type": "string"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "description": "Id of the person, or of the invitation while it is not accepted",
+            "type": "string"
+          },
+          "inviteExpiresAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invitedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "invitedBy": {
+            "type": "string"
+          },
+          "joinedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mfa": {
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Empty until the invitation is accepted",
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled",
+              "invited"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "status",
+          "auth",
+          "mfa",
+          "joinedAt",
+          "lastSeenAt",
+          "disabledAt",
+          "invitedAt",
+          "invitedBy",
+          "inviteExpiresAt"
+        ],
+        "type": "object"
+      },
+      "UserList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
         "type": "object"
       },
       "Verify": {

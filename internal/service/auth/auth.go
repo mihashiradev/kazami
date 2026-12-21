@@ -41,7 +41,7 @@ const (
 // Service signs people in.
 type Service struct {
 	*core.Core
-	byAccount, byIP, byUserMFA, resetIP, resetAccount *limiter.Limiter
+	byAccount, byIP, byUserMFA, resetIP, resetAccount, ssoIP *limiter.Limiter
 }
 
 // New makes the service.
@@ -53,6 +53,7 @@ func New(c *core.Core) *Service {
 		byUserMFA:    limiter.New(mfaPerUser, loginWindow, c.Now),
 		resetIP:      limiter.New(resetPerIP, resetWindow, c.Now),
 		resetAccount: limiter.New(resetPerAccount, resetWindow, c.Now),
+		ssoIP:        limiter.New(ssoPerIP, ssoWindow, c.Now),
 	}
 }
 
@@ -77,7 +78,8 @@ func errCredentials() error {
 func errCode() error { return apperr.Field("code", "err.code") }
 
 // Login checks a password. The answer and its timing do not tell whether the account exists.
-func (s *Service) Login(ctx context.Context, c core.Client, email, password string, remember bool) (LoginResult, error) {
+// pending is the value of SSOResult.Link when the password connects an account of a provider.
+func (s *Service) Login(ctx context.Context, c core.Client, email, password string, remember bool, pending string) (LoginResult, error) {
 	email = valid.NormEmail(email)
 	ipKey := c.IP.String()
 	accountKey := email + " " + ipKey
@@ -99,7 +101,7 @@ func (s *Service) Login(ctx context.Context, c core.Client, email, password stri
 	if err != nil {
 		return LoginResult{}, err
 	}
-	orgs, err := core.Memberships(ctx, s.Store.Read(), user.ID, c.IP)
+	orgs, err := core.Memberships(ctx, s.Store.Read(), user, c.IP)
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -112,11 +114,11 @@ func (s *Service) Login(ctx context.Context, c core.Client, email, password stri
 		return LoginResult{}, errCredentials()
 	}
 	// The password is right, so the rest may be told openly.
-	if err := mayEnter(user, orgs); err != nil {
+	if err := s.mayEnter(ctx, user, orgs); err != nil {
 		return LoginResult{}, err
 	}
-	policy := core.PolicyOf(orgs)
-	if !policy.PasswordLogin {
+	l := s.linkOf(pending, user)
+	if l == nil && !core.PolicyOf(orgs).PasswordLogin {
 		return LoginResult{}, apperr.New(statusForbidden, "password_login_disabled", "auth.err.passwordDisabled")
 	}
 	s.byIP.Refund(ipKey)
@@ -139,13 +141,21 @@ func (s *Service) Login(ctx context.Context, c core.Client, email, password stri
 		})
 		return LoginResult{Challenge: token}, err
 	}
-	sess, err := s.enter(ctx, c, user, orgs, remember, nil)
+	sess, err := s.enter(ctx, c, user, remember, l, nil)
 	return LoginResult{Session: sess}, err
 }
 
 // mayEnter explains why a person with a right password still cannot enter.
-func mayEnter(user db.User, orgs []core.Membership) error {
-	if user.Status != "active" {
+func (s *Service) mayEnter(ctx context.Context, user db.User, orgs []core.Membership) error {
+	shut := user.Status != "active"
+	if !shut && len(orgs) == 0 {
+		n, err := s.Store.Read().IsShutOut(ctx, db.IsShutOutParams{UserID: user.ID, Email: user.Email, Now: s.Now().UnixMilli()})
+		if err != nil {
+			return err
+		}
+		shut = n == 1
+	}
+	if shut {
 		return apperr.New(statusForbidden, "account_disabled", "auth.err.disabled")
 	}
 	// Without organizations there is nothing to see but the profile and invitations.
@@ -156,7 +166,7 @@ func mayEnter(user db.User, orgs []core.Membership) error {
 }
 
 // VerifyMFA finishes a sign-in with a code from the app or a recovery code.
-func (s *Service) VerifyMFA(ctx context.Context, c core.Client, challenge, code string) (*NewSession, error) {
+func (s *Service) VerifyMFA(ctx context.Context, c core.Client, challenge, code, pending string) (*NewSession, error) {
 	expired := apperr.New(statusConflict, "challenge_expired", "err.challenge")
 	hash := s.Keys.HashToken(challenge)
 	var ch db.MfaChallenge
@@ -178,14 +188,18 @@ func (s *Service) VerifyMFA(ctx context.Context, c core.Client, challenge, code 
 	if err != nil {
 		return nil, err
 	}
-	orgs, err := core.Memberships(ctx, s.Store.Read(), user.ID, c.IP)
+	orgs, err := core.Memberships(ctx, s.Store.Read(), user, c.IP)
 	if err != nil {
 		return nil, err
 	}
-	if err := mayEnter(user, orgs); err != nil {
+	if err := s.mayEnter(ctx, user, orgs); err != nil {
 		return nil, err
 	}
-	sess, err := s.enter(ctx, c, user, orgs, ch.Remember, func(q *db.Queries) error {
+	l := s.linkOf(pending, user)
+	if l == nil && !core.PolicyOf(orgs).PasswordLogin { // the page with the code outlived the link
+		return nil, apperr.New(statusForbidden, "password_login_disabled", "auth.err.passwordDisabled")
+	}
+	sess, err := s.enter(ctx, c, user, ch.Remember, l, func(q *db.Queries) error {
 		if n, err := q.DeleteMFAChallenge(ctx, hash); err != nil {
 			return err
 		} else if n == 0 {
@@ -248,28 +262,55 @@ func (s *Service) useRecovery(stored, code string) (left string, ok bool, err er
 	return "", false, nil
 }
 
-// enter starts a session. before, if set, runs first in the same transaction.
-func (s *Service) enter(ctx context.Context, c core.Client, user db.User, orgs []core.Membership, remember bool, before func(q *db.Queries) error) (*NewSession, error) {
-	hours := core.PolicyOf(orgs).SessionHours
-	sess, params := s.Prepare(c, user.ID, remember, time.Duration(hours)*time.Hour)
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+// enter starts a session after a right password. before, if set, runs first in the same
+// transaction. l, if set, connects an account of an identity provider.
+func (s *Service) enter(ctx context.Context, c core.Client, user db.User, remember bool, l *link, before func(q *db.Queries) error) (sess *NewSession, err error) {
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		if before != nil {
 			if err := before(q); err != nil {
 				return err
 			}
 		}
-		if err := q.CreateSession(ctx, params); err != nil {
-			return err
+		method, org := methodPass, ""
+		if l != nil {
+			if err := s.confirmLink(ctx, q, c, user, l); err != nil {
+				return err
+			}
+			method, org = methodSSO, l.Org
 		}
-		if err := q.TouchUser(ctx, db.TouchUserParams{LastSeenAt: &params.CreatedAt, ID: user.ID}); err != nil {
-			return err
-		}
-		return s.Audit(ctx, q, orgs, audit.Entry{Actor: core.UserActor(user, c), Action: audit.Login})
+		sess, err = s.begin(ctx, q, c, user, remember, method, org)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return sess, nil
+}
+
+// begin stores a new session. A sign-in through the provider of an organization makes that
+// organization current.
+func (s *Service) begin(ctx context.Context, q *db.Queries, c core.Client, user db.User, remember bool, method, orgID string) (*NewSession, error) {
+	orgs, err := core.Memberships(ctx, q, user, c.IP)
+	if err != nil {
+		return nil, err
+	}
+	if orgID != "" {
+		if slices.ContainsFunc(orgs, func(m core.Membership) bool { return m.Org.ID == orgID && !m.IPAllowed }) {
+			return nil, core.ErrIP()
+		}
+		if err := q.SetCurrentOrg(ctx, db.SetCurrentOrgParams{OrgID: &orgID, ID: user.ID}); err != nil {
+			return nil, err
+		}
+	}
+	sess, params := s.Prepare(c, user.ID, remember, time.Duration(core.PolicyOf(orgs).SessionHours)*time.Hour)
+	params.Method = method
+	if err := q.CreateSession(ctx, params); err != nil {
+		return nil, err
+	}
+	if err := q.TouchUser(ctx, db.TouchUserParams{LastSeenAt: &params.CreatedAt, ID: user.ID}); err != nil {
+		return nil, err
+	}
+	return sess, s.Audit(ctx, q, orgs, audit.Entry{Actor: core.UserActor(user, c), Action: audit.Login, Params: map[string]any{"method": method}})
 }
 
 // Prepare makes a session that the caller stores in its own transaction.
@@ -282,7 +323,7 @@ func (s *Service) Prepare(c core.Client, userID string, remember bool, length ti
 	sess := &NewSession{Token: token, ExpiresAt: now.Add(length), Persistent: remember}
 	return sess, db.CreateSessionParams{
 		ID: id.New(), UserID: userID, TokenHash: s.Keys.HashToken(token), KeyID: s.Keys.ID(),
-		Method: "password", Remember: remember, CreatedAt: now.UnixMilli(), LastSeenAt: now.UnixMilli(),
+		Method: methodPass, Remember: remember, CreatedAt: now.UnixMilli(), LastSeenAt: now.UnixMilli(),
 		ExpiresAt: sess.ExpiresAt.UnixMilli(), Ip: c.IP.String(),
 		UserAgent: c.UserAgent[:min(len(c.UserAgent), maxUserAgent)], Device: device(c.UserAgent),
 	}
@@ -303,7 +344,7 @@ func (s *Service) Session(ctx context.Context, c core.Client, token string) (*co
 		return nil, err
 	}
 	who := &core.Identity{Client: c, User: user, Session: &row}
-	if who.Orgs, err = core.Memberships(ctx, q, user.ID, c.IP); err != nil {
+	if who.Orgs, err = core.Memberships(ctx, q, user, c.IP); err != nil {
 		return nil, err
 	}
 	policy := core.PolicyOf(who.Orgs)
@@ -318,10 +359,11 @@ func (s *Service) Session(ctx context.Context, c core.Client, token string) (*co
 		}
 		return nil, apperr.Unauthorized()
 	}
-	if err := mayEnter(user, who.Orgs); err != nil {
+	if err := s.mayEnter(ctx, user, who.Orgs); err != nil {
 		return nil, err
 	}
-	who.MFASetupRequired = policy.MFA && !user.MfaEnabled && user.PasswordHash != nil
+	// With SSO the second factor is a matter of the identity provider.
+	who.MFASetupRequired = policy.MFA && !user.MfaEnabled && user.PasswordHash != nil && row.Method != methodSSO
 	if ip := c.IP.String(); now-row.LastSeenAt >= touchEvery.Milliseconds() || ip != row.Ip {
 		if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 			if err := q.TouchSession(ctx, db.TouchSessionParams{LastSeenAt: now, Ip: ip, ID: row.ID}); err != nil {
@@ -352,7 +394,7 @@ func (s *Service) Token(ctx context.Context, c core.Client, token string) (*core
 	if err != nil {
 		return nil, err
 	}
-	orgs, err := core.Memberships(ctx, q, user.ID, c.IP)
+	orgs, err := core.Memberships(ctx, q, user, c.IP)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +402,7 @@ func (s *Service) Token(ctx context.Context, c core.Client, token string) (*core
 	if user.Status != "active" || len(orgs) == 0 {
 		return nil, apperr.Unauthorized()
 	}
-	orgs[0].Perms = orgs[0].Perms.WithScope(row.Scope)
+	orgs[0].Perms, orgs[0].Scope = orgs[0].Perms.WithScope(row.Scope), row.Scope
 	if row.LastUsedAt == nil || now-*row.LastUsedAt >= touchEvery.Milliseconds() || row.LastUsedIp != c.IP.String() {
 		if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 			return q.TouchAPIToken(ctx, db.TouchAPITokenParams{LastUsedAt: &now, LastUsedIp: c.IP.String(), ID: row.ID})

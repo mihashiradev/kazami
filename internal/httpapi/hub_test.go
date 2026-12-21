@@ -230,7 +230,6 @@ func (c *client) do(method, path string, body any, headers ...string) result {
 		in = bytes.NewReader(raw)
 	}
 	req := httptest.NewRequest(method, "https://hub.example.com/api/v1"+path, in)
-	req.RemoteAddr = netip.AddrPortFrom(netip.MustParseAddr(c.ip), 40000).String()
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -243,8 +242,30 @@ func (c *client) do(method, path string, body any, headers ...string) result {
 	for i := 0; i < len(headers); i += 2 {
 		req.Header.Set(headers[i], headers[i+1])
 	}
+	return c.send(req, func(*http.Cookie) bool { return true })
+}
+
+// open follows a link to a page of the hub.
+func (c *client) open(path string) result {
+	c.h.t.Helper()
+	return c.send(httptest.NewRequest("GET", "https://hub.example.com"+path, nil), func(k *http.Cookie) bool { return k.SameSite != http.SameSiteStrictMode })
+}
+
+// post sends a form from another site.
+func (c *client) post(path string, form url.Values) result {
+	c.h.t.Helper()
+	req := httptest.NewRequest("POST", "https://hub.example.com"+path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", "https://idp.example.com")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	return c.send(req, func(k *http.Cookie) bool { return k.SameSite == http.SameSiteNoneMode })
+}
+
+func (c *client) send(req *http.Request, allowed func(*http.Cookie) bool) result {
+	c.h.t.Helper()
+	req.RemoteAddr = netip.AddrPortFrom(netip.MustParseAddr(c.ip), 40000).String()
 	for _, k := range c.cookies {
-		if strings.HasPrefix(req.URL.Path, k.Path) {
+		if strings.HasPrefix(req.URL.Path, k.Path) && allowed(k) {
 			req.AddCookie(k)
 		}
 	}

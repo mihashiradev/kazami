@@ -57,7 +57,7 @@ type Me struct {
 
 	MFA MFAState `json:"mfa"`
 
-	Org     *OrgInfo                   `json:"org" description:"The current organization"`
+	Org     *core.OrgInfo              `json:"org" description:"The current organization"`
 	Session *SessionInfo               `json:"session"`
 	CSRF    string                     `json:"csrfToken" description:"Value of the X-Kazami-CSRF header for requests with a cookie"`
 	Prefs   map[string]json.RawMessage `json:"prefs"`
@@ -69,19 +69,6 @@ type MFAState struct {
 	Enabled      bool `json:"enabled"`
 	Required     bool `json:"required" description:"A security policy of an organization demands it"`
 	RecoveryLeft int  `json:"recoveryLeft"`
-}
-
-// OrgInfo is the current organization with the role of the person in it.
-type OrgInfo struct {
-	ID          string            `json:"id"`
-	Slug        string            `json:"slug"`
-	Name        string            `json:"name"`
-	Tint        string            `json:"tint"`
-	Timezone    string            `json:"timezone"`
-	WeekStart   int64             `json:"weekStart"`
-	TimeFormat  string            `json:"timeFormat"`
-	Role        string            `json:"role"`
-	Permissions map[string]string `json:"permissions" description:"Level by area: none, read or write"`
 }
 
 // Me collects the profile.
@@ -105,10 +92,8 @@ func (s *Service) Me(ctx context.Context, who *core.Identity) (Me, error) {
 	}
 	me.MFA.RecoveryLeft = len(codes)
 	if m := who.Current(); m != nil {
-		me.Org = &OrgInfo{
-			ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone,
-			WeekStart: m.Org.WeekStart, TimeFormat: m.Org.TimeFormat, Role: m.Role, Permissions: m.Perms.Strings(),
-		}
+		info := m.Info()
+		me.Org = &info
 	}
 	if who.Session != nil {
 		info := sessionInfo(*who.Session, who.Session.ID)

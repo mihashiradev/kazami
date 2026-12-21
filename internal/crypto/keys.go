@@ -12,6 +12,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"strings"
 )
 
 const (
@@ -90,6 +91,24 @@ func (k *Keys) CSRFToken(sessionID string) string {
 // CSRFMatches checks a value received from a browser.
 func (k *Keys) CSRFMatches(sessionID, token string) bool {
 	return hmac.Equal([]byte(token), []byte(k.CSRFToken(sessionID)))
+}
+
+// Sign makes a value that a browser keeps for the hub and cannot change. A value signed for
+// one purpose is not accepted for another. The contents are readable.
+func (k *Keys) Sign(purpose string, payload []byte) string {
+	enc := base64.RawURLEncoding
+	return enc.EncodeToString(payload) + "." + enc.EncodeToString(sum(k.session, purpose+"/"+string(payload)))
+}
+
+// Verify returns the payload of a value made by Sign.
+func (k *Keys) Verify(purpose, value string) ([]byte, bool) {
+	body, mac, _ := strings.Cut(value, ".")
+	payload, err := base64.RawURLEncoding.DecodeString(body)
+	if err != nil {
+		return nil, false
+	}
+	got, err := base64.RawURLEncoding.DecodeString(mac)
+	return payload, err == nil && hmac.Equal(got, sum(k.session, purpose+"/"+string(payload)))
 }
 
 // TokenKey exposes the token key only to store it, sealed, during a key rotation.

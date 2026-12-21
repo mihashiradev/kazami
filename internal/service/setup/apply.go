@@ -75,7 +75,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 			return err
 		}
 		if err := q.CreateOrg(ctx, db.CreateOrgParams{
-			ID: orgID, Slug: p.org.Slug, Name: p.org.Name, Timezone: p.org.Timezone, TimeFormat: p.org.TimeFormat,
+			ID: orgID, Slug: p.org.Slug, Name: p.org.Name, Tint: "blue", WeekStart: 1, Timezone: p.org.Timezone, TimeFormat: p.org.TimeFormat,
 			ContactEmail: p.owner.Email, CreatedAt: ms, UpdatedAt: ms,
 		}); err != nil {
 			return err

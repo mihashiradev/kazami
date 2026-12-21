@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
@@ -30,7 +31,9 @@ const (
 type InviteInput struct {
 	Emails []string `json:"emails" minItems:"1" maxItems:"20"`
 	Role   string   `json:"role"`
-	Lang   string   `json:"lang,omitempty" enum:"ru,uk,en" description:"Language of the letter, the language of the sender by default"`
+	// Projects are given together with the membership.
+	Projects []core.ProjectGrant `json:"projects,omitempty"`
+	Lang     string              `json:"lang,omitempty" enum:"ru,uk,en" description:"Language of the letter, the language of the sender by default"`
 }
 
 // Invite is a sent invitation. The link is returned only when it was not mailed:
@@ -46,24 +49,25 @@ type Invite struct {
 	Error     string      `json:"error,omitempty" description:"Why the letter was not sent"`
 }
 
-func (s *Service) checkRole(m *core.Membership, role string) error {
-	if authz.SystemRole(role) == nil {
-		return apperr.Field("role", "err.value")
-	}
-	if role == authz.Owner && m.Role != authz.Owner {
-		return apperr.Forbidden("owner")
-	}
-	return nil
-}
-
 // CreateInvites invites people. A repeated invitation replaces the previous one.
 func (s *Service) CreateInvites(ctx context.Context, who *core.Identity, m *core.Membership, in InviteInput) ([]Invite, error) {
-	if err := s.checkRole(m, in.Role); err != nil {
-		return nil, err
-	}
 	lang := i18n.Lang(in.Lang)
 	if in.Lang == "" {
 		lang = i18n.Lang(who.User.Lang)
+	}
+	seen := map[string]bool{}
+	for _, p := range in.Projects {
+		if seen[p.ID] || authz.ProjectRole(p.Role) == nil {
+			return nil, apperr.Field("projects", "err.value")
+		}
+		seen[p.ID] = true
+		if err := mayGrant(m, p.ID, p.Role); err != nil {
+			return nil, err
+		}
+	}
+	grants, err := json.Marshal(append([]core.ProjectGrant{}, in.Projects...))
+	if err != nil {
+		return nil, err
 	}
 	var emails, bad []string
 	for _, e := range in.Emails {
@@ -91,8 +95,17 @@ func (s *Service) CreateInvites(ctx context.Context, who *core.Identity, m *core
 
 	out := make([]Invite, len(emails))
 	tokens := make([]string, len(emails))
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
-		now := s.Now()
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		if _, err := s.giveable(ctx, q, m, in.Role); err != nil {
+			return err
+		}
+		for _, p := range in.Projects {
+			if _, err := q.GetProject(ctx, db.GetProjectParams{OrgID: m.Org.ID, ID: p.ID}); meta.NotFound(err) {
+				return apperr.Field("projects", "err.value")
+			} else if err != nil {
+				return err
+			}
+		}
 		var members []string
 		for i, email := range emails {
 			n, err := q.IsMember(ctx, db.IsMemberParams{OrgID: m.Org.ID, Email: email})
@@ -103,19 +116,7 @@ func (s *Service) CreateInvites(ctx context.Context, who *core.Identity, m *core
 				members = append(members, email)
 				continue
 			}
-			if err := q.DeletePendingInvite(ctx, db.DeletePendingInviteParams{OrgID: m.Org.ID, Email: email}); err != nil {
-				return err
-			}
-			tokens[i] = crypto.NewToken(crypto.TokenInvite)
-			expires := now.AddDate(0, 0, inviteDays).UnixMilli()
-			out[i] = Invite{ID: id.New(), Email: email, Role: in.Role, ExpiresAt: core.Millis(expires)}
-			if err := q.CreateInvite(ctx, db.CreateInviteParams{
-				ID: out[i].ID, OrgID: m.Org.ID, Email: email, RoleID: in.Role, TokenHash: s.Keys.HashToken(tokens[i]),
-				ExpiresAt: expires, InvitedBy: &who.User.ID, CreatedAt: now.UnixMilli(), UpdatedAt: now.UnixMilli(),
-			}); err != nil {
-				return err
-			}
-			if err := s.auditInvite(ctx, q, who, m, audit.InviteUser, out[i]); err != nil {
+			if out[i], tokens[i], err = s.newInvite(ctx, q, who, m, email, in.Role, string(grants)); err != nil {
 				return err
 			}
 		}
@@ -128,6 +129,24 @@ func (s *Service) CreateInvites(ctx context.Context, who *core.Identity, m *core
 		return nil, err
 	}
 	return out, s.deliver(ctx, who, m, lang, out, tokens)
+}
+
+// newInvite stores an invitation instead of the previous one for the same address.
+func (s *Service) newInvite(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, email, role, projects string) (inv Invite, token string, err error) {
+	if err := q.DeletePendingInvite(ctx, db.DeletePendingInviteParams{OrgID: m.Org.ID, Email: email}); err != nil {
+		return inv, "", err
+	}
+	now := s.Now()
+	expires := now.AddDate(0, 0, inviteDays).UnixMilli()
+	token = crypto.NewToken(crypto.TokenInvite)
+	inv = Invite{ID: id.New(), Email: email, Role: role, ExpiresAt: core.Millis(expires)}
+	if err := q.CreateInvite(ctx, db.CreateInviteParams{
+		ID: inv.ID, OrgID: m.Org.ID, Email: email, RoleID: role, Projects: projects, TokenHash: s.Keys.HashToken(token),
+		ExpiresAt: expires, InvitedBy: &who.User.ID, CreatedAt: now.UnixMilli(), UpdatedAt: now.UnixMilli(),
+	}); err != nil {
+		return inv, "", err
+	}
+	return inv, token, s.auditInvite(ctx, q, who, m, audit.InviteUser, inv)
 }
 
 func (s *Service) auditInvite(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, action string, inv Invite) error {
@@ -179,7 +198,7 @@ func (s *Service) ResendInvite(ctx context.Context, who *core.Identity, m *core.
 		if err != nil {
 			return err
 		}
-		if err := s.checkRole(m, row.RoleID); err != nil {
+		if _, err := s.giveable(ctx, q, m, row.RoleID); err != nil {
 			return err
 		}
 		now := s.Now()

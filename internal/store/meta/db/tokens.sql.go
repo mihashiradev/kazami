@@ -198,6 +198,21 @@ func (q *Queries) RevokeAPIToken(ctx context.Context, arg RevokeAPITokenParams) 
 	return result.RowsAffected()
 }
 
+const revokeUserAPITokens = `-- name: RevokeUserAPITokens :exec
+UPDATE api_tokens SET revoked_at = ?1 WHERE org_id = ?2 AND created_by = ?3 AND revoked_at IS NULL
+`
+
+type RevokeUserAPITokensParams struct {
+	Now    *int64
+	OrgID  string
+	UserID string
+}
+
+func (q *Queries) RevokeUserAPITokens(ctx context.Context, arg RevokeUserAPITokensParams) error {
+	_, err := q.db.ExecContext(ctx, revokeUserAPITokens, arg.Now, arg.OrgID, arg.UserID)
+	return err
+}
+
 const touchAPIToken = `-- name: TouchAPIToken :exec
 UPDATE api_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?
 `

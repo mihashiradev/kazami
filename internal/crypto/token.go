@@ -17,6 +17,7 @@ const (
 	TokenReset     TokenKind = "kz_rst_"
 	TokenChallenge TokenKind = "kz_mfa_"
 	TokenSetup     TokenKind = "kz_set_"
+	TokenFlow      TokenKind = "kz_sso_"
 )
 
 const (

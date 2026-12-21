@@ -36,6 +36,7 @@ const (
 	personalMFA               // the same, and also a person who still has to set up the second factor
 	inOrg                     // a member with the given permission, or an API token
 	inOrgPerson               // the same, but not a token
+	inProject                 // like inOrg, but the role in the project counts too
 )
 
 // route is one line of the API: both the handler and the specification come from it.

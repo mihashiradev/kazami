@@ -6,6 +6,8 @@ package safenet
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
@@ -31,6 +33,8 @@ type Net struct {
 	// AllowLoopback is for a hub that itself runs on localhost for testing.
 	AllowLoopback bool
 	Timeout       time.Duration
+	// RootCAs are trusted instead of the ones of the system. For tests.
+	RootCAs *x509.CertPool
 }
 
 func (n Net) check(addr netip.Addr) error {
@@ -66,6 +70,7 @@ func (n Net) DialContext(ctx context.Context, network, address string) (net.Conn
 func (n Net) Transport() *http.Transport {
 	return &http.Transport{
 		DialContext:           n.DialContext,
+		TLSClientConfig:       &tls.Config{RootCAs: n.RootCAs, MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:   n.Timeout,
 		ResponseHeaderTimeout: n.Timeout,
 		DisableKeepAlives:     true,

@@ -53,9 +53,21 @@ func (q *Queries) AddMember(ctx context.Context, arg AddMemberParams) error {
 	return err
 }
 
+const countOwners = `-- name: CountOwners :one
+SELECT count(*) FROM org_members JOIN users ON users.id = org_members.user_id
+WHERE org_members.org_id = ? AND org_members.role_id = 'owner' AND org_members.status = 'active' AND users.status = 'active'
+`
+
+func (q *Queries) CountOwners(ctx context.Context, orgID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOwners, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createInvite = `-- name: CreateInvite :exec
-INSERT INTO invites (id, org_id, email, role_id, token_hash, expires_at, invited_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO invites (id, org_id, email, role_id, projects, token_hash, expires_at, invited_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateInviteParams struct {
@@ -63,6 +75,7 @@ type CreateInviteParams struct {
 	OrgID     string
 	Email     string
 	RoleID    string
+	Projects  string
 	TokenHash []byte
 	ExpiresAt int64
 	InvitedBy *string
@@ -76,6 +89,7 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) erro
 		arg.OrgID,
 		arg.Email,
 		arg.RoleID,
+		arg.Projects,
 		arg.TokenHash,
 		arg.ExpiresAt,
 		arg.InvitedBy,
@@ -86,17 +100,20 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) erro
 }
 
 const createOrg = `-- name: CreateOrg :exec
-INSERT INTO orgs (id, slug, name, timezone, time_format, contact_email, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateOrgParams struct {
 	ID           string
 	Slug         string
 	Name         string
+	Tint         string
 	Timezone     string
+	WeekStart    int64
 	TimeFormat   string
 	ContactEmail string
+	CopiedFrom   *string
 	CreatedAt    int64
 	UpdatedAt    int64
 }
@@ -106,9 +123,12 @@ func (q *Queries) CreateOrg(ctx context.Context, arg CreateOrgParams) error {
 		arg.ID,
 		arg.Slug,
 		arg.Name,
+		arg.Tint,
 		arg.Timezone,
+		arg.WeekStart,
 		arg.TimeFormat,
 		arg.ContactEmail,
+		arg.CopiedFrom,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -130,6 +150,32 @@ func (q *Queries) DeleteInvite(ctx context.Context, arg DeleteInviteParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const deleteMember = `-- name: DeleteMember :execrows
+DELETE FROM org_members WHERE org_id = ? AND user_id = ?
+`
+
+type DeleteMemberParams struct {
+	OrgID  string
+	UserID string
+}
+
+func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteMember, arg.OrgID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteOrg = `-- name: DeleteOrg :exec
+DELETE FROM orgs WHERE id = ? AND state = 'deleting'
+`
+
+func (q *Queries) DeleteOrg(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteOrg, id)
+	return err
 }
 
 const deletePendingInvite = `-- name: DeletePendingInvite :exec
@@ -176,7 +222,7 @@ func (q *Queries) GetInvite(ctx context.Context, arg GetInviteParams) (Invite, e
 
 const getInviteByHash = `-- name: GetInviteByHash :one
 SELECT invites.id, invites.org_id, invites.email, invites.role_id, invites.projects, invites.token_hash, invites.expires_at, invites.invited_by, invites.accepted_at, invites.created_at, invites.updated_at, orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version FROM invites
-JOIN orgs ON orgs.id = invites.org_id
+JOIN orgs ON orgs.id = invites.org_id AND orgs.state = 'active'
 WHERE invites.accepted_at IS NULL AND invites.expires_at > ?1 AND invites.token_hash IN (/*SLICE:hashes*/?)
 `
 
@@ -235,7 +281,12 @@ func (q *Queries) GetInviteByHash(ctx context.Context, arg GetInviteByHashParams
 }
 
 const getMember = `-- name: GetMember :one
-SELECT org_id, user_id, role_id, status, invited_by, invited_at, joined_at FROM org_members WHERE org_id = ? AND user_id = ?
+SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description,
+       EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = org_members.org_id AND sso_identities.user_id = users.id) AS linked
+FROM org_members
+JOIN users ON users.id = org_members.user_id
+JOIN roles ON roles.id = org_members.role_id
+WHERE org_members.org_id = ? AND org_members.user_id = ?
 `
 
 type GetMemberParams struct {
@@ -243,17 +294,57 @@ type GetMemberParams struct {
 	UserID string
 }
 
-func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (OrgMember, error) {
+type GetMemberRow struct {
+	User      User
+	OrgMember OrgMember
+	Role      Role
+	Linked    bool
+}
+
+func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMemberRow, error) {
 	row := q.db.QueryRowContext(ctx, getMember, arg.OrgID, arg.UserID)
-	var i OrgMember
+	var i GetMemberRow
 	err := row.Scan(
-		&i.OrgID,
-		&i.UserID,
-		&i.RoleID,
-		&i.Status,
-		&i.InvitedBy,
-		&i.InvitedAt,
-		&i.JoinedAt,
+		&i.User.ID,
+		&i.User.Email,
+		&i.User.Name,
+		&i.User.Title,
+		&i.User.Telegram,
+		&i.User.Avatar,
+		&i.User.Lang,
+		&i.User.Auth,
+		&i.User.PasswordHash,
+		&i.User.PasswordChangedAt,
+		&i.User.MfaEnabled,
+		&i.User.MfaSecret,
+		&i.User.MfaPendingSecret,
+		&i.User.MfaLastStep,
+		&i.User.RecoveryHashes,
+		&i.User.Status,
+		&i.User.DisabledAt,
+		&i.User.LastSeenAt,
+		&i.User.CurrentOrgID,
+		&i.User.CreatedAt,
+		&i.User.UpdatedAt,
+		&i.User.Version,
+		&i.OrgMember.OrgID,
+		&i.OrgMember.UserID,
+		&i.OrgMember.RoleID,
+		&i.OrgMember.Status,
+		&i.OrgMember.InvitedBy,
+		&i.OrgMember.InvitedAt,
+		&i.OrgMember.JoinedAt,
+		&i.OrgMember.DisabledAt,
+		&i.Role.ID,
+		&i.Role.OrgID,
+		&i.Role.Name,
+		&i.Role.Perms,
+		&i.Role.System,
+		&i.Role.CreatedAt,
+		&i.Role.UpdatedAt,
+		&i.Role.Version,
+		&i.Role.Description,
+		&i.Linked,
 	)
 	return i, err
 }
@@ -283,6 +374,59 @@ func (q *Queries) GetOrg(ctx context.Context, id string) (Org, error) {
 	return i, err
 }
 
+const getOrgBySlug = `-- name: GetOrgBySlug :one
+SELECT id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, state, created_at, updated_at, version FROM orgs WHERE slug = ? AND state = 'active'
+`
+
+func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
+	row := q.db.QueryRowContext(ctx, getOrgBySlug, slug)
+	var i Org
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.Tint,
+		&i.Timezone,
+		&i.WeekStart,
+		&i.TimeFormat,
+		&i.ContactEmail,
+		&i.CopiedFrom,
+		&i.State,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
+const getPendingInvite = `-- name: GetPendingInvite :one
+SELECT id, org_id, email, role_id, projects, token_hash, expires_at, invited_by, accepted_at, created_at, updated_at FROM invites WHERE org_id = ? AND email = ? AND accepted_at IS NULL
+`
+
+type GetPendingInviteParams struct {
+	OrgID string
+	Email string
+}
+
+func (q *Queries) GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (Invite, error) {
+	row := q.db.QueryRowContext(ctx, getPendingInvite, arg.OrgID, arg.Email)
+	var i Invite
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.Email,
+		&i.RoleID,
+		&i.Projects,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.InvitedBy,
+		&i.AcceptedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const isMember = `-- name: IsMember :one
 SELECT count(*) FROM org_members JOIN users ON users.id = org_members.user_id
 WHERE org_members.org_id = ? AND users.email = ?
@@ -300,19 +444,226 @@ func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (int64, erro
 	return count, err
 }
 
+const isShutOut = `-- name: IsShutOut :one
+SELECT CAST(
+    EXISTS (SELECT 1 FROM org_members WHERE org_members.user_id = ?1)
+    AND NOT EXISTS (SELECT 1 FROM org_members WHERE org_members.user_id = ?1 AND org_members.status = 'active')
+    AND NOT EXISTS (SELECT 1 FROM invites WHERE invites.email = ?2 AND invites.accepted_at IS NULL AND invites.expires_at > ?3)
+AS INTEGER) AS shut_out
+`
+
+type IsShutOutParams struct {
+	UserID string
+	Email  string
+	Now    int64
+}
+
+// Every organization of the person has disabled them, and nobody invites them to a new one.
+func (q *Queries) IsShutOut(ctx context.Context, arg IsShutOutParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, isShutOut, arg.UserID, arg.Email, arg.Now)
+	var shut_out int64
+	err := row.Scan(&shut_out)
+	return shut_out, err
+}
+
+const listDeletingOrgs = `-- name: ListDeletingOrgs :many
+SELECT id FROM orgs WHERE state = 'deleting' ORDER BY id
+`
+
+func (q *Queries) ListDeletingOrgs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listDeletingOrgs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInvites = `-- name: ListInvites :many
+SELECT invites.id, invites.org_id, invites.email, invites.role_id, invites.projects, invites.token_hash, invites.expires_at, invites.invited_by, invites.accepted_at, invites.created_at, invites.updated_at, coalesce(users.name, '') AS inviter_name FROM invites
+LEFT JOIN users ON users.id = invites.invited_by
+WHERE invites.org_id = ? AND invites.accepted_at IS NULL
+ORDER BY invites.created_at, invites.id
+`
+
+type ListInvitesRow struct {
+	Invite      Invite
+	InviterName string
+}
+
+func (q *Queries) ListInvites(ctx context.Context, orgID string) ([]ListInvitesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInvites, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListInvitesRow{}
+	for rows.Next() {
+		var i ListInvitesRow
+		if err := rows.Scan(
+			&i.Invite.ID,
+			&i.Invite.OrgID,
+			&i.Invite.Email,
+			&i.Invite.RoleID,
+			&i.Invite.Projects,
+			&i.Invite.TokenHash,
+			&i.Invite.ExpiresAt,
+			&i.Invite.InvitedBy,
+			&i.Invite.AcceptedAt,
+			&i.Invite.CreatedAt,
+			&i.Invite.UpdatedAt,
+			&i.InviterName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMemberOrgIDs = `-- name: ListMemberOrgIDs :many
+SELECT org_members.org_id FROM org_members JOIN orgs ON orgs.id = org_members.org_id
+WHERE org_members.user_id = ? AND org_members.status = 'active' AND orgs.state = 'active'
+`
+
+// Organizations where a person has access at the moment.
+func (q *Queries) ListMemberOrgIDs(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listMemberOrgIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var org_id string
+		if err := rows.Scan(&org_id); err != nil {
+			return nil, err
+		}
+		items = append(items, org_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMembers = `-- name: ListMembers :many
+SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, coalesce(inviter.name, '') AS inviter_name,
+       EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = org_members.org_id AND sso_identities.user_id = users.id) AS linked
+FROM org_members
+JOIN users ON users.id = org_members.user_id
+LEFT JOIN users AS inviter ON inviter.id = org_members.invited_by
+WHERE org_members.org_id = ?
+ORDER BY org_members.joined_at, users.id
+`
+
+type ListMembersRow struct {
+	User        User
+	OrgMember   OrgMember
+	InviterName string
+	Linked      bool
+}
+
+func (q *Queries) ListMembers(ctx context.Context, orgID string) ([]ListMembersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listMembers, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMembersRow{}
+	for rows.Next() {
+		var i ListMembersRow
+		if err := rows.Scan(
+			&i.User.ID,
+			&i.User.Email,
+			&i.User.Name,
+			&i.User.Title,
+			&i.User.Telegram,
+			&i.User.Avatar,
+			&i.User.Lang,
+			&i.User.Auth,
+			&i.User.PasswordHash,
+			&i.User.PasswordChangedAt,
+			&i.User.MfaEnabled,
+			&i.User.MfaSecret,
+			&i.User.MfaPendingSecret,
+			&i.User.MfaLastStep,
+			&i.User.RecoveryHashes,
+			&i.User.Status,
+			&i.User.DisabledAt,
+			&i.User.LastSeenAt,
+			&i.User.CurrentOrgID,
+			&i.User.CreatedAt,
+			&i.User.UpdatedAt,
+			&i.User.Version,
+			&i.OrgMember.OrgID,
+			&i.OrgMember.UserID,
+			&i.OrgMember.RoleID,
+			&i.OrgMember.Status,
+			&i.OrgMember.InvitedBy,
+			&i.OrgMember.InvitedAt,
+			&i.OrgMember.JoinedAt,
+			&i.OrgMember.DisabledAt,
+			&i.InviterName,
+			&i.Linked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMemberships = `-- name: ListMemberships :many
-SELECT orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, org_members.role_id, security_settings.org_id, security_settings.password_login, security_settings.password_min, security_settings.mfa, security_settings.session_hours, security_settings.idle_minutes, security_settings.ip_allowlist, security_settings.audit_days, security_settings.updated_at, security_settings.version
+SELECT orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, security_settings.org_id, security_settings.password_login, security_settings.password_min, security_settings.mfa, security_settings.session_hours, security_settings.idle_minutes, security_settings.ip_allowlist, security_settings.audit_days, security_settings.updated_at, security_settings.version,
+       sso_settings.enabled AS sso_enabled, sso_settings.enforce AS sso_enforce, sso_settings.domains AS sso_domains,
+       EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = orgs.id AND sso_identities.user_id = org_members.user_id) AS sso_linked
 FROM org_members
 JOIN orgs ON orgs.id = org_members.org_id
+JOIN roles ON roles.id = org_members.role_id
 JOIN security_settings ON security_settings.org_id = org_members.org_id
+JOIN sso_settings ON sso_settings.org_id = org_members.org_id
 WHERE org_members.user_id = ? AND org_members.status = 'active' AND orgs.state = 'active'
 ORDER BY org_members.joined_at, orgs.id
 `
 
 type ListMembershipsRow struct {
 	Org             Org
-	RoleID          string
+	Role            Role
 	SecuritySetting SecuritySetting
+	SsoEnabled      bool
+	SsoEnforce      bool
+	SsoDomains      string
+	SsoLinked       bool
 }
 
 func (q *Queries) ListMemberships(ctx context.Context, userID string) ([]ListMembershipsRow, error) {
@@ -338,7 +689,15 @@ func (q *Queries) ListMemberships(ctx context.Context, userID string) ([]ListMem
 			&i.Org.CreatedAt,
 			&i.Org.UpdatedAt,
 			&i.Org.Version,
-			&i.RoleID,
+			&i.Role.ID,
+			&i.Role.OrgID,
+			&i.Role.Name,
+			&i.Role.Perms,
+			&i.Role.System,
+			&i.Role.CreatedAt,
+			&i.Role.UpdatedAt,
+			&i.Role.Version,
+			&i.Role.Description,
 			&i.SecuritySetting.OrgID,
 			&i.SecuritySetting.PasswordLogin,
 			&i.SecuritySetting.PasswordMin,
@@ -349,6 +708,10 @@ func (q *Queries) ListMemberships(ctx context.Context, userID string) ([]ListMem
 			&i.SecuritySetting.AuditDays,
 			&i.SecuritySetting.UpdatedAt,
 			&i.SecuritySetting.Version,
+			&i.SsoEnabled,
+			&i.SsoEnforce,
+			&i.SsoDomains,
+			&i.SsoLinked,
 		); err != nil {
 			return nil, err
 		}
@@ -363,8 +726,42 @@ func (q *Queries) ListMemberships(ctx context.Context, userID string) ([]ListMem
 	return items, nil
 }
 
+const listOrgSizes = `-- name: ListOrgSizes :many
+SELECT org_id, count(*) AS members FROM org_members
+WHERE status = 'active' AND org_id IN (SELECT mine.org_id FROM org_members AS mine WHERE mine.user_id = ?1)
+GROUP BY org_id
+`
+
+type ListOrgSizesRow struct {
+	OrgID   string
+	Members int64
+}
+
+func (q *Queries) ListOrgSizes(ctx context.Context, userID string) ([]ListOrgSizesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgSizes, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrgSizesRow{}
+	for rows.Next() {
+		var i ListOrgSizesRow
+		if err := rows.Scan(&i.OrgID, &i.Members); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwners = `-- name: ListOwners :many
-SELECT id, email, name, title, telegram, avatar, lang, auth, sso_issuer, sso_subject, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users
+SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users
 WHERE status = 'active' AND id IN (SELECT user_id FROM org_members WHERE role_id = 'owner' AND org_members.status = 'active')
 ORDER BY created_at, id
 `
@@ -387,8 +784,6 @@ func (q *Queries) ListOwners(ctx context.Context) ([]User, error) {
 			&i.Avatar,
 			&i.Lang,
 			&i.Auth,
-			&i.SsoIssuer,
-			&i.SsoSubject,
 			&i.PasswordHash,
 			&i.PasswordChangedAt,
 			&i.MfaEnabled,
@@ -417,31 +812,21 @@ func (q *Queries) ListOwners(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const listRoleIDs = `-- name: ListRoleIDs :many
-SELECT id FROM roles WHERE org_id IS NULL OR org_id = ?
+const markOrgDeleting = `-- name: MarkOrgDeleting :execrows
+UPDATE orgs SET state = 'deleting', updated_at = ?, version = version + 1 WHERE id = ? AND state = 'active'
 `
 
-func (q *Queries) ListRoleIDs(ctx context.Context, orgID *string) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listRoleIDs, orgID)
+type MarkOrgDeletingParams struct {
+	UpdatedAt int64
+	ID        string
+}
+
+func (q *Queries) MarkOrgDeleting(ctx context.Context, arg MarkOrgDeletingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markOrgDeleting, arg.UpdatedAt, arg.ID)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	items := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected()
 }
 
 const renewInvite = `-- name: RenewInvite :exec
@@ -463,4 +848,101 @@ func (q *Queries) RenewInvite(ctx context.Context, arg RenewInviteParams) error 
 		arg.ID,
 	)
 	return err
+}
+
+const setInviteProjects = `-- name: SetInviteProjects :exec
+UPDATE invites SET projects = ? WHERE id = ?
+`
+
+type SetInviteProjectsParams struct {
+	Projects string
+	ID       string
+}
+
+func (q *Queries) SetInviteProjects(ctx context.Context, arg SetInviteProjectsParams) error {
+	_, err := q.db.ExecContext(ctx, setInviteProjects, arg.Projects, arg.ID)
+	return err
+}
+
+const slugExists = `-- name: SlugExists :one
+SELECT count(*) FROM orgs WHERE slug = ?
+`
+
+func (q *Queries) SlugExists(ctx context.Context, slug string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, slugExists, slug)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const updateMemberRole = `-- name: UpdateMemberRole :exec
+UPDATE org_members SET role_id = ? WHERE org_id = ? AND user_id = ?
+`
+
+type UpdateMemberRoleParams struct {
+	RoleID string
+	OrgID  string
+	UserID string
+}
+
+func (q *Queries) UpdateMemberRole(ctx context.Context, arg UpdateMemberRoleParams) error {
+	_, err := q.db.ExecContext(ctx, updateMemberRole, arg.RoleID, arg.OrgID, arg.UserID)
+	return err
+}
+
+const updateMemberStatus = `-- name: UpdateMemberStatus :exec
+UPDATE org_members SET status = ?, disabled_at = ? WHERE org_id = ? AND user_id = ?
+`
+
+type UpdateMemberStatusParams struct {
+	Status     string
+	DisabledAt *int64
+	OrgID      string
+	UserID     string
+}
+
+func (q *Queries) UpdateMemberStatus(ctx context.Context, arg UpdateMemberStatusParams) error {
+	_, err := q.db.ExecContext(ctx, updateMemberStatus,
+		arg.Status,
+		arg.DisabledAt,
+		arg.OrgID,
+		arg.UserID,
+	)
+	return err
+}
+
+const updateOrg = `-- name: UpdateOrg :execrows
+UPDATE orgs
+SET name = ?, tint = ?, timezone = ?, week_start = ?, time_format = ?, contact_email = ?, updated_at = ?, version = version + 1
+WHERE id = ? AND version = ?
+`
+
+type UpdateOrgParams struct {
+	Name         string
+	Tint         string
+	Timezone     string
+	WeekStart    int64
+	TimeFormat   string
+	ContactEmail string
+	UpdatedAt    int64
+	ID           string
+	Version      int64
+}
+
+func (q *Queries) UpdateOrg(ctx context.Context, arg UpdateOrgParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateOrg,
+		arg.Name,
+		arg.Tint,
+		arg.Timezone,
+		arg.WeekStart,
+		arg.TimeFormat,
+		arg.ContactEmail,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

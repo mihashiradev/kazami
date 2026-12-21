@@ -36,6 +36,7 @@ func (s *Service) Clean(ctx context.Context) error {
 			q.DeleteExpiredMFAChallenges(ctx, now),
 			q.DeleteExpiredPasswordResets(ctx, now),
 			q.DeleteExpiredSetupTokens(ctx, now),
+			q.DeleteExpiredUsed(ctx, now),
 		)
 	})
 }

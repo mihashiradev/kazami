@@ -36,6 +36,9 @@ func (a *api) routes() []route {
 
 		{"POST", "/auth/login", anonymous, "", 0, "auth", "Sign in with a password", on(a.login)},
 		{"POST", "/auth/mfa", anonymous, "", 0, "auth", "Finish signing in with the second factor", on(a.loginMFA)},
+		{"GET", "/auth/sso", anonymous, "", 0, "auth", "Ways to sign in through an identity provider", on(a.ssoInfo)},
+		{"POST", "/auth/sso/find", anonymous, "", 0, "auth", "Find the identity provider of an address", on(a.findSSO)},
+		{"GET", "/auth/sso/link", anonymous, "", 0, "auth", "Connection of accounts that waits for a password", on(a.ssoLink)},
 		{"POST", "/auth/logout", personalMFA, "", 0, "auth", "Sign out", on(a.logout)},
 		{"POST", "/auth/password/forgot", anonymous, "", 0, "auth", "Send a link to set a new password", on(a.forgot)},
 		{"GET", "/auth/password/reset/{token}", anonymous, "", 0, "auth", "Check a password link", on(a.resetInfo)},
@@ -58,8 +61,37 @@ func (a *api) routes() []route {
 		{"GET", "/me/notify", personal, "", 0, "me", "Personal notifications", on(a.notify)},
 		{"PATCH", "/me/notify", personal, "", 0, "me", "Change personal notifications", on(a.setNotify)},
 
+		{"GET", "/orgs", personal, "", 0, "org", "My organizations", on(a.orgs)},
+		{"POST", "/orgs", personal, "", 0, "org", "Create an organization", on(a.createOrg)},
+		{"GET", "/orgs/{org}", inOrg, authz.Org, authz.Read, "org", "Organization settings", on(a.getOrg)},
+		{"PATCH", "/orgs/{org}", inOrg, authz.Org, authz.Write, "org", "Change organization settings", on(a.updateOrg)},
+		{"DELETE", "/orgs/{org}", inOrgPerson, authz.Org, authz.Write, "org", "Delete an organization, owners only", on(a.deleteOrg)},
+		{"POST", "/orgs/{org}/switch", inOrgPerson, "", 0, "org", "Make an organization current", on(a.switchOrg)},
+		{"POST", "/orgs/{org}/leave", inOrgPerson, "", 0, "org", "Leave an organization", on(a.leaveOrg)},
+
+		{"GET", "/orgs/{org}/users", inOrg, authz.Users, authz.Read, "org", "Members and invitations", on(a.users)},
+		{"PATCH", "/orgs/{org}/users/{id}", inOrg, authz.Users, authz.Write, "org", "Change a role or turn access off", on(a.updateUser)},
+		{"DELETE", "/orgs/{org}/users/{id}", inOrg, authz.Users, authz.Write, "org", "Remove a person", on(a.removeUser)},
+		{"POST", "/orgs/{org}/users/{id}/reset-mfa", inOrg, authz.Users, authz.Write, "org", "Turn the second factor of a person off", on(a.resetMFA)},
+		{"GET", "/orgs/{org}/roles", inOrg, authz.Users, authz.Read, "org", "Roles", on(a.roles)},
+		{"POST", "/orgs/{org}/roles", inOrg, authz.Users, authz.Write, "org", "Create a role", on(a.createRole)},
+		{"PATCH", "/orgs/{org}/roles/{id}", inOrg, authz.Users, authz.Write, "org", "Change a role", on(a.updateRole)},
+		{"DELETE", "/orgs/{org}/roles/{id}", inOrg, authz.Users, authz.Write, "org", "Delete a role", on(a.deleteRole)},
+
+		{"GET", "/orgs/{org}/projects", inOrg, "", 0, "projects", "Projects the caller may see", on(a.projects)},
+		{"POST", "/orgs/{org}/projects", inOrg, authz.Projects, authz.Write, "projects", "Create a project", on(a.createProject)},
+		{"GET", "/orgs/{org}/projects/{id}", inProject, authz.Projects, authz.Read, "projects", "Project", on(a.project)},
+		{"PATCH", "/orgs/{org}/projects/{id}", inProject, authz.Projects, authz.Write, "projects", "Change a project", on(a.updateProject)},
+		{"DELETE", "/orgs/{org}/projects/{id}", inProject, authz.Projects, authz.Write, "projects", "Delete a project", on(a.deleteProject)},
+		{"POST", "/orgs/{org}/projects/{id}/members", inProject, authz.Projects, authz.Write, "projects", "Add a person to a project", on(a.addMember)},
+		{"PATCH", "/orgs/{org}/projects/{id}/members/{userId}", inProject, authz.Projects, authz.Write, "projects", "Change a role in a project", on(a.updateMember)},
+		{"DELETE", "/orgs/{org}/projects/{id}/members/{userId}", inProject, authz.Projects, authz.Write, "projects", "Take a person out of a project", on(a.removeMember)},
+
 		{"GET", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Read, "org", "Sign-in rules", on(a.security)},
 		{"PATCH", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Write, "org", "Change sign-in rules", on(a.setSecurity)},
+		{"GET", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Read, "org", "Identity provider", on(a.sso)},
+		{"PATCH", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Write, "org", "Change the identity provider, all rights of an administrator are needed", on(a.setSSO)},
+		{"POST", "/orgs/{org}/settings/sso/test", inOrg, authz.Org, authz.Write, "org", "Check the connection to the identity provider", on(a.testSSO)},
 		{"GET", "/orgs/{org}/audit", inOrg, authz.Org, authz.Read, "org", "Change log", on(a.audit)},
 		{"GET", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Read, "org", "API tokens", on(a.tokens)},
 		{"POST", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Write, "org", "Create an API token", on(a.createToken)},
@@ -213,6 +245,7 @@ type loginIn struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	Remember bool   `json:"remember,omitempty"`
+	Link     bool   `json:"link,omitempty" description:"Connect the account of the identity provider"`
 }
 
 type loginOut struct {
@@ -221,7 +254,7 @@ type loginOut struct {
 }
 
 func (a *api) login(ctx context.Context, c *call, in loginIn) (loginOut, error) {
-	res, err := a.Auth.Login(ctx, c.client, in.Email, in.Password, in.Remember)
+	res, err := a.Auth.Login(ctx, c.client, in.Email, in.Password, in.Remember, pendingLink(c, in.Link))
 	if err != nil {
 		return loginOut{}, err
 	}
@@ -229,18 +262,21 @@ func (a *api) login(ctx context.Context, c *call, in loginIn) (loginOut, error) 
 		return loginOut{MFARequired: true, Challenge: res.Challenge}, nil
 	}
 	a.startSession(c.w, res.Session)
+	a.dropLink(c)
 	return loginOut{}, nil
 }
 
 type mfaIn struct {
 	Challenge string `json:"challenge"`
 	Code      string `json:"code" description:"Six digits from the app or a recovery code"`
+	Link      bool   `json:"link,omitempty" description:"Connect the account of the identity provider"`
 }
 
 func (a *api) loginMFA(ctx context.Context, c *call, in mfaIn) (empty, error) {
-	s, err := a.Auth.VerifyMFA(ctx, c.client, in.Challenge, in.Code)
+	s, err := a.Auth.VerifyMFA(ctx, c.client, in.Challenge, in.Code, pendingLink(c, in.Link))
 	if err == nil {
 		a.startSession(c.w, s)
+		a.dropLink(c)
 	}
 	return empty{}, err
 }

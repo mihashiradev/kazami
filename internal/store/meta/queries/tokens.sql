@@ -22,5 +22,8 @@ UPDATE api_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?;
 -- name: RevokeAPIToken :execrows
 UPDATE api_tokens SET revoked_at = ? WHERE org_id = ? AND id = ? AND revoked_at IS NULL;
 
+-- name: RevokeUserAPITokens :exec
+UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE org_id = sqlc.arg(org_id) AND created_by = sqlc.arg(user_id) AND revoked_at IS NULL;
+
 -- name: CountAPITokens :one
 SELECT count(*) FROM api_tokens WHERE org_id = ? AND revoked_at IS NULL;
