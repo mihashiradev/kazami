@@ -52,10 +52,10 @@ export const router = createRouter({
       path: '/projects/:id',
       component: view('project'),
       children: [
-        // Until the summary is connected, a project opens on settings
+        // Until the summary is connected, a project opens on hosts
         pages.projectOverview
           ? { path: '', component: pages.projectOverview, meta: { title: t('nav.page.project'), tab: 'overview' } }
-          : { path: '', redirect: (to) => `/projects/${to.params.id}/settings` },
+          : { path: '', redirect: (to) => `/projects/${to.params.id}/hosts` },
         { path: 'hosts', component: view('projectHosts'), meta: { title: t('nav.page.projectHosts'), tab: 'hosts' } },
         { path: 'containers', component: view('projectContainers'), meta: { title: t('nav.page.projectContainers'), tab: 'containers' } },
         { path: 'alerts', component: view('projectAlerts'), meta: { title: t('nav.page.projectAlerts'), tab: 'alerts' } },

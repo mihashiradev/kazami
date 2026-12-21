@@ -8,7 +8,8 @@ import { containerBy, containerSeries } from '@/lib/containers'
 import { fleet, hostById } from '@/lib/fleet'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { bytesMb, num } from '@/lib/format'
-import { allContainers, isProblem } from '@/lib/containerRows'
+import { allContainers } from '@/data/containerRowsMock'
+import { isProblem } from '@/lib/containerRows'
 import { localeTag, t } from '@/i18n'
 
 // Answer blocks:

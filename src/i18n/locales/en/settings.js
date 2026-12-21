@@ -527,6 +527,7 @@ export default {
     revokeIngestKey: 'revoked an ingest key',
     removeIngestKey: 'deleted an ingest key',
     removeHost: 'removed a host',
+    moveHost: 'moved a host to another project',
   },
 
   // Demo seed data

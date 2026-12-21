@@ -6,7 +6,6 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiSortHeader from '@/components/ui/UiSortHeader.vue'
-import { hostStatus } from '@/lib/fleet'
 import { bytesMb, duration, num } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -49,7 +48,7 @@ const groupCount = (g) =>
       <div v-if="g.label" class="fct-group__head">
         <button type="button" class="fct-group__toggle" :aria-expanded="!collapsed.has(g.key)" @click="toggle(g.key)">
           <component :is="collapsed.has(g.key) ? ChevronRight : ChevronDown" :size="14" aria-hidden="true" />
-          <UiStatusDot v-if="g.host" :status="hostStatus(g.host)" />
+          <UiStatusDot v-if="g.host" :status="g.host.status" />
           <strong :class="{ 'is-mono': g.by === 'image' }">{{ g.label }}</strong>
           <UiLetterBadge v-if="g.project" :letter="g.project.letter" :tint="g.project.tint" size="xs" :title="g.project.name" />
           <span class="fct-muted tnum">

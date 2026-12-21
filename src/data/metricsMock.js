@@ -7,7 +7,7 @@
 // Series are generated lazily — only for the metrics that appear in a query,
 // and are recalculated when the period changes.
 import { HOSTS } from '@/data/mock'
-import { allContainers } from '@/lib/containerRows'
+import { allContainers } from '@/data/containerRowsMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { hash } from '@/lib/random'
 import { t } from '@/i18n'

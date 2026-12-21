@@ -93,16 +93,6 @@ export function containerBy(hostId, name) {
   return containersOfHost(hostId).find((c) => c.name === name) ?? null
 }
 
-/** State for the badge: label and tone */
-export function containerState(c) {
-  if (c.status === 'unknown') return { label: t('containers.state.unknown'), tone: 'muted', dot: 'off' }
-  if (c.status === 'restarting') return { label: t('containers.state.restarting', { n: c.restarts }), tone: 'crit', dot: 'crit' }
-  if (c.status === 'exited') return { label: t('containers.state.exited'), tone: 'crit', dot: 'crit' }
-  if (c.status === 'stopped') return { label: t('containers.state.stopped'), tone: 'muted', dot: 'off' }
-  if (c.health === 'unhealthy') return { label: 'unhealthy', tone: 'warn', dot: 'warn' }
-  return { label: t('containers.state.running'), tone: 'ok', dot: 'ok' }
-}
-
 /** Current container load: follows the host's CPU */
 export function containerLoad(c, hostCpu, hostBaseCpu) {
   if (!['running', 'restarting'].includes(c.status)) return { cpu: null, memMb: null }

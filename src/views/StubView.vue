@@ -10,7 +10,7 @@ const route = useRoute()
 const auth = useAuth()
 const inside = computed(() => !!route.meta.section)
 const links = computed(() => [
-  ...(auth.allowed('hosts') ? [{ to: '/hosts', label: t('nav.hosts') }] : []),
+  ...(auth.allowed('hosts') ? [{ to: '/hosts', label: t('nav.hosts') }, { to: '/containers', label: t('nav.containers') }] : []),
   ...(auth.allowed('telemetry') ? [{ to: '/metrics', label: t('nav.metrics') }] : []),
   ...(auth.allowed('sources') ? [{ to: '/sources', label: t('nav.sources') }] : []),
   ...(auth.org.value ? [{ to: '/projects', label: t('nav.page.projects') }] : []),

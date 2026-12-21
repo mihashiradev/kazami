@@ -43,6 +43,9 @@ export function fromInput(text) {
 /** Dec 19 */
 export const dayShort = (ms) => new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', timeZone: view.timeZone })
 
+/** Axis labels: time up to a day and a half, then the day */
+export const axisLabels = (times) => times.map(times.at(-1) - times[0] > 36 * 3_600_000 ? dayShort : clock)
+
 /** Time with the day, if the moment is not today: "Dec 18, 23:40" */
 export function stamp(ms, { sec = false, now = Date.now() } = {}) {
   const day = (x) => new Date(x).toLocaleDateString('en-CA', { timeZone: view.timeZone })

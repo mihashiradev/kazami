@@ -1,14 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useFleetContainers } from '@backend/fleet'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
 import ContainerStateBar from '@/components/containers/ContainerStateBar.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { usePreference } from '@/composables/usePreference'
-import { groupContainers, isProblem, sortContainers, withLoad } from '@/lib/containerRows'
-import { containersOf } from '@/lib/projects'
+import { groupContainers, isProblem, sortContainers } from '@/lib/containerRows'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -18,8 +17,8 @@ const props = defineProps({
   summary: { type: Object, default: null },
 })
 
-const tel = useTelemetry()
-const all = computed(() => containersOf(props.project.id))
+const { rows: fleet, ready, failed } = useFleetContainers()
+const all = computed(() => fleet.value.filter((c) => c.project.id === props.project.id))
 
 const query = ref('')
 const state = ref('all')
@@ -50,13 +49,7 @@ const filtered = computed(() => {
     return tokens.every((tok) => hay.includes(tok))
   })
 })
-const rows = computed(() => {
-  void tel.state.updatedAt
-  return sortContainers(
-    filtered.value.map((c) => withLoad(c, tel)),
-    sort.value,
-  )
-})
+const rows = computed(() => sortContainers(filtered.value, sort.value))
 const groups = computed(() => groupContainers(rows.value, groupBy.value))
 
 function reset() {
@@ -87,7 +80,8 @@ function reset() {
       </div>
     </template>
 
-    <div v-else class="ptab__empty">
+    <p v-else-if="failed" role="alert">{{ failed }}</p>
+    <div v-else-if="ready" class="ptab__empty">
       <p>{{ t('projects.containers.empty') }}</p>
     </div>
   </div>

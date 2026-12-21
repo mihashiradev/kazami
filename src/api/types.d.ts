@@ -1534,6 +1534,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Containers of all hosts or of one */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Name of a host; all hosts if it is empty */
+                    host?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ContainerList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What to read again; the first event and events without a topic mean everything */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["EventType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/hosts": {
         parameters: {
             query?: never;
@@ -1588,7 +1685,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** A host by its name, an old name works too */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Host"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
         put?: never;
         post?: never;
         /** Remove a host by its name, the data stays until the end of its term */
@@ -1622,6 +1751,142 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        /** Move a host to another project */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateHostIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Host"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/hosts/{id}/containers/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A container */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    /** @description Name of the container */
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Container"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/hosts/{id}/containers/{name}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What has happened to a container in the last 30 days */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    /** @description Name of the container */
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EventList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2083,6 +2348,53 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Catalog"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queries behind the graphs of the UI */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PresetList"];
                     };
                 };
                 default: {
@@ -4195,7 +4507,72 @@ export interface components {
             /** @description Shown only once */
             recoveryCodes: string[];
         };
+        Container: {
+            /** @description Project of Docker Compose */
+            compose: string;
+            /** Format: int64 */
+            exitCode: number;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /**
+             * @description Empty if there is no check
+             * @enum {string}
+             */
+            health: "" | "starting" | "healthy" | "unhealthy";
+            host: string;
+            id: string;
+            image: string;
+            imageId: string;
+            /** @description What a failed container wrote last */
+            lastLine: string;
+            metrics: components["schemas"]["ContainerMetrics"];
+            name: string;
+            networks: string[];
+            oomKilled: boolean;
+            ports: components["schemas"]["Port"][];
+            project: null | string;
+            /**
+             * Format: date-time
+             * @description It is not on the host any more
+             */
+            removedAt: null | string;
+            restartPolicy: string;
+            /**
+             * Format: int64
+             * @description In the last hour
+             */
+            restarts: number;
+            service: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /**
+             * @description silent means that the host or its Docker does not answer
+             * @enum {string}
+             */
+            state: "ok" | "unhealthy" | "restarting" | "exited" | "stopped" | "silent";
+            /**
+             * @description As Docker calls it
+             * @enum {string}
+             */
+            status: "created" | "running" | "paused" | "restarting" | "removing" | "exited" | "dead";
+        };
+        ContainerList: {
+            items: components["schemas"]["Container"][];
+        };
+        ContainerMetrics: {
+            /** @description Percent, 100 is one whole processor */
+            cpu: null | number;
+            /** @description Bytes */
+            memory: null | number;
+            /** @description Bytes, the memory of the host if there is no limit */
+            memoryLimit: null | number;
+        };
         Containers: {
+            /**
+             * Format: int64
+             * @description Unhealthy, failed or in a restart loop
+             */
+            failing: number;
             /** Format: int64 */
             running: number;
             /** Format: int64 */
@@ -4334,6 +4711,33 @@ export interface components {
             position?: null | number;
             requiredPermission?: string;
         };
+        Event: {
+            /** Format: date-time */
+            at: string;
+            /** @description The state of health, the image or the last line of a failed container */
+            detail: string;
+            /** Format: int64 */
+            exitCode: number;
+            /** @enum {string} */
+            kind: "create" | "start" | "die" | "stop" | "restart" | "oom" | "health" | "remove";
+            /**
+             * Format: int64
+             * @description How many times in a row
+             */
+            times: number;
+        };
+        EventList: {
+            items: components["schemas"]["Event"][];
+        };
+        EventType2: {
+            /** @description Empty if the thing belongs to no project */
+            project: string;
+            /**
+             * @description Empty means everything
+             * @enum {string}
+             */
+            topic: "" | "hosts" | "containers";
+        };
         Extra: {
             /** @enum {string} */
             unit: "none" | "percent" | "bytes" | "bytes_counter" | "bytes_rate" | "seconds" | "celsius" | "counter" | "per_sec";
@@ -4392,12 +4796,18 @@ export interface components {
             lastSeenAt: string;
             /** Format: int64 */
             memoryBytes: number;
+            metrics: components["schemas"]["Metrics"];
             /** @description The label host of its metrics */
             name: string;
             online: boolean;
             os: string;
             problems: components["schemas"]["Problem"][];
             project: null | string;
+            /**
+             * Format: date-time
+             * @description When it came online, or when it was seen last
+             */
+            statusSince: string;
             tags: string[];
             /** @description KAZAMI_PROJECT of the agent if there is no such project */
             unknownProject: string;
@@ -4591,6 +5001,20 @@ export interface components {
             /** @description As in kazami.unit of an answer */
             unit: string;
         };
+        Metrics: {
+            /** @description Temperature of the processor */
+            celsius: null | number;
+            /** @description Percent */
+            cpu: null | number;
+            /** @description Percent, of the root file system or of the fullest one if there is no root */
+            disk: null | number;
+            /** @description In 1 minute */
+            load: null | number;
+            /** @description Percent */
+            memory: null | number;
+            /** @description Bytes per second, in both directions */
+            network: null | number;
+        };
         MfaIn: {
             challenge: string;
             /** @description Six digits from the app or a recovery code */
@@ -4715,9 +5139,28 @@ export interface components {
             email: string;
             orgName: string;
         };
+        Port: {
+            container: number;
+            /** @description 0 if it is not published */
+            host: number;
+            hostIp: string;
+            protocol: string;
+        };
         PrefBody: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
+        };
+        Preset: {
+            /** @description PromQL. $filter stands for matchers like host="web-01", $window for the window of rate */
+            expr: string;
+            id: string;
+            /** @description The label that names series, empty if there is only one */
+            legend: string;
+            /** @enum {string} */
+            unit: "none" | "percent" | "bytes" | "bytes_rate" | "seconds" | "celsius" | "per_sec";
+        };
+        PresetList: {
+            items: components["schemas"]["Preset"][];
         };
         Problem: {
             /** @enum {string} */
@@ -5119,6 +5562,10 @@ export interface components {
         };
         TokenList: {
             items: components["schemas"]["Token"][];
+        };
+        UpdateHostIn: {
+            /** @description Short name of a project, null for none */
+            project: null | string;
         };
         UpdateMeIn: {
             /** @description Data URL of a picture up to 10 MB, an empty string removes it */

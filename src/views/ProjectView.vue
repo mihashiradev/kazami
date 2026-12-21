@@ -9,12 +9,13 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
 import { pages } from '@backend/pages'
-import { projectTools as tools, useProjectSummary, useProjects } from '@backend/projects'
+import { projectTools as tools, useProjectSummary } from '@backend/projectSummary'
+import { useProjects } from '@backend/projects'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
 // Project: header in the project color, summary and inner sections (nested routes).
-// While the hub does not return hosts, there is no summary, and tabs are only for connected sections.
+// Tabs only for the sections the data source has.
 const route = useRoute()
 const router = useRouter()
 const pr = useProjects()
@@ -31,8 +32,8 @@ const tabs = computed(() => {
   const s = summary.value ?? {}
   return [
     { value: 'overview', label: t('projects.page.tabOverview') },
-    { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts}` },
-    { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers}` },
+    { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts ?? '…'}` },
+    { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers ?? '…'}` },
     { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
     { value: 'sources', label: `${t('projects.stat.sources')} · ${s.sources}` },
     { value: 'settings', label: t('common.settings') },
@@ -66,11 +67,11 @@ const facts = computed(() => {
           : t('projects.page.noContainers'),
       tone: s.problemContainers ? 'warn' : '',
     },
-    {
+    ...(s.firing == null ? [] : [{
       key: 'alerts',
       text: s.firing ? t('projects.page.alertsFiring', s.firing) : t('projects.page.noAlerts'),
       tone: s.critical ? 'crit' : s.firing ? 'warn' : '',
-    },
+    }]),
   ]
 })
 

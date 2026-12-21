@@ -7,13 +7,13 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
 import CreateProjectModal from '@/components/projects/CreateProjectModal.vue'
-import { projectTools as tools, useProjectSummary, useProjects } from '@backend/projects'
+import { projectTools as tools, useProjectSummary } from '@backend/projectSummary'
+import { useProjects } from '@backend/projects'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
 // All projects of the organization: the state of each in one card and a strip of hosts,
 // a square per machine, so that a problem host is visible without averaging.
-// While the hub does not return hosts, there is no summary (s), and the card shows only the project itself.
 const pr = useProjects()
 const { canCreate, ready } = pr
 const summaryOf = useProjectSummary()
@@ -84,11 +84,11 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.
             <dt>{{ t('projects.stat.containers') }}</dt>
             <dd class="tnum" :class="{ 'is-warn': c.s.problemContainers }" :title="c.s.problemContainers ? t('projects.list.failedContainers', { n: c.s.problemContainers }) : ''">{{ c.s.running }}<small>/{{ c.s.containers }}</small></dd>
           </div>
-          <div>
+          <div v-if="c.s.firing != null">
             <dt>{{ t('projects.stat.alerts') }}</dt>
             <dd class="tnum" :class="{ 'is-crit': c.s.critical, 'is-warn': c.s.firing && !c.s.critical }">{{ c.s.firing || '—' }}</dd>
           </div>
-          <div>
+          <div v-if="c.s.sources != null">
             <dt>{{ t('projects.stat.sources') }}</dt>
             <dd class="tnum">{{ c.s.sources || '—' }}</dd>
           </div>

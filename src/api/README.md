@@ -1,8 +1,7 @@
 # Where the interface gets its data
 
 Pages take data from `@backend/*`. It is an alias that the build points to one of two folders
-(see `vite.config.js`); the files and their exports are the same in both, except pages that are only
-in the build for the hub while a section is not fully connected (for example, `useHosts` for a plain list of hosts):
+(see `vite.config.js`); the files and their exports are the same in both:
 
 - `hub/` is a real hub: `npm run build`, `npm run dev:hub`;
 - `mock/` is the demo on data in the browser: `npm run dev`, `npm run build:demo`.

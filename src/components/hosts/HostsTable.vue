@@ -6,9 +6,7 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSortHeader from '@/components/ui/UiSortHeader.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { groupSummary, level } from '@/lib/hostRows'
-import { hostStatus } from '@/lib/fleet'
+import { groupSummary, level, uptimeText } from '@/lib/hostRows'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -18,9 +16,10 @@ import { t } from '@/i18n'
 const sort = defineModel('sort', { type: Object, required: true })
 const props = defineProps({
   groups: { type: Array, required: true },
+  // The alerts column is only where there are alerts
+  alerts: { type: Boolean, default: true },
 })
 
-const tel = useTelemetry()
 const summaries = computed(() => Object.fromEntries(props.groups.map((g) => [g.key, groupSummary(g.rows)])))
 const PAGE = 100
 const collapsed = reactive(new Set())
@@ -38,14 +37,14 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
 </script>
 
 <template>
-  <div class="hosts-table" role="table" :aria-label="t('hosts.list.title')">
+  <div class="hosts-table" :class="{ 'no-alerts': !alerts }" role="table" :aria-label="t('hosts.list.title')">
     <div class="ht-row ht-head" role="row">
       <UiSortHeader v-model="sort" column="name" :label="t('hosts.table.host')" first="asc" />
       <UiSortHeader v-for="c in METRIC_COLS" :key="c.key" v-model="sort" :column="c.key" :label="c.label" align="end" />
       <UiSortHeader v-model="sort" column="load" label="Load" align="end" class="col-load" />
       <UiSortHeader v-model="sort" column="net" :label="t('hosts.chart.network')" align="end" class="col-net" />
       <UiSortHeader v-model="sort" column="containers" :label="t('hosts.table.containers')" align="end" class="col-ctr" />
-      <UiSortHeader v-model="sort" column="alerts" :label="t('hosts.table.alerts')" align="end" class="col-alerts" />
+      <UiSortHeader v-if="alerts" v-model="sort" column="alerts" :label="t('hosts.table.alerts')" align="end" class="col-alerts" />
       <UiSortHeader v-model="sort" column="uptime" :label="t('hosts.table.uptime')" align="end" class="col-up" />
       <span class="col-trend" role="columnheader">{{ t('hosts.card.cpuTrend') }}</span>
     </div>
@@ -75,7 +74,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
           <span class="col-load" />
           <span class="col-net" />
           <span class="ht-num tnum col-ctr" :class="{ 'is-warn': summaries[g.key].running < summaries[g.key].total }">{{ summaries[g.key].running }}/{{ summaries[g.key].total }}</span>
-          <span class="ht-num tnum col-alerts" :class="{ 'is-crit': summaries[g.key].alerts }">{{ summaries[g.key].alerts || '—' }}</span>
+          <span v-if="alerts" class="ht-num tnum col-alerts" :class="{ 'is-crit': summaries[g.key].alerts }">{{ summaries[g.key].alerts || '—' }}</span>
           <span class="col-up" />
           <span class="col-trend" />
         </template>
@@ -91,7 +90,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
           role="row"
         >
           <span class="ht-name" role="cell">
-            <UiStatusDot :status="hostStatus(r.host)" />
+            <UiStatusDot :status="r.status" />
             <strong>{{ r.id }}</strong>
             <UiLetterBadge v-if="!g.label" :letter="r.project.letter" :tint="r.project.tint" size="xs" :title="r.project.name" />
             <span v-if="r.host.online" class="ht-meta">{{ r.host.os }} · {{ r.host.cores }} vCPU · {{ t('hosts.unit.gbN', { n: r.host.ramGb }) }}</span>
@@ -111,22 +110,22 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
             class="ht-num tnum col-ctr"
             role="cell"
             :class="{ 'is-warn': r.ctrDown && r.host.online }"
-            :title="r.ctrDown ? t('hosts.table.notRunning', { n: r.ctrDown }) : t('hosts.table.allRunning')"
+            :title="r.ctrDown ? t('containers.table.problems', r.ctrDown) : t('hosts.table.allRunning')"
           >
             {{ r.host.containers.running }}/{{ r.host.containers.total }}
           </span>
-          <span class="ht-num col-alerts" role="cell">
+          <span v-if="alerts" class="ht-num col-alerts" role="cell">
             <UiBadge v-if="r.alerts" tone="crit">{{ r.alerts }}</UiBadge>
             <span v-else class="ht-muted">—</span>
           </span>
           <span class="ht-num tnum ht-muted col-up" role="cell">
-            {{ t('hosts.unit.days', { n: r.host.uptimeDays }) }}
+            {{ uptimeText(r.host) }}
             <small v-if="r.agentOld" class="ht-agent" :title="t('hosts.table.agentOld', { v: r.host.agent })">{{ r.host.agent }}</small>
           </span>
           <span class="col-trend" role="cell">
             <Sparkline
               v-if="r.host.online"
-              :values="tel.state.series[r.id].cpu"
+              :values="r.trend"
               :width="80"
               :height="20"
               :domain="[0, 100]"
@@ -341,7 +340,16 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
   background: var(--color-paper-white);
 }
 
+/* Without the alerts column */
+.no-alerts .ht-row {
+  grid-template-columns: minmax(220px, 1fr) repeat(3, 84px) 56px 80px 64px 72px 84px;
+}
+
 @container (max-width: 1080px) {
+  .no-alerts .ht-row {
+    grid-template-columns: minmax(180px, 1fr) repeat(3, 72px) 56px 64px;
+  }
+
   .ht-row {
     grid-template-columns: minmax(180px, 1fr) repeat(3, 72px) 56px 64px 60px;
     gap: 12px;
@@ -355,6 +363,10 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
 }
 
 @container (max-width: 640px) {
+  .no-alerts .ht-row {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 52px);
+  }
+
   .ht-row {
     grid-template-columns: minmax(0, 1fr) repeat(3, 52px);
     gap: 10px;

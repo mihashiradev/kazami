@@ -1,7 +1,8 @@
 // A slice of the fleet by project: hosts, containers, alerts and sources of one project.
 import { HOSTS } from '@/data/mock'
-import { allContainers, isProblem } from './containerRows'
-import { isProblemHost } from './hostRows'
+import { allContainers } from '@/data/containerRowsMock'
+import { isProblemHost } from '@/data/hostRowsMock'
+import { isProblem } from './containerRows'
 
 const hostProject = Object.fromEntries(HOSTS.map((h) => [h.id, h.project]))
 

@@ -1,9 +1,25 @@
-// Containers of the whole fleet for the global list: rows with current load,
-// state categories, sorting and grouping (by host, compose project, image).
-import { HOSTS } from '@/data/mock'
-import { containerLoad, containerState, containersOfHost } from '@/lib/containers'
-import { projectById } from '@/lib/fleet'
+// Containers of the whole fleet for the global list: states, sorting and grouping
+// (by host, compose project, image). The data source (@backend/fleet) prepares the rows.
 import { t } from '@/i18n'
+
+/** State for the badge: label and tone */
+export function containerState(c) {
+  if (c.status === 'unknown') return { label: t('containers.state.unknown'), tone: 'muted', dot: 'off' }
+  if (c.status === 'restarting') return { label: t('containers.state.restarting', { n: c.restarts }), tone: 'crit', dot: 'crit' }
+  if (c.status === 'exited') return { label: t('containers.state.exited'), tone: 'crit', dot: 'crit' }
+  if (c.paused) return { label: t('containers.state.paused'), tone: 'muted', dot: 'off' }
+  if (c.status === 'stopped') return { label: t('containers.state.stopped'), tone: 'muted', dot: 'off' }
+  if (c.health === 'unhealthy') return { label: 'unhealthy', tone: 'warn', dot: 'warn' }
+  return { label: t('containers.state.running'), tone: 'ok', dot: 'ok' }
+}
+
+/** Image name and tag: "registry:5000/app:1.2" → "registry:5000/app" and "1.2" */
+export function splitImage(image) {
+  const name = image.split('@')[0]
+  const at = name.lastIndexOf(':')
+  if (name.startsWith('sha256:')) return { repo: name.slice(0, 19), tag: '' }
+  return at > name.lastIndexOf('/') ? { repo: name.slice(0, at), tag: name.slice(at + 1) } : { repo: name, tag: 'latest' }
+}
 
 /** Category for filters and summaries: ok | unhealthy | restarting | exited | stopped | silent */
 export function stateKey(c) {
@@ -23,31 +39,6 @@ export const STATES = [
 
 const PROBLEM = new Set(['unhealthy', 'restarting', 'exited'])
 export const isProblem = (r) => PROBLEM.has(r.stateKey)
-
-/** All containers of the fleet (without the current load, it is added in withLoad) */
-export function allContainers() {
-  return HOSTS.flatMap((h) =>
-    containersOfHost(h.id).map((c) => ({
-      ...c,
-      hostObj: h,
-      project: projectById(h.project),
-      state: containerState(c),
-      stateKey: stateKey(c),
-      repo: c.image.split(':')[0],
-      tag: c.image.split(':')[1] ?? 'latest',
-    })),
-  )
-}
-
-export function withLoad(c, tel) {
-  const load = containerLoad(c, tel.hostValue(c.host, 'cpu'), c.hostObj.base.cpu)
-  return {
-    ...c,
-    cpuNow: load.cpu,
-    memNow: load.memMb,
-    memRatio: load.memMb == null ? null : load.memMb / c.memLimitMb,
-  }
-}
 
 // Containers of silent hosts come after running ones: it is the host's problem, not the containers',
 // and it already shows in "Hosts"; otherwise dozens of "no data" rows push out real failures.
@@ -97,9 +88,9 @@ export function groupContainers(rows, by) {
       const tags = [...new Set(list.map((r) => r.tag))]
       return {
         key: `${by}:${key}`,
-        label: key,
+        label: key || t('containers.noCompose'),
         by,
-        host: by === 'host' ? list[0].hostObj : null,
+        host: by === 'host' ? { id: list[0].host, status: list[0].hostStatus } : null,
         project: by === 'host' ? list[0].project : null,
         rows: list,
         problems,

@@ -1,34 +1,35 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { ScrollText, X } from 'lucide-vue-next'
-import { useTelemetry } from '@/composables/useTelemetry'
+import { ScrollText, X, ZoomIn } from 'lucide-vue-next'
 import { useTimeSelection } from '@/composables/useTimeSelection'
 import { duration } from '@/lib/format'
 import { clock } from '@/lib/time'
 import { t } from '@/i18n'
 
-// Callout of the window selected on charts: "logs for this window" and reset.
+// Callout of the window selected on charts: zoom into it or open the logs for it, and reset.
 // Without a selection, a quiet hint that you can drag across the charts with the mouse.
-// query is the log explorer filters for this page (host, source).
+// points is the time of the chart points (@backend/hostPage), query the log filters of this page.
 const props = defineProps({
+  points: { type: Object, required: true },
   query: { type: Object, default: () => ({}) },
-  hint: { type: String, default: () => t('charts.selection.hint') },
 })
 
-const tel = useTelemetry()
 const selection = useTimeSelection()
 
 // When the period changes, point indexes mean a different time: reset the selection
-watch(
-  () => tel.state.period,
-  () => (selection.value = null),
-)
+watch(props.points.period, () => (selection.value = null))
+
+function zoom() {
+  const { from, to } = range.value
+  selection.value = null
+  props.points.zoom(from, to)
+}
 
 const range = computed(() => {
   const r = selection.value
   if (!r) return null
-  const from = tel.timeAt(r.a)
-  const to = tel.timeAt(r.b)
+  const from = props.points.timeAt(r.a)
+  const to = props.points.timeAt(r.b)
   return { from, to, minutes: Math.round((to - from) / 60000) }
 })
 
@@ -46,7 +47,11 @@ const link = computed(() =>
         {{ clock(range.from) }} — {{ clock(range.to) }}
         <small>{{ duration(range.minutes) }}</small>
       </span>
-      <RouterLink :to="link" class="sel-bar__go">
+      <button v-if="points.zoom" type="button" class="sel-bar__go" @click="zoom">
+        <ZoomIn :size="14" aria-hidden="true" />
+        {{ t('charts.selection.zoom') }}
+      </button>
+      <RouterLink v-if="points.logs" :to="link" class="sel-bar__go">
         <ScrollText :size="14" aria-hidden="true" />
         {{ t('charts.selection.logs') }}
       </RouterLink>
@@ -55,8 +60,9 @@ const link = computed(() =>
       </button>
     </div>
     <p v-else key="off" class="sel-bar__hint">
-      {{ hint }} ·
-      <RouterLink :to="link">{{ t('charts.selection.allLogs') }}</RouterLink>
+      {{ t(points.logs ? 'charts.selection.hint' : 'charts.selection.hintZoom') }}
+      <template v-if="points.logs">·</template>
+      <RouterLink v-if="points.logs" :to="link">{{ t('charts.selection.allLogs') }}</RouterLink>
     </p>
   </Transition>
 </template>

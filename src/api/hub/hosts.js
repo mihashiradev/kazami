@@ -1,46 +1,20 @@
 // @ts-check
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
+import { hosts, loadHosts } from './fleet'
 import { INSTANCE } from './instance'
 import { useProjects } from './projects'
 import { can } from '@/lib/rbac'
 import { sleep } from '@/lib/time'
 
-// Hosts with agents and connecting new ones
+// Connecting new hosts and sources
 const auth = useAuth()
 const org = () => auth.org.value?.slug ?? ''
-const ms = (iso) => (iso ? Date.parse(iso) : null)
-
-const hostOf = (h) => ({ ...h, lastSeenAt: Date.parse(h.lastSeenAt), lastMetricsAt: ms(h.lastMetricsAt), bootAt: ms(h.bootAt) })
-const hosts = ref(/** @type {ReturnType<typeof hostOf>[]} */ ([]))
-watch(
-  () => auth.org.value?.id,
-  () => (hosts.value = []),
-)
-
-async function load() {
-  hosts.value = (await api('get', '/orgs/{org}/hosts', { params: { org: org() } })).items.map(hostOf)
-}
-
 const { projects } = useProjects()
 /** A right in the project, or in the whole organization if there is no project */
 const may = (area, project, level) =>
   project ? can({ perms: projects.value.find((p) => p.id === project)?.permissions }, area, level) : auth.allowed(area, level)
-
-/** List of hosts. In the demo a full screen on data in the browser replaces it */
-export function useHosts() {
-  return {
-    hosts,
-    load,
-    projectOf: (h) => projects.value.find((p) => p.id === h.project) ?? null,
-    canEdit: (h) => may('hosts', h.project, 'write'),
-    async remove(h) {
-      await api('delete', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: h.name } })
-      hosts.value = hosts.value.filter((x) => x.id !== h.id)
-    },
-  }
-}
 
 const POLL_MS = 2000
 
@@ -57,7 +31,7 @@ export function useAddHost() {
     /** Whether adding without a project is allowed */
     everywhere: (source) => auth.allowed(areaOf(source), 'write'),
     taken: (name) => hosts.value.some((h) => h.name === name.toLowerCase()),
-    load,
+    load: loadHosts,
     async createKey({ source, name, project }) {
       const body = { kind: source ? 'source' : 'agent', name: `${source ? 'otlp' : 'agent'}: ${name}`.slice(0, 60), ...(project && { project }) }
       const { id, token } = await api('post', '/orgs/{org}/ingest-keys', { params: { org: org() }, body })

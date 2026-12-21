@@ -8,7 +8,7 @@
 // Incidents from the mocks (OOM, unhealthy, a crashed mailer, a full disk, a silent
 // agent) show up in the logs too, and the line flow follows the host CPU load.
 import { HOSTS, SOURCES } from '@/data/mock'
-import { allContainers } from '@/lib/containerRows'
+import { allContainers } from '@/data/containerRowsMock'
 import { projectById } from '@/lib/fleet'
 import { hash, seeded } from '@/lib/random'
 import { normalize } from '@/lib/format'

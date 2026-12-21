@@ -1,8 +1,9 @@
 <script setup>
-import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Controls } from '@backend/controls'
+import { useContainerPage } from '@backend/hostPage'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -10,40 +11,38 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import ContainerEvents from '@/components/containers/ContainerEvents.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
-import { hostById } from '@/lib/fleet'
-import { containerBy, containerLoad, containerSeries, containerState } from '@/lib/containers'
 import { bytesMb, duration, lastValue, num } from '@/lib/format'
 import { t } from '@/i18n'
 
 const route = useRoute()
-const tel = useTelemetry()
+const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const host = computed(() => hostById(route.params.id))
-const c = computed(() => (host.value ? containerBy(host.value.id, route.params.name) : null))
-const state = computed(() => containerState(c.value))
-const charts = computed(() => containerSeries(c.value, host.value, tel.state.series[host.value.id], tel.period.value))
-const load = computed(() => containerLoad(c.value, host.value.online ? tel.hostValue(host.value.id, 'cpu') : null, host.value.base.cpu))
+const { state: page, failed, renamed, host, c, points, charts, events } = useContainerPage(
+  () => route.params.id,
+  () => route.params.name,
+)
+watch(renamed, (id) => id && router.replace({ params: { ...route.params, id } }))
+const state = computed(() => c.value.state)
 const alive = computed(() => ['running', 'restarting'].includes(c.value.status))
 
 const gauges = computed(() => {
   const ctr = c.value
-  const mem = load.value.memMb
-  const net = charts.value.find((x) => x.id === 'ctr-net').series
-  const rx = lastValue(net[0].values)
-  const tx = lastValue(net[1].values)
-  const memRatio = mem == null ? null : mem / ctr.memLimitMb
+  const mem = ctr.memNow
+  const net = charts.value.find((x) => x.id === 'ctr-net')?.series
+  const speed = (i) => num(net?.[i] ? lastValue(net[i].values) : null)
+  const memRatio = ctr.memRatio
   const lv = (r, w, k) => (r == null ? 'ok' : r >= k ? 'crit' : r >= w ? 'warn' : 'ok')
   return [
-    { key: 'cpu', label: 'CPU', value: num(load.value.cpu, 1), unit: '%', ratio: (load.value.cpu ?? 0) / 100, sub: t('containers.page.cpuSub', { n: host.value.cores }), level: lv((load.value.cpu ?? 0) / 100, 0.6, 0.85) },
+    { key: 'cpu', label: 'CPU', value: num(ctr.cpuNow, 1), unit: '%', ratio: (ctr.cpuNow ?? 0) / 100, sub: t('containers.page.cpuSub', { n: host.value.cores }), level: lv((ctr.cpuNow ?? 0) / 100, 0.6, 0.85) },
     { key: 'mem', label: t('hosts.chart.memory'), value: bytesMb(mem), unit: '', ratio: memRatio ?? 0, sub: t('containers.chart.limit', { v: bytesMb(ctr.memLimitMb) }), level: lv(memRatio, 0.8, 0.95) },
-    { key: 'net', label: t('hosts.chart.network'), value: alive.value ? `${num(rx)} / ${num(tx)}` : '—', unit: t('hosts.unit.kbps'), ratio: null, sub: t('containers.page.netSub'), level: 'ok' },
-    { key: 'restarts', label: t('containers.page.restarts'), value: String(ctr.restarts), unit: '', ratio: null, sub: ctr.restarts ? t('containers.page.restartsHour') : t('containers.page.restartsStart'), level: ctr.restarts > 2 ? 'crit' : 'ok' },
+    { key: 'net', label: t('hosts.chart.network'), value: alive.value && net ? `${speed(0)} / ${speed(1)}` : '—', unit: t('hosts.unit.kbps'), ratio: null, sub: t('containers.page.netSub'), level: 'ok' },
+    { key: 'restarts', label: t('containers.page.restarts'), value: String(ctr.restarts), unit: '', ratio: null, sub: t('containers.page.restartsHour'), level: ctr.restarts > 2 ? 'crit' : 'ok' },
   ]
 })
 
@@ -52,14 +51,14 @@ const details = computed(() => {
   return [
     { key: 'ID', value: ctr.cid, mono: true, copy: true },
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
-    { key: 'Compose', value: ctr.compose },
+    { key: 'Compose', value: ctr.compose || '—' },
     { key: t('containers.page.network'), value: ctr.network, mono: true },
     { key: t('containers.page.ports'), value: ctr.ports.length ? ctr.ports.join(', ') : t('containers.page.notPublished'), mono: !!ctr.ports.length },
     { key: 'Restart policy', value: ctr.restartPolicy, mono: true },
-    { key: 'Healthcheck', value: ctr.health === 'unhealthy' ? t('containers.page.failing') : ctr.status === 'running' ? t('containers.page.passing') : '—' },
+    { key: 'Healthcheck', value: ctr.health === 'unhealthy' ? t('containers.page.failing') : ctr.status === 'running' && ctr.health === 'healthy' ? t('containers.page.passing') : '—' },
     {
       key: { running: t('containers.page.started'), restarting: t('containers.page.failingSince') }[ctr.status] ?? t('containers.page.stoppedAt'),
-      value: t('containers.ago', { v: duration(ctr.startedMin) }),
+      value: ctr.startedMin == null ? '—' : t('containers.ago', { v: duration(ctr.startedMin) }),
     },
   ]
 })
@@ -72,10 +71,11 @@ const crumbs = computed(() => [
 
 <template>
   <PageTopBar :title="c?.name ?? t('containers.page.fallbackTitle')" :crumbs="crumbs">
-    <TelemetryControls class="hide-sm" />
+    <Controls class="hide-sm" />
   </PageTopBar>
 
-  <div v-if="!c" class="ctr-page ctr-page--missing">
+  <p v-if="failed" class="ctr-failed" role="alert">{{ failed }}</p>
+  <div v-if="page === 'missing'" class="ctr-page ctr-page--missing">
     <h1>{{ t('containers.page.notFound') }}</h1>
     <p>{{ t('containers.page.notFoundText', { host: route.params.id, name: route.params.name }) }}</p>
     <UiButton as="RouterLink" :to="host ? `/hosts/${host.id}` : '/hosts'" variant="primary">
@@ -83,7 +83,7 @@ const crumbs = computed(() => [
     </UiButton>
   </div>
 
-  <div v-else :key="c.id" class="ctr-page">
+  <div v-else-if="c" :key="c.id" class="ctr-page">
     <header class="ctr-head">
       <div class="ctr-head__title">
         <UiStatusDot :status="state.dot" />
@@ -95,11 +95,12 @@ const crumbs = computed(() => [
         <i18n-t keypath="containers.page.on" tag="span">
           <template #host><RouterLink :to="`/hosts/${host.id}`" class="ctr-head__link">{{ host.id }}</RouterLink></template>
         </i18n-t>
-        <span>compose: {{ c.compose }}</span>
+        <span v-if="c.compose">compose: {{ c.compose }}</span>
       </p>
     </header>
 
-    <div v-if="c.reason && c.status !== 'stopped'" class="ctr-issue" :class="`is-${state.tone}`">
+    <p v-if="c.removed" class="ctr-removed">{{ t('containers.page.removed') }}</p>
+    <div v-if="c.reason && c.status !== 'stopped' && c.status !== 'unknown'" class="ctr-issue" :class="`is-${state.tone}`">
       <strong>{{ c.status === 'restarting' ? t('containers.page.issueRestarting') : c.status === 'exited' ? t('containers.page.issueExited') : t('containers.page.issueUnhealthy') }}</strong>
       <span>{{ c.reason }} · {{ t('containers.ago', { v: duration(c.sinceMin) }) }}</span>
     </div>
@@ -110,7 +111,8 @@ const crumbs = computed(() => [
 
     <div class="ctr-layout">
       <div class="ctr-charts">
-        <ChartPanel v-for="ch in charts" :key="ch.id" :chart="ch" :labels="tel.axisLabels.value" :tip-labels="tel.labels.value" :height="150" />
+        <ChartPanel v-for="ch in charts" :key="ch.id" :chart="ch" :labels="points.axis.value" :tip-labels="points.tips.value" :height="150" />
+        <p v-if="page === 'ready' && !charts.length" class="ctr-nocharts">{{ t('containers.page.noCharts') }}</p>
       </div>
 
       <aside class="ctr-details" :aria-label="t('containers.page.detailsAria')">
@@ -127,21 +129,35 @@ const crumbs = computed(() => [
       </aside>
     </div>
 
-    <SelectionBar :query="{ host: host.id, name: c.name }" />
+    <SelectionBar v-if="charts.length" :points="points" :query="{ host: host.id, name: c.name }" />
 
-    <section class="ctr-logs">
+    <ContainerEvents v-if="events" :events="events" />
+
+    <section v-if="points.logs" class="ctr-logs">
       <h2>
         {{ t('containers.page.logs') }}
         <RouterLink :to="{ path: '/logs', query: { host: host.id, name: c.name } }" class="ctr-logs__all">
           {{ t('containers.page.inExplorer') }}
         </RouterLink>
       </h2>
-      <LogViewer :key="c.id" :container="c" :live="tel.state.autoRefresh" />
+      <LogViewer :key="c.id" :container="c" :live="points.live.value" />
     </section>
   </div>
 </template>
 
 <style scoped>
+.ctr-failed {
+  padding: 16px clamp(28px, 3vw, 56px) 0;
+  font-size: 13px;
+  color: var(--status-crit);
+}
+
+.ctr-removed {
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
 .ctr-page {
   container-type: inline-size;
   padding: 30px clamp(28px, 3vw, 56px) 96px;
@@ -242,6 +258,15 @@ const crumbs = computed(() => [
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
+}
+
+.ctr-nocharts {
+  grid-column: 1 / -1;
+  padding: 18px 16px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+  background: var(--surface-card-mist);
+  border-radius: var(--radius-card);
 }
 
 .ctr-layout {

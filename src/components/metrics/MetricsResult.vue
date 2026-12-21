@@ -7,7 +7,7 @@ import { provideCrosshair } from '@/composables/useCrosshair'
 import { formatValue, labelString } from '@/lib/promql/format'
 import { mean, num } from '@/lib/format'
 import { t } from '@/i18n'
-import { clock, dayShort, stamp } from '@/lib/time'
+import { axisLabels, stamp } from '@/lib/time'
 
 // Query result: a common chart and a table legend (value at the cursor point,
 // average, maximum) or a table of current values. A click on a legend row
@@ -35,11 +35,7 @@ watch(
 const colored = computed(() => props.rows.map((r, k) => ({ ...r, color: PALETTE[k % PALETTE.length] })))
 const shown = computed(() => colored.value.filter((r) => !hidden.has(r.id)).slice(0, MAX_SERIES))
 
-// Axis labels: up to a day and a half the time, beyond that the day
-const axis = computed(() => {
-  const days = props.times.at(-1) - props.times[0] > 36 * 3_600_000
-  return props.times.map(days ? dayShort : clock)
-})
+const axis = computed(() => axisLabels(props.times))
 
 // All series are in their query's units; if the unit is the same for all, we label the scale
 const common = computed(() => {

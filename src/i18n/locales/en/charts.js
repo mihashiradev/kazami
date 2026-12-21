@@ -9,5 +9,7 @@ export default {
     logs: 'Logs for this window',
     clear: 'Clear selection',
     allLogs: 'all logs',
+    zoom: 'Zoom in',
+    hintZoom: 'Drag across a chart to zoom into a time range',
   },
 }

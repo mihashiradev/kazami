@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { level } from '@/lib/hostRows'
-import { hostStatus } from '@/lib/fleet'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -47,7 +46,7 @@ const readout = computed(() => hovered.value ?? worst.value)
   <div class="fleet-map">
     <div class="fleet-map__readout" aria-live="polite">
       <template v-if="readout">
-        <UiStatusDot :status="hostStatus(readout.host)" />
+        <UiStatusDot :status="readout.status" />
         <strong>{{ readout.id }}</strong>
         <span class="fleet-map__value tnum" :class="tileClass(readout)">
           {{ LABELS[metric] }} {{ valueText(readout) }}

@@ -1,17 +1,6 @@
-// Host rows for the dense modes (table, map): current values,
-// threshold levels, sorting and grouping.
-import { ALERTS, HUB, PROJECTS } from '@/data/mock'
-import { projectById } from '@/lib/fleet'
-import { mean } from '@/lib/format'
-
-const firingByHost = ALERTS.filter((a) => a.state === 'firing').reduce((acc, a) => {
-  acc[a.host] = (acc[a.host] ?? 0) + 1
-  return acc
-}, {})
-
-export const alertsOf = (hostId) => firingByHost[hostId] ?? 0
-
-export const isProblemHost = (h) => !h.online || alertsOf(h.id) > 0 || h.containers.running < h.containers.total
+// Host rows for cards, table and map: threshold levels, sorting and grouping.
+// The rows themselves are prepared by the data source (@backend/fleet).
+import { duration, mean } from '@/lib/format'
 
 /** Threshold level of a metric: '' | 'is-warn' | 'is-crit'. For load it depends on the number of cores. */
 export function level(key, value, host) {
@@ -21,23 +10,9 @@ export function level(key, value, host) {
   return value >= crit ? 'is-crit' : value >= warn ? 'is-warn' : ''
 }
 
-export function hostRow(h, t) {
-  const v = (key) => (h.online ? t.hostValue(h.id, key) : null)
-  return {
-    host: h,
-    id: h.id,
-    project: projectById(h.project),
-    cpu: v('cpu'),
-    mem: v('mem'),
-    disk: v('disk'),
-    load: v('load'),
-    net: v('net'),
-    alerts: alertsOf(h.id),
-    problem: isProblemHost(h),
-    ctrDown: h.containers.total - h.containers.running,
-    agentOld: h.agent !== HUB.version,
-  }
-}
+/** How many minutes the host has been up: the hub knows exactly, the demo has whole days */
+const uptimeMin = (host) => host.uptimeMin ?? (host.uptimeDays == null ? null : host.uptimeDays * 1440)
+export const uptimeText = (host) => duration(uptimeMin(host))
 
 // The higher, the more urgent: for the "problems first" sorting
 const urgency = (r) => (!r.host.online ? 3 : r.alerts ? 2 : r.ctrDown ? 1 : 0)
@@ -47,7 +22,7 @@ const SORTERS = {
   name: (a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }),
   containers: (a, b) => a.ctrDown - b.ctrDown || a.host.containers.total - b.host.containers.total,
   alerts: (a, b) => a.alerts - b.alerts,
-  uptime: (a, b) => (a.host.uptimeDays ?? 0) - (b.host.uptimeDays ?? 0),
+  uptime: (a, b) => (uptimeMin(a.host) ?? 0) - (uptimeMin(b.host) ?? 0),
 }
 
 /** sort: { key, dir }, dir: 'asc' | 'desc'. Empty values (a host out of contact) are always at the bottom. */
@@ -67,13 +42,13 @@ export function sortRows(rows, sort) {
 }
 
 /** Groups for the table and the map. by: 'none' | 'project' */
-export function groupRows(rows, by) {
+export function groupRows(rows, by, projects = []) {
   if (by !== 'project') return [{ key: 'all', label: null, rows }]
-  return PROJECTS.map((p) => ({
-    key: p.id,
+  return projects.map((p) => ({
+    key: p.id ?? '-',
     label: p.name,
     project: p,
-    rows: rows.filter((r) => r.host.project === p.id),
+    rows: rows.filter((r) => r.project.id === p.id),
   })).filter((g) => g.rows.length)
 }
 

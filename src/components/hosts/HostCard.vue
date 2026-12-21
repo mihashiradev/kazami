@@ -1,28 +1,20 @@
 <script setup>
 import { computed } from 'vue'
-import { Boxes } from 'lucide-vue-next'
+import { Boxes, TriangleAlert } from 'lucide-vue-next'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiMeter from '@/components/ui/UiMeter.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { hostStatus, projectById } from '@/lib/fleet'
+import { level, uptimeText } from '@/lib/hostRows'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
-import { ALERTS } from '@/data/mock'
 
-const props = defineProps({ host: { type: Object, required: true } })
+const props = defineProps({ row: { type: Object, required: true } })
 
-const tel = useTelemetry()
-const project = computed(() => projectById(props.host.project))
-const value = (key) => tel.hostValue(props.host.id, key)
-const alerts = computed(() => ALERTS.filter((a) => a.host === props.host.id && a.state === 'firing').length)
-const loadLevel = computed(() => {
-  const l = value('load')
-  return l == null ? '' : l >= props.host.cores ? 'is-crit' : l >= props.host.cores * 0.75 ? 'is-warn' : ''
-})
+const host = computed(() => props.row.host)
+const loadLevel = computed(() => level('load', props.row.load, host.value))
 
 const meters = [
   { key: 'cpu', label: 'CPU' },
@@ -34,10 +26,11 @@ const meters = [
 <template>
   <RouterLink :to="`/hosts/${host.id}`" class="host-card" :class="{ 'is-off': !host.online }">
     <header class="host-card__head">
-      <UiStatusDot :status="hostStatus(host)" />
+      <UiStatusDot :status="row.status" />
       <span class="host-card__name">{{ host.id }}</span>
-      <UiBadge v-if="alerts" tone="crit">{{ t('hosts.alerts', alerts) }}</UiBadge>
-      <UiLetterBadge :letter="project.letter" :tint="project.tint" size="xs" :title="project.name" />
+      <TriangleAlert v-if="row.notes.length" :size="13" class="host-card__note" :aria-label="row.notes.join('. ')" />
+      <UiBadge v-if="row.alerts" tone="crit">{{ t('hosts.alerts', row.alerts) }}</UiBadge>
+      <UiLetterBadge :letter="row.project.letter" :tint="row.project.tint" size="xs" :title="row.project.name" />
     </header>
 
     <div class="host-card__meta">{{ host.os }} · {{ host.arch }} · {{ host.cores }} vCPU · {{ t('hosts.unit.gbN', { n: host.ramGb }) }}</div>
@@ -48,13 +41,13 @@ const meters = [
           v-for="m in meters"
           :key="m.key"
           :label="m.label"
-          :value="value(m.key)"
+          :value="row[m.key]"
           :warn="m.warn ?? 75"
         />
       </div>
       <div class="host-card__trend">
         <span>{{ t('hosts.card.cpuTrend') }}</span>
-        <Sparkline :values="tel.state.series[host.id].cpu" :width="96" :height="22" :domain="[0, 100]" />
+        <Sparkline :values="row.trend" :width="96" :height="22" :domain="[0, 100]" />
       </div>
     </template>
     <div v-else class="host-card__off">{{ t('hosts.card.silent', { min: host.silentMin }) }}</div>
@@ -65,9 +58,9 @@ const meters = [
         <span class="tnum">{{ host.containers.running }}/{{ host.containers.total }}</span>
       </span>
       <span class="host-card__fact tnum" :class="loadLevel" :title="t('hosts.card.loadTitle')">
-        load {{ host.online ? num(value('load'), 2) : '—' }}
+        load {{ host.online ? num(row.load, 2) : '—' }}
       </span>
-      <span class="host-card__fact tnum" :title="t('hosts.card.uptimeTitle')">{{ t('hosts.unit.days', { n: host.uptimeDays }) }}</span>
+      <span class="host-card__fact tnum" :title="t('hosts.card.uptimeTitle')">{{ uptimeText(host) }}</span>
     </footer>
 
     <div v-if="host.tags?.length" class="host-card__tags">
@@ -97,6 +90,11 @@ const meters = [
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.host-card__note {
+  flex: none;
+  color: #b7791f;
 }
 
 .host-card__name {

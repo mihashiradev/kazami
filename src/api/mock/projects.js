@@ -1,15 +1,10 @@
 import { computed, ref } from 'vue'
-import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import { confirmRequired } from './settings'
 import { useAlerting } from '@/composables/useAlerting'
 import { useProjects as useDemoProjects } from '@/composables/useProjects'
 import { useSettings } from '@/composables/useSettings'
 import { useSources } from '@/composables/useSources'
-import { hostsOf, projectLevel, projectSummary } from '@/lib/projects'
-import { isProblemHost } from '@/lib/hostRows'
-
-const STATES = ['off', 'warn', 'ok']
+import { hostsOf } from '@/lib/projects'
 
 // The same projects as in hub/projects.js, on the useProjects demo data
 export function useProjects() {
@@ -43,18 +38,6 @@ export function useProjects() {
   }
 }
 
-export function useProjectSummary() {
-  const al = useAlerting()
-  const src = useSources()
-  return (id) => {
-    const s = projectSummary(id, { alerts: al.active.value, sources: src.sources.value })
-    const strip = hostsOf(id)
-      .map((h) => ({ id: h.id, state: !h.online ? 'off' : isProblemHost(h) ? 'warn' : 'ok' }))
-      .sort((a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state))
-    return { ...s, level: projectLevel(s), strip }
-  }
-}
-
 export function useProjectUsage(id) {
   const al = useAlerting()
   const src = useSources()
@@ -74,5 +57,3 @@ export function useProjectUsage(id) {
     }
   })
 }
-
-export const projectTools = { telemetry: TelemetryControls, addHost: AddHostWizard }

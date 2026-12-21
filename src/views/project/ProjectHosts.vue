@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { hasAlerts, useFleet } from '@backend/fleet'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -7,10 +8,8 @@ import HostCard from '@/components/hosts/HostCard.vue'
 import HostsTable from '@/components/hosts/HostsTable.vue'
 import FleetMap from '@/components/hosts/FleetMap.vue'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { usePreference } from '@/composables/usePreference'
-import { groupRows, hostRow, isProblemHost, sortRows } from '@/lib/hostRows'
-import { hostsOf } from '@/lib/projects'
+import { groupRows, sortRows } from '@/lib/hostRows'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -20,8 +19,8 @@ const props = defineProps({
   summary: { type: Object, default: null },
 })
 
-const tel = useTelemetry()
-const all = computed(() => hostsOf(props.project.id))
+const { rows: fleet, ready, failed, canAdd } = useFleet()
+const all = computed(() => fleet.value.filter((r) => r.project.id === props.project.id))
 
 const query = ref('')
 const status = ref('all')
@@ -42,8 +41,8 @@ const metricOptions = [
   { value: 'load', label: 'Load' },
 ]
 const statusOptions = computed(() => {
-  const problems = all.value.filter(isProblemHost).length
-  const offline = all.value.filter((h) => !h.online).length
+  const problems = all.value.filter((r) => r.problem).length
+  const offline = all.value.filter((r) => !r.host.online).length
   return [
     { value: 'all', label: `${t('common.all')} · ${all.value.length}` },
     { value: 'problems', label: `${t('projects.hosts.needAttention')} · ${problems}` },
@@ -55,19 +54,12 @@ const haystack = (h) => normalize([h.id, h.os, h.arch, h.ip, ...(h.tags ?? [])].
 const filtered = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   return all.value
-    .filter((h) => status.value === 'all' || (status.value === 'offline' ? !h.online : isProblemHost(h)))
-    .filter((h) => tokens.every((tok) => haystack(h).includes(tok)))
+    .filter((r) => status.value === 'all' || (status.value === 'offline' ? !r.host.online : r.problem))
+    .filter((r) => tokens.every((tok) => haystack(r.host).includes(tok)))
 })
 
-const rows = computed(() => {
-  void tel.state.updatedAt
-  return sortRows(
-    filtered.value.map((h) => hostRow(h, tel)),
-    sort.value,
-  )
-})
-const groups = computed(() => groupRows(rows.value, 'none'))
-const cards = computed(() => sortRows(rows.value, { key: 'attention', dir: 'desc' }).map((r) => r.host))
+const groups = computed(() => groupRows(sortRows(filtered.value, sort.value), 'none'))
+const cards = computed(() => sortRows(filtered.value, { key: 'attention', dir: 'desc' }))
 
 function reset() {
   query.value = ''
@@ -92,9 +84,9 @@ function reset() {
 
       <template v-if="filtered.length">
         <TransitionGroup v-if="view === 'cards'" tag="div" name="host-grid" class="phosts__grid">
-          <HostCard v-for="h in cards" :key="h.id" :host="h" />
+          <HostCard v-for="r in cards" :key="r.id" :row="r" />
         </TransitionGroup>
-        <HostsTable v-else-if="view === 'table'" v-model:sort="sort" :groups="groups" />
+        <HostsTable v-else-if="view === 'table'" v-model:sort="sort" :groups="groups" :alerts="hasAlerts" />
         <FleetMap v-else :groups="groups" :metric="mapMetric" />
       </template>
       <div v-else class="ptab__empty">
@@ -103,13 +95,14 @@ function reset() {
       </div>
     </template>
 
-    <div v-else class="ptab__empty">
+    <p v-else-if="failed" role="alert">{{ failed }}</p>
+    <div v-else-if="ready" class="ptab__empty">
       <p>{{ t('projects.hosts.empty', { name: project.name }) }}</p>
-      <UiButton variant="primary" @click="wizardOpen = true">{{ t('projects.page.addHost') }}</UiButton>
+      <UiButton v-if="canAdd" variant="primary" @click="wizardOpen = true">{{ t('projects.page.addHost') }}</UiButton>
     </div>
-  </div>
 
-  <AddHostWizard v-model:open="wizardOpen" :project="project.id" />
+    <AddHostWizard v-model:open="wizardOpen" :project="project.id" />
+  </div>
 </template>
 
 <style scoped src="./tab.css"></style>

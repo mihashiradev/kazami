@@ -5,21 +5,19 @@ import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
-import { containerLoad, containerState } from '@/lib/containers'
+import { isProblem } from '@/lib/containerRows'
 import { bytesMb, duration, normalize, num } from '@/lib/format'
 import { t } from '@/i18n'
 
 // Host containers: state and basic readings, a row leads to the container page
 const props = defineProps({
-  host: { type: Object, required: true },
-  containers: { type: Array, required: true },
-  hostCpu: { type: Number, default: null },
+  containers: { type: Array, required: true }, // rows from @backend/hostPage
 })
 
 const query = ref('')
 const filter = ref('all')
 
-const problems = computed(() => props.containers.filter((c) => containerState(c).tone !== 'ok' && c.status !== 'stopped'))
+const problems = computed(() => props.containers.filter(isProblem))
 const filterOptions = computed(() => [
   { value: 'all', label: t('containers.filterAll', { n: props.containers.length }) },
   { value: 'problems', label: t('containers.filterProblems', { n: problems.value.length }) },
@@ -32,20 +30,10 @@ const rows = computed(() => {
   return props.containers
     .filter((c) => filter.value === 'all' || problems.value.includes(c))
     .filter((c) => !q || normalize(`${c.name} ${c.image} ${c.compose}`).includes(q))
-    .map((c) => {
-      const load = containerLoad(c, props.hostCpu, props.host.base.cpu)
-      return {
-        ...c,
-        state: containerState(c),
-        cpuNow: load.cpu,
-        memNow: load.memMb,
-        memRatio: load.memMb == null ? 0 : load.memMb / c.memLimitMb,
-      }
-    })
     .sort((a, b) => RANK[a.state.tone] - RANK[b.state.tone] || (b.cpuNow ?? -1) - (a.cpuNow ?? -1))
 })
 
-const level = (r, warn = 0.75, crit = 0.9) => (r >= crit ? 'is-crit' : r >= warn ? 'is-warn' : '')
+const level = (r, warn = 0.75, crit = 0.9) => (r == null ? '' : r >= crit ? 'is-crit' : r >= warn ? 'is-warn' : '')
 </script>
 
 <template>
@@ -67,7 +55,7 @@ const level = (r, warn = 0.75, crit = 0.9) => (r >= crit ? 'is-crit' : r >= warn
 
     <TransitionGroup tag="ul" name="ctr-row" class="ctr-table__list">
       <li v-for="c in rows" :key="c.id">
-        <RouterLink :to="`/hosts/${host.id}/containers/${c.name}`" class="ctr-row">
+        <RouterLink :to="`/hosts/${c.host}/containers/${c.name}`" class="ctr-row">
           <span class="ctr-row__name">
             <UiStatusDot :status="c.state.dot" />
             <span class="ctr-row__title">
@@ -77,7 +65,7 @@ const level = (r, warn = 0.75, crit = 0.9) => (r >= crit ? 'is-crit' : r >= warn
           </span>
           <span class="ctr-row__state">
             <UiBadge :tone="c.state.tone">{{ c.state.label }}</UiBadge>
-            <small v-if="c.reason && c.status !== 'stopped'" :title="c.reason">{{ c.reason }}</small>
+            <small v-if="c.reason && c.status !== 'stopped' && c.status !== 'unknown'" :title="c.reason">{{ c.reason }}</small>
           </span>
           <span class="ctr-row__metric is-num is-cpu">
             <span class="tnum" :class="level((c.cpuNow ?? 0) / 100, 0.6, 0.85)">{{ c.cpuNow == null ? '—' : `${num(c.cpuNow, 1)} %` }}</span>
@@ -85,7 +73,7 @@ const level = (r, warn = 0.75, crit = 0.9) => (r >= crit ? 'is-crit' : r >= warn
           </span>
           <span class="ctr-row__metric is-num is-mem">
             <span class="tnum" :class="level(c.memRatio)">{{ bytesMb(c.memNow) }}</span>
-            <span class="ctr-row__bar" :class="level(c.memRatio)"><span :style="{ width: `${c.memRatio * 100}%` }" /></span>
+            <span class="ctr-row__bar" :class="level(c.memRatio)"><span :style="{ width: `${(c.memRatio ?? 0) * 100}%` }" /></span>
           </span>
           <span class="is-num tnum hide-narrow" :class="{ 'is-crit': c.restarts > 2 }">{{ c.restarts }}</span>
           <span class="is-num tnum hide-narrow ctr-row__muted">{{ c.status === 'running' ? duration(c.startedMin) : '—' }}</span>

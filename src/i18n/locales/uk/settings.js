@@ -527,6 +527,7 @@ export default {
     revokeIngestKey: 'відкликав ключ приймання',
     removeIngestKey: 'видалив ключ приймання',
     removeHost: 'прибрав хост',
+    moveHost: 'переніс хост до іншого проєкту',
   },
 
   // Initial demo data

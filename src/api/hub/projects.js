@@ -101,9 +101,6 @@ export function useProjects() {
   }
 }
 
-// Hosts and alerts will appear together with their sections
-/** Project summary: () => (id) => summary | null */
-export const useProjectSummary = () => () => null
 /** What the project takes up and what it affects */
 export function useProjectUsage(id) {
   const usage = ref(/** @type {any} */ (null))
@@ -119,5 +116,4 @@ export function useProjectUsage(id) {
   )
   return usage
 }
-/** Header parts needed only by sections with data */
-export const projectTools = {}
+

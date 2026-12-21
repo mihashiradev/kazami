@@ -13,7 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { localeTag, t } from '@/i18n'
 import { HOSTS, PROJECTS } from '@/data/mock'
-import { allContainers } from '@/lib/containerRows'
+import { allContainers } from '@/data/containerRowsMock'
 import { LOG_SOURCES } from '@/lib/logStore'
 import { metricStore } from '@/data/metricsMock'
 import { PromqlError, parse } from '@/lib/promql/parse'

@@ -1,9 +1,10 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import { Clock, Cpu, MemoryStick, Network, Server } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Clock, Cpu, MemoryStick, Network, Server, TriangleAlert } from 'lucide-vue-next'
+import { Controls } from '@backend/controls'
+import { useHostPage } from '@backend/hostPage'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -13,53 +14,50 @@ import UiButton from '@/components/ui/UiButton.vue'
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import HostManage from '@/components/hosts/HostManage.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
-import { hostById, hostStatus, projectById } from '@/lib/fleet'
-import { hostSections } from '@/lib/hostDetail'
-import { containersOfHost } from '@/lib/containers'
-import { levelOf } from '@/lib/metrics'
+import { level, uptimeText } from '@/lib/hostRows'
 import { num, timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
-import { ALERTS, METRICS } from '@/data/mock'
 
 const route = useRoute()
-const tel = useTelemetry()
+const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const host = computed(() => hostById(route.params.id))
-const project = computed(() => host.value && projectById(host.value.project))
-const base = computed(() => host.value && tel.state.series[host.value.id])
-const sections = computed(() => (host.value ? hostSections(host.value, base.value) : []))
-const containers = computed(() => (host.value ? containersOfHost(host.value.id) : []))
-const alerts = computed(() => ALERTS.filter((a) => a.host === host.value?.id && a.state === 'firing'))
+const { state, failed, renamed, row, points, sections, containers, alerts, manage } = useHostPage(() => route.params.id)
+const host = computed(() => row.value?.host)
+const project = computed(() => row.value?.project)
+// A link with the old host name opens it under the new one
+watch(renamed, (name) => name && router.replace({ params: { ...route.params, id: name } }))
 
-const value = (key) => tel.hostValue(host.value.id, key)
-const metric = (key) => METRICS.find((m) => m.key === key)
-const lvl = (key) => (host.value.online ? levelOf(value(key), metric(key), host.value) : 'ok')
+const lvl = (key, value) => level(key, value, host.value).slice(3) || 'ok'
 
 const status = computed(() => {
   const h = host.value
   if (!h.online) return { tone: 'crit', label: t('hosts.host.offline', { min: h.silentMin }) }
   if (alerts.value.length) return { tone: 'crit', label: t('hosts.alerts', alerts.value.length) }
-  if (h.containers.running < h.containers.total) return { tone: 'warn', label: t('hosts.host.hasProblems') }
+  if (row.value.ctrDown || row.value.notes.length) return { tone: 'warn', label: t('hosts.host.hasProblems') }
   return { tone: 'ok', label: t('hosts.host.healthy') }
 })
 
+const hasSensor = computed(() => sections.value.some((s) => s.charts.some((c) => c.id === 'temp')))
 const gauges = computed(() => {
   const h = host.value
-  const v = (k) => (h.online ? value(k) : null)
+  const v = (k) => row.value[k]
+  const share = (x) => (x == null ? 0 : x / 100)
+  const temp = v('temp')
   const memGb = v('mem') == null ? null : (h.ramGb * v('mem')) / 100
   return [
-    { key: 'cpu', label: 'CPU', value: num(v('cpu'), 1), unit: '%', ratio: v('cpu') / 100, sub: `${h.cores} vCPU`, level: lvl('cpu') },
-    { key: 'mem', label: t('hosts.chart.memory'), value: num(v('mem'), 1), unit: '%', ratio: v('mem') / 100, sub: t('hosts.host.memSub', { used: num(memGb, 1), total: h.ramGb }), level: lvl('mem') },
-    { key: 'disk', label: t('hosts.host.diskLabel'), value: num(v('disk'), 1), unit: '%', ratio: v('disk') / 100, sub: t('hosts.host.diskSub'), level: lvl('disk') },
-    { key: 'load', label: t('hosts.host.loadLabel'), value: num(v('load'), 2), unit: '', ratio: v('load') / h.cores, sub: t('hosts.host.loadSub', h.cores), level: lvl('load') },
-    { key: 'net', label: t('hosts.chart.network'), value: num(v('net')), unit: t('hosts.unit.mbit'), ratio: null, sub: t('hosts.host.netSub'), level: 'ok' },
-    { key: 'temp', label: t('hosts.host.temp'), value: num(v('temp')), unit: '°C', ratio: v('temp') / 100, sub: 'CPU package', level: lvl('temp') },
+    { key: 'cpu', label: 'CPU', value: num(v('cpu'), 1), unit: '%', ratio: share(v('cpu')), sub: `${h.cores} vCPU`, level: lvl('cpu', v('cpu')) },
+    { key: 'mem', label: t('hosts.chart.memory'), value: num(v('mem'), 1), unit: '%', ratio: share(v('mem')), sub: t('hosts.host.memSub', { used: num(memGb, 1), total: h.ramGb }), level: lvl('mem', v('mem')) },
+    { key: 'disk', label: t('hosts.host.diskLabel'), value: num(v('disk'), 1), unit: '%', ratio: share(v('disk')), sub: t('hosts.host.diskSub'), level: lvl('disk', v('disk')) },
+    { key: 'load', label: t('hosts.host.loadLabel'), value: num(v('load'), 2), unit: '', ratio: (v('load') ?? 0) / (h.cores || 1), sub: t('hosts.host.loadSub', h.cores), level: lvl('load', v('load')) },
+    { key: 'net', label: t('hosts.chart.network'), value: num(v('net'), v('net') < 10 ? 1 : 0), unit: t('hosts.unit.mbit'), ratio: null, sub: t('hosts.host.netSub'), level: 'ok' },
+    // There may be no sensor, on a virtual machine for example
+    ...(temp == null && !hasSensor.value ? [] : [{ key: 'temp', label: t('hosts.host.temp'), value: num(temp), unit: '°C', ratio: share(temp), sub: 'CPU package', level: temp >= 80 ? 'crit' : temp >= 70 ? 'warn' : 'ok' }]),
   ]
 })
 
@@ -116,24 +114,29 @@ onBeforeUnmount(() => {
   window.removeEventListener('scrollend', unlock, true)
 })
 
+// The host was removed: go back to the list
+const removed = () => nextTick(() => router.push('/hosts'))
+
 const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 </script>
 
 <template>
   <PageTopBar :title="host?.id ?? t('hosts.host.fallbackTitle')" :crumbs="crumbs">
-    <TelemetryControls class="hide-sm" />
+    <Controls class="hide-sm" />
+    <HostManage v-if="host && manage" :api="manage" :project="host.project" @removed="removed" />
   </PageTopBar>
 
-  <div v-if="!host" class="host-page host-page--missing">
+  <p v-if="failed" class="host-failed" role="alert">{{ failed }}</p>
+  <div v-if="state === 'missing'" class="host-page host-page--missing">
     <h1>{{ t('hosts.host.notFound') }}</h1>
     <p>{{ t('hosts.host.notFoundText', { id: route.params.id }) }}</p>
     <UiButton as="RouterLink" to="/hosts" variant="primary">{{ t('hosts.host.allHosts') }}</UiButton>
   </div>
 
-  <div v-else :key="host.id" class="host-page">
+  <div v-else-if="host" :key="host.id" class="host-page">
     <header class="host-head">
       <div class="host-head__title">
-        <UiStatusDot :status="hostStatus(host)" />
+        <UiStatusDot :status="row.status" />
         <h1>{{ host.id }}</h1>
         <UiBadge :tone="status.tone">{{ status.label }}</UiBadge>
       </div>
@@ -146,7 +149,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
         <li><Cpu :size="14" />{{ host.cores }} vCPU</li>
         <li><MemoryStick :size="14" />{{ t('hosts.unit.gbN', { n: host.ramGb }) }}</li>
         <li><Network :size="14" /><span class="tnum">{{ host.ip }}</span></li>
-        <li><Clock :size="14" />{{ t('hosts.host.uptime', { n: host.uptimeDays }) }}</li>
+        <li><Clock :size="14" />{{ t('hosts.host.uptime', { v: uptimeText(host) }) }}</li>
         <li class="host-head__agent">{{ t('hosts.host.agent', { v: host.agent }) }}</li>
       </ul>
       <div v-if="host.tags?.length" class="host-head__tags">
@@ -157,7 +160,10 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
     <div v-if="!host.online" class="host-banner">
       {{ t('hosts.host.silentBanner', { min: host.silentMin }) }}
     </div>
-    <ul v-else-if="alerts.length" class="host-alerts">
+    <ul v-if="row.notes.length" class="host-notes">
+      <li v-for="n in row.notes" :key="n"><TriangleAlert :size="14" />{{ n }}</li>
+    </ul>
+    <ul v-if="host.online && alerts.length" class="host-alerts">
       <li v-for="a in alerts" :key="a.id">
         <UiStatusDot :status="a.severity === 'critical' ? 'crit' : 'warn'" />
         <span><b>{{ a.name }}</b> · {{ a.value }} · {{ timeAgo(a.sinceMin) }}</span>
@@ -175,23 +181,61 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
     <section v-for="s in sections" :id="`sec-${s.id}`" :key="s.id" class="host-sec">
       <h2>{{ s.title }}</h2>
       <div class="host-sec__grid">
-        <ChartPanel v-for="c in s.charts" :key="c.id" :chart="c" :labels="tel.axisLabels.value" :tip-labels="tel.labels.value" />
+        <ChartPanel v-for="c in s.charts" :key="c.id" :chart="c" :labels="points.axis.value" :tip-labels="points.tips.value" />
       </div>
     </section>
 
-    <SelectionBar :query="{ host: host.id }" />
+    <SelectionBar v-if="sections.length" :points="points" :query="{ host: host.id }" />
+    <p v-else-if="state === 'ready'" class="host-page__none">{{ t('hosts.host.noCharts') }}</p>
 
     <section id="sec-containers" class="host-sec">
       <h2>
         {{ t('hosts.host.containers') }}
         <span class="tnum">{{ t('hosts.host.containersRunning', { running: host.containers.running, total: host.containers.total }) }}</span>
       </h2>
-      <ContainersTable :host="host" :containers="containers" :host-cpu="host.online ? value('cpu') : null" />
+      <ContainersTable :containers="containers" />
     </section>
   </div>
 </template>
 
 <style scoped>
+.host-failed {
+  padding: 16px clamp(28px, 3vw, 56px) 0;
+  font-size: 13px;
+  color: var(--status-crit);
+}
+
+.host-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  font-size: 13px;
+  list-style: none;
+  background: #fbf3e4;
+  border-radius: 14px;
+}
+
+.host-notes li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.host-notes svg {
+  flex: none;
+  color: #b7791f;
+  transform: translateY(2px);
+}
+
+.host-page__none {
+  padding: 24px 0;
+  font-size: 13.5px;
+  color: var(--color-slate-gray);
+}
+
 .host-page {
   container-type: inline-size;
   padding: 30px clamp(28px, 3vw, 56px) 96px;

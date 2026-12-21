@@ -1,0 +1,218 @@
+// @ts-check
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { api } from '../client'
+import { useAuth } from './auth'
+import { usePresetCharts } from './charts'
+import { NO_PROJECT, containerRowOf, hostRowOf, may } from './fleet'
+import { onChange } from './live'
+import { useProjects } from './projects'
+import { useTimeRange } from '@/composables/useTimeRange'
+import { bytesMb, lastValue } from '@/lib/format'
+import { axisLabels, stamp } from '@/lib/time'
+import { t } from '@/i18n'
+
+// Host and container pages: info, charts from presets and events
+const auth = useAuth()
+const org = () => auth.org.value?.slug ?? ''
+const time = useTimeRange()
+
+/** Times of chart points: labels, the highlighted window and zooming to it */
+function usePoints(data) {
+  const times = computed(() => data.value.times)
+  return {
+    axis: computed(() => axisLabels(times.value)),
+    tips: computed(() => times.value.map((ms) => stamp(ms))),
+    timeAt: (i) => times.value[i],
+    period: computed(() => time.range.value.id),
+    zoom: (from, to) => time.setCustom(from, to),
+    logs: false, // the logs link will appear together with the section
+    live: computed(() => time.state.autoRefresh),
+  }
+}
+
+/** Page data: reread together with the charts and on hub events */
+function usePage(key, topics, read) {
+  const data = shallowRef(/** @type {any} */ (null))
+  const state = ref('loading') // loading | ready | missing
+  const failed = ref('')
+  let round = 0
+  async function load() {
+    const mine = ++round
+    if (!org()) return
+    try {
+      const found = await read()
+      if (mine !== round) return
+      data.value = found
+      state.value = 'ready'
+      failed.value = ''
+    } catch (e) {
+      if (mine !== round) return
+      if (e.status === 404) (data.value = null), (state.value = 'missing')
+      else failed.value = e.text ?? String(e)
+    }
+  }
+  watch([key, () => auth.org.value?.id], () => ((data.value = null), (state.value = 'loading'), load()), { immediate: true })
+  watch(() => time.state.now, load)
+  onChange(topics, load)
+  onScopeDispose(() => round++)
+  return { data, state, failed, load }
+}
+
+const GB = 1024 ** 3
+const MB = 1024 ** 2
+const MBIT = 1e6 / 8
+const scaled = (values, scale) => (scale === 1 ? values : values.map((v) => (v == null ? null : v / scale)))
+
+/**
+ * Series of a preset for a chart.
+ * @param {Record<string, any>} rows series by legend key
+ * @param {{ scale?: number, order?: string[], name?: (key: string) => string }} [how]
+ */
+function seriesOf(rows = {}, { scale = 1, order, name = (k) => k } = {}) {
+  const keys = order ? order.filter((k) => rows[k]) : Object.keys(rows).sort()
+  return keys.map((k) => ({ name: name(k), values: scaled(rows[k], scale) }))
+}
+
+const HOST_PRESETS = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds', 'host_swap', 'host_disk', 'host_disk_io', 'host_traffic', 'host_tcp', 'host_temp', 'host_procs']
+
+/** Sections of the host page; charts without data are not shown (no sensors — no temperature) */
+function hostSections(host, p) {
+  const limit = (v) => ({ value: v, label: t('hosts.detail.threshold', { v: `${v} %` }) })
+  const names = (map) => (k) => map[k] ?? k
+  const swap = seriesOf(p.host_swap, { scale: GB, name: () => t('hosts.detail.used') })
+  const sections = [
+    {
+      id: 'cpu',
+      title: t('hosts.detail.cpu'),
+      charts: [
+        { id: 'cpu-usage', title: t('hosts.detail.cpuUsage'), unit: '%', decimals: 1, stacked: true, max: 100, threshold: limit(90), series: seriesOf(p.host_cpu_modes, { order: ['user', 'system', 'iowait', 'steal', 'softirq', 'nice', 'irq'] }) },
+        { id: 'cpu-load', title: 'Load average', unit: '', decimals: 2, threshold: { value: host.cores, label: t('hosts.detail.cores', host.cores) }, series: seriesOf(p.host_load_avg, { order: ['1', '5', '15'], name: (n) => t('format.min', { n }) }) },
+      ],
+    },
+    {
+      id: 'mem',
+      title: t('hosts.chart.memory'),
+      charts: [
+        { id: 'mem-usage', title: t('hosts.detail.ram'), unit: t('hosts.unit.gb'), decimals: 1, stacked: true, max: host.ramGb, series: seriesOf(p.host_mem_kinds, { scale: GB, order: ['apps', 'cache', 'buffers'], name: names({ apps: t('hosts.detail.memApps'), cache: t('hosts.detail.memCache'), buffers: t('hosts.detail.memBuffers') }) }) },
+        { id: 'mem-swap', title: 'Swap', unit: t('hosts.unit.gb'), decimals: 2, series: swap.filter((s) => s.values.some(Boolean)) },
+      ],
+    },
+    {
+      id: 'disk',
+      title: t('hosts.chart.disk'),
+      charts: [
+        { id: 'disk-space', title: t('hosts.detail.diskSpace'), unit: '%', decimals: 1, max: 100, threshold: limit(90), series: seriesOf(p.host_disk) },
+        { id: 'disk-io', title: t('hosts.detail.diskIo'), unit: t('hosts.unit.mbps'), decimals: 1, series: seriesOf(p.host_disk_io, { scale: MB, order: ['read', 'write'], name: names({ read: t('hosts.chart.read'), write: t('hosts.chart.write') }) }) },
+      ],
+    },
+    {
+      id: 'net',
+      title: t('hosts.chart.network'),
+      charts: [
+        { id: 'net-traffic', title: t('hosts.detail.trafficAll'), unit: t('hosts.unit.mbit'), decimals: 1, series: seriesOf(p.host_traffic, { scale: MBIT, order: ['in', 'out'], name: names({ in: t('hosts.detail.netIn'), out: t('hosts.detail.netOut') }) }) },
+        { id: 'net-tcp', title: t('hosts.detail.tcp'), unit: '', decimals: 0, series: seriesOf(p.host_tcp) },
+      ],
+    },
+    {
+      id: 'system',
+      title: t('hosts.detail.system'),
+      charts: [
+        { id: 'temp', title: t('hosts.detail.temp'), unit: '°C', decimals: 0, threshold: { value: 80, label: t('hosts.detail.threshold', { v: '80 °C' }) }, series: seriesOf(p.host_temp, { order: ['package'] }) },
+        { id: 'procs', title: t('hosts.detail.procs'), unit: '', decimals: 0, series: seriesOf(p.host_procs, { order: ['running', 'blocked'], name: names({ running: t('hosts.detail.procsRunning'), blocked: t('hosts.detail.procsBlocked') }) }) },
+      ],
+    },
+  ]
+  return sections.map((s) => ({ ...s, charts: s.charts.filter((c) => c.series.length) })).filter((s) => s.charts.length)
+}
+
+export function useHostPage(id) {
+  const { projects } = useProjects()
+  const page = usePage(id, ['hosts', 'containers'], async () => {
+    const [host, boxes] = await Promise.all([
+      api('get', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: id() } }),
+      api('get', '/orgs/{org}/containers', { params: { org: org() }, query: { host: id() } }),
+    ])
+    return { host, boxes: boxes.items }
+  })
+  const row = computed(() => page.data.value && hostRowOf(page.data.value.host))
+  const { data, failed } = usePresetCharts(() => (row.value ? { host: row.value.id } : null), HOST_PRESETS)
+  const change = async (project) => {
+    await api('patch', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: row.value.id }, body: { project } })
+    await page.load()
+  }
+  return {
+    state: page.state,
+    failed: computed(() => page.failed.value || failed.value),
+    /** The host was opened by an old name — here is the new one */
+    renamed: computed(() => (row.value && row.value.id !== id() ? row.value.id : null)),
+    row,
+    points: usePoints(data),
+    sections: computed(() => hostSections(row.value.host, data.value.byId)),
+    containers: computed(() => page.data.value.boxes.map((c) => containerRowOf(c, row.value.status))),
+    alerts: computed(() => []),
+    /** Move to another project or remove; null — no rights */
+    manage: computed(() =>
+      row.value && may(row.value.host.project, 'write')
+        ? {
+            projects: [...projects.value.filter((p) => may(p.id, 'write')), ...(may(null, 'write') ? [NO_PROJECT] : [])],
+            move: change,
+            remove: () => api('delete', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: row.value.id } }),
+          }
+        : null,
+    ),
+  }
+}
+
+const TONES = { die: 'crit', oom: 'crit', restart: 'warn', start: 'ok', create: 'ok' }
+function eventOf(e) {
+  const bad = e.kind === 'health' && e.detail === 'unhealthy'
+  const key = e.kind === 'health' ? (bad ? 'unhealthy' : 'healthy') : e.kind
+  return {
+    at: Date.parse(e.at),
+    tone: e.kind === 'health' ? (bad ? 'warn' : 'ok') : (TONES[e.kind] ?? 'off'),
+    text: e.kind === 'restart' ? t('containers.event.restart', e.times) : t(`containers.event.${key}`, { code: e.exitCode }),
+    detail: e.kind === 'health' ? '' : e.detail,
+  }
+}
+
+const CONTAINER_PRESETS = ['ctr_cpu', 'ctr_mem', 'ctr_traffic', 'ctr_disk_io']
+function containerCharts(c, p) {
+  const ways = { in: t('containers.chart.rx'), out: t('containers.chart.tx'), read: t('hosts.chart.read'), write: t('hosts.chart.write') }
+  const name = (k) => ways[k]
+  const cap = c.memLimitMb
+  return [
+    { id: 'ctr-cpu', title: 'CPU', unit: '%', decimals: 1, series: seriesOf(p.ctr_cpu, { name: () => t('containers.chart.usage') }) },
+    {
+      id: 'ctr-mem', title: t('hosts.chart.memory'), unit: t('hosts.unit.mb'), decimals: 0,
+      threshold: cap ? { value: cap, label: t('containers.chart.limit', { v: bytesMb(cap) }) } : null,
+      series: seriesOf(p.ctr_mem, { scale: MB, name: () => 'RSS' }),
+    },
+    { id: 'ctr-net', title: t('hosts.chart.network'), unit: t('hosts.unit.kbps'), decimals: 1, series: seriesOf(p.ctr_traffic, { scale: 1024, order: ['in', 'out'], name }) },
+    { id: 'ctr-io', title: t('hosts.chart.disk'), unit: t('hosts.unit.mbps'), decimals: 2, series: seriesOf(p.ctr_disk_io, { scale: MB, order: ['read', 'write'], name }) },
+  ].filter((x) => x.series.some((s) => lastValue(s.values) != null))
+}
+
+export function useContainerPage(hostId, name) {
+  const page = usePage(() => `${hostId()}/${name()}`, ['hosts', 'containers'], async () => {
+    const params = { org: org(), id: hostId(), name: name() }
+    const [host, box, events] = await Promise.all([
+      api('get', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: hostId() } }),
+      api('get', '/orgs/{org}/hosts/{id}/containers/{name}', { params }),
+      api('get', '/orgs/{org}/hosts/{id}/containers/{name}/events', { params }),
+    ])
+    return { host, box, events: events.items }
+  })
+  const host = computed(() => page.data.value && hostRowOf(page.data.value.host).host)
+  const c = computed(() => page.data.value && containerRowOf(page.data.value.box))
+  const { data, failed } = usePresetCharts(() => (c.value ? { host: c.value.host, container: c.value.name } : null), CONTAINER_PRESETS)
+  return {
+    state: page.state,
+    failed: computed(() => page.failed.value || failed.value),
+    renamed: computed(() => (host.value && host.value.id !== hostId() ? host.value.id : null)),
+    host,
+    c,
+    points: usePoints(data),
+    charts: computed(() => containerCharts(c.value, data.value.byId)),
+    events: computed(() => page.data.value.events.map(eventOf)),
+  }
+}
