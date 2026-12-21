@@ -1,30 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { SlidersHorizontal, X } from 'lucide-vue-next'
+import { SlidersHorizontal, TriangleAlert, X } from 'lucide-vue-next'
+import { Controls } from '@backend/controls'
+import { useLogs } from '@backend/logs'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import LogHistogram from '@/components/logs/LogHistogram.vue'
 import LogFacets from '@/components/logs/LogFacets.vue'
 import LogList from '@/components/logs/LogList.vue'
 import LogDetails from '@/components/logs/LogDetails.vue'
-import { PROJECTS } from '@/data/mock'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { useHotkey, isTypingTarget } from '@/composables/useHotkey'
-import {
-  LEVELS,
-  LEVEL_LABEL,
-  LOG_SOURCES,
-  TYPES,
-  contextOf,
-  histogram,
-  logMatrix,
-  scanLogs,
-  totalsBySource,
-} from '@/lib/logStore'
-import { duration, normalize, num } from '@/lib/format'
+import { duration, num } from '@/lib/format'
 import { t } from '@/i18n'
 import { stamp } from '@/lib/time'
 
@@ -33,22 +21,12 @@ import { stamp } from '@/lib/time'
 // and host and container charts lead here with the right window already set.
 const route = useRoute()
 const router = useRouter()
-const tel = useTelemetry()
 
 const DIMS = ['level', 'type', 'project', 'host', 'name']
-const SRC_VALUE = {
-  type: (s) => s.type,
-  project: (s) => s.project?.id ?? '',
-  host: (s) => s.host ?? '',
-  name: (s) => s.name,
-}
-const LIMIT = 1000
-
 // ——— State from the URL ———
 const listOf = (v) => (v ? String(v).split(',').filter(Boolean) : [])
 const filters = computed(() => Object.fromEntries(DIMS.map((d) => [d, new Set(listOf(route.query[d]))])))
 const text = computed(() => String(route.query.q ?? ''))
-const tokens = computed(() => normalize(text.value.trim()).split(/\s+/).filter(Boolean))
 
 function setQuery(patch) {
   const next = { ...route.query, ...patch }
@@ -56,40 +34,17 @@ function setQuery(patch) {
   router.replace({ query: next })
 }
 
-const M = computed(() => {
-  void tel.state.anchor
-  return logMatrix(tel)
-})
-
-// The window from the URL is valid only if it falls within the current period
-const selection = computed(() => {
-  const from = Number(route.query.from)
-  const to = Number(route.query.to)
-  if (!from || !to || to <= from) return null
-  const a = Math.max(from, M.value.start)
-  const b = Math.min(to, M.value.end)
-  return b > a ? { from: a, to: b } : null
-})
-const from = computed(() => selection.value?.from ?? M.value.start)
-const to = computed(() => selection.value?.to ?? M.value.end)
+const asked = computed(() => ({ from: Number(route.query.from) || 0, to: Number(route.query.to) || 0 }))
+const logs = useLogs({ filters: () => filters.value, text: () => text.value, asked: () => asked.value })
+// selection is the chosen window; only the part of it from the URL that falls within the current period applies
+const { selection, start, end, ready, failed, notes, hist, facets, lines, total, partial, more } = logs
+watch(asked, (w) => logs.reach?.(w), { immediate: true })
 
 function setWindow(range) {
   setQuery(range ? { from: String(Math.round(range.from)), to: String(Math.round(range.to)) } : { from: null, to: null })
 }
 
 // ——— Filters ———
-const levelMask = computed(() => LEVELS.map((l) => !filters.value.level.size || filters.value.level.has(l)))
-
-function passes(src, skip) {
-  for (const d of ['type', 'project', 'host', 'name']) {
-    if (d === skip) continue
-    const set = filters.value[d]
-    if (set.size && !set.has(SRC_VALUE[d](src))) return false
-  }
-  return true
-}
-const sources = computed(() => LOG_SOURCES.filter((s) => passes(s)))
-
 function toggle(dim, value) {
   const set = new Set(filters.value[dim])
   set.has(value) ? set.delete(value) : set.add(value)
@@ -97,100 +52,31 @@ function toggle(dim, value) {
 }
 const clearDim = (dim) => setQuery({ [dim]: null })
 
-// ——— Data ———
-const totals = computed(() => totalsBySource(M.value, from.value, to.value))
-const masked = (idx) => totals.value[idx].reduce((n, v, l) => n + (levelMask.value[l] ? v : 0), 0)
-
-const result = computed(() =>
-  scanLogs(M.value, {
-    sources: sources.value,
-    levelMask: levelMask.value,
-    text: text.value,
-    from: from.value,
-    to: to.value,
-    limit: LIMIT,
-    budget: 100000,
-  }),
-)
-const hist = computed(() => (tokens.value.length ? result.value.hist : histogram(M.value, sources.value, levelMask.value)))
-const windowTotal = computed(() =>
-  tokens.value.length ? result.value.matched : sources.value.reduce((n, s) => n + masked(s.idx), 0),
-)
-
-// ——— Facets: counters that ignore the filter of their own group ———
-function countBy(dim, keyOf) {
-  const out = new Map()
-  for (const s of LOG_SOURCES) {
-    if (!passes(s, dim)) continue
-    const k = keyOf(s)
-    if (k === '') continue
-    out.set(k, (out.get(k) ?? 0) + masked(s.idx))
-  }
-  return out
-}
-
-const facets = computed(() => {
-  const f = filters.value
-  const levelCounts = [0, 0, 0, 0]
-  for (const s of sources.value) totals.value[s.idx].forEach((v, l) => (levelCounts[l] += v))
-
-  const byCount = (a, b) => b.count - a.count || a.label.localeCompare(b.label, 'en', { numeric: true })
-  const items = (dim, map, label = (v) => v) =>
-    [...map.entries()]
-      .map(([value, count]) => ({ value, label: label(value), count, selected: f[dim].has(value) }))
-      .filter((i) => i.count || i.selected)
-      .sort(byCount)
-
-  const types = countBy('type', SRC_VALUE.type)
-  const projects = countBy('project', SRC_VALUE.project)
-  return [
-    {
-      key: 'level',
-      label: t('logs.page.level'),
-      items: LEVELS.map((l, k) => ({ value: l, label: LEVEL_LABEL[l], count: levelCounts[k], swatch: l, selected: f.level.has(l) })),
-    },
-    {
-      key: 'type',
-      label: t('logs.page.sourceType'),
-      items: TYPES.map((tp) => ({ value: tp.key, label: tp.label, count: types.get(tp.key) ?? 0, selected: f.type.has(tp.key) })),
-    },
-    {
-      key: 'project',
-      label: t('logs.page.project'),
-      items: PROJECTS.map((p) => ({ value: p.id, label: p.name, count: projects.get(p.id) ?? 0, selected: f.project.has(p.id) })),
-    },
-    { key: 'host', label: t('logs.page.host'), items: items('host', countBy('host', SRC_VALUE.host)) },
-    {
-      key: 'name',
-      label: t('logs.page.name'),
-      items: items('name', countBy('name', SRC_VALUE.name), (v) => (v === 'journald' ? t('logs.page.journald') : v)),
-    },
-  ]
-})
-
 // ——— Search: text and filters like host:db-01 level:error ———
 const KEY_ALIASES = { host: 'host', level: 'level', project: 'project', type: 'type', name: 'name', container: 'name', service: 'name' }
+// A known filter at the start of a word: host:db-01 or host:"two words". With a minus (-host:db-01) it is part of the query text
+const FILTER = new RegExp(`(^|\\s)(${Object.keys(KEY_ALIASES).join('|')}):((?:"[^"]*"|[^\\s"])+)`, 'i')
 const draft = ref(text.value)
 watch(text, (v) => (draft.value = v))
 let typing
 watch(draft, (v) => {
   clearTimeout(typing)
-  if (/\b\w+:\S/.test(v)) return // filters are applied on Enter
+  if (FILTER.test(v)) return // filters are applied on Enter
   typing = setTimeout(() => v !== text.value && setQuery({ q: v.trim() || null }), 300)
 })
 
 function submit() {
   clearTimeout(typing)
   const patch = {}
-  const rest = draft.value.replace(/\b(\w+):(\S+)/g, (all, key, value) => {
+  const rest = draft.value.replace(new RegExp(FILTER, 'gi'), (all, space, key, value) => {
     const dim = KEY_ALIASES[key.toLowerCase()]
-    if (!dim) return all
-    const set = new Set(filters.value[dim])
-    value.split(',').forEach((v) => set.add(v))
-    patch[dim] = [...set].join(',')
-    return ''
+    const set = new Set(patch[dim] ?? filters.value[dim])
+    for (const v of value.match(/"[^"]*"|[^,"]+/g) ?? []) if (v !== '""') set.add(v.replaceAll('"', ''))
+    patch[dim] = set
+    return space
   })
-  patch.q = rest.replace(/\s+/g, ' ').trim() || null
+  for (const dim of Object.keys(patch)) patch[dim] = [...patch[dim]].join(',')
+  patch.q = rest.trim() || null
   setQuery(patch)
 }
 
@@ -210,10 +96,17 @@ function resetAll() {
 
 // ——— Selected line ———
 const selected = ref(null)
-watch(result, (r) => {
-  if (selected.value && !r.lines.some((l) => l.id === selected.value.id)) selected.value = null
+watch(lines, (list) => {
+  if (selected.value && ![...list, ...context.value].some((l) => l.id === selected.value.id)) selected.value = null
 })
-const context = computed(() => (selected.value ? contextOf(M.value, selected.value) : []))
+const context = ref([])
+watch(selected, async (line) => {
+  if (!line) return void (context.value = [])
+  // A neighboring line from the same context: keep showing the previous one while the new one loads
+  if (!context.value.some((l) => l.id === line.id)) context.value = []
+  const found = await logs.context(line).catch(() => [line])
+  if (selected.value?.id === line.id) context.value = found
+})
 
 function onlySource() {
   const s = selected.value.src
@@ -226,37 +119,35 @@ useHotkey((e) => e.key === 'Escape' && selected.value && !isTypingTarget(e), () 
 const showFacets = ref(false)
 const windowLabel = computed(() =>
   selection.value
-    ? `${stamp(from.value)} — ${stamp(to.value)} · ${duration(Math.round((to.value - from.value) / 60000))}`
-    : t('logs.page.wholePeriod', { period: tel.PERIODS.find((p) => p.key === tel.state.period).label }),
+    ? `${stamp(selection.value.from)} — ${stamp(selection.value.to)} · ${duration(Math.round((selection.value.to - selection.value.from) / 60000))}`
+    : t('logs.page.wholePeriod', { period: logs.period.value }),
 )
-const countLabel = computed(() => {
-  const n = windowTotal.value
-  if (tokens.value.length && !result.value.complete) return t('logs.page.atLeast', { n: num(n) }, n)
-  return t('logs.page.lines', { n: num(n) }, n)
-})
+const countLabel = computed(() => t(partial.value ? 'logs.page.atLeast' : 'logs.page.lines', { n: num(total.value) }, total.value))
 const shownLabel = computed(() => {
-  const n = result.value.lines.length
+  const n = lines.value.length
   if (!n) return ''
-  return n < windowTotal.value ? t('logs.page.shownLast', { n: num(n) }) : t('logs.page.shownAll')
+  return n < total.value ? t('logs.page.shownLast', { n: num(n) }) : t('logs.page.shownAll')
 })
+// A new query starts the list from the top, and a timer refresh leaves it in place
+const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
 </script>
 
 <template>
   <PageTopBar :title="t('logs.page.title')">
-    <TelemetryControls class="hide-sm" />
+    <Controls class="hide-sm" />
   </PageTopBar>
 
   <div class="logs-page">
     <header class="logs-page__head">
       <h1>{{ t('logs.page.title') }}</h1>
-      <p>{{ t('logs.page.subtitle', { sources: t('logs.page.sources', LOG_SOURCES.length) }) }}</p>
+      <p>{{ logs.subtitle }}</p>
     </header>
 
     <form class="logs-query" role="search" @submit.prevent>
       <UiSearchInput
         v-model="draft"
         class="logs-query__input"
-        :placeholder="t('logs.page.placeholder')"
+        :placeholder="logs.placeholder"
         :aria-label="t('logs.search')"
         @keydown.enter.prevent="submit"
       />
@@ -278,6 +169,9 @@ const shownLabel = computed(() => {
       <button type="button" class="logs-chips__reset" @click="resetAll">{{ t('logs.page.resetAll') }}</button>
     </div>
 
+    <p v-if="failed" class="logs-fail" role="alert">{{ failed }}</p>
+    <p v-for="n in notes" :key="n" class="logs-note"><TriangleAlert :size="14" />{{ n }}</p>
+
     <section class="logs-hist">
       <header class="logs-hist__head">
         <strong class="tnum">{{ countLabel }}</strong>
@@ -286,11 +180,11 @@ const shownLabel = computed(() => {
       </header>
       <LogHistogram
         :hist="hist"
-        :start="M.start"
-        :end="M.end"
+        :start="start"
+        :end="end"
         :from="selection?.from"
         :to="selection?.to"
-        :scanned-from="tokens.length && !result.complete ? result.oldest : null"
+        :scanned-from="partial?.from ?? null"
         @select="setWindow"
       />
     </section>
@@ -301,21 +195,23 @@ const shownLabel = computed(() => {
       <section class="logs-body__list">
         <header class="logs-list__head">
           <span class="tnum">{{ shownLabel }}</span>
-          <span v-if="tokens.length && !result.complete" class="logs-list__warn tnum">
-            {{ t('logs.page.scanned', { n: num(result.scanned) }, result.scanned) }}
+          <span v-if="partial" class="logs-list__warn tnum">
+            {{ t('logs.page.scanned', { n: num(partial.scanned) }, partial.scanned) }}
           </span>
           <span class="logs-list__keys">{{ t('logs.page.keys') }}</span>
         </header>
         <LogList
-          v-if="result.lines.length"
-          :lines="result.lines"
-          :tokens="tokens"
+          v-if="lines.length"
+          :lines="lines"
+          :highlight="logs.highlight"
+          :query-key="listKey"
           :selected-id="selected?.id"
           class="logs-list"
           @select="selected = $event"
+          @end="more?.()"
         />
-        <div v-else class="logs-empty">
-          <p>{{ t('logs.page.empty') }}</p>
+        <div v-else-if="ready && !failed" class="logs-empty">
+          <p>{{ t(hasFilters ? 'logs.page.empty' : 'logs.page.none') }}</p>
           <UiButton v-if="hasFilters" variant="ghost" @click="resetAll">{{ t('logs.page.resetFilters') }}</UiButton>
         </div>
       </section>
@@ -334,6 +230,27 @@ const shownLabel = computed(() => {
 </template>
 
 <style scoped>
+.logs-fail {
+  font-size: 13px;
+  color: var(--status-crit);
+}
+
+.logs-note {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 14px;
+  font-size: 13px;
+  background: #fbf3e4;
+  border-radius: 14px;
+}
+
+.logs-note svg {
+  flex: none;
+  color: #b7791f;
+  transform: translateY(2px);
+}
+
 .logs-page {
   container-type: inline-size;
   padding: 32px clamp(28px, 3vw, 56px) 48px;

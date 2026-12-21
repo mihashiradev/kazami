@@ -23,6 +23,8 @@ export default {
     empty: 'No lines match these filters',
     newLines: 'New lines: {n}',
     toLatest: 'Jump to latest',
+    none: 'No lines yet',
+    dropped: 'Too many lines, {n} are not shown here. All of them are in Logs.',
   },
   page: {
     title: 'Logs',
@@ -48,6 +50,10 @@ export default {
     keys: '↑ ↓ — move between lines · Esc — close',
     empty: 'No lines match these filters.',
     resetFilters: 'Reset filters',
+    subtitleHub: 'Containers, host journals and OTLP services',
+    none: 'There are no logs for this period. They appear as soon as an agent or a program sends the first lines.',
+    diskFull: 'The hub has less than 1 GB of free disk space, so new logs are not stored. Agents keep their lines and send them when there is space.',
+    placeholderHub: 'timeout host:api-01 -healthcheck, part of a word: *eout',
   },
   details: {
     aria: 'Log line',

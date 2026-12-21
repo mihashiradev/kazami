@@ -1,7 +1,7 @@
 // Request types: path, method, body and response are checked against OpenAPI
 import type { paths } from './types'
 
-type Method = 'get' | 'post' | 'patch' | 'delete'
+type Method = 'get' | 'put' | 'post' | 'patch' | 'delete'
 type PathOf<M extends Method> = { [P in keyof paths]: paths[P] extends Record<M, { responses: unknown }> ? P : never }[keyof paths]
 type Json<T> = T extends { content: { 'application/json': infer B } } ? B : never
 type BodyOf<O> = O extends { requestBody?: infer R } ? Json<NonNullable<R>> : never

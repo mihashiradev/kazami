@@ -25,7 +25,7 @@ function usePoints(data) {
     timeAt: (i) => times.value[i],
     period: computed(() => time.range.value.id),
     zoom: (from, to) => time.setCustom(from, to),
-    logs: false, // the logs link will appear together with the section
+    logs: true,
     live: computed(() => time.state.autoRefresh),
   }
 }
@@ -156,6 +156,11 @@ export function useHostPage(id) {
         ? {
             projects: [...projects.value.filter((p) => may(p.id, 'write')), ...(may(null, 'write') ? [NO_PROJECT] : [])],
             move: change,
+            logs: page.data.value.host.logs,
+            setLogs: async (logs) => {
+              await api('put', '/orgs/{org}/hosts/{id}/logs', { params: { org: org(), id: row.value.id }, body: logs })
+              await page.load()
+            },
             remove: () => api('delete', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: row.value.id } }),
           }
         : null,

@@ -10,7 +10,7 @@ import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import WidgetBody from './WidgetBody.vue'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { DASH_COLORS, uid } from '@/composables/useDashboards'
-import { LEVEL_LABEL, TYPES as LOG_TYPES } from '@/lib/logStore'
+import { LEVEL_LABEL, TYPES as LOG_TYPES } from '@/lib/logFields'
 import {
   PRESETS,
   REDUCERS,

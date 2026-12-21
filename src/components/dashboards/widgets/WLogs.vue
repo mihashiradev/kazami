@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
-import { LEVELS, LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
+import { LEVELS } from '@/lib/logFields'
+import { LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
 import { substitute } from '@/lib/dashboards/widgets'
 import { clockSec } from '@/lib/time'
 import { t } from '@/i18n'

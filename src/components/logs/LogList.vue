@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useElementSize } from '@/composables/useElementSize'
-import { highlightParts } from '@/lib/highlight'
 import { stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
@@ -11,10 +10,11 @@ import { t } from '@/i18n'
 // Keyboard: ↑/↓ for the adjacent line, Esc to close the details.
 const props = defineProps({
   lines: { type: Array, required: true },
-  tokens: { type: Array, default: () => [] },
+  highlight: { type: Function, default: (text) => [{ text }] }, // (text) => [{ text, hit }]
+  queryKey: { type: String, default: '' }, // changes together with the query
   selectedId: { type: String, default: null },
 })
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'end'])
 
 const ROW = 30
 // The 12-hour format ("10:57:36 PM") is wider than the 24-hour one, so a narrow feed needs a wider column
@@ -33,14 +33,29 @@ const visible = computed(() =>
   props.lines.slice(range.value.first, range.value.last).map((line, k) => ({ line, top: (range.value.first + k) * ROW })),
 )
 
-// A new query goes back to the start (the freshest lines)
+// A new query goes back to the start (the freshest lines). If new lines just came in,
+// what is being read stays in place.
 watch(
-  () => props.lines,
-  () => {
-    if (box.value) box.value.scrollTop = 0
-    scrollTop.value = 0
+  () => [props.queryKey, props.lines],
+  ([key, lines], [oldKey, old]) => {
+    const el = box.value
+    let top = 0
+    if (key === oldKey && scrollTop.value > ROW) {
+      const at = Math.floor(scrollTop.value / ROW)
+      const now = lines.findIndex((l) => l.id === old[at]?.id)
+      top = scrollTop.value + (now < 0 ? 0 : (now - at) * ROW)
+    }
+    nextTick(() => {
+      if (el) el.scrollTop = top
+    })
+    scrollTop.value = top
   },
 )
+
+function onScroll(e) {
+  scrollTop.value = e.target.scrollTop
+  if (e.target.scrollHeight - e.target.scrollTop - e.target.clientHeight < ROW * 20) emit('end')
+}
 
 function onKey(e) {
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -58,7 +73,7 @@ function onKey(e) {
   })
 }
 
-const source = (l) => (l.src.host ? `${l.src.host} · ${l.src.name}` : `${l.src.name} · ${l.src.via}`)
+const source = ({ src }) => (src.host ? [src.host, src.name] : [src.name, src.via]).filter(Boolean).join(' · ')
 </script>
 
 <template>
@@ -69,7 +84,7 @@ const source = (l) => (l.src.host ? `${l.src.host} · ${l.src.name}` : `${l.src.
     tabindex="0"
     role="list"
     :aria-label="t('logs.list.aria')"
-    @scroll="scrollTop = $event.target.scrollTop"
+    @scroll="onScroll"
     @keydown="onKey"
   >
     <div class="log-list__space" :style="{ height: `${lines.length * ROW}px` }">
@@ -88,7 +103,7 @@ const source = (l) => (l.src.host ? `${l.src.host} · ${l.src.name}` : `${l.src.
         <span class="log-row__level">{{ line.level }}</span>
         <span class="log-row__src" :title="source(line)">{{ source(line) }}</span>
         <span class="log-row__msg">
-          <template v-for="(p, k) in highlightParts(line.msg, tokens)" :key="k">
+          <template v-for="(p, k) in highlight(line.msg)" :key="k">
             <mark v-if="p.hit">{{ p.text }}</mark>
             <template v-else>{{ p.text }}</template>
           </template>

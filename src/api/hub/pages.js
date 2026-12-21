@@ -6,6 +6,7 @@ export const pages = {
   container: () => import('@/views/ContainerView.vue'),
   projectHosts: () => import('@/views/project/ProjectHosts.vue'),
   projectContainers: () => import('@/views/project/ProjectContainers.vue'),
+  logs: () => import('@/views/LogsView.vue'),
   metrics: () => import('@/views/MetricsView.vue'),
   sources: () => import('@/views/IngestKeysView.vue'),
   projects: () => import('@/views/ProjectsView.vue'),

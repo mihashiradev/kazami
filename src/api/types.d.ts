@@ -1892,6 +1892,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/hosts/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose which logs the agent of a host collects */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["HostLogsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Host"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/ingest-keys": {
         parameters: {
             query?: never;
@@ -2307,6 +2359,267 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Neighbours of a line in its source */
+        get: {
+            parameters: {
+                query?: {
+                    type?: "container" | "system" | "service";
+                    host?: string;
+                    name?: string;
+                    /** @description Of the line, empty if there is none */
+                    project?: string;
+                    id?: string;
+                    time?: string;
+                    /** @description Lines on each side, 12 by default */
+                    n?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogLineList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count lines by the values of the filters */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogFacetsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogFacets"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count lines over time by level */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogHistogramIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogHistogram"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find lines of logs, new ones first */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SearchLogsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogPage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/tail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** New lines of a source as they come */
+        get: {
+            parameters: {
+                query?: {
+                    type?: "container" | "system" | "service";
+                    host?: string;
+                    name?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["TailEvent"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4687,7 +5000,7 @@ export interface components {
             agentImage: string;
             /** @description Host and port of OTLP/gRPC without TLS, empty if it is off */
             otlpGrpc: string;
-            /** @description Base address of OTLP/HTTP, programs add /v1/metrics to it */
+            /** @description Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it */
             otlpHttp: string;
             /** @description Prometheus remote write 1.0 */
             remoteWrite: string;
@@ -4743,6 +5056,16 @@ export interface components {
             unit: "none" | "percent" | "bytes" | "bytes_counter" | "bytes_rate" | "seconds" | "celsius" | "counter" | "per_sec";
             warnings: components["schemas"]["Warning"][];
         };
+        Facet: {
+            /** @description How many values there are, the list may be shorter */
+            total: number;
+            values: components["schemas"]["FacetValue"][];
+        };
+        FacetValue: {
+            /** Format: int64 */
+            count: number;
+            value: string;
+        };
         FirstSeen: {
             /** @description Name of the first host with this key, only for keys of agents */
             host: null | string;
@@ -4794,6 +5117,7 @@ export interface components {
             lastMetricsAt: null | string;
             /** Format: date-time */
             lastSeenAt: string;
+            logs: components["schemas"]["Logs"];
             /** Format: int64 */
             memoryBytes: number;
             metrics: components["schemas"]["Metrics"];
@@ -4814,6 +5138,10 @@ export interface components {
         };
         HostList: {
             items: components["schemas"]["Host"][];
+        };
+        HostLogsIn: {
+            containers: boolean;
+            system: boolean;
         };
         Input: {
             ai: components["schemas"]["AIInput"];
@@ -4901,6 +5229,96 @@ export interface components {
             /** @enum {string} */
             provider: "anthropic" | "openai" | "google" | "local";
         };
+        LogFacets: {
+            host: components["schemas"]["Facet"];
+            level: components["schemas"]["Facet"];
+            /**
+             * Format: int64
+             * @description How many lines fit the whole query
+             */
+            lines: number;
+            name: components["schemas"]["Facet"];
+            project: components["schemas"]["Facet"];
+            type: components["schemas"]["Facet"];
+        };
+        LogFacetsIn: {
+            /** Format: date-time */
+            from: string;
+            host?: string[];
+            level?: ("error" | "warn" | "info" | "debug")[];
+            /** @description Names of containers and services, journald for the log of a system */
+            name?: string[];
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            query?: string;
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+            type?: ("container" | "system" | "service")[];
+        };
+        LogHistogram: {
+            /** @description For every step: errors, warnings, info, debug */
+            counts: number[][];
+            /** Format: date-time */
+            from: string;
+            /** Format: int64 */
+            stepMs: number;
+        };
+        LogHistogramIn: {
+            buckets: number;
+            /** Format: date-time */
+            from: string;
+            host?: string[];
+            level?: ("error" | "warn" | "info" | "debug")[];
+            /** @description Names of containers and services, journald for the log of a system */
+            name?: string[];
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            query?: string;
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+            type?: ("container" | "system" | "service")[];
+        };
+        LogLine: {
+            attrs: {
+                [key: string]: string;
+            };
+            /** @description Empty if a program does not name it */
+            host: string;
+            id: string;
+            /** @enum {string} */
+            level: "error" | "warn" | "info" | "debug";
+            message: string;
+            name: string;
+            project: null | string;
+            spanId: string;
+            /** Format: date-time */
+            time: string;
+            traceId: string;
+            /** @enum {string} */
+            type: "container" | "system" | "service";
+        };
+        LogLineList: {
+            items: components["schemas"]["LogLine"][];
+        };
+        LogPage: {
+            lines: components["schemas"]["LogLine"][];
+            /**
+             * Format: date-time
+             * @description The value of "to" for the next page, null if this is the last one
+             */
+            next: null | string;
+            /** @description What to highlight */
+            terms: components["schemas"]["Term"][];
+            warnings: components["schemas"]["Warning"][];
+        };
         Login: {
             /** @description Send it back to /auth/mfa with the code */
             challenge?: string;
@@ -4912,6 +5330,10 @@ export interface components {
             link?: boolean;
             password: string;
             remember?: boolean;
+        };
+        Logs: {
+            containers: boolean;
+            system: boolean;
         };
         MFAState: {
             enabled: boolean;
@@ -5227,9 +5649,11 @@ export interface components {
         Retention: {
             /**
              * Format: int64
-             * @description Days. Logs are not stored yet
+             * @description Days
              */
             logs: number;
+            /** Format: int64 */
+            logsBytes: number;
             /**
              * Format: int64
              * @description Days
@@ -5351,6 +5775,26 @@ export interface components {
             groups?: string[];
             ok: boolean;
             role?: string;
+        };
+        SearchLogsIn: {
+            /** Format: date-time */
+            from: string;
+            host?: string[];
+            level?: ("error" | "warn" | "info" | "debug")[];
+            /** @description 200 by default */
+            limit?: number;
+            /** @description Names of containers and services, journald for the log of a system */
+            name?: string[];
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            query?: string;
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+            type?: ("container" | "system" | "service")[];
         };
         SecretKey: {
             bits: number;
@@ -5544,6 +5988,20 @@ export interface components {
             /** @description otpauth:// address for the QR code */
             uri: string;
         };
+        TailEvent: {
+            /**
+             * Format: int64
+             * @description Lines that are not shown because there are too many; the search finds them
+             */
+            dropped: number;
+            lines: components["schemas"]["LogLine"][];
+        };
+        Term: {
+            /** @description Spellings, any of them fits; a part is found in any case */
+            any: string[];
+            /** @enum {string} */
+            kind: "word" | "prefix" | "part" | "regexp";
+        };
         Token: {
             /** Format: date-time */
             createdAt: string;
@@ -5628,6 +6086,13 @@ export interface components {
              */
             keys: number;
             /** Format: int64 */
+            logsBytes: number;
+            /**
+             * Format: int64
+             * @description The same for logs
+             */
+            logsRetentionDays: number;
+            /** Format: int64 */
             metricsBytes: number;
             /**
              * Format: int64
@@ -5673,7 +6138,7 @@ export interface components {
         };
         Warning: {
             /** @enum {string} */
-            code: "windowSmall" | "noMatch" | "projectUnavailable";
+            code: "windowSmall" | "noMatch" | "projectUnavailable" | "diskFull";
             /** @description A selector without data or the name of a project whose data cannot be read */
             detail: string;
         };

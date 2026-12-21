@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useElementSize } from '@/composables/useElementSize'
-import { BUCKETS, LEVELS, LEVEL_LABEL } from '@/lib/logStore'
+import { BUCKETS, LEVELS, LEVEL_LABEL } from '@/lib/logFields'
 import { niceCeil } from '@/lib/chart'
 import { num } from '@/lib/format'
 import { stamp } from '@/lib/time'

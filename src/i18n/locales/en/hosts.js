@@ -94,6 +94,12 @@ export default {
     moveTitle: 'Project of the host',
     moveNote: 'New data will go to the chosen project, the old data stays where it is.',
     noCharts: 'Charts will appear when the agent sends the first metrics.',
+    logs: {
+      containers: 'Container logs',
+      system: 'System journal',
+    },
+    logsTitle: 'Collect logs',
+    logsNote: 'The agent learns about it within half a minute. To leave out a single container, give it the label kazami.logs=false.',
   },
   card: {
     cpuTrend: 'CPU over period',

@@ -1,9 +1,11 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowDown, Pause, Play, Search, WrapText } from 'lucide-vue-next'
-import { isStreaming, logHistory, nextLog } from '@/lib/logs'
+import { useContainerLogs } from '@backend/logs'
+import { LEVELS as LEVEL_KEYS, LEVEL_LABEL } from '@/lib/logFields'
+import { clockSec, dayShort } from '@/lib/time'
 import { normalize, num } from '@/lib/format'
-import { localeTag, t } from '@/i18n'
+import { t } from '@/i18n'
 
 // Container logs: live stream, level filter, search with highlighting.
 // Scrolling up pauses autoscroll, new lines pile up in a counter.
@@ -12,22 +14,17 @@ const props = defineProps({
   live: { type: Boolean, default: true },
 })
 
-const MAX = 600
-const lines = ref(logHistory(props.container))
+const running = computed(() => ['running', 'restarting'].includes(props.container.status))
 const levels = ref(new Set(['error', 'warn', 'info', 'debug']))
 const query = ref('')
 const wrap = ref(true)
 const follow = ref(true)
 const paused = ref(false)
+const { lines, ready, failed, dropped } = useContainerLogs(props.container, () => props.live && !paused.value && running.value)
 const unseen = ref(0)
 const scroller = ref(null)
 
-const LEVELS = [
-  { id: 'error', label: t('logs.level.error') },
-  { id: 'warn', label: t('logs.level.warn') },
-  { id: 'info', label: t('logs.level.info') },
-  { id: 'debug', label: t('logs.level.debug') },
-]
+const LEVELS = LEVEL_KEYS.map((id) => ({ id, label: LEVEL_LABEL[id] }))
 
 const counts = computed(() => {
   const c = { error: 0, warn: 0, info: 0, debug: 0 }
@@ -66,9 +63,6 @@ function parts(msg) {
   return out
 }
 
-const time = (d) => d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const day = (d) => d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' })
-
 function toBottom(smooth = false) {
   const el = scroller.value
   if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
@@ -88,30 +82,13 @@ function jump() {
   toBottom(true)
 }
 
-const streaming = computed(() => props.live && !paused.value && isStreaming(props.container))
-
-let timer
-function schedule() {
-  clearTimeout(timer)
-  timer = setTimeout(push, 700 + Math.random() * 1600)
-}
-
-function push() {
-  if (streaming.value && !document.hidden) {
-    const line = nextLog(props.container)
-    lines.value = [...lines.value.slice(-(MAX - 1)), line]
-    if (follow.value) nextTick(() => toBottom())
-    else if (levels.value.has(line.level)) unseen.value++
-  }
-  schedule()
-}
-
-watch(shown, () => follow.value && nextTick(() => toBottom()))
-onMounted(() => {
-  toBottom()
-  schedule()
+watch(lines, (list, old) => {
+  if (follow.value) return
+  const last = old.at(-1)?.ts ?? 0
+  unseen.value += list.filter((l) => l.ts > last && levels.value.has(l.level)).length
 })
-onBeforeUnmount(() => clearTimeout(timer))
+watch(shown, () => follow.value && nextTick(() => toBottom()))
+onMounted(() => toBottom())
 </script>
 
 <template>
@@ -144,7 +121,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           <WrapText :size="15" />
         </button>
         <button
-          v-if="isStreaming(container)"
+          v-if="running"
           type="button"
           class="logs__live"
           :class="{ 'is-paused': paused || !live }"
@@ -162,11 +139,13 @@ onBeforeUnmount(() => clearTimeout(timer))
 
     <div class="logs__body">
       <div ref="scroller" class="logs__scroll" :class="{ 'is-wrap': wrap }" tabindex="0" @scroll.passive="onScroll">
-        <div v-if="!shown.length" class="logs__empty">{{ t('logs.viewer.empty') }}</div>
+        <div v-if="failed" class="logs__empty" role="alert">{{ failed }}</div>
+        <div v-else-if="ready && !shown.length" class="logs__empty">{{ t(lines.length ? 'logs.viewer.empty' : 'logs.viewer.none') }}</div>
+        <div v-if="dropped" class="logs__empty">{{ t('logs.viewer.dropped', { n: num(dropped) }) }}</div>
         <template v-for="(l, i) in shown" :key="l.id">
-          <div v-if="i === 0 || day(l.ts) !== day(shown[i - 1].ts)" class="logs__day">{{ day(l.ts) }}</div>
+          <div v-if="i === 0 || dayShort(l.ts) !== dayShort(shown[i - 1].ts)" class="logs__day">{{ dayShort(l.ts) }}</div>
           <div class="logs__line" :class="`is-${l.level}`">
-            <span class="logs__ts tnum">{{ time(l.ts) }}</span>
+            <span class="logs__ts tnum">{{ clockSec(l.ts) }}</span>
             <span class="logs__lvl">{{ l.level }}</span>
             <span class="logs__msg"><template v-for="(p, k) in parts(l.msg)" :key="k"><mark v-if="p.hit">{{ p.text }}</mark><template v-else>{{ p.text }}</template></template></span>
           </div>

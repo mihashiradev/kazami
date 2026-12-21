@@ -61,7 +61,7 @@ const link = computed(() =>
     </div>
     <p v-else key="off" class="sel-bar__hint">
       {{ t(points.logs ? 'charts.selection.hint' : 'charts.selection.hintZoom') }}
-      <template v-if="points.logs">·</template>
+      <template v-if="points.logs">·&nbsp;</template>
       <RouterLink v-if="points.logs" :to="link">{{ t('charts.selection.allLogs') }}</RouterLink>
     </p>
   </Transition>

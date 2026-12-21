@@ -4,7 +4,7 @@ import { ArrowUpRight, Filter, X } from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
-import { TYPES } from '@/lib/logStore'
+import { TYPES } from '@/lib/logFields'
 import { clockSec, stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
@@ -20,14 +20,16 @@ const emit = defineEmits(['close', 'only-source', 'select'])
 const TONE = { error: 'crit', warn: 'warn', info: 'muted', debug: 'muted' }
 const src = computed(() => props.line.src)
 
-// Fields present in the message itself (key=value): trace_id, request_id, status…
-const parsed = computed(() =>
+// Fields sent along with the line and those in the message itself (key=value)
+const parsed = computed(() => {
+  const own = props.line.attrs ?? []
   // Quotes with spaces are text (a request line, a message), we take no fields from it
-  [...props.line.msg.replace(/"[^"]*\s[^"]*"/g, ' ').matchAll(/\b([a-z_]+)=("[^"]*"|\S+)/g)]
+  const found = [...props.line.msg.replace(/"[^"]*\s[^"]*"/g, ' ').matchAll(/\b([a-z_]+)=("[^"]*"|\S+)/g)]
     .map((m) => ({ key: m[1], value: m[2].replace(/^"|"$/g, '') }))
-    .filter((f) => !['msg', 'level'].includes(f.key))
-    .slice(0, 8),
-)
+    .filter((f) => !['msg', 'level'].includes(f.key) && !own.some(([key]) => key === f.key))
+    .slice(0, 8)
+  return [...own.map(([key, value]) => ({ key, value })), ...found]
+})
 
 const fields = computed(() => {
   const s = src.value
@@ -35,12 +37,12 @@ const fields = computed(() => {
   if (s.host) out.push({ key: t('logs.details.host'), value: s.host, to: `/hosts/${s.host}` })
   if (s.type === 'container') {
     out.push({ key: t('logs.details.container'), value: s.name, to: s.link })
-    out.push({ key: t('logs.details.image'), value: s.image, mono: true })
-    out.push({ key: 'Compose', value: s.compose })
+    if (s.image) out.push({ key: t('logs.details.image'), value: s.image, mono: true })
+    if (s.compose) out.push({ key: 'Compose', value: s.compose })
   }
   if (s.type === 'service') {
     out.push({ key: 'service.name', value: s.name, mono: true })
-    out.push({ key: t('logs.details.collector'), value: s.via, to: s.link })
+    if (s.via) out.push({ key: t('logs.details.collector'), value: s.via, to: s.link })
   }
   if (s.type === 'system') out.push({ key: t('logs.details.journal'), value: 'systemd-journald' })
   return out
@@ -75,7 +77,7 @@ watch(
 
     <div class="log-details__actions">
       <button type="button" @click="emit('only-source')"><Filter :size="13" />{{ t('logs.details.onlySource') }}</button>
-      <RouterLink :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'system' ? t('logs.details.host') : t('logs.details.source') }}</RouterLink>
+      <RouterLink v-if="src.link" :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'system' ? t('logs.details.host') : t('logs.details.source') }}</RouterLink>
     </div>
 
     <dl class="log-details__fields">

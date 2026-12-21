@@ -12,25 +12,11 @@ import { allContainers } from '@/data/containerRowsMock'
 import { projectById } from '@/lib/fleet'
 import { hash, seeded } from '@/lib/random'
 import { normalize } from '@/lib/format'
-import { t } from '@/i18n'
+import { BUCKETS, LEVELS } from '@/lib/logFields'
 
-export const LEVELS = ['error', 'warn', 'info', 'debug']
-export const LEVEL_LABEL = {
-  error: t('logs.level.error'),
-  warn: t('logs.level.warn'),
-  info: t('logs.level.info'),
-  debug: t('logs.level.debug'),
-}
 export const PERIOD_MIN = { '1h': 60, '6h': 360, '24h': 1440, '7d': 10080 }
 export const SLICES = 360 // slices per period: 10 s for an hour, 28 min for a week
-export const BUCKETS = 60 // histogram bars
 const PER_BUCKET = SLICES / BUCKETS
-
-export const TYPES = [
-  { key: 'container', label: t('logs.type.container') },
-  { key: 'system', label: t('logs.type.system') },
-  { key: 'service', label: t('logs.type.service') },
-]
 
 // ——— Messages ———
 

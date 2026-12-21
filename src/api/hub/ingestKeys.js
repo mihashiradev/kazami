@@ -15,7 +15,7 @@ const ms = (iso) => (iso ? Date.parse(iso) : null)
 /** Where programs send data */
 export const endpoints = computed(() => INSTANCE.endpoints)
 /** What the hub accepts over OTLP */
-export const signals = ['metrics']
+export const signals = ['metrics', 'logs']
 
 export function useIngestKeys() {
   const { projects } = useProjects()

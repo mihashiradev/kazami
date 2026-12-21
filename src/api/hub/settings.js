@@ -76,11 +76,11 @@ export const dataExtras = {}
 /** Retention periods of the organization */
 export function useRetention() {
   const days = reactive({ metrics: 30, logs: 14 })
-  const bytes = ref(0)
+  const bytes = reactive({ metrics: 0, logs: 0 })
   let version = 0
   const show = (r) => {
     version = r.version
-    bytes.value = r.metricsBytes
+    Object.assign(bytes, { metrics: r.metricsBytes, logs: r.logsBytes })
     Object.assign(days, { metrics: r.metrics, logs: r.logs })
   }
   const load = async () => show(await api('get', '/orgs/{org}/settings/retention', { params: { org: org() } }))
@@ -88,8 +88,8 @@ export function useRetention() {
     days,
     load,
     canEdit: computed(() => auth.allowed('org', 'write')),
-    hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsSoon') })),
-    summary: computed(() => t('settings.data.used', { size: bytesText(bytes.value) })),
+    hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsHint') })),
+    summary: computed(() => t('settings.data.used', { metrics: bytesText(bytes.metrics), logs: bytesText(bytes.logs) })),
     /** Without confirm the hub refuses to shorten a retention period: confirm_required */
     async save(key, value, confirm) {
       const body = { [key]: value, ...(confirm && { confirm }) }

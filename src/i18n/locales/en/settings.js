@@ -358,7 +358,7 @@ export default {
     metrics: 'Metrics',
     metricsHint: 'Raw points at the scrape interval',
     logs: 'Logs',
-    logsHint: 'Log lines from hosts, containers and OTLP',
+    logsHint: 'Lines of containers, host journals and programs',
     tb: '{n} TB',
     after: 'after {n} d',
     step5m: '5 min step',
@@ -390,8 +390,7 @@ export default {
     ok: 'Done',
     failed: 'Failed',
     storageError: 'Storage: {error}',
-    used: 'The organization’s metrics take {size} on the hub’s disk.',
-    logsSoon: 'Takes effect once the hub accepts logs',
+    used: 'On the hub’s disk, the organization’s metrics take {metrics} and its logs take {logs}.',
     shorten: 'Shorten',
     confirm: 'Data older than the new term will be deleted. Confirm the change.',
   },
@@ -528,6 +527,7 @@ export default {
     removeIngestKey: 'deleted an ingest key',
     removeHost: 'removed a host',
     moveHost: 'moved a host to another project',
+    hostLogs: 'changed which logs a host sends',
   },
 
   // Demo seed data
