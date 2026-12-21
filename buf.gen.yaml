@@ -1,0 +1,6 @@
+version: v2
+plugins:
+  # The version of the plugin is the one from go.mod.
+  - local: [go, run, google.golang.org/protobuf/cmd/protoc-gen-go]
+    out: pkg/agentproto
+    opt: [paths=source_relative]

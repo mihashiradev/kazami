@@ -1,0 +1,100 @@
+// The report of an agent and the answer of the hub.
+// Run "make proto" after a change. Old agents keep working with a new hub and the other way
+// round, so never reuse or renumber fields.
+syntax = "proto3";
+
+package kazami.agent.v1;
+
+option go_package = "github.com/mihashiradev/kazami/pkg/agentproto";
+
+// Report is the present state of a host. It is sent every 30 seconds and after every change of
+// a container. It always holds everything: an older one never has to be repeated.
+message Report {
+  // The agent makes it at the first start and keeps it, so a host can change its name.
+  string host_id = 1;
+  string hostname = 2;
+  repeated string tags = 3;
+  // Short name of a project. It works only if the key belongs to no project.
+  string project_hint = 4;
+  HostFacts facts = 5;
+  repeated Container containers = 6;
+  AgentInfo agent = 7;
+}
+
+message HostFacts {
+  string os = 1; // "Debian GNU/Linux 13 (trixie)"
+  string kernel = 2;
+  string arch = 3; // as in Go: amd64, arm64, arm
+  string cpu_model = 4;
+  uint32 cpu_cores = 5;
+  uint64 memory_bytes = 6;
+  repeated string ips = 7;
+  string docker_version = 8;
+  int64 boot_time_ms = 9;
+}
+
+message Container {
+  string id = 1;
+  string name = 2;
+  string image = 3;
+  string image_id = 4;
+  string state = 5;  // created, running, paused, restarting, removing, exited or dead
+  string health = 6; // empty if there is no check: starting, healthy or unhealthy
+  int32 exit_code = 7;
+  int64 started_at_ms = 8;
+  int64 finished_at_ms = 9;
+  uint32 restart_count = 10;
+  string restart_policy = 11;
+  bool oom_killed = 12;
+  string compose_project = 13;
+  string compose_service = 14;
+  repeated Port ports = 15;
+  repeated string networks = 16;
+  uint64 memory_limit_bytes = 17; // 0 if there is no limit
+}
+
+message Port {
+  uint32 container = 1;
+  uint32 host = 2; // 0 if it is not published
+  string host_ip = 3;
+  string protocol = 4;
+}
+
+message AgentInfo {
+  string version = 1;
+  int64 started_at_ms = 2;
+  uint64 buffer_bytes = 3; // waits on the disk for the hub
+  uint64 dropped_batches = 4;
+  bool insecure_tls = 5;
+  // What does not work now.
+  repeated Problem problems = 6;
+}
+
+message Problem {
+  // docker_unavailable, metrics, logs, journal, rejected or buffer_full
+  string code = 1;
+  string detail = 2;
+}
+
+message ReportResponse {
+  AgentConfig config = 1;
+  // The name under which the hub shows the host.
+  string host = 3;
+  // For the log of the agent.
+  repeated string warnings = 2;
+}
+
+// AgentConfig is everything that is set on the hub. The agent applies it at once.
+message AgentConfig {
+  uint32 metrics_interval_s = 1;
+  uint32 report_interval_s = 2;
+  LogConfig logs = 3;
+}
+
+message LogConfig {
+  bool containers = 1;
+  bool journal = 2;
+  repeated string exclude_containers = 3;
+  // For one container, 0 means no limit.
+  uint32 lines_per_second = 4;
+}

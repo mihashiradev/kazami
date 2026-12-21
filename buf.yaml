@@ -1,0 +1,6 @@
+# "make proto" turns pkg/agentproto/*.proto into Go code.
+version: v2
+modules:
+  - path: pkg/agentproto
+lint:
+  except: [PACKAGE_DIRECTORY_MATCH]
