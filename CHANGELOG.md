@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Stage 4: agent
+
+- `kazami-agent`: metrics of a machine and of its containers, a report about its state every 30 seconds and after every change of a container. It only reads and opens no ports.
+- While the hub is away, data waits on the disk (256 MB by default). After a crash of the hub the agent repeats the last 30 seconds.
+- Logs of containers and of the system are collected with levels and joined stack traces. The hub keeps them turned off until it can store logs.
+- Container image for amd64, arm64 and armv7, and a systemd service for machines without Docker.
+- The hub keeps a registry of hosts, sets the `host` label itself, and has separate keys for agents.
+- Hosts → Add host gives a ready command and waits for the first data. The Hosts section shows a list with the state of every agent; a host can be removed.
+- Flag `--agent-image`: the image in the commands of the UI.
+- New metrics are synced to the disk every 5 seconds: a power cut destroys no more than that.
+- Ids no longer depend on the clock: two programs started at the same moment could make equal ones.
+
 ### Stage 3: ingestion and metrics
 
 - Metrics are accepted over Prometheus remote_write 1.0 (`/api/v1/write`) and OTLP (gRPC `:4317`, HTTP `:4318` and `/otlp/v1/metrics`). Tested with Prometheus, promtool, Grafana Alloy and the OpenTelemetry Collector.

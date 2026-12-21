@@ -23,7 +23,33 @@ Click **Add host** to open a four-step wizard.
 
 ![Add host wizard](add-host.jpg)
 
-> **Important.** The agent needs access to the Docker socket to see containers. If the host runs no containers, you can skip this — system metrics will still come in.
+> **Important.** The agent needs access to the Docker socket to see containers. If a host has none, you don’t have to give this access: system metrics will come anyway.
+
+### What the agent does
+
+- **It only reads.** The disks of the server are connected to it without the right to write, and it only asks Docker questions: the agent can’t start, stop or change containers.
+- **It waits for nothing from outside.** The agent sends data to the hub by itself, so you don’t have to open any ports on the server.
+- **It keeps data while the connection is down.** While the hub is away, the agent writes data to the disk (up to 256 MB) and sends it when the connection is back. That is what the `kazami-agent` volume in the command is for, so don’t remove it.
+
+A disk that was connected after the agent had started appears on the graphs after `docker restart kazami-agent`.
+
+### Agent settings
+
+They are environment variables in the command. Only the first two are required.
+
+| Variable | Meaning |
+| --- | --- |
+| `KAZAMI_HUB` | Address of the hub |
+| `KAZAMI_TOKEN` | The key from the wizard |
+| `KAZAMI_HOSTNAME` | Name of the host in Kazami; without it, the hostname of the server |
+| `KAZAMI_TAGS` | Tags separated by commas, up to eight |
+| `KAZAMI_PROJECT` | Short name of the project if the key has none |
+| `KAZAMI_BUFFER_MB` | How much disk space to use while the hub is away, 256 by default |
+| `KAZAMI_CA_FILE` | A file with the certificate of your own authority if the hub uses one |
+
+### A server without Docker
+
+The agent is a single program, so it can also run as a systemd service. Put `kazami-agent` into `/usr/local/bin` and the ready service file `kazami-agent.service` into `/etc/systemd/system`, and write the address of the hub and the key into `/etc/kazami-agent.env`. Then run `systemctl enable --now kazami-agent`.
 
 ## Host page
 
