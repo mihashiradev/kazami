@@ -24,16 +24,21 @@ const (
 	retryAfter = 5 * time.Second
 	callLimit  = 20 * time.Second
 	parallel   = 8
+	maxLine    = 300 // characters of the last line of a failed container
 )
 
 // Events that change what we know. Checks of health also make others, very often.
-var actions = []string{"create", "start", "restart", "die", "oom", "health_status", "pause", "unpause", "rename", "update", "destroy"}
+var actions = []string{"create", "start", "restart", "stop", "die", "oom", "health_status", "pause", "unpause", "rename", "update", "destroy"}
 
 // Container is what is known about a container.
 type Container struct {
 	docker.Summary
 	docker.Details
 	Restarts, OOMKills uint64 // seen by the agent itself
+
+	stopped  bool   // by somebody, not by itself
+	lastLine string // before the last failure
+	lineOf   time.Time
 
 	inspected time.Time
 	cpu       uint64
@@ -170,6 +175,10 @@ func (t *Tracker) count(e docker.Event) {
 		c.OOMKills++
 	case "restart":
 		c.Restarts++
+	case "stop":
+		c.stopped = true
+	case "start":
+		c.stopped = false
 	}
 }
 
@@ -201,6 +210,7 @@ func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
 		d, err := t.docker.Inspect(ctx, c.ID)
 		if err == nil {
 			c.Details, c.inspected = d, time.Now()
+			t.explain(ctx, c)
 		} else if !errors.Is(err, docker.ErrNotFound) && ctx.Err() == nil {
 			t.log.Warn("a container cannot be read", "container", c.Name(), "error", err)
 		}
@@ -209,11 +219,37 @@ func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
 	defer t.mu.Unlock()
 	for id, c := range next {
 		if old := t.list[id]; old != nil { // counted while we were reading
-			c.OOMKills, c.Restarts, c.cpu, c.cpuAt = old.OOMKills, old.Restarts, old.cpu, old.cpuAt
+			c.OOMKills, c.Restarts, c.stopped, c.cpu, c.cpuAt = old.OOMKills, old.Restarts, old.stopped, old.cpu, old.cpuAt
 		}
 	}
 	t.list = next
 	return ctx.Err()
+}
+
+// failed reports whether the container ended with an error by itself.
+func (c *Container) failed() bool {
+	return !c.Running() && c.ExitCode() != 0 && !c.Stopped()
+}
+
+// ExitCode is the code of the last run.
+func (c *Container) ExitCode() int32 { return c.Details.State.ExitCode }
+
+// Stopped reports whether somebody stopped the container. 143 is how a program ends when it is
+// asked to stop: the agent may not have been there at that moment.
+func (c *Container) Stopped() bool { return !c.Running() && (c.stopped || c.ExitCode() == 143) }
+
+// explain finds the last line that a failed container wrote. It is one line and not a log, so it
+// does not wait until the hub turns logs on. The owner can forbid it as well.
+func (t *Tracker) explain(ctx context.Context, c *Container) {
+	end := c.Details.State.FinishedAt
+	if !c.failed() || c.NoLogs() || c.lineOf.Equal(end) {
+		return
+	}
+	line, err := t.docker.LastLine(ctx, c.ID, c.Config.Tty)
+	if err != nil {
+		return // the exit code still tells something
+	}
+	c.lastLine, c.lineOf = wire.Clip(line, maxLine), end
 }
 
 // each runs fn for all items, several at once.
@@ -255,13 +291,17 @@ func (c *Container) Report() *agentproto.Container {
 	}
 	out := &agentproto.Container{
 		Id: c.ID, Name: c.Name(), Image: c.Image, ImageId: c.ImageID, State: c.Summary.State,
-		ExitCode: c.Details.State.ExitCode, StartedAtMs: ms(c.Details.State.StartedAt), FinishedAtMs: ms(c.Details.State.FinishedAt),
+		ExitCode: c.ExitCode(), StartedAtMs: ms(c.Details.State.StartedAt), FinishedAtMs: ms(c.Details.State.FinishedAt),
 		RestartCount: c.RestartCount, RestartPolicy: c.HostConfig.RestartPolicy.Name, OomKilled: c.Details.State.OOMKilled,
 		ComposeProject: c.Compose(), ComposeService: c.Labels["com.docker.compose.service"],
 		MemoryLimitBytes: uint64(max(0, c.HostConfig.Memory)),
 	}
 	if h := c.health(); h != "none" {
 		out.Health = h
+	}
+	out.Stopped = c.Stopped()
+	if c.failed() {
+		out.LastLine = c.lastLine
 	}
 	for _, p := range c.Ports {
 		out.Ports = append(out.Ports, &agentproto.Port{Container: p.PrivatePort, Host: p.PublicPort, HostIp: p.IP, Protocol: p.Type})

@@ -245,6 +245,29 @@ func (c *Client) Logs(ctx context.Context, id string, tty, follow bool, since ti
 	if !since.IsZero() {
 		q.Set("since", fmt.Sprintf("%d.%09d", since.Unix(), since.Nanosecond()))
 	}
+	return c.logs(ctx, id, tty, q, fn)
+}
+
+// LastLine returns the last line that is not empty: of stderr, or of everything if nothing was
+// written there.
+func (c *Client) LastLine(ctx context.Context, id string, tty bool) (string, error) {
+	for _, stdout := range []string{"0", "1"} {
+		last := ""
+		q := url.Values{"stdout": {stdout}, "stderr": {"1"}, "timestamps": {"1"}, "tail": {"5"}}
+		err := c.logs(ctx, id, tty, q, func(l Line) error {
+			if strings.TrimSpace(l.Text) != "" {
+				last = l.Text
+			}
+			return nil
+		})
+		if err != nil || last != "" {
+			return last, err
+		}
+	}
+	return "", nil
+}
+
+func (c *Client) logs(ctx context.Context, id string, tty bool, q url.Values, fn func(Line) error) error {
 	res, err := c.get(ctx, "/containers/"+url.PathEscape(id)+"/logs", q)
 	if err != nil {
 		return err

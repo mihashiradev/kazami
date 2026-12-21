@@ -51,6 +51,9 @@ message Container {
   repeated Port ports = 15;
   repeated string networks = 16;
   uint64 memory_limit_bytes = 17; // 0 if there is no limit
+  bool stopped = 18; // somebody stopped it, so its exit code is not a failure
+  // The last line that the container wrote before it failed, empty if it did not fail.
+  string last_line = 19;
 }
 
 message Port {

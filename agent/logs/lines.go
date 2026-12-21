@@ -19,7 +19,6 @@ const (
 )
 
 var (
-	colors = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")
 	// {"level":"warn"}, {"severity":"ERROR"}, {"level":50}, level=info
 	field = regexp.MustCompile(`(?i)(?:"(?:level|lvl|severity|log\.level|levelname|loglevel)"\s*:\s*"?|(?:^|\s)(?:level|lvl|severity)=\s*"?)([a-z]+|\d+)`)
 	// ERROR something, [error] something, 2026-01-02 WARN something
@@ -89,7 +88,7 @@ type joiner struct {
 }
 
 func (j *joiner) add(at time.Time, text string, partial bool, mark string) {
-	text = colors.ReplaceAllString(strings.ToValidUTF8(text, "�"), "")
+	text = wire.Plain(text)
 	piece := j.open && j.partial
 	if j.open && !piece && (!goesOn(text) || at.Sub(j.last) > joinWithin) {
 		j.flush()

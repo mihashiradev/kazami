@@ -112,7 +112,7 @@ func (w *world) engine(rw http.ResponseWriter, r *http.Request) {
 	case "/containers/json":
 		_, _ = fmt.Fprintf(rw, `[{"Id":"abc","Names":["/api"],"Image":"api:1","State":%q,"Labels":{"com.docker.compose.project":"shop"}},{"Id":"def","Names":["/quiet"],"Image":"q","State":"running","Labels":{"kazami.logs":"false"}}]`, state)
 	case "/containers/abc/json", "/containers/def/json":
-		_, _ = fmt.Fprintf(rw, `{"RestartCount":2,"State":{"StartedAt":"2026-01-02T03:04:05Z","ExitCode":3},"HostConfig":{"Memory":1000}}`)
+		_, _ = fmt.Fprintf(rw, `{"RestartCount":2,"State":{"StartedAt":"2026-01-02T03:04:05Z","FinishedAt":"2026-01-02T03:04:09Z","ExitCode":3},"HostConfig":{"Memory":1000}}`)
 	case "/containers/abc/stats", "/containers/def/stats":
 		_, _ = fmt.Fprintf(rw, `{"read":%q,"cpu_stats":{"cpu_usage":{"total_usage":%d}},"memory_stats":{"usage":100,"limit":1000}}`, time.Now().Format(time.RFC3339Nano), time.Now().UnixNano()/2)
 	case "/events":
@@ -127,6 +127,11 @@ func (w *world) engine(rw http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "/containers/abc/logs":
+		if r.URL.Query().Get("follow") == "" {
+			text := "2026-01-02T03:04:09Z \x1b[31mboom\x1b[0m\n"
+			_, _ = rw.Write(append([]byte{2, 0, 0, 0, 0, 0, 0, byte(len(text))}, text...))
+			return
+		}
 		_ = flush()
 		for {
 			select {
@@ -217,6 +222,14 @@ func TestAgent(t *testing.T) {
 		return len(w.last().GetContainers()) == 2 && w.last().GetContainers()[0].GetState() == "exited"
 	})
 	require.Less(t, time.Since(changed), 4*time.Second)
+	w.mu.Lock()
+	require.Equal(t, "boom", w.last().GetContainers()[0].GetLastLine())
+	require.False(t, w.last().GetContainers()[0].GetStopped())
+	w.mu.Unlock()
+	w.events <- "stop"
+	w.eventually("it was stopped", func() bool {
+		return w.last().GetContainers()[0].GetStopped() && w.last().GetContainers()[0].GetLastLine() == ""
+	})
 	require.NoError(t, stop())
 
 	// The id is the same after a restart, even when the state is lost.

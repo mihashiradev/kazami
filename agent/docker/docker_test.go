@@ -138,6 +138,26 @@ func TestLogs(t *testing.T) {
 	require.ErrorIs(t, err, stop)
 }
 
+func TestLastLine(t *testing.T) {
+	const at = "2026-01-02T03:04:05.000000006Z "
+	stderr := ""
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Empty(t, r.URL.Query().Get("follow"))
+		if r.URL.Query().Get("stdout") == "1" {
+			_, _ = w.Write(append(frame(1, at+"bye\n"), frame(1, at+"\n")...))
+		} else if stderr != "" {
+			_, _ = w.Write(frame(2, at+stderr))
+		}
+	})
+	line, err := c.LastLine(t.Context(), "abc", false)
+	require.NoError(t, err)
+	require.Equal(t, "bye", line)
+	stderr = "boom\n"
+	line, err = c.LastLine(t.Context(), "abc", false)
+	require.NoError(t, err)
+	require.Equal(t, "boom", line)
+}
+
 func TestEvents(t *testing.T) {
 	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
 		require.JSONEq(t, `{"type":["container"],"event":["die"]}`, r.URL.Query().Get("filters"))

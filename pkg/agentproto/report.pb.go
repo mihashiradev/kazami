@@ -248,8 +248,11 @@ type Container struct {
 	Ports            []*Port                `protobuf:"bytes,15,rep,name=ports,proto3" json:"ports,omitempty"`
 	Networks         []string               `protobuf:"bytes,16,rep,name=networks,proto3" json:"networks,omitempty"`
 	MemoryLimitBytes uint64                 `protobuf:"varint,17,opt,name=memory_limit_bytes,json=memoryLimitBytes,proto3" json:"memory_limit_bytes,omitempty"` // 0 if there is no limit
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	Stopped          bool                   `protobuf:"varint,18,opt,name=stopped,proto3" json:"stopped,omitempty"`                                             // somebody stopped it, so its exit code is not a failure
+	// The last line that the container wrote before it failed, empty if it did not fail.
+	LastLine      string `protobuf:"bytes,19,opt,name=last_line,json=lastLine,proto3" json:"last_line,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Container) Reset() {
@@ -399,6 +402,20 @@ func (x *Container) GetMemoryLimitBytes() uint64 {
 		return x.MemoryLimitBytes
 	}
 	return 0
+}
+
+func (x *Container) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
+	}
+	return false
+}
+
+func (x *Container) GetLastLine() string {
+	if x != nil {
+		return x.LastLine
+	}
+	return ""
 }
 
 type Port struct {
@@ -824,7 +841,7 @@ const file_report_proto_rawDesc = "" +
 	"\x03ips\x18\a \x03(\tR\x03ips\x12%\n" +
 	"\x0edocker_version\x18\b \x01(\tR\rdockerVersion\x12 \n" +
 	"\fboot_time_ms\x18\t \x01(\x03R\n" +
-	"bootTimeMs\"\xa9\x04\n" +
+	"bootTimeMs\"\xe0\x04\n" +
 	"\tContainer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -844,7 +861,9 @@ const file_report_proto_rawDesc = "" +
 	"\x0fcompose_service\x18\x0e \x01(\tR\x0ecomposeService\x12+\n" +
 	"\x05ports\x18\x0f \x03(\v2\x15.kazami.agent.v1.PortR\x05ports\x12\x1a\n" +
 	"\bnetworks\x18\x10 \x03(\tR\bnetworks\x12,\n" +
-	"\x12memory_limit_bytes\x18\x11 \x01(\x04R\x10memoryLimitBytes\"m\n" +
+	"\x12memory_limit_bytes\x18\x11 \x01(\x04R\x10memoryLimitBytes\x12\x18\n" +
+	"\astopped\x18\x12 \x01(\bR\astopped\x12\x1b\n" +
+	"\tlast_line\x18\x13 \x01(\tR\blastLine\"m\n" +
 	"\x04Port\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +

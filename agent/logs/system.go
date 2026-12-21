@@ -173,7 +173,7 @@ func entry(line []byte) (r wire.Record, cursor string, ok bool) {
 	if e.Container != "" { // Docker writes it there, and it is read as the log of the container
 		return r, e.Cursor, true
 	}
-	body := colors.ReplaceAllString(strings.ToValidUTF8(strings.TrimRight(string(e.Message), "\r\n"), "�"), "")
+	body := wire.Plain(strings.TrimRight(string(e.Message), "\r\n"))
 	if len(body) > maxRecord {
 		body = strings.ToValidUTF8(body[:maxRecord], "") + cut
 	}
@@ -263,7 +263,7 @@ func (c *Collector) zone() *time.Location {
 
 // syslogLine reads "Jan  2 15:04:05 host program[12]: text" or the same with an ISO time.
 func syslogLine(line string, now time.Time) wire.Record {
-	line = colors.ReplaceAllString(strings.ToValidUTF8(line, "�"), "")
+	line = wire.Plain(line)
 	if len(line) > maxRecord {
 		line = strings.ToValidUTF8(line[:maxRecord], "") + cut
 	}
