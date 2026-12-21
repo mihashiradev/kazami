@@ -1,0 +1,492 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/check"
+	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/org"
+	"github.com/mihashiradev/kazami/internal/service/setup"
+	"github.com/mihashiradev/kazami/internal/version"
+)
+
+const (
+	auditPage    = 50
+	auditPageMax = 200
+)
+
+// routes is the whole API. The OpenAPI document is generated from the same table.
+func (a *api) routes() []route {
+	return []route{
+		{"GET", "/instance", public, "", 0, "instance", "State of the hub", on(a.instance)},
+
+		{"GET", "/setup/environment", setupStart, "", 0, "setup", "Check the public address", on(a.environment)},
+		{"POST", "/setup/verify", setupStart, "", 0, "setup", "Enter the setup code", on(a.verify)},
+		{"POST", "/setup/check/sso", setupToken, "", 0, "setup", "Check an identity provider", on(a.checkSSO)},
+		{"POST", "/setup/check/mail", setupToken, "", 0, "setup", "Send a test letter", on(a.checkMail)},
+		{"POST", "/setup/check/storage", setupToken, "", 0, "setup", "Check a bucket", on(a.checkStorage)},
+		{"POST", "/setup/check/ai", setupToken, "", 0, "setup", "Check a model provider", on(a.checkAI)},
+		{"POST", "/setup/apply", setupToken, "", 0, "setup", "Finish the setup", stream[setup.Input, applyEvent](a.apply)},
+
+		{"POST", "/auth/login", anonymous, "", 0, "auth", "Sign in with a password", on(a.login)},
+		{"POST", "/auth/mfa", anonymous, "", 0, "auth", "Finish signing in with the second factor", on(a.loginMFA)},
+		{"POST", "/auth/logout", personalMFA, "", 0, "auth", "Sign out", on(a.logout)},
+		{"POST", "/auth/password/forgot", anonymous, "", 0, "auth", "Send a link to set a new password", on(a.forgot)},
+		{"GET", "/auth/password/reset/{token}", anonymous, "", 0, "auth", "Check a password link", on(a.resetInfo)},
+		{"POST", "/auth/password/reset", anonymous, "", 0, "auth", "Set a new password by a link", on(a.reset)},
+		{"GET", "/invites/{token}", anonymous, "", 0, "auth", "Look at an invitation", on(a.inviteInfo)},
+		{"POST", "/invites/{token}", anonymous, "", 0, "auth", "Accept an invitation", on(a.acceptInvite)},
+
+		{"GET", "/me", personalMFA, "", 0, "me", "Profile", on(a.me)},
+		{"PATCH", "/me", personalMFA, "", 0, "me", "Change personal data", on(a.updateMe)},
+		{"POST", "/me/password", personal, "", 0, "me", "Change the password", on(a.changePassword)},
+		{"POST", "/me/mfa/totp/start", personalMFA, "", 0, "me", "Begin to set up the second factor", on(a.startTOTP)},
+		{"POST", "/me/mfa/totp/confirm", personalMFA, "", 0, "me", "Turn the second factor on", on(a.confirmTOTP)},
+		{"DELETE", "/me/mfa", personal, "", 0, "me", "Turn the second factor off", on(a.disableMFA)},
+		{"POST", "/me/mfa/recovery-codes", personal, "", 0, "me", "Replace recovery codes", on(a.recoveryCodes)},
+		{"GET", "/me/sessions", personal, "", 0, "me", "Signed-in devices", on(a.sessions)},
+		{"DELETE", "/me/sessions/others", personal, "", 0, "me", "Sign out other devices", on(a.endOtherSessions)},
+		{"DELETE", "/me/sessions/{id}", personal, "", 0, "me", "Sign out a device", on(a.endSession)},
+		{"GET", "/me/prefs/{key}", personal, "", 0, "me", "Read a preference", on(a.pref)},
+		{"PATCH", "/me/prefs/{key}", personal, "", 0, "me", "Set a preference", on(a.setPref)},
+		{"GET", "/me/notify", personal, "", 0, "me", "Personal notifications", on(a.notify)},
+		{"PATCH", "/me/notify", personal, "", 0, "me", "Change personal notifications", on(a.setNotify)},
+
+		{"GET", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Read, "org", "Sign-in rules", on(a.security)},
+		{"PATCH", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Write, "org", "Change sign-in rules", on(a.setSecurity)},
+		{"GET", "/orgs/{org}/audit", inOrg, authz.Org, authz.Read, "org", "Change log", on(a.audit)},
+		{"GET", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Read, "org", "API tokens", on(a.tokens)},
+		{"POST", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Write, "org", "Create an API token", on(a.createToken)},
+		{"DELETE", "/orgs/{org}/api-tokens/{id}", inOrgPerson, authz.Org, authz.Write, "org", "Revoke an API token", on(a.revokeToken)},
+		{"POST", "/orgs/{org}/invites", inOrg, authz.Users, authz.Write, "org", "Invite people", on(a.invite)},
+		{"POST", "/orgs/{org}/invites/{id}/resend", inOrg, authz.Users, authz.Write, "org", "Send an invitation again", on(a.resendInvite)},
+		{"DELETE", "/orgs/{org}/invites/{id}", inOrg, authz.Users, authz.Write, "org", "Revoke an invitation", on(a.revokeInvite)},
+	}
+}
+
+// ——— Instance and setup ———
+
+type none struct{}
+
+type instanceOut struct {
+	Configured    bool      `json:"configured"`
+	Version       string    `json:"version"`
+	PublicURL     string    `json:"publicUrl"`
+	SecretKey     secretKey `json:"secretKey"`
+	PasswordReset bool      `json:"passwordReset" description:"Mail works, so a forgotten password can be reset"`
+}
+
+type secretKey struct {
+	Set         bool   `json:"set"`
+	Bits        int    `json:"bits"`
+	Fingerprint string `json:"fingerprint" description:"Only while the hub is not configured"`
+}
+
+func (a *api) instance(ctx context.Context, _ *call, _ none) (instanceOut, error) {
+	out := instanceOut{
+		Configured: a.Setup.Configured(), Version: version.Version, PublicURL: a.PublicURL.String(),
+		SecretKey: secretKey{Set: true, Bits: 256},
+	}
+	if !out.Configured {
+		out.SecretKey.Fingerprint = a.Keys.Fingerprint()
+		return out, nil
+	}
+	_, on, err := a.MailServer(ctx, "")
+	out.PasswordReset = on
+	return out, err
+}
+
+type environmentOut struct {
+	PublicURL string `json:"publicUrl" enum:"ok,unreachable,tls_error,mismatch"`
+}
+
+func (a *api) environment(ctx context.Context, _ *call, _ none) (environmentOut, error) {
+	return environmentOut{PublicURL: a.Setup.CheckPublicURL(ctx)}, nil
+}
+
+type codeIn struct {
+	Code string `json:"code"`
+}
+
+type verifyOut struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+func (a *api) verify(ctx context.Context, c *call, in codeIn) (verifyOut, error) {
+	token, expires, err := a.Setup.Verify(ctx, c.client, in.Code)
+	if err != nil {
+		return verifyOut{}, err
+	}
+	//nolint:gosec // see setCookie
+	a.setCookie(c.w, http.Cookie{Name: cookieSetup, Value: token, Path: setupPath, Expires: expires, SameSite: http.SameSiteStrictMode})
+	return verifyOut{ExpiresAt: expires.UTC()}, nil
+}
+
+type checkOut struct {
+	OK    bool      `json:"ok"`
+	Steps []stepOut `json:"steps"`
+	Error string    `json:"error,omitempty"`
+}
+
+type stepOut struct {
+	ID string `json:"id"`
+	OK bool   `json:"ok"`
+	Ms int64  `json:"ms"`
+}
+
+func checked(c *call, r check.Result, err error) (checkOut, error) {
+	out := checkOut{OK: r.OK(), Steps: []stepOut{}}
+	for _, s := range r.Steps {
+		out.Steps = append(out.Steps, stepOut(s))
+	}
+	if r.Err != nil {
+		out.Error = i18n.T(c.client.Lang, *r.Err)
+	}
+	return out, err
+}
+
+func (a *api) checkSSO(ctx context.Context, c *call, in setup.SSOInput) (checkOut, error) {
+	r, err := a.Setup.CheckSSO(ctx, in)
+	return checked(c, r, err)
+}
+
+func (a *api) checkMail(ctx context.Context, c *call, in setup.MailCheckInput) (checkOut, error) {
+	r, err := a.Setup.CheckMail(ctx, c.client.Lang, in)
+	return checked(c, r, err)
+}
+
+func (a *api) checkStorage(ctx context.Context, c *call, in setup.StorageInput) (checkOut, error) {
+	r, err := a.Setup.CheckStorage(ctx, in)
+	return checked(c, r, err)
+}
+
+func (a *api) checkAI(ctx context.Context, c *call, in setup.LLMInput) (checkOut, error) {
+	r, err := a.Setup.CheckAI(ctx, in)
+	return checked(c, r, err)
+}
+
+type applyEvent struct {
+	Type  string     `json:"type" enum:"task,done,failed"`
+	Task  string     `json:"task,omitempty" enum:"encrypt,org,owner,signin,mail,data,ai" description:"The task that has finished"`
+	Error *errorInfo `json:"error,omitempty"`
+}
+
+func (a *api) apply(ctx context.Context, c *call, in setup.Input) error {
+	started := false
+	send := func(e applyEvent) {
+		raw, _ := json.Marshal(e) // plain fields always encode
+		_, _ = c.w.Write([]byte("data: " + string(raw) + "\n\n"))
+		_ = http.NewResponseController(c.w).Flush() // the client may be gone, the setup must finish anyway
+	}
+	// Closing the tab in the middle must not leave the person without a clear result.
+	err := a.Setup.Apply(context.WithoutCancel(ctx), c.client, in, func(s *auth.NewSession) {
+		started = true
+		a.startSession(c.w, s) // cookies are headers, so they go before the first event
+		a.dropCookie(c.w, cookieSetup, setupPath, http.SameSiteStrictMode)
+		h := c.w.Header()
+		h.Set("Content-Type", "text/event-stream")
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Accel-Buffering", "no") // nginx would hold the events back
+		c.w.WriteHeader(http.StatusOK)
+	}, func(task string) { send(applyEvent{Type: "task", Task: task}) })
+	switch {
+	case !started:
+		return err
+	case err != nil:
+		info := errorInfoOf(a.expected(c.r, c.w, err), c.client.Lang)
+		send(applyEvent{Type: "failed", Error: &info})
+	default:
+		send(applyEvent{Type: "done"})
+	}
+	return nil
+}
+
+// ——— Signing in ———
+
+type loginIn struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Remember bool   `json:"remember,omitempty"`
+}
+
+type loginOut struct {
+	MFARequired bool   `json:"mfaRequired"`
+	Challenge   string `json:"challenge,omitempty" description:"Send it back to /auth/mfa with the code"`
+}
+
+func (a *api) login(ctx context.Context, c *call, in loginIn) (loginOut, error) {
+	res, err := a.Auth.Login(ctx, c.client, in.Email, in.Password, in.Remember)
+	if err != nil {
+		return loginOut{}, err
+	}
+	if res.Session == nil {
+		return loginOut{MFARequired: true, Challenge: res.Challenge}, nil
+	}
+	a.startSession(c.w, res.Session)
+	return loginOut{}, nil
+}
+
+type mfaIn struct {
+	Challenge string `json:"challenge"`
+	Code      string `json:"code" description:"Six digits from the app or a recovery code"`
+}
+
+func (a *api) loginMFA(ctx context.Context, c *call, in mfaIn) (empty, error) {
+	s, err := a.Auth.VerifyMFA(ctx, c.client, in.Challenge, in.Code)
+	if err == nil {
+		a.startSession(c.w, s)
+	}
+	return empty{}, err
+}
+
+func (a *api) logout(ctx context.Context, c *call, _ none) (empty, error) {
+	a.dropCookie(c.w, cookieSession, "/", http.SameSiteLaxMode)
+	return empty{}, a.Auth.Logout(ctx, c.who)
+}
+
+type forgotIn struct {
+	Email string `json:"email"`
+}
+
+func (a *api) forgot(ctx context.Context, c *call, in forgotIn) (empty, error) {
+	return empty{}, a.Auth.Forgot(ctx, c.client, in.Email)
+}
+
+type tokenPath struct {
+	Token string `path:"token" json:"-"`
+}
+
+func (a *api) resetInfo(ctx context.Context, c *call, in tokenPath) (auth.ResetInfo, error) {
+	return a.Auth.ResetInfo(ctx, c.client, in.Token)
+}
+
+type resetIn struct {
+	Token    string `json:"token"`
+	Password string `json:"password"`
+}
+
+func (a *api) reset(ctx context.Context, c *call, in resetIn) (empty, error) {
+	return empty{}, a.Auth.Reset(ctx, c.client, in.Token, in.Password)
+}
+
+func (a *api) inviteInfo(ctx context.Context, _ *call, in tokenPath) (auth.InviteInfo, error) {
+	return a.Auth.InviteInfo(ctx, in.Token)
+}
+
+type acceptIn struct {
+	tokenPath
+	auth.AcceptInput
+}
+
+func (a *api) acceptInvite(ctx context.Context, c *call, in acceptIn) (empty, error) {
+	s, err := a.Auth.AcceptInvite(ctx, c.client, c.who, in.Token, in.AcceptInput)
+	if err == nil && s != nil {
+		a.startSession(c.w, s)
+	}
+	return empty{}, err
+}
+
+// ——— Profile ———
+
+func (a *api) me(ctx context.Context, c *call, _ none) (account.Me, error) {
+	return a.Account.Me(ctx, c.who)
+}
+
+type ifMatch struct {
+	IfMatch int64 `header:"If-Match" json:"-" description:"The version that was read; the change is refused if it is not the last one"`
+}
+
+type updateMeIn struct {
+	ifMatch
+	account.ProfilePatch
+}
+
+func (a *api) updateMe(ctx context.Context, c *call, in updateMeIn) (account.Me, error) {
+	return a.Account.Update(ctx, c.who, in.IfMatch, in.ProfilePatch)
+}
+
+type changePasswordIn struct {
+	Current string `json:"current"`
+	Next    string `json:"next"`
+}
+
+func (a *api) changePassword(ctx context.Context, c *call, in changePasswordIn) (empty, error) {
+	return empty{}, a.Account.ChangePassword(ctx, c.who, in.Current, in.Next)
+}
+
+func (a *api) startTOTP(ctx context.Context, c *call, _ none) (account.TOTPSetup, error) {
+	return a.Account.StartTOTP(ctx, c.who)
+}
+
+type codesOut struct {
+	RecoveryCodes []string `json:"recoveryCodes" description:"Shown only once"`
+}
+
+func (a *api) confirmTOTP(ctx context.Context, c *call, in codeIn) (codesOut, error) {
+	codes, err := a.Account.ConfirmTOTP(ctx, c.who, in.Code)
+	return codesOut{codes}, err
+}
+
+type passwordIn struct {
+	Password string `json:"password"`
+}
+
+func (a *api) disableMFA(ctx context.Context, c *call, in passwordIn) (empty, error) {
+	return empty{}, a.Account.DisableMFA(ctx, c.who, in.Password)
+}
+
+func (a *api) recoveryCodes(ctx context.Context, c *call, in passwordIn) (codesOut, error) {
+	codes, err := a.Account.RenewRecoveryCodes(ctx, c.who, in.Password)
+	return codesOut{codes}, err
+}
+
+type list[T any] struct {
+	Items []T `json:"items"`
+}
+
+func (a *api) sessions(ctx context.Context, c *call, _ none) (list[account.SessionInfo], error) {
+	items, err := a.Account.Sessions(ctx, c.who)
+	return list[account.SessionInfo]{items}, err
+}
+
+type idPath struct {
+	ID string `path:"id" json:"-"`
+}
+
+func (a *api) endSession(ctx context.Context, c *call, in idPath) (empty, error) {
+	if in.ID == c.who.Session.ID {
+		a.dropCookie(c.w, cookieSession, "/", http.SameSiteLaxMode)
+	}
+	return empty{}, a.Account.EndSession(ctx, c.who, in.ID)
+}
+
+func (a *api) endOtherSessions(ctx context.Context, c *call, _ none) (empty, error) {
+	return empty{}, a.Account.EndOtherSessions(ctx, c.who)
+}
+
+type prefPath struct {
+	Key string `path:"key" json:"-"`
+}
+
+type prefBody struct {
+	Value json.RawMessage `json:"value" description:"Any JSON up to 64 KB"`
+}
+
+type setPrefIn struct {
+	prefPath
+	prefBody
+}
+
+func (a *api) pref(ctx context.Context, c *call, in prefPath) (prefBody, error) {
+	value, err := a.Account.Pref(ctx, c.who, in.Key)
+	return prefBody{value}, err
+}
+
+func (a *api) setPref(ctx context.Context, c *call, in setPrefIn) (empty, error) {
+	return empty{}, a.Account.SetPref(ctx, c.who, in.Key, in.Value)
+}
+
+func (a *api) notify(ctx context.Context, c *call, _ none) (account.Notify, error) {
+	return a.Account.Notify(ctx, c.who)
+}
+
+func (a *api) setNotify(ctx context.Context, c *call, in account.NotifyPatch) (account.Notify, error) {
+	return a.Account.SetNotify(ctx, c.who, in)
+}
+
+// ——— Organization ———
+
+type orgPath struct {
+	Org string `path:"org" json:"-" description:"Short name of the organization"`
+}
+
+type orgItemPath struct {
+	orgPath
+	idPath
+}
+
+func (a *api) security(ctx context.Context, c *call, _ orgPath) (org.Security, error) {
+	return a.Org.Security(ctx, c.org)
+}
+
+type setSecurityIn struct {
+	orgPath
+	ifMatch
+	org.SecurityPatch
+}
+
+func (a *api) setSecurity(ctx context.Context, c *call, in setSecurityIn) (org.Security, error) {
+	return a.Org.SetSecurity(ctx, c.who, c.org, in.IfMatch, in.SecurityPatch)
+}
+
+type auditIn struct {
+	orgPath
+	Actor  string `query:"actor" json:"-" description:"Id of a person or a token"`
+	Action string `query:"action" json:"-"`
+	From   int64  `query:"from" json:"-" description:"Unix milliseconds"`
+	To     int64  `query:"to" json:"-" description:"Unix milliseconds, not included"`
+	Cursor string `query:"cursor" json:"-"`
+	Limit  int64  `query:"limit" json:"-" minimum:"1" maximum:"200" default:"50"`
+}
+
+func (a *api) audit(ctx context.Context, c *call, in auditIn) (org.AuditPage, error) {
+	if in.Limit < 1 {
+		in.Limit = auditPage
+	}
+	return a.Org.ListAudit(ctx, c.org, org.AuditFilter{
+		Actor: in.Actor, Action: in.Action, From: in.From, To: in.To, Cursor: in.Cursor, Limit: min(in.Limit, auditPageMax),
+	})
+}
+
+func (a *api) tokens(ctx context.Context, c *call, _ orgPath) (list[org.Token], error) {
+	items, err := a.Org.Tokens(ctx, c.org)
+	return list[org.Token]{items}, err
+}
+
+type createTokenIn struct {
+	orgPath
+	org.TokenInput
+}
+
+func (a *api) createToken(ctx context.Context, c *call, in createTokenIn) (org.NewToken, error) {
+	return a.Org.CreateToken(ctx, c.who, c.org, in.TokenInput)
+}
+
+func (a *api) revokeToken(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	return empty{}, a.Org.RevokeToken(ctx, c.who, c.org, in.ID)
+}
+
+type inviteIn struct {
+	orgPath
+	org.InviteInput
+}
+
+func translated(c *call, inv org.Invite) org.Invite {
+	if inv.Problem != nil {
+		inv.Error = i18n.T(c.client.Lang, *inv.Problem)
+	}
+	return inv
+}
+
+func (a *api) invite(ctx context.Context, c *call, in inviteIn) (list[org.Invite], error) {
+	items, err := a.Org.CreateInvites(ctx, c.who, c.org, in.InviteInput)
+	for i := range items {
+		items[i] = translated(c, items[i])
+	}
+	return list[org.Invite]{items}, err
+}
+
+func (a *api) resendInvite(ctx context.Context, c *call, in orgItemPath) (org.Invite, error) {
+	inv, err := a.Org.ResendInvite(ctx, c.who, c.org, in.ID)
+	return translated(c, inv), err
+}
+
+func (a *api) revokeInvite(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	return empty{}, a.Org.RevokeInvite(ctx, c.who, c.org, in.ID)
+}

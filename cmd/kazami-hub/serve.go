@@ -11,9 +11,14 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/config"
+	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/httpapi"
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
+	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/org"
+	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/web"
@@ -34,6 +39,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		log.Warn("public URL has no TLS, use it for local testing only")
 	}
 
+	keys, err := crypto.Derive(cfg.SecretKey.Bytes())
+	if err != nil {
+		return err
+	}
 	dir, err := datadir.Open(cfg.DataDir)
 	if err != nil {
 		return err
@@ -51,13 +60,30 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		defer cancel()
 		err = errors.Join(err, sup.Stop(closeCtx), db.Close(closeCtx))
 	}()
+	if err := db.BindKey(ctx, keys); err != nil {
+		return err
+	}
 	sup.Go("meta-maintenance", db.Maintain)
+
+	c := newCore(cfg, db, keys, log)
+	c.Go = func(name string, job func(context.Context) error) { sup.Go(name, job) }
+	authSvc := auth.New(c)
+	setupSvc := setup.New(c, authSvc)
+	if err := setupSvc.Start(ctx); err != nil {
+		return err
+	}
+	sup.Go("housekeeping", authSvc.Housekeeping)
 
 	var stopping atomic.Bool
 	srv := &http.Server{
 		Handler: httpapi.New(httpapi.Deps{
-			Log: log,
-			UI:  web.Handler(),
+			Core:           c,
+			UI:             web.Handler(),
+			TrustedProxies: cfg.TrustedProxies,
+			Setup:          setupSvc,
+			Auth:           authSvc,
+			Account:        account.New(c, authSvc),
+			Org:            org.New(c),
 			Ready: func(ctx context.Context) error {
 				if stopping.Load() {
 					return errStopping

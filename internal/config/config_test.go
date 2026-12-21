@@ -23,7 +23,7 @@ func env(key, url string) func(string) string {
 }
 
 func TestLoadDefaults(t *testing.T) {
-	cfg, err := Load(nil, env(base64.StdEncoding.EncodeToString(rawKey), "https://Hub.Example.com/"), io.Discard)
+	cfg, err := Load(Serve, nil, env(base64.StdEncoding.EncodeToString(rawKey), "https://Hub.Example.com/"), io.Discard, nil)
 	require.NoError(t, err)
 	require.Equal(t, "/var/lib/kazami", cfg.DataDir)
 	require.Equal(t, ":8080", cfg.HTTPAddr)
@@ -36,22 +36,22 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadFlags(t *testing.T) {
 	good := env(base64.StdEncoding.EncodeToString(rawKey), "https://hub.example.com")
 
-	cfg, err := Load([]string{"--data-dir=/tmp/k", "--http-addr", "127.0.0.1:9000", "--log-level=debug"}, good, io.Discard)
+	cfg, err := Load(Serve, []string{"--data-dir=/tmp/k", "--http-addr", "127.0.0.1:9000", "--log-level=debug"}, good, io.Discard, nil)
 	require.NoError(t, err)
 	require.Equal(t, "/tmp/k", cfg.DataDir)
 	require.Equal(t, "127.0.0.1:9000", cfg.HTTPAddr)
 	require.Equal(t, slog.LevelDebug, cfg.LogLevel)
 
 	for _, args := range [][]string{{"--nope"}, {"--log-level=loud"}, {"extra"}, {"--data-dir="}} {
-		_, err := Load(args, good, io.Discard)
+		_, err := Load(Serve, args, good, io.Discard, nil)
 		require.Error(t, err, "%v", args)
 	}
-	_, err = Load([]string{"--help"}, good, io.Discard)
+	_, err = Load(Serve, []string{"--help"}, good, io.Discard, nil)
 	require.ErrorIs(t, err, flag.ErrHelp)
 }
 
 func TestLoadReportsAllEnvironmentProblems(t *testing.T) {
-	_, err := Load(nil, env("", ""), io.Discard)
+	_, err := Load(Serve, nil, env("", ""), io.Discard, nil)
 	require.ErrorContains(t, err, EnvSecretKey)
 	require.ErrorContains(t, err, EnvPublicURL)
 	require.ErrorContains(t, err, "openssl rand -base64 32")
@@ -63,7 +63,7 @@ func TestParseSecretKey(t *testing.T) {
 		"url": base64.URLEncoding, "raw url": base64.RawURLEncoding,
 	} {
 		t.Run(name, func(t *testing.T) {
-			key, err := parseSecretKey(" " + enc.EncodeToString(rawKey) + "\n")
+			key, err := ParseSecretKey("key", " "+enc.EncodeToString(rawKey)+"\n")
 			require.NoError(t, err)
 			require.Equal(t, rawKey, key.Bytes())
 		})
@@ -73,7 +73,7 @@ func TestParseSecretKey(t *testing.T) {
 		"long": base64.StdEncoding.EncodeToString(append([]byte{1}, rawKey...)),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := parseSecretKey(s)
+			_, err := ParseSecretKey("key", s)
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), s, "the error must not leak the key")
 		})
@@ -82,7 +82,7 @@ func TestParseSecretKey(t *testing.T) {
 
 func TestSecretKeyIsNeverPrinted(t *testing.T) {
 	encoded := base64.StdEncoding.EncodeToString(rawKey)
-	cfg, err := Load(nil, env(encoded, "https://hub.example.com"), io.Discard)
+	cfg, err := Load(Serve, nil, env(encoded, "https://hub.example.com"), io.Discard, nil)
 	require.NoError(t, err)
 
 	var buf bytes.Buffer

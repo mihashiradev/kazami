@@ -52,7 +52,7 @@ func TestCommands(t *testing.T) {
 
 func TestServeLifecycle(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
-	cfg, err := config.Load([]string{"--data-dir", dataDir, "--http-addr", "127.0.0.1:0"}, testEnv, io.Discard)
+	cfg, err := config.Load(config.Serve, []string{"--data-dir", dataDir, "--http-addr", "127.0.0.1:0"}, testEnv, io.Discard, nil)
 	require.NoError(t, err)
 	log := slog.New(slog.DiscardHandler)
 
@@ -71,7 +71,7 @@ func TestServeLifecycle(t *testing.T) {
 		case <-time.After(30 * time.Second):
 			t.Fatal("hub did not start in time")
 		}
-		for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/nope": 404} {
+		for path, want := range map[string]int{"/healthz": 200, "/readyz": 200, "/api/v1/instance": 200, "/api/v1/nope": 409} {
 			resp, err := http.Get(base + path) //nolint:noctx // a local test request
 			require.NoError(t, err)
 			require.NoError(t, resp.Body.Close())

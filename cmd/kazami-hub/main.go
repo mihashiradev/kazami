@@ -27,10 +27,13 @@ const (
 const usage = `Usage: kazami-hub [command] [flags]
 
 Commands:
-  serve     run the hub (default)
-  version   print version, commit and build date
+  serve         run the hub (default)
+  setup-code    issue a new code for the first-run wizard
+  reset-owner   print a one-time link that sets a new password for an owner
+  rotate-key    encrypt all secrets with a new KAZAMI_SECRET_KEY (stop the hub first)
+  version       print version, commit and build date
 
-Run "kazami-hub serve --help" for the flags.
+Run "kazami-hub <command> --help" for the flags.
 `
 
 func main() {
@@ -43,8 +46,14 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		command, args = args[0], args[1:]
 	}
 	switch command {
-	case "serve":
+	case config.Serve:
 		return runServe(args, getenv, stdout, stderr)
+	case "setup-code":
+		return runTool(command, args, getenv, stdout, stderr, setupCode())
+	case "reset-owner":
+		return runTool(command, args, getenv, stdout, stderr, resetOwner())
+	case "rotate-key":
+		return runTool(command, args, getenv, stdout, stderr, rotateKey())
 	case "version":
 		_, _ = fmt.Fprintf(stdout, "kazami-hub %s (commit %s, built %s, %s)\n",
 			version.Version, version.Commit, version.Date, runtime.Version())
@@ -59,7 +68,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 }
 
 func runServe(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	cfg, err := config.Load(args, getenv, stderr)
+	cfg, err := config.Load(config.Serve, args, getenv, stderr, nil)
 	if errors.Is(err, flag.ErrHelp) {
 		return exitOK
 	}

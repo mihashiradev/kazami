@@ -3,28 +3,48 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
-	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
+
+	"github.com/mihashiradev/kazami/internal/apperr"
+	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/org"
+	"github.com/mihashiradev/kazami/internal/service/setup"
 )
 
-const readyTimeout = 2 * time.Second
+const (
+	readyTimeout = 2 * time.Second
+	apiPrefix    = "/api/v1"
+)
 
 // Deps are the dependencies of the HTTP layer.
 type Deps struct {
-	Log *slog.Logger
+	*core.Core
 	// UI serves everything that is not an API path.
 	UI http.Handler
 	// Ready reports why the hub cannot serve requests, or nil.
 	Ready func(ctx context.Context) error
+	// TrustedProxies are the networks whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
+
+	Setup   *setup.Service
+	Auth    *auth.Service
+	Account *account.Service
+	Org     *org.Service
 }
+
+type api struct{ Deps }
 
 // New builds the root handler.
 func New(d Deps) http.Handler {
+	a := &api{d}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		// The wizard finds the hub behind its public address by the instance name.
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "instance": d.Setup.InstanceID()})
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
@@ -37,34 +57,40 @@ func New(d Deps) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
+	for _, rt := range a.routes() {
+		mux.Handle(rt.method+" "+apiPrefix+rt.path, a.handler(rt))
+	}
 	// Machine clients must never receive the UI page instead of an error.
 	for _, prefix := range []string{"/api/", "/agent/", "/otlp/"} {
-		mux.HandleFunc(prefix, func(w http.ResponseWriter, _ *http.Request) {
-			writeError(w, http.StatusNotFound, "not_found", "Not found")
+		mux.HandleFunc(prefix, func(w http.ResponseWriter, r *http.Request) {
+			if !d.Setup.Configured() {
+				a.fail(w, r, errSetupRequired())
+				return
+			}
+			a.fail(w, r, apperr.NotFound())
 		})
 	}
 	mux.Handle("/", d.UI)
 
-	return withRequestID(withLog(d.Log, withRecover(d.Log, withSecurityHeaders(mux))))
+	// Browsers tell where a request comes from; pages of other sites may not change anything here.
+	origin := http.NewCrossOriginProtection()
+	_ = origin.AddTrustedOrigin(d.PublicURL.String()) // checked at start, always valid
+	origin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a.fail(w, r, apperr.New(http.StatusForbidden, "cross_origin", "err.csrf"))
+	}))
+
+	return withRequestID(withLog(d.Log, a.withRecover(withSecurityHeaders(origin.Handler(mux)))))
 }
 
-type errorBody struct {
-	Error struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
-}
-
-func writeError(w http.ResponseWriter, status int, code, message string) {
-	var body errorBody
-	body.Error.Code, body.Error.Message = code, message
-	writeJSON(w, status, body)
-}
-
-func writeJSON(w http.ResponseWriter, status int, body any) {
-	h := w.Header()
-	h.Set("Content-Type", "application/json; charset=utf-8")
-	h.Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body) // the client is gone, nothing to do
+func (a *api) handler(rt route) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := &call{w: w, r: r, client: a.clientOf(r)}
+		if err := a.admit(rt, c); err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		if err := rt.endpoint.serve(r.Context(), c); err != nil {
+			a.fail(w, r, err)
+		}
+	})
 }

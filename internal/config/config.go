@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"strings"
 )
@@ -44,18 +45,66 @@ type Config struct {
 	DataDir   string
 	HTTPAddr  string
 	LogLevel  slog.Level
+	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
+	TrustedProxies Networks
 }
 
-// Load parses the flags of the serve command and the environment.
-// It reports every environment problem at once rather than one per restart.
-func Load(args []string, getenv func(string) string, usage io.Writer) (Config, error) {
-	cfg := Config{LogLevel: slog.LevelInfo}
+// Networks is a comma-separated list of networks for a flag.
+type Networks []netip.Prefix
 
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+// String implements flag.Value.
+func (n Networks) String() string {
+	parts := make([]string, len(n))
+	for i, p := range n {
+		parts[i] = p.String()
+	}
+	return strings.Join(parts, ",")
+}
+
+// Set implements flag.Value. An empty text means that there are no trusted proxies.
+func (n *Networks) Set(s string) error {
+	*n = nil
+	for part := range strings.SplitSeq(s, ",") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(part)
+		if err != nil {
+			return fmt.Errorf("%q is not a network like 10.0.0.0/8", part)
+		}
+		*n = append(*n, p.Masked())
+	}
+	return nil
+}
+
+// A proxy usually runs next to the hub: on the same machine or in the same private network.
+func privateNetworks() Networks {
+	var n Networks
+	if err := n.Set("127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"); err != nil {
+		panic(err)
+	}
+	return n
+}
+
+// Serve is the command that runs the hub.
+const Serve = "serve"
+
+// Load parses the flags of a command and the environment. extra adds flags that only this
+// command has. It reports every environment problem at once rather than one per restart.
+func Load(command string, args []string, getenv func(string) string, usage io.Writer, extra func(*flag.FlagSet)) (Config, error) {
+	cfg := Config{LogLevel: slog.LevelInfo, TrustedProxies: privateNetworks()}
+
+	fs := flag.NewFlagSet(command, flag.ContinueOnError)
 	fs.SetOutput(usage)
 	fs.StringVar(&cfg.DataDir, "data-dir", "/var/lib/kazami", "directory for all hub data")
-	fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
-	fs.TextVar(&cfg.LogLevel, "log-level", slog.LevelInfo, "log level: debug, info, warn or error")
+	if command == Serve {
+		fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
+		fs.TextVar(&cfg.LogLevel, "log-level", slog.LevelInfo, "log level: debug, info, warn or error")
+		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed")
+	}
+	if extra != nil {
+		extra(fs)
+	}
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
 	}
@@ -67,7 +116,7 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, e
 	}
 
 	var keyErr, urlErr error
-	cfg.SecretKey, keyErr = parseSecretKey(getenv(EnvSecretKey))
+	cfg.SecretKey, keyErr = ParseSecretKey(EnvSecretKey, getenv(EnvSecretKey))
 	cfg.PublicURL, urlErr = parsePublicURL(getenv(EnvPublicURL))
 	if err := errors.Join(keyErr, urlErr); err != nil {
 		return Config{}, err
@@ -78,23 +127,24 @@ func Load(args []string, getenv func(string) string, usage io.Writer) (Config, e
 // InsecureURL reports whether the public address has no TLS.
 func (c Config) InsecureURL() bool { return c.PublicURL.Scheme == "http" }
 
-func parseSecretKey(s string) (SecretKey, error) {
+// ParseSecretKey reads a master key. name says in errors where it came from.
+func ParseSecretKey(name, s string) (SecretKey, error) {
 	const hint = "generate one with: openssl rand -base64 32"
 	var key SecretKey
 
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return key, fmt.Errorf("%s is not set; %s", EnvSecretKey, hint)
+		return key, fmt.Errorf("%s is not set; %s", name, hint)
 	}
 	// Accept both alphabets, with or without padding.
 	std := strings.NewReplacer("-", "+", "_", "/").Replace(strings.TrimRight(s, "="))
 	raw, err := base64.RawStdEncoding.DecodeString(std)
 	if err != nil {
 		// The decoder error is dropped on purpose: it may quote the key.
-		return key, fmt.Errorf("%s is not valid base64; %s", EnvSecretKey, hint)
+		return key, fmt.Errorf("%s is not valid base64; %s", name, hint)
 	}
 	if len(raw) != secretKeySize {
-		return key, fmt.Errorf("%s must decode to %d bytes, got %d; %s", EnvSecretKey, secretKeySize, len(raw), hint)
+		return key, fmt.Errorf("%s must decode to %d bytes, got %d; %s", name, secretKeySize, len(raw), hint)
 	}
 	copy(key.b[:], raw)
 	return key, nil

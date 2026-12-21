@@ -4,9 +4,12 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/mihashiradev/kazami/internal/apperr"
 )
 
 const headerRequestID = "X-Request-Id"
@@ -34,6 +37,9 @@ func withSecurityHeaders(next http.Handler) http.Handler {
 	})
 }
 
+// Links in letters carry a token in the path. It must not get into the log.
+var reToken = regexp.MustCompile(`(kz_[a-z]{3}_)[0-9A-Za-z]+`)
+
 // withLog writes one line per request. The query string is left out because it may hold secrets.
 func withLog(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -50,7 +56,7 @@ func withLog(log *slog.Logger, next http.Handler) http.Handler {
 		log.LogAttrs(r.Context(), level, "http request",
 			slog.String("request_id", w.Header().Get(headerRequestID)),
 			slog.String("method", r.Method),
-			slog.String("path", r.URL.Path),
+			slog.String("path", reToken.ReplaceAllString(r.URL.Path, "$1***")),
 			slog.Int("status", rec.status),
 			slog.Int64("bytes", rec.bytes),
 			slog.Duration("duration", time.Since(started)),
@@ -58,7 +64,7 @@ func withLog(log *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-func withRecover(log *slog.Logger, next http.Handler) http.Handler {
+func (a *api) withRecover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			p := recover()
@@ -68,12 +74,12 @@ func withRecover(log *slog.Logger, next http.Handler) http.Handler {
 			if p == http.ErrAbortHandler {
 				panic(p) // the standard way to drop a connection
 			}
-			log.ErrorContext(r.Context(), "http handler panic", "panic", p, "stack", string(debug.Stack()),
+			a.Log.ErrorContext(r.Context(), "http handler panic", "panic", p, "stack", string(debug.Stack()),
 				"request_id", w.Header().Get(headerRequestID))
 			if rec, ok := w.(*recorder); ok && rec.status != 0 {
 				panic(http.ErrAbortHandler) // the response has started, it cannot become an error
 			}
-			writeError(w, http.StatusInternalServerError, "internal", "Internal error")
+			a.fail(w, r, apperr.New(http.StatusInternalServerError, "internal", "err.internal"))
 		}()
 		next.ServeHTTP(w, r)
 	})

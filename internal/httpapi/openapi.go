@@ -1,0 +1,73 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"reflect"
+	"strings"
+
+	"github.com/swaggest/jsonschema-go"
+	"github.com/swaggest/openapi-go"
+	"github.com/swaggest/openapi-go/openapi31"
+)
+
+// OpenAPI describes the API in the OpenAPI 3.1 format.
+func OpenAPI() ([]byte, error) {
+	r := openapi31.NewReflector()
+	r.Spec.Info.WithTitle("Kazami").WithVersion("v1").
+		WithDescription("API of the Kazami hub. Generated from the Go code, do not edit.")
+	r.Spec.WithServers(openapi31.Server{URL: apiPrefix})
+	r.Spec.SetHTTPBearerTokenSecurity("token", "kz_api_…", "API token from Settings → API")
+	r.Spec.SetAPIKeySecurity("session", cookieSession, openapi.InCookie,
+		"Session of a person. Requests that change something also need the "+headerCSRF+" header from GET /me")
+	r.DefaultOptions = append(r.DefaultOptions,
+		jsonschema.InterceptDefName(func(t reflect.Type, name string) string { return schemaName(t, name) }))
+
+	for _, rt := range (&api{}).routes() {
+		oc, err := r.NewOperationContext(rt.method, rt.path)
+		if err != nil {
+			return nil, err
+		}
+		oc.SetTags(rt.tag)
+		oc.SetSummary(rt.summary)
+		switch rt.access {
+		case personal, personalMFA, inOrgPerson:
+			oc.AddSecurity("session")
+		case inOrg:
+			oc.AddSecurity("session")
+			oc.AddSecurity("token")
+		}
+		if rt.area != "" {
+			oc.SetDescription("Permission: " + string(rt.area) + ":" + rt.level.String())
+		}
+		oc.AddReqStructure(rt.endpoint.in)
+		switch _, noBody := rt.endpoint.out.(empty); {
+		case noBody:
+			oc.AddRespStructure(nil, openapi.WithHTTPStatus(http.StatusNoContent))
+		case rt.endpoint.stream:
+			oc.AddRespStructure(rt.endpoint.out, openapi.WithHTTPStatus(http.StatusOK), openapi.WithContentType("text/event-stream"))
+		default:
+			oc.AddRespStructure(rt.endpoint.out, openapi.WithHTTPStatus(http.StatusOK))
+		}
+		oc.AddRespStructure(errorBody{}, func(cu *openapi.ContentUnit) { cu.IsDefault = true })
+		if err := r.AddOperation(oc); err != nil {
+			return nil, err
+		}
+	}
+	raw, err := json.MarshalIndent(r.Spec, "", "  ")
+	return append(raw, '\n'), err
+}
+
+// schemaName turns Go names like "HttpapiLoginOut" into "Login".
+func schemaName(t reflect.Type, name string) string {
+	if i := strings.IndexByte(t.Name(), '['); i > 0 { // list[...account.SessionInfo] → SessionInfoList
+		item := t.Name()[strings.LastIndexByte(t.Name(), '.')+1:]
+		return strings.TrimSuffix(item, "]") + "List"
+	}
+	short := t.Name()
+	if short == "" {
+		return name
+	}
+	short = strings.ToUpper(short[:1]) + short[1:]
+	return strings.TrimSuffix(short, "Out")
+}
