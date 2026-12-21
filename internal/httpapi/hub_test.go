@@ -139,13 +139,13 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	engine := logs.NewEngine()
 	tel, bus := telemetry.New(c, engine, 0), live.New()
 	hs := hosts.New(c, tel, bus)
-	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine})
+	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine, Bus: bus})
 	ns := notify.New(c, bus)
 	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),
-		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317",
+		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
 	}
 	for _, fn := range change {
 		fn(&h.deps)

@@ -28,6 +28,7 @@ type Service struct {
 type Ingest interface {
 	Forget(org string)
 	ForgetStore(k manager.Key)
+	ForgetSources(org string)
 }
 
 // New makes the service.
@@ -37,6 +38,7 @@ func New(c *core.Core, ingest Ingest) *Service { return &Service{Core: c, ingest
 func (s *Service) dropped(k manager.Key) {
 	s.ingest.Forget(k.Org)
 	s.ingest.ForgetStore(k)
+	s.ingest.ForgetSources(k.Org)
 }
 
 // Security is the sign-in rules of an organization.

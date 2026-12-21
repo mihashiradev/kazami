@@ -113,6 +113,8 @@ func (a *api) mayHear(m *core.Membership, e live.Event) bool {
 	switch {
 	case e.Topic == live.Notifications:
 		return m.Perms.Allow(authz.Notifications, authz.Read)
+	case e.Topic == live.Sources:
+		return m.Perms.Allow(authz.Sources, authz.Read) || len(m.Projects) > 0
 	case e.Topic == live.Alerts:
 		return m.Perms.Allow(authz.Alerts, authz.Read) || len(m.Projects) > 0
 	case e.Project != "":

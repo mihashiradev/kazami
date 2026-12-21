@@ -76,6 +76,29 @@ func (l *listeners) grpc(ctx context.Context, name, addr string, srv *grpc.Serve
 	})
 }
 
+// syslog opens the ports of syslog. A hub without the right to use port 514 works without them.
+func (l *listeners) syslog(ctx context.Context, addr string) (net.PacketConn, net.Listener) {
+	if addr == "" {
+		return nil, nil
+	}
+	cfg := net.ListenConfig{}
+	udp, err := cfg.ListenPacket(ctx, "udp", addr)
+	if err != nil {
+		l.log.Warn("syslog over UDP is off: the port cannot be used; --syslog-addr chooses another one", "error", err)
+		udp = nil
+	} else {
+		l.addrs["syslog-udp"] = udp.LocalAddr()
+	}
+	tcp, err := cfg.Listen(ctx, "tcp", addr)
+	if err != nil {
+		l.log.Warn("syslog over TCP is off: the port cannot be used; --syslog-addr chooses another one", "error", err)
+		tcp = nil
+	} else {
+		l.addrs["syslog-tcp"] = tcp.Addr()
+	}
+	return udp, tcp
+}
+
 // stop finishes the requests in flight on all addresses at the same time.
 func (l *listeners) stop(ctx context.Context) error {
 	errs := make([]error, len(l.stops))

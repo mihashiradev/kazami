@@ -1530,7 +1530,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rule"
+                  "$ref": "#/components/schemas/RuleType2"
                 }
               }
             }
@@ -1666,7 +1666,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rule"
+                  "$ref": "#/components/schemas/RuleType2"
                 }
               }
             }
@@ -6504,6 +6504,671 @@
         ]
       }
     },
+    "/orgs/{org}/sources": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Sources the caller may see, rejected ones too",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Add a target of scrape or a syslog sender",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/check": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Read a target once without saving it",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckTargetIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/restore": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Accept the data of all rejected sources again",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/settings": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Settings of sources",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Change the settings of sources",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/{id}": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "A source",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Delete a source; its data lives until its retention ends",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Bind, rename, pause or filter a source",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSourceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/{id}/families": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Metrics of a source with their series",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Families"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/{id}/reject": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Stop accepting the data of a source",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/sources/{id}/scrape": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Read the target of a source now",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScrapeResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/switch": {
       "post": {
         "tags": [
@@ -7256,6 +7921,47 @@
         ],
         "type": "object"
       },
+      "AddSourceIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "scrape",
+              "syslog"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Scrape: the label job",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "scrape": {
+            "$ref": "#/components/schemas/ScrapeInput"
+          },
+          "senders": {
+            "description": "Syslog: addresses or networks of the senders",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "project"
+        ],
+        "type": "object"
+      },
       "Alert": {
         "properties": {
           "ack": {
@@ -7725,6 +8431,24 @@
         "required": [
           "ok",
           "steps"
+        ],
+        "type": "object"
+      },
+      "CheckTargetIn": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "scrape": {
+            "$ref": "#/components/schemas/ScrapeInput"
+          }
+        },
+        "required": [
+          "project",
+          "scrape"
         ],
         "type": "object"
       },
@@ -8835,12 +9559,17 @@
           "remoteWrite": {
             "description": "Prometheus remote write 1.0",
             "type": "string"
+          },
+          "syslog": {
+            "description": "Host and port of syslog over UDP and TCP, empty if it is off",
+            "type": "string"
           }
         },
         "required": [
           "remoteWrite",
           "otlpHttp",
           "otlpGrpc",
+          "syslog",
           "agentImage"
         ],
         "type": "object"
@@ -8994,7 +9723,8 @@
               "hosts",
               "containers",
               "alerts",
-              "notifications"
+              "notifications",
+              "sources"
             ],
             "type": "string"
           }
@@ -9137,6 +9867,57 @@
         "required": [
           "value",
           "count"
+        ],
+        "type": "object"
+      },
+      "Families": {
+        "properties": {
+          "cut": {
+            "description": "The source has more series than the hub looked through",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Family"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "cut"
+        ],
+        "type": "object"
+      },
+      "Family": {
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "How many values every label has",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "series": {
+            "type": "integer"
+          },
+          "type": {
+            "description": "counter, gauge, histogram, summary or unknown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "help",
+          "series",
+          "labels"
         ],
         "type": "object"
       },
@@ -9663,6 +10444,29 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "KeyRef": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "revoked"
         ],
         "type": "object"
       },
@@ -11603,6 +12407,48 @@
       },
       "Rule": {
         "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "pattern": {
+            "description": "drop_metric: a name of a metric, * is any text; drop_label: a name of a label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "drop_metric",
+              "drop_label"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "pattern",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "RuleList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RuleType2"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "RuleType2": {
+        "properties": {
           "builtIn": {
             "description": "A rule of the hub about itself: it cannot be changed",
             "type": "boolean"
@@ -11728,20 +12574,6 @@
           "pending",
           "firing",
           "channels"
-        ],
-        "type": "object"
-      },
-      "RuleList": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Rule"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
         ],
         "type": "object"
       },
@@ -12021,6 +12853,150 @@
           "ok",
           "at",
           "by"
+        ],
+        "type": "object"
+      },
+      "Scrape": {
+        "properties": {
+          "auth": {
+            "enum": [
+              "none",
+              "basic",
+              "bearer"
+            ],
+            "type": "string"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "intervalS": {
+            "enum": [
+              15,
+              30,
+              60
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastSamples": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "secretLast4": {
+            "type": "string"
+          },
+          "timeoutS": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "intervalS",
+          "timeoutS",
+          "auth",
+          "username",
+          "hasSecret",
+          "secretLast4",
+          "lastAt",
+          "lastMs",
+          "lastSamples",
+          "lastError"
+        ],
+        "type": "object"
+      },
+      "ScrapeInput": {
+        "properties": {
+          "auth": {
+            "enum": [
+              "none",
+              "basic",
+              "bearer"
+            ],
+            "type": "string"
+          },
+          "intervalS": {
+            "enum": [
+              15,
+              30,
+              60
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "secret": {
+            "description": "Password or token; without a value the saved one stays",
+            "type": "string"
+          },
+          "timeoutS": {
+            "description": "10 seconds by default, no longer than the interval",
+            "format": "int64",
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "intervalS"
+        ],
+        "type": "object"
+      },
+      "ScrapeResult": {
+        "properties": {
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "metrics": {
+            "description": "Different names of metrics",
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "samples": {
+            "type": "integer"
+          },
+          "status": {
+            "description": "HTTP status, 0 if there was no answer",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "status",
+          "durationMs",
+          "samples",
+          "metrics",
+          "error"
         ],
         "type": "object"
       },
@@ -12542,6 +13518,23 @@
         },
         "type": "object"
       },
+      "Settings": {
+        "properties": {
+          "syslogHere": {
+            "description": "Syslog from unknown addresses comes to this organization",
+            "type": "boolean"
+          },
+          "syslogUnknown": {
+            "description": "Accept syslog from unknown addresses as unknown sources",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "syslogHere",
+          "syslogUnknown"
+        ],
+        "type": "object"
+      },
       "SigninInput": {
         "properties": {
           "clientId": {
@@ -12660,6 +13653,180 @@
         },
         "required": [
           "labels"
+        ],
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "addr": {
+            "description": "Address of the sender or of the target",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "firstSeen": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/KeyRef"
+          },
+          "kind": {
+            "enum": [
+              "otlp",
+              "remote_write",
+              "scrape",
+              "syslog"
+            ],
+            "type": "string"
+          },
+          "lastSeen": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "pausedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "project": {
+            "description": "null for an unknown source",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resource": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Attributes of the resource, for OTLP",
+            "type": "object"
+          },
+          "revision": {
+            "description": "For If-Match",
+            "format": "int64",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array"
+          },
+          "scrape": {
+            "$ref": "#/components/schemas/Scrape"
+          },
+          "senders": {
+            "description": "Syslog: networks whose lines belong to the source",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "series": {
+            "description": "Active series",
+            "type": "integer"
+          },
+          "signals": {
+            "enum": [
+              "metrics",
+              "logs"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "unknown",
+              "stale",
+              "error",
+              "paused",
+              "revoked",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "transport": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The program, as it calls itself",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "project",
+          "tags",
+          "key",
+          "transport",
+          "addr",
+          "version",
+          "resource",
+          "senders",
+          "signals",
+          "rules",
+          "state",
+          "pausedAt",
+          "firstSeen",
+          "lastSeen",
+          "series",
+          "scrape",
+          "createdAt",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "SourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SourceSettingsIn": {
+        "properties": {
+          "syslogUnknown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "syslogUnknown"
         ],
         "type": "object"
       },
@@ -13534,6 +14701,66 @@
           "endsAt",
           "comment"
         ],
+        "type": "object"
+      },
+      "UpdateSourceIn": {
+        "properties": {
+          "name": {
+            "maxLength": 80,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "paused": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "project": {
+            "description": "Bind the source to a project; the data that has come before stays where it is",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "scrape": {
+            "$ref": "#/components/schemas/ScrapeInput"
+          },
+          "senders": {
+            "description": "Syslog: addresses or networks of the senders",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "unbind": {
+            "description": "Make the source unknown again",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "UpdateUserIn": {

@@ -25,6 +25,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/mihashiradev/kazami/internal/platform/realip"
+	"github.com/mihashiradev/kazami/internal/store/metrics"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
@@ -69,9 +70,15 @@ type (
 	}
 )
 
-func (s *Service) exportMetrics(ctx context.Context, proto string, k *key, req pmetricotlp.ExportRequest) (pmetricotlp.ExportResponse, error) {
+func (s *Service) exportMetrics(ctx context.Context, proto string, k *key, req pmetricotlp.ExportRequest, from Seen) (pmetricotlp.ExportResponse, error) {
 	res := pmetricotlp.NewExportResponse()
-	rejected, err := s.write(ctx, proto, k, fromOTLP(req.Metrics()))
+	var rejected map[metrics.Reason]int
+	var err error
+	if k.host != "" {
+		rejected, err = s.write(ctx, proto, k, fromOTLP(req.Metrics()))
+	} else {
+		rejected, err = s.writeParts(ctx, proto, k, fromOTLPParts(req.Metrics()), from)
+	}
 	if err != nil {
 		return res, err
 	}
@@ -82,11 +89,17 @@ func (s *Service) exportMetrics(ctx context.Context, proto string, k *key, req p
 	return res, nil
 }
 
-func (s *Service) exportLogs(ctx context.Context, proto string, k *key, req plogotlp.ExportRequest, batch LogBatch) (plogotlp.ExportResponse, error) {
+func (s *Service) exportLogs(ctx context.Context, proto string, k *key, req plogotlp.ExportRequest, batch LogBatch, from Seen) (plogotlp.ExportResponse, error) {
 	res := plogotlp.NewExportResponse()
-	rows, refused := fromOTLPLogs(req.Logs(), k.host, s.Now())
-	batch.Rows = rows
-	rejected, err := s.writeLogs(ctx, proto, k, batch, refused)
+	var rejected map[metrics.Reason]int
+	var err error
+	if k.host != "" {
+		rows, refused := fromOTLPLogs(req.Logs(), k.host, s.Now())
+		batch.Rows = rows
+		rejected, err = s.writeLogs(ctx, proto, k, batch, refused)
+	} else {
+		rejected, err = s.writeLogParts(ctx, proto, k, req.Logs(), from)
+	}
 	if err != nil {
 		return res, err
 	}
@@ -101,7 +114,7 @@ func (s *Service) exportLogs(ctx context.Context, proto string, k *key, req plog
 func (s *Service) OTLPMetrics(w http.ResponseWriter, r *http.Request) {
 	req := pmetricotlp.NewExportRequest()
 	s.otlpHTTP(w, r, req, func(ctx context.Context, k *key) (answer, error) {
-		return s.exportMetrics(ctx, "otlp_http", k, req)
+		return s.exportMetrics(ctx, "otlp_http", k, req, seenHTTP(r, s.trusted))
 	})
 }
 
@@ -110,9 +123,9 @@ func (s *Service) OTLPLogs(w http.ResponseWriter, r *http.Request) {
 	req := plogotlp.NewExportRequest()
 	s.otlpHTTP(w, r, req, func(ctx context.Context, k *key) (answer, error) {
 		if k.host == "" {
-			return s.exportLogs(ctx, "otlp_http", k, req, LogBatch{})
+			return s.exportLogs(ctx, "otlp_http", k, req, LogBatch{}, seenHTTP(r, s.trusted))
 		}
-		return s.exportLogs(ctx, "agent", k, req, LogBatch{ID: clip(r.Header.Get(agentproto.HeaderBatch), 64), Replay: r.Header.Get(agentproto.HeaderReplay) == "1"})
+		return s.exportLogs(ctx, "agent", k, req, LogBatch{ID: clip(r.Header.Get(agentproto.HeaderBatch), 64), Replay: r.Header.Get(agentproto.HeaderReplay) == "1"}, Seen{})
 	})
 }
 
@@ -233,8 +246,8 @@ type grpcLogs struct {
 
 func (g *grpcMetrics) Export(ctx context.Context, req pmetricotlp.ExportRequest) (res pmetricotlp.ExportResponse, err error) {
 	res = pmetricotlp.NewExportResponse()
-	err = g.s.otlpGRPC(ctx, func(k *key) (err error) {
-		res, err = g.s.exportMetrics(ctx, "otlp_grpc", k, req)
+	err = g.s.otlpGRPC(ctx, func(k *key, from Seen) (err error) {
+		res, err = g.s.exportMetrics(ctx, "otlp_grpc", k, req, from)
 		return err
 	})
 	return res, err
@@ -242,14 +255,14 @@ func (g *grpcMetrics) Export(ctx context.Context, req pmetricotlp.ExportRequest)
 
 func (g *grpcLogs) Export(ctx context.Context, req plogotlp.ExportRequest) (res plogotlp.ExportResponse, err error) {
 	res = plogotlp.NewExportResponse()
-	err = g.s.otlpGRPC(ctx, func(k *key) (err error) {
-		res, err = g.s.exportLogs(ctx, "otlp_grpc", k, req, LogBatch{})
+	err = g.s.otlpGRPC(ctx, func(k *key, from Seen) (err error) {
+		res, err = g.s.exportLogs(ctx, "otlp_grpc", k, req, LogBatch{}, from)
 		return err
 	})
 	return res, err
 }
 
-func (s *Service) otlpGRPC(ctx context.Context, run func(k *key) error) (err error) {
+func (s *Service) otlpGRPC(ctx context.Context, run func(k *key, from Seen) error) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			s.Log.ErrorContext(ctx, "otlp panic", "panic", p, "stack", string(debug.Stack()))
@@ -261,7 +274,8 @@ func (s *Service) otlpGRPC(ctx context.Context, run func(k *key) error) (err err
 	if p, ok := peer.FromContext(ctx); ok {
 		remote = p.Addr.String()
 	}
-	k, err := s.authenticate(ctx, secret(strings.Join(md.Get("authorization"), "")), realip.Find(remote, md.Get("x-forwarded-for"), s.trusted))
+	ip := realip.Find(remote, md.Get("x-forwarded-for"), s.trusted)
+	k, err := s.authenticate(ctx, secret(strings.Join(md.Get("authorization"), "")), ip)
 	if err != nil {
 		return s.statusOf(ctx, err).Err()
 	}
@@ -270,7 +284,7 @@ func (s *Service) otlpGRPC(ctx context.Context, run func(k *key) error) (err err
 		return s.statusOf(ctx, err).Err()
 	}
 	defer release()
-	if err := run(k); err != nil {
+	if err := run(k, Seen{Transport: "gRPC", Addr: ip.String(), Version: product(strings.Join(md.Get("user-agent"), " "))}); err != nil {
 		return s.statusOf(ctx, err).Err()
 	}
 	return nil

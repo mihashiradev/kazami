@@ -1,5 +1,5 @@
-// Package sources manages programs that send data to the hub. For now these are only their keys
-// and the keys of agents.
+// Package sources manages programs that send data to the hub, targets that the hub reads, and
+// ingest keys.
 package sources
 
 import (
@@ -11,9 +11,13 @@ import (
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/platform/limiter"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/valid"
@@ -36,16 +40,38 @@ type Gate interface {
 	Forget(org string)
 	// LastRejection tells what was refused from a key, points is 0 if nothing was.
 	LastRejection(keyID string) (at time.Time, points int, reason string)
+	// ForgetSources makes it read the sources of an organization again.
+	ForgetSources(org string)
+	// ForgetSenders makes it read the networks of syslog sources again.
+	ForgetSenders()
+	// WakeScrapes makes it read the list of targets again.
+	WakeScrapes()
+	// CheckTarget reads a target without writing anything.
+	CheckTarget(ctx context.Context, t ingest.Target, lang i18n.Lang) ingest.ScrapeResult
+	// ScrapeNow reads a target of a source and writes the result.
+	ScrapeNow(ctx context.Context, t ingest.Target, lang i18n.Lang) (ingest.ScrapeResult, error)
 }
 
 // Service manages ingest keys.
 type Service struct {
 	*core.Core
-	gate Gate
+	gate  Gate
+	bus   *live.Bus
+	tests *limiter.Limiter
 }
 
+const checksPerMinute = 20
+
 // New makes the service.
-func New(c *core.Core, gate Gate) *Service { return &Service{Core: c, gate: gate} }
+func New(c *core.Core, gate Gate, bus *live.Bus) *Service {
+	return &Service{Core: c, gate: gate, bus: bus, tests: limiter.New(checksPerMinute, time.Minute, c.Now)}
+}
+
+func (s *Service) publish(org string) {
+	if s.bus != nil {
+		s.bus.Publish(org, live.Event{Topic: live.Sources})
+	}
+}
 
 // Key is an ingest key without its value.
 type Key struct {

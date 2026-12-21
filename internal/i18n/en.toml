@@ -311,6 +311,10 @@ hostErr = "Enter the server address, for example smtp.company.com"
 passwordErr = "Enter the password for this username"
 portErr = "The port must be between 1 and 65535"
 
+[sources.err]
+senders = "Give IP addresses or networks of the senders, like 10.0.4.12 or 10.0.4.0/24"
+url = "An address like http://10.0.2.15:9100/metrics is needed"
+
 [sso.fail]
 binding = "The provider doesn’t accept HTTP-Redirect sign-ins"
 certificate = "The metadata has no signing certificate"

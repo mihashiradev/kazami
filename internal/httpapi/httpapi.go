@@ -53,6 +53,8 @@ type Deps struct {
 	Telemetry *telemetry.Service
 	// OTLPGRPCAddr is the address of the listener, empty if it is off. Programs are shown its port.
 	OTLPGRPCAddr string
+	// SyslogAddr is the address of syslog, empty if it is off.
+	SyslogAddr string
 	// AgentImage is the container image in the commands that install an agent.
 	AgentImage string
 }

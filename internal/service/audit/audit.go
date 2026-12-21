@@ -75,6 +75,12 @@ const (
 	UpdateRoute        = "updateRoute"
 	RemoveRoute        = "removeRoute"
 	MoveRoutes         = "moveRoutes"
+	CreateSource       = "createSource"
+	UpdateSource       = "updateSource"
+	RemoveSource       = "removeSource"
+	RejectSource       = "rejectSource"
+	RestoreSources     = "restoreSources"
+	SourcesSettings    = "sourcesSettings"
 )
 
 // Kinds of actors.

@@ -381,9 +381,10 @@ func (s *Service) RunCounts(ctx context.Context) error {
 	}
 }
 
-// WriteCounts writes the numbers of lines once.
+// WriteCounts writes the numbers of lines and what sources have sent once.
 func (s *Service) WriteCounts(ctx context.Context) {
 	now := s.Now()
+	s.saveActivity(ctx, now)
 	todo := map[manager.Key][]metrics.Series{}
 	s.mu.Lock()
 	for store, of := range s.counts {

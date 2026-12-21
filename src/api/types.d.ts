@@ -1574,7 +1574,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Rule"];
+                        "application/json": components["schemas"]["RuleType2"];
                     };
                 };
                 default: {
@@ -1679,7 +1679,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Rule"];
+                        "application/json": components["schemas"]["RuleType2"];
                     };
                 };
                 default: {
@@ -5377,6 +5377,525 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources the caller may see, rejected ones too */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourceList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a target of scrape or a syslog sender */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AddSourceIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Source"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a target once without saving it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckTargetIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScrapeResult"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the data of all rejected sources again */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings of sources */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Settings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        /** Change the settings of sources */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SourceSettingsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Settings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A source */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Source"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a source; its data lives until its retention ends */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Bind, rename, pause or filter a source */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSourceIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Source"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/sources/{id}/families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics of a source with their series */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Families"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop accepting the data of a source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/sources/{id}/scrape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the target of a source now */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ScrapeResult"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/switch": {
         parameters: {
             query?: never;
@@ -6073,6 +6592,17 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "admin" | "editor" | "viewer";
         };
+        AddSourceIn: {
+            /** @enum {string} */
+            kind: "scrape" | "syslog";
+            /** @description Scrape: the label job */
+            name: string;
+            project: string;
+            scrape?: components["schemas"]["ScrapeInput"];
+            /** @description Syslog: addresses or networks of the senders */
+            senders?: string[];
+            tags?: string[];
+        };
         Alert: {
             ack: components["schemas"]["Ack"];
             /** @description Ids of the channels where it goes */
@@ -6213,6 +6743,11 @@ export interface components {
             error?: string;
             ok: boolean;
             steps: components["schemas"]["Step"][];
+        };
+        CheckTargetIn: {
+            name?: string;
+            project: string;
+            scrape: components["schemas"]["ScrapeInput"];
         };
         CodeIn: {
             code: string;
@@ -6568,6 +7103,8 @@ export interface components {
             otlpHttp: string;
             /** @description Prometheus remote write 1.0 */
             remoteWrite: string;
+            /** @description Host and port of syslog over UDP and TCP, empty if it is off */
+            syslog: string;
         };
         Environment: {
             /** @enum {string} */
@@ -6618,7 +7155,7 @@ export interface components {
              * @description Empty means everything
              * @enum {string}
              */
-            topic: "" | "hosts" | "containers" | "alerts" | "notifications";
+            topic: "" | "hosts" | "containers" | "alerts" | "notifications" | "sources";
         };
         EventType3: {
             /** @description Empty for silences */
@@ -6653,6 +7190,22 @@ export interface components {
             /** Format: int64 */
             count: number;
             value: string;
+        };
+        Families: {
+            /** @description The source has more series than the hub looked through */
+            cut: boolean;
+            items: components["schemas"]["Family"][];
+        };
+        Family: {
+            help: string;
+            /** @description How many values every label has */
+            labels: {
+                [key: string]: number;
+            };
+            name: string;
+            series: number;
+            /** @description counter, gauge, histogram, summary or unknown */
+            type: string;
         };
         FirstSeen: {
             /** @description Name of the first host with this key, only for keys of agents */
@@ -6809,6 +7362,12 @@ export interface components {
         };
         KeyList: {
             items: components["schemas"]["Key"][];
+        };
+        KeyRef: {
+            id: string;
+            name: string;
+            prefix: string;
+            revoked: boolean;
         };
         LLMInput: {
             baseUrl?: string;
@@ -7369,6 +7928,17 @@ export interface components {
             values?: unknown[][];
         };
         Rule: {
+            enabled: boolean;
+            id: string;
+            /** @description drop_metric: a name of a metric, * is any text; drop_label: a name of a label */
+            pattern: string;
+            /** @enum {string} */
+            type: "drop_metric" | "drop_label";
+        };
+        RuleList: {
+            items: components["schemas"]["RuleType2"][];
+        };
+        RuleType2: {
             /** @description A rule of the hub about itself: it cannot be changed */
             builtIn: boolean;
             /** @description Where its alerts go, as far as it is known without the labels of the series */
@@ -7407,9 +7977,6 @@ export interface components {
             threshold: number;
             /** Format: int64 */
             version: number;
-        };
-        RuleList: {
-            items: components["schemas"]["Rule"][];
         };
         SSO: {
             claims: components["schemas"]["SSOClaims"];
@@ -7491,6 +8058,57 @@ export interface components {
             groups?: string[];
             ok: boolean;
             role?: string;
+        };
+        Scrape: {
+            /** @enum {string} */
+            auth: "none" | "basic" | "bearer";
+            hasSecret: boolean;
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            intervalS: 15 | 30 | 60;
+            /** Format: date-time */
+            lastAt: null | string;
+            lastError: string;
+            /** Format: int64 */
+            lastMs: number;
+            /** Format: int64 */
+            lastSamples: number;
+            secretLast4: string;
+            /** Format: int64 */
+            timeoutS: number;
+            url: string;
+            username: string;
+        };
+        ScrapeInput: {
+            /** @enum {string} */
+            auth?: "none" | "basic" | "bearer";
+            /**
+             * Format: int64
+             * @enum {integer}
+             */
+            intervalS: 15 | 30 | 60;
+            /** @description Password or token; without a value the saved one stays */
+            secret?: string;
+            /**
+             * Format: int64
+             * @description 10 seconds by default, no longer than the interval
+             */
+            timeoutS?: number;
+            url: string;
+            username?: string;
+        };
+        ScrapeResult: {
+            /** Format: int64 */
+            durationMs: number;
+            error: string;
+            /** @description Different names of metrics */
+            metrics: number;
+            ok: boolean;
+            samples: number;
+            /** @description HTTP status, 0 if there was no answer */
+            status: number;
         };
         SearchLogsIn: {
             /** Format: date-time */
@@ -7624,6 +8242,12 @@ export interface components {
             /** @enum {null|integer} */
             sessionHours?: 8 | 12 | 24 | 72 | 168 | null;
         };
+        Settings: {
+            /** @description Syslog from unknown addresses comes to this organization */
+            syslogHere: boolean;
+            /** @description Accept syslog from unknown addresses as unknown sources */
+            syslogUnknown: boolean;
+        };
         SigninInput: {
             clientId: string;
             clientSecret: string;
@@ -7655,6 +8279,54 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+        };
+        Source: {
+            /** @description Address of the sender or of the target */
+            addr: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            firstSeen: null | string;
+            id: string;
+            key: components["schemas"]["KeyRef"];
+            /** @enum {string} */
+            kind: "otlp" | "remote_write" | "scrape" | "syslog";
+            /** Format: date-time */
+            lastSeen: null | string;
+            name: string;
+            /** Format: date-time */
+            pausedAt: null | string;
+            /** @description null for an unknown source */
+            project: null | string;
+            /** @description Attributes of the resource, for OTLP */
+            resource: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description For If-Match
+             */
+            revision: number;
+            rules: components["schemas"]["Rule"][];
+            scrape: components["schemas"]["Scrape"];
+            /** @description Syslog: networks whose lines belong to the source */
+            senders: string[];
+            /** @description Active series */
+            series: number;
+            /** @enum {array} */
+            signals: "metrics" | "logs";
+            /** @enum {string} */
+            state: "ok" | "unknown" | "stale" | "error" | "paused" | "revoked" | "rejected";
+            tags: string[];
+            transport: string;
+            /** @description The program, as it calls itself */
+            version: string;
+        };
+        SourceList: {
+            items: components["schemas"]["Source"][];
+        };
+        SourceSettingsIn: {
+            syslogUnknown: boolean;
         };
         StartedLink: {
             /** Format: date-time */
@@ -7910,6 +8582,19 @@ export interface components {
             matchers: components["schemas"]["Matchers"];
             /** Format: date-time */
             startsAt: string;
+        };
+        UpdateSourceIn: {
+            name?: null | string;
+            paused?: null | boolean;
+            /** @description Bind the source to a project; the data that has come before stays where it is */
+            project?: null | string;
+            rules?: null | components["schemas"]["Rule"][];
+            scrape?: components["schemas"]["ScrapeInput"];
+            /** @description Syslog: addresses or networks of the senders */
+            senders?: null | string[];
+            tags?: null | string[];
+            /** @description Make the source unknown again */
+            unbind?: boolean;
         };
         UpdateUserIn: {
             role?: null | string;

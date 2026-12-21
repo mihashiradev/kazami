@@ -31,6 +31,7 @@ sql:
           - { column: "routes.continues", go_type: bool }
           - { column: "routes.is_default", go_type: bool }
           - { column: "orgs.alerts_ready", go_type: bool }
+          - { column: "orgs.syslog_unknown", go_type: bool }
           # Sealed values. Add new ones here and to meta.sealedColumns, so a key rotation covers them.
           - { column: "users.mfa_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "users.mfa_pending_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
@@ -39,6 +40,7 @@ sql:
           - { column: "backup_settings.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "ai_providers.api_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "channels.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "scrape_targets.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "retired_keys.token_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           # Key ids.
           - { column: "*.key_id", go_type: github.com/mihashiradev/kazami/internal/crypto.KeyID }

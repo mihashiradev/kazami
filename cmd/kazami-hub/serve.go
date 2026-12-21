@@ -106,7 +106,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	logEngine := logs.NewEngine()
 	telemetrySvc, bus := telemetry.New(c, logEngine, memory), live.New()
 	hostsSvc := hosts.New(c, telemetrySvc, bus)
-	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine})
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus})
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
@@ -127,10 +127,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Alerts:         alertsSvc,
 		Notify:         notifySvc,
 		Ingest:         ingestSvc,
-		Sources:        sources.New(c, ingestSvc),
+		Sources:        sources.New(c, ingestSvc, bus),
 		Telemetry:      telemetrySvc,
 		Live:           bus,
 		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,
+		SyslogAddr:     cfg.SyslogAddr,
 		AgentImage:     agentImage(cfg.AgentImage),
 		Ready: func(ctx context.Context) error {
 			if stopping.Load() {
@@ -162,6 +163,10 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("sync-stores", stores.RunSync)
 	sup.Go("hosts", hostsSvc.Run)
 	sup.Go("count-log-lines", ingestSvc.RunCounts)
+	sup.Go("scrape", ingestSvc.RunScrapes)
+	if udp, tcp := ls.syslog(ctx, cfg.SyslogAddr); udp != nil || tcp != nil {
+		sup.Go("syslog", func(ctx context.Context) error { return ingestSvc.ServeSyslog(ctx, udp, tcp) })
+	}
 	sup.Go("alerts", alertsSvc.Run)
 	sup.Go("plan-notifications", notifySvc.RunPlans)
 	sup.Go("send-notifications", notifySvc.RunQueue)

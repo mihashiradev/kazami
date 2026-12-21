@@ -95,6 +95,18 @@ func (a *api) routes() []route {
 
 		{"GET", "/orgs/{org}/projects/{id}/usage", inProject, authz.Projects, authz.Read, "projects", "Volume of data of a project", on(a.usage)},
 
+		{"GET", "/orgs/{org}/sources", inOrg, "", 0, "sources", "Sources the caller may see, rejected ones too", on(a.sourceList)},
+		{"POST", "/orgs/{org}/sources", inOrg, "", 0, "sources", "Add a target of scrape or a syslog sender", on(a.addSource)},
+		{"POST", "/orgs/{org}/sources/check", inOrg, "", 0, "sources", "Read a target once without saving it", on(a.checkTarget)},
+		{"POST", "/orgs/{org}/sources/restore", inOrg, "", 0, "sources", "Accept the data of all rejected sources again", on(a.restoreSources)},
+		{"GET", "/orgs/{org}/sources/settings", inOrg, "", 0, "sources", "Settings of sources", on(a.sourceSettings)},
+		{"PUT", "/orgs/{org}/sources/settings", inOrg, "", 0, "sources", "Change the settings of sources", on(a.setSourceSettings)},
+		{"GET", "/orgs/{org}/sources/{id}", inOrg, "", 0, "sources", "A source", on(a.sourceOne)},
+		{"PATCH", "/orgs/{org}/sources/{id}", inOrg, "", 0, "sources", "Bind, rename, pause or filter a source", on(a.updateSource)},
+		{"DELETE", "/orgs/{org}/sources/{id}", inOrg, "", 0, "sources", "Delete a source; its data lives until its retention ends", on(a.removeSource)},
+		{"POST", "/orgs/{org}/sources/{id}/reject", inOrg, "", 0, "sources", "Stop accepting the data of a source", on(a.rejectSource)},
+		{"POST", "/orgs/{org}/sources/{id}/scrape", inOrg, "", 0, "sources", "Read the target of a source now", on(a.scrapeSource)},
+		{"GET", "/orgs/{org}/sources/{id}/families", inOrg, "", 0, "sources", "Metrics of a source with their series", on(a.sourceFamilies)},
 		{"GET", "/orgs/{org}/ingest-keys", inOrg, "", 0, "sources", "Ingest keys the caller may see", on(a.ingestKeys)},
 		{"POST", "/orgs/{org}/ingest-keys", inOrg, "", 0, "sources", "Create an ingest key", on(a.createIngestKey)},
 		{"POST", "/orgs/{org}/ingest-keys/{id}/revoke", inOrg, "", 0, "sources", "Revoke an ingest key", on(a.revokeIngestKey)},
@@ -194,6 +206,7 @@ type endpoints struct {
 	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
 	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it"`
 	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
+	Syslog      string `json:"syslog" description:"Host and port of syslog over UDP and TCP, empty if it is off"`
 	AgentImage  string `json:"agentImage" description:"Container image of the agent"`
 }
 
@@ -201,6 +214,9 @@ func (a *api) endpoints() endpoints {
 	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage}
 	if _, port, err := net.SplitHostPort(a.OTLPGRPCAddr); err == nil {
 		out.OTLPGRPC = net.JoinHostPort(a.PublicURL.Hostname(), port)
+	}
+	if _, port, err := net.SplitHostPort(a.SyslogAddr); err == nil {
+		out.Syslog = net.JoinHostPort(a.PublicURL.Hostname(), port)
 	}
 	return out
 }

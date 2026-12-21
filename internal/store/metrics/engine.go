@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/prometheus/common/model"
@@ -13,6 +14,7 @@ import (
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/prometheus/prometheus/storage"
+	"github.com/prometheus/prometheus/tsdb/chunks"
 	"github.com/prometheus/prometheus/util/annotations"
 )
 
@@ -249,6 +251,20 @@ func queryError(err error) error {
 	return &ParseError{Text: err.Error()}
 }
 
+// Hidden reports whether a label belongs to the hub alone: answers do not show it.
+func Hidden(name string) bool { return strings.HasPrefix(name, "kz_") }
+
+// visible drops the labels of the hub.
+func visible(ls labels.Labels) labels.Labels {
+	b := labels.NewBuilder(ls)
+	ls.Range(func(l labels.Label) {
+		if Hidden(l.Name) {
+			b.Del(l.Name)
+		}
+	})
+	return b.Labels()
+}
+
 func resultOf(res *promql.Result) Result {
 	out := Result{Rows: []Row{}}
 	warnings, infos := res.Warnings.AsStrings("", 5, 5)
@@ -256,7 +272,7 @@ func resultOf(res *promql.Result) Result {
 	switch v := res.Value.(type) {
 	case promql.Matrix:
 		for _, s := range v {
-			row := Row{Labels: s.Metric, Points: make([]Point, len(s.Floats))}
+			row := Row{Labels: visible(s.Metric), Points: make([]Point, len(s.Floats))}
 			for i, p := range s.Floats {
 				row.Points[i] = Point{T: p.T, V: p.F}
 			}
@@ -266,7 +282,7 @@ func resultOf(res *promql.Result) Result {
 		}
 	case promql.Vector:
 		for _, s := range v {
-			out.Rows = append(out.Rows, Row{Labels: s.Metric, Points: []Point{{T: s.T, V: s.F}}})
+			out.Rows = append(out.Rows, Row{Labels: visible(s.Metric), Points: []Point{{T: s.T, V: s.F}}})
 		}
 	case promql.Scalar:
 		out.Rows = append(out.Rows, Row{Points: []Point{{T: v.T, V: v.V}}})
@@ -294,12 +310,16 @@ func (e *Engine) read(ctx context.Context, src []Source, from, to time.Time, fn 
 // Labels lists label names of the series that match any of the selectors, or of all series.
 func (e *Engine) Labels(ctx context.Context, src []Source, sel [][]*labels.Matcher, from, to time.Time) ([]string, error) {
 	return e.strings(ctx, src, sel, from, to, func(ctx context.Context, q storage.Querier, ms []*labels.Matcher) ([]string, annotations.Annotations, error) {
-		return q.LabelNames(ctx, nil, ms...)
+		names, notes, err := q.LabelNames(ctx, nil, ms...)
+		return slices.DeleteFunc(names, Hidden), notes, err
 	})
 }
 
 // LabelValues lists the values of a label.
 func (e *Engine) LabelValues(ctx context.Context, src []Source, name string, sel [][]*labels.Matcher, from, to time.Time) ([]string, error) {
+	if Hidden(name) {
+		return []string{}, nil
+	}
 	return e.strings(ctx, src, sel, from, to, func(ctx context.Context, q storage.Querier, ms []*labels.Matcher) ([]string, annotations.Annotations, error) {
 		return q.LabelValues(ctx, name, nil, ms...)
 	})
@@ -336,7 +356,7 @@ func (e *Engine) Series(ctx context.Context, src []Source, sel [][]*labels.Match
 		err := e.read(ctx, src, from, to, func(ctx context.Context, q storage.Querier) error {
 			set := q.Select(ctx, true, &storage.SelectHints{Start: from.UnixMilli(), End: to.UnixMilli(), Func: "series"}, ms...)
 			for set.Next() {
-				l := set.At().Labels()
+				l := visible(set.At().Labels())
 				if _, ok := seen[l.Hash()]; ok {
 					continue
 				}
@@ -354,6 +374,93 @@ func (e *Engine) Series(ctx context.Context, src []Source, sel [][]*labels.Match
 		}
 	}
 	return out, cut, nil
+}
+
+// CountByLabel tells how many active series have every value of a label.
+func (s *Store) CountByLabel(ctx context.Context, name string) (map[string]int, error) {
+	idx, err := s.db.Head().Index()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = idx.Close() }()
+	values, err := idx.LabelValues(ctx, name, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(values))
+	for _, v := range values {
+		p, err := idx.Postings(ctx, name, v)
+		if err != nil {
+			return nil, err
+		}
+		n := 0
+		for p.Next() {
+			n++
+		}
+		if err := p.Err(); err != nil {
+			return nil, err
+		}
+		out[v] = n
+	}
+	return out, nil
+}
+
+// Family is a metric of a source: its active series and how many values every label has.
+type Family struct {
+	Name   string
+	Series int
+	Values map[string]int // by label
+}
+
+// Families describes the active series that have a value of a label. cut means that there were
+// more than limit of them.
+func (s *Store) Families(ctx context.Context, name, value string, limit int) (out map[string]*Family, cut bool, err error) {
+	idx, err := s.db.Head().Index()
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = idx.Close() }()
+	p, err := idx.Postings(ctx, name, value)
+	if err != nil {
+		return nil, false, err
+	}
+	out = map[string]*Family{}
+	seen := map[string]map[string]map[string]struct{}{} // metric → label → values
+	var b labels.ScratchBuilder
+	var metas []chunks.Meta
+	n := 0
+	for p.Next() {
+		if n++; n > limit {
+			return out, true, nil
+		}
+		if err := idx.Series(p.At(), &b, &metas); err != nil {
+			continue // removed meanwhile
+		}
+		ls := b.Labels()
+		metric := ls.Get(model.MetricNameLabel)
+		f := out[metric]
+		if f == nil {
+			f = &Family{Name: metric, Values: map[string]int{}}
+			out[metric] = f
+			seen[metric] = map[string]map[string]struct{}{}
+		}
+		f.Series++
+		ls.Range(func(l labels.Label) {
+			if l.Name == model.MetricNameLabel || Hidden(l.Name) || l.Name == ProjectLabel {
+				return
+			}
+			vals := seen[metric][l.Name]
+			if vals == nil {
+				vals = map[string]struct{}{}
+				seen[metric][l.Name] = vals
+			}
+			if len(vals) < 100_000 {
+				vals[l.Value] = struct{}{}
+			}
+			f.Values[l.Name] = len(vals)
+		})
+	}
+	return out, false, p.Err()
 }
 
 // CountByName tells how many active series every metric has.

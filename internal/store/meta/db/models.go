@@ -326,20 +326,21 @@ type NotifyState struct {
 }
 
 type Org struct {
-	ID           string
-	Slug         string
-	Name         string
-	Tint         string
-	Timezone     string
-	WeekStart    int64
-	TimeFormat   string
-	ContactEmail string
-	CopiedFrom   *string
-	State        string
-	CreatedAt    int64
-	UpdatedAt    int64
-	Version      int64
-	AlertsReady  bool
+	ID            string
+	Slug          string
+	Name          string
+	Tint          string
+	Timezone      string
+	WeekStart     int64
+	TimeFormat    string
+	ContactEmail  string
+	CopiedFrom    *string
+	State         string
+	CreatedAt     int64
+	UpdatedAt     int64
+	Version       int64
+	AlertsReady   bool
+	SyslogUnknown bool
 }
 
 type OrgMember struct {
@@ -428,6 +429,22 @@ type Route struct {
 	Version   int64
 }
 
+type ScrapeTarget struct {
+	OrgID       string
+	SourceID    string
+	Url         string
+	IntervalS   int64
+	TimeoutS    int64
+	Auth        string
+	Username    string
+	Secret      crypto.Secret
+	SecretLast4 string
+	LastAt      *int64
+	LastMs      int64
+	LastSamples int64
+	LastError   string
+}
+
 type SecuritySetting struct {
 	OrgID         string
 	PasswordLogin bool
@@ -471,6 +488,31 @@ type Silence struct {
 	Comment   string
 	Author    string
 	CreatedAt int64
+}
+
+type Source struct {
+	OrgID      string
+	ID         string
+	ProjectID  *string
+	Kind       string
+	Identity   string
+	Name       string
+	Tags       string
+	IngestKey  *string
+	Transport  string
+	Addr       string
+	Version    string
+	Resource   string
+	Senders    string
+	Signals    int64
+	Rules      string
+	PausedAt   *int64
+	RejectedAt *int64
+	FirstSeen  *int64
+	LastSeen   *int64
+	CreatedAt  int64
+	UpdatedAt  int64
+	VersionN   int64
 }
 
 type SsoGroupMapping struct {

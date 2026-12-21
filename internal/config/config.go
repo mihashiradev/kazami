@@ -50,8 +50,8 @@ type Config struct {
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
 	TrustedProxies Networks
 	// Addresses for programs that send data and for a Prometheus that watches the hub. Empty means off.
-	OTLPGRPCAddr, OTLPHTTPAddr, MetricsAddr string
-	MemoryLimit                             memlimit.Limit
+	OTLPGRPCAddr, OTLPHTTPAddr, MetricsAddr, SyslogAddr string
+	MemoryLimit                                         memlimit.Limit
 	// AgentImage is the container image that the UI offers for agents, empty for the default one.
 	AgentImage string
 }
@@ -108,6 +108,7 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
 		fs.StringVar(&cfg.OTLPGRPCAddr, "otlp-grpc-addr", ":4317", "address of the OTLP/gRPC listener, empty to turn it off")
 		fs.StringVar(&cfg.OTLPHTTPAddr, "otlp-http-addr", ":4318", "address of the OTLP/HTTP listener, empty to turn it off")
+		fs.StringVar(&cfg.SyslogAddr, "syslog-addr", ":514", "address of syslog over UDP and TCP, empty to turn it off")
 		fs.StringVar(&cfg.MetricsAddr, "metrics-addr", "", "address of /metrics about the hub itself, off by default; it has no authentication")
 		fs.StringVar(&cfg.AgentImage, "agent-image", "", "container image of the agent in the commands of the UI, by default the one of the same version")
 		cfg.MemoryLimit = memlimit.Limit{Percent: 80}

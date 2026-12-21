@@ -37,6 +37,36 @@ type translator struct {
 	index   map[string]int // series of this request by labels
 }
 
+// part is the data of one resource: the hub tells sources apart by them.
+type part struct {
+	namespace, service string
+	resource           map[string]string
+	batch              Batch
+}
+
+// fromOTLPParts translates a request resource by resource.
+func fromOTLPParts(md pmetric.Metrics) []part {
+	out := make([]part, 0, md.ResourceMetrics().Len())
+	for _, rm := range md.ResourceMetrics().All() {
+		one := pmetric.NewMetrics()
+		rm.CopyTo(one.ResourceMetrics().AppendEmpty())
+		attrs := rm.Resource().Attributes()
+		out = append(out, part{attribute(attrs, attrNamespace), attribute(attrs, attrService), resourceOf(attrs), fromOTLP(one)})
+	}
+	return out
+}
+
+// resourceOf keeps the attributes of a resource for the page of its source.
+func resourceOf(attrs pcommon.Map) map[string]string {
+	out := map[string]string{}
+	for name, v := range attrs.All() {
+		if len(out) < 40 {
+			out[clip(name, maxAttrName)] = clip(v.AsString(), 300)
+		}
+	}
+	return out
+}
+
 func fromOTLP(md pmetric.Metrics) Batch {
 	t := &translator{metrics: otlptranslator.MetricNamer{WithMetricSuffixes: true}, index: map[string]int{}}
 	for _, rm := range md.ResourceMetrics().All() {

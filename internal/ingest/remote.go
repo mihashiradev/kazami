@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"compress/gzip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -144,8 +145,12 @@ func (s *Service) RemoteWrite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var rejected map[metrics.Reason]int
-	if err == nil {
+	switch {
+	case err != nil:
+	case hostID != "":
 		rejected, err = s.write(ctx, "remote_write", k, b)
+	default:
+		rejected, err = s.writeRemote(ctx, r, k, b)
 	}
 	if err == nil && hostID != "" {
 		s.sampled(ctx, k.org, hostID)
@@ -198,4 +203,20 @@ func fromRemote(raw []byte) (Batch, error) {
 		b.Meta = append(b.Meta, Meta{Name: m.MetricFamilyName, Type: kind, Unit: m.Unit, Help: m.Help})
 	}
 	return b, nil
+}
+
+// writeRemote writes remote write of a program that is not an agent.
+func (s *Service) writeRemote(ctx context.Context, r *http.Request, k *key, b Batch) (map[metrics.Reason]int, error) {
+	seen := seenHTTP(r, s.trusted)
+	identity, name := identityRemote(k.id, r.UserAgent(), b)
+	seen.Name, seen.Resource = name, map[string]string{"user_agent": clip(r.UserAgent(), 300)}
+	src, err := s.source(ctx, k.org, k.project, k.id, KindRemote, identity, seen)
+	if errors.Is(err, errTooManySources) {
+		b.reject(TooManySources, points(b))
+		return b.Rejected, nil
+	}
+	if err != nil {
+		return nil, busy(err)
+	}
+	return s.writeSource(ctx, "remote_write", k, src, b, seen)
 }

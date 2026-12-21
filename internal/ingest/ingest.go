@@ -23,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
@@ -114,8 +115,12 @@ type Service struct {
 	slots   chan struct{}
 	hosts   *hosts.Service
 	// boot is different after every start: agents repeat the last data if the hub was restarted.
-	boot   string
-	engine *logs.Engine
+	boot    string
+	engine  *logs.Engine
+	bus     *live.Bus
+	src     *sources
+	scraper scraper
+	syslog  syslogState
 	// Tail shows new lines to open pages.
 	Tail *logs.Tail
 
@@ -141,6 +146,7 @@ type Service struct {
 type key struct {
 	id, org, project string
 	host             string // name, only for data of agents
+	source           string // id, for data of sources
 	agent            bool
 	created          int64
 	store            manager.Key
@@ -165,6 +171,8 @@ type Options struct {
 	Registry       prometheus.Registerer
 	Hosts          *hosts.Service
 	Logs           *logs.Engine
+	// Bus tells open pages about new sources.
+	Bus *live.Bus
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
 }
@@ -176,7 +184,7 @@ func New(c *core.Core, o Options) *Service {
 		slots = min(slots, max(2, int(o.Memory/4/maxUnpacked)))
 	}
 	s := &Service{
-		engine: o.Logs, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
+		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}}, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
 		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
@@ -377,8 +385,8 @@ func (s *Service) refused(k *key, rejected map[metrics.Reason]int) (lost int) {
 	var reasons []string
 	for why, n := range rejected {
 		s.refusals.WithLabelValues(string(why)).Add(float64(n))
-		if why == metrics.Duplicate {
-			continue // a repeated request is normal
+		if intended(why) {
+			continue // a repeated request is normal, the rest is what people have chosen
 		}
 		lost += n
 		reasons = append(reasons, string(why))
@@ -399,7 +407,7 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 	oldest, newest := now.Add(-metrics.Window).UnixMilli(), now.Add(maxAhead).UnixMilli()
 	out := make([]metrics.Series, 0, len(b.Series))
 	for _, one := range b.Series {
-		ls, ok := stamp(one.Labels, k.project, k.host)
+		ls, ok := stamp(one.Labels, k.project, k.host, k.source)
 		if !ok {
 			b.reject(BadLabels, len(one.Points))
 			continue
@@ -425,8 +433,8 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 // stamp makes the labels that are stored. The label "project" and labels that start with "kz_"
 // belong to the hub, a sender cannot set them. The label "host" belongs to the hub if the data
 // comes from an agent.
-func stamp(in []labels.Label, project, host string) (labels.Labels, bool) {
-	out := make([]labels.Label, 0, len(in)+2)
+func stamp(in []labels.Label, project, host, source string) (labels.Labels, bool) {
+	out := make([]labels.Label, 0, len(in)+3)
 	named := false
 	has := func(name string) bool {
 		return slices.ContainsFunc(in, func(l labels.Label) bool { return l.Name == name })
@@ -455,6 +463,9 @@ func stamp(in []labels.Label, project, host string) (labels.Labels, bool) {
 	if host != "" {
 		out = append(out, labels.Label{Name: metrics.HostLabel, Value: host})
 	}
+	if source != "" {
+		out = append(out, labels.Label{Name: SourceLabel, Value: source})
+	}
 	ls := labels.New(out...)
 	_, twice := ls.HasDuplicateLabelNames()
 	return ls, !twice
@@ -464,7 +475,7 @@ func stamp(in []labels.Label, project, host string) (labels.Labels, bool) {
 func summary(rejected map[metrics.Reason]int) string {
 	parts := make([]string, 0, len(rejected))
 	for _, why := range slices.Sorted(maps.Keys(rejected)) {
-		if why != metrics.Duplicate {
+		if !intended(why) {
 			parts = append(parts, fmt.Sprintf("%s: %d", why, rejected[why]))
 		}
 	}
@@ -473,11 +484,22 @@ func summary(rejected map[metrics.Reason]int) string {
 
 func lost(rejected map[metrics.Reason]int) (n int) {
 	for why, count := range rejected {
-		if why != metrics.Duplicate {
+		if !intended(why) {
 			n += count
 		}
 	}
 	return n
+}
+
+// intended reports whether data was dropped on purpose: the sender has done nothing wrong.
+func intended(why metrics.Reason) bool {
+	return why == metrics.Duplicate || why == Paused || why == Rejected || why == Filtered
+}
+
+func (s *Service) publish(org string) {
+	if s.bus != nil {
+		s.bus.Publish(org, live.Event{Topic: live.Sources})
+	}
 }
 
 func valid(l labels.Label) bool {
