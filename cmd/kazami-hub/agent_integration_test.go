@@ -77,6 +77,7 @@ func startAgent(t *testing.T, binary, hub, key, host string) (container string) 
 
 // The agent shows a host with its containers, and a crash of the hub makes no hole in the graphs.
 func TestAgentWithHub(t *testing.T) {
+	t.Parallel()
 	data := t.TempDir()
 	hub := startProcess(t, data, listenHost())
 	hub.setUp()
@@ -102,7 +103,34 @@ func TestAgentWithHub(t *testing.T) {
 		require.Contains(t, hub.query(metric, "host"), "web-01", metric)
 	}
 
-	time.Sleep(20 * time.Second)
+	// A container that fails tells why, in the list and in its history, also after its removal.
+	failed := "kazami-test-" + id.New()
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", failed).Run() })
+	docker(t, "run", "-d", "--name", failed, linuxImage, "sh", "-c", "echo starting; echo no database >&2; sleep 6; exit 3")
+	page := "/orgs/acme/hosts/web-01/containers/" + failed
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		list := hub.api("GET", "/orgs/acme/containers?host=web-01", nil)["items"].([]any)
+		for _, item := range list {
+			if box := item.(map[string]any); box["name"] == failed {
+				assert.Equal(c, "exited", box["state"])
+				assert.Equal(c, 3.0, box["exitCode"])
+				assert.Equal(c, "no database", box["lastLine"])
+				return
+			}
+		}
+		assert.Fail(c, "not in the list")
+	}, 30*time.Second, 200*time.Millisecond)
+	docker(t, "rm", failed)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NotNil(c, hub.api("GET", page, nil)["removedAt"])
+		var kinds []string
+		for _, e := range hub.api("GET", page+"/events", nil)["items"].([]any) {
+			kinds = append(kinds, e.(map[string]any)["kind"].(string))
+		}
+		assert.Equal(c, []string{"remove", "die", "create"}, kinds)
+	}, 15*time.Second, 200*time.Millisecond)
+
+	time.Sleep(10 * time.Second)
 	hub.kill()
 	time.Sleep(20 * time.Second)
 	hub = startProcessAt(t, data, listenHost(), port)
@@ -114,6 +142,28 @@ func TestAgentWithHub(t *testing.T) {
 		hole := hub.query("max_over_time((time() - timestamp(host_load1))[2m:1s])", "host")["web-01"]
 		assert.LessOrEqual(c, hole, 16.5, "two points in a row are too far from each other")
 	}, 75*time.Second, 500*time.Millisecond)
+}
+
+func TestSilentAgentGoesOffline(t *testing.T) {
+	t.Parallel()
+	hub := startProcess(t, t.TempDir(), listenHost())
+	hub.setUp()
+	key := hub.api("POST", "/orgs/acme/ingest-keys", map[string]any{"kind": "agent", "name": "web-01", "project": nil})
+	agent := startAgent(t, buildAgent(t), "http://"+hostName+":"+hub.port("http"), key["token"].(string), "web-01")
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		list := hub.api("GET", "/orgs/acme/hosts", nil)["items"].([]any)
+		if assert.Len(c, list, 1) {
+			assert.Equal(c, true, list[0].(map[string]any)["online"])
+		}
+	}, 60*time.Second, 200*time.Millisecond)
+
+	docker(t, "stop", "-t", "5", agent)
+	silent := time.Now()
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, false, hub.api("GET", "/orgs/acme/hosts/web-01", nil)["online"])
+	}, 110*time.Second, 200*time.Millisecond)
+	t.Logf("the host is offline after %s", time.Since(silent).Round(time.Millisecond))
+	require.InDelta(t, 90, time.Since(silent).Seconds(), 10)
 }
 
 // logHub is a hub that stores logs, loses the last of them in a crash and drops repeated batches.
