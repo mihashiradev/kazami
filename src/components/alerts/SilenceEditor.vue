@@ -6,9 +6,9 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import MatchersEditor from './MatchersEditor.vue'
 import AlertLabels from './AlertLabels.vue'
-import { useAlerting } from '@/composables/useAlerting'
+import { useAlerting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
 import { matchLabels } from '@/lib/alerting'
-import { HOSTS } from '@/data/mock'
 import { stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
@@ -21,6 +21,7 @@ const props = defineProps({
 })
 
 const al = useAlerting()
+const { busy, error, run } = useAction()
 const draft = ref(null)
 const DURATIONS = [
   { value: 30, label: t('format.min', { n: 30 }) },
@@ -32,6 +33,8 @@ const DURATIONS = [
 
 watch(open, (v) => {
   if (!v) return
+  error.value = ''
+  al.loadHints()
   if (props.silence) {
     draft.value = { ...JSON.parse(JSON.stringify(props.silence)), minutes: null }
   } else {
@@ -47,25 +50,17 @@ const endsAt = computed(() => (draft.value?.minutes ? Date.now() + draft.value.m
 const matchers = computed(() => draft.value?.matchers.filter((m) => m.label.trim() && m.value !== '') ?? [])
 const affected = computed(() => (matchers.value.length ? al.active.value.filter((a) => matchLabels(matchers.value, a.labels)) : []))
 
-const valueHints = computed(() => ({
-  host: HOSTS.map((h) => h.id),
-  severity: ['critical', 'warning', 'info'],
-  project: ['prod', 'stage', 'home'],
-  alertname: al.state.rules.map((r) => r.name),
-}))
-
 const valid = computed(() => matchers.value.length && draft.value.comment.trim())
-function save() {
+async function save() {
   if (!valid.value) return
-  const d = draft.value
-  al.saveSilence({
+  const next = {
     ...(props.silence ?? {}),
     matchers: matchers.value,
     startsAt: props.silence?.startsAt ?? Date.now(),
     endsAt: endsAt.value,
-    comment: d.comment.trim(),
-  })
-  open.value = false
+    comment: draft.value.comment.trim(),
+  }
+  if (await run(async () => void (await al.saveSilence(next)))) open.value = false
 }
 </script>
 
@@ -80,7 +75,7 @@ function save() {
       <div class="sedit__body">
         <div class="k-field">
           <span>{{ t('alerts.silence.forLabels') }}</span>
-          <MatchersEditor v-model="draft.matchers" :value-hints="valueHints" :empty-text="t('alerts.silence.emptyMatchers')" />
+          <MatchersEditor v-model="draft.matchers" :value-hints="al.valueHints.value" :empty-text="t('alerts.silence.emptyMatchers')" />
         </div>
 
         <div class="k-field">
@@ -109,8 +104,9 @@ function save() {
       </div>
 
       <footer class="sedit__foot">
+        <p v-if="error" class="sedit__err" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ silence ? t('common.save') : t('alerts.silence.create') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="save">{{ silence ? t('common.save') : t('alerts.silence.create') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -205,6 +201,13 @@ function save() {
   margin-top: 6px;
   font-size: 12.5px;
   color: var(--color-ash-gray);
+}
+
+.sedit__err {
+  flex: 1;
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .sedit__foot {

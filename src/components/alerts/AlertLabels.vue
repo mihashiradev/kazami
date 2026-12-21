@@ -1,11 +1,11 @@
 <script setup>
 import { computed } from 'vue'
 
-// Labels of an alert instance as chips. Internal ones (alertname, severity) are hidden:
-// they are already visible in the row.
+// Labels of an alert instance as chips. Internal ones are hidden: alertname and severity are already visible
+// in the row, and only programs need the ids.
 const props = defineProps({
   labels: { type: Object, required: true },
-  hide: { type: Array, default: () => ['alertname', 'severity'] },
+  hide: { type: Array, default: () => ['alertname', 'severity', 'channel_id', 'rule_id'] },
   limit: { type: Number, default: 6 },
 })
 const ORDER = ['host', 'container', 'service', 'mount', 'project', 'code', 'team']

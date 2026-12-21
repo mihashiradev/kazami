@@ -2,11 +2,13 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
+import { alertList, firing } from './alertList'
 import { usePresetCharts } from './charts'
 import { NO_PROJECT, containerRowOf, hostRowOf, may } from './fleet'
 import { onChange } from './live'
 import { useProjects } from './projects'
 import { useTimeRange } from '@/composables/useTimeRange'
+import { valueText } from '@/lib/alerting'
 import { bytesMb, lastValue } from '@/lib/format'
 import { axisLabels, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -126,6 +128,7 @@ function hostSections(host, p) {
 }
 
 export function useHostPage(id) {
+  alertList.use()
   const { projects } = useProjects()
   const page = usePage(id, ['hosts', 'containers'], async () => {
     const [host, boxes] = await Promise.all([
@@ -149,7 +152,11 @@ export function useHostPage(id) {
     points: usePoints(data),
     sections: computed(() => hostSections(row.value.host, data.value.byId)),
     containers: computed(() => page.data.value.boxes.map((c) => containerRowOf(c, row.value.status))),
-    alerts: computed(() => []),
+    alerts: computed(() =>
+      firing.value
+        .filter((a) => a.labels.host === row.value?.id)
+        .map((a) => ({ id: a.id, name: a.name, severity: a.severity, value: valueText(a.value, a.unit), sinceMin: Math.max(0, Math.round((time.state.now - Date.parse(a.firedAt ?? a.since)) / 60_000)) })),
+    ),
     /** Move to another project or remove; null — no rights */
     manage: computed(() =>
       row.value && may(row.value.host.project, 'write')

@@ -5,6 +5,7 @@ import PageTopBar from '@/components/layout/PageTopBar.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
+import TelegramLinks from '@/components/account/TelegramLinks.vue'
 import UserAvatar from '@/components/account/UserAvatar.vue'
 import MfaSetup from '@/components/account/MfaSetup.vue'
 import RecoveryCodes from '@/components/account/RecoveryCodes.vue'
@@ -253,9 +254,7 @@ const sessionNote = (s) =>
           <SettingRow :label="t('profile.notify.email')" :hint="me.email">
             <UiSwitch v-model="p.notify.email" />
           </SettingRow>
-          <SettingRow :label="t('profile.notify.telegram')" :hint="!auth.telegramReady ? t('profile.notify.telegramLater') : telegramOk ? p.telegram : t('profile.notify.telegramFirst')">
-            <UiSwitch v-model="p.notify.telegram" :disabled="!auth.telegramReady || !telegramOk" />
-          </SettingRow>
+          <TelegramLinks v-model="p.notify.telegram" />
           <SettingRow :label="t('profile.notify.onlyMine')" :hint="t('profile.notify.onlyMineHint')">
             <UiSwitch v-model="p.notify.onlyMine" />
           </SettingRow>

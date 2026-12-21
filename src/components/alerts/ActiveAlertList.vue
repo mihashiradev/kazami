@@ -4,8 +4,9 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import AlertLabels from './AlertLabels.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
-import { useAlerting } from '@/composables/useAlerting'
+import { useAlerting } from '@backend/alerting'
 import { forLabel, renderTemplate, severityInfo } from '@/lib/alerting'
+import { useAction } from '@/composables/useAction'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -18,6 +19,7 @@ defineProps({
 })
 const emit = defineEmits(['open', 'silence'])
 const al = useAlerting()
+const { busy, error, run } = useAction()
 
 const STATUS_TEXT = { firing: t('alerts.status.firing'), pending: t('alerts.status.pending'), acked: t('alerts.status.acked'), silenced: t('alerts.status.silenced') }
 const STATUS_TONE = { firing: 'crit', pending: 'warn', acked: 'muted', silenced: 'muted' }
@@ -53,22 +55,23 @@ const sevColor = (a) => (a.status === 'firing' || a.status === 'pending' ? sever
         <div class="arow__meta">
           <b class="tnum">{{ a.valueText }}</b>
           <span class="tnum">
-            <template v-if="a.status === 'pending'">{{ t('alerts.list.pendingOf', { elapsed: duration(minutes(a.since)), total: forLabel(a.rule.for) }) }}</template>
+            <template v-if="a.status === 'pending'">{{ a.rule.for == null ? duration(minutes(a.since)) : t('alerts.list.pendingOf', { elapsed: duration(minutes(a.since)), total: forLabel(a.rule.for) }) }}</template>
             <template v-else-if="a.status === 'acked'">{{ a.ack.by }} · {{ clock(a.ack.at) }}</template>
-            <template v-else-if="a.status === 'silenced'">{{ t('alerts.list.until', { time: stamp(a.silence.endsAt) }) }}</template>
+            <template v-else-if="a.status === 'silenced'">{{ a.silence.endsAt ? t('alerts.list.until', { time: stamp(a.silence.endsAt) }) : duration(minutes(a.firedAt)) }}</template>
             <template v-else>{{ duration(minutes(a.firedAt)) }}</template>
           </span>
           <span class="arow__channels">
             <ChannelBadge v-for="c in channelsOf(a.route.channels)" :key="c.id" :channel="c" compact />
           </span>
         </div>
-        <div class="arow__actions" @click.stop>
-          <UiButton v-if="!a.ack" variant="quiet" size="sm" icon-only :title="t('alerts.actions.ack')" @click="al.ack(a)"><Check /></UiButton>
-          <UiButton v-else variant="quiet" size="sm" icon-only :title="t('alerts.actions.unack')" @click="al.unack(a)"><Undo2 /></UiButton>
+        <div v-if="al.canAct(al.projectOf(a.labels))" class="arow__actions" @click.stop>
+          <UiButton v-if="!a.ack" variant="quiet" size="sm" icon-only :title="t('alerts.actions.ack')" :disabled="busy" @click="run(() => al.ack(a))"><Check /></UiButton>
+          <UiButton v-else variant="quiet" size="sm" icon-only :title="t('alerts.actions.unack')" :disabled="busy" @click="run(() => al.unack(a))"><Undo2 /></UiButton>
           <UiButton v-if="!a.silence" variant="quiet" size="sm" icon-only :title="t('alerts.actions.silence')" @click="emit('silence', a)"><BellOff /></UiButton>
         </div>
       </li>
     </ul>
+    <p v-if="error" class="alist__err" role="alert">{{ error }}</p>
   </div>
 </template>
 
@@ -86,6 +89,12 @@ const sevColor = (a) => (a.status === 'firing' || a.status === 'pending' ? sever
   border-radius: 16px;
   box-shadow: inset 0 0 0 1px var(--border-hairline);
   overflow: hidden;
+}
+
+.alist__err {
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .arow {

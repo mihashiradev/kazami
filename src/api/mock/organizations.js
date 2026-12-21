@@ -77,6 +77,7 @@ export function useOrganizations() {
     canCreate: computed(() => true),
     load: async () => {},
     select: async (o) => (currentId.value = o.id),
+    follow: async () => false,
     create,
     async invite(o, emails) {
       byId(o.id).members += emails.length

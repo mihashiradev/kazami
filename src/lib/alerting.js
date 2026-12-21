@@ -5,8 +5,7 @@
 // the condition has held for less than "for", then firing.
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { evaluate } from '@/lib/promql/evaluate'
-import { labelString, unitFormat, unitOf } from '@/lib/promql/format'
-import { num } from '@/lib/format'
+import { formatValue, labelString, unitFormat, unitOf } from '@/lib/promql/format'
 import { t } from '@/i18n'
 
 export const SEVERITIES = [
@@ -24,10 +23,27 @@ export const FOR_OPTIONS = [
 ]
 export const forLabel = (ms) => FOR_OPTIONS.find((o) => o.value === ms)?.label ?? t('format.min', { n: Math.round(ms / 60000) })
 
+/** "holds for 5 min" or "fires at once" */
+export const holdText = (ms) => (ms ? t('alerts.holdsFor', { for: forLabel(ms) }) : t('alerts.fireNow'))
+
 export const MATCH_OPS = ['=', '!=', '=~', '!~']
 
 // Labels that the rule itself writes: routes and silence work by them
 const RESERVED = ['alertname', 'severity']
+
+// Route intervals
+export const spanLabel = (ms) =>
+  ms === 0 ? t('notifications.route.now') : ms < 60_000 ? t('notifications.route.sec', { n: ms / 1000 }) : ms < 3_600_000 ? t('format.min', { n: Math.round(ms / 60_000) }) : t('format.h', { n: Math.round(ms / 3_600_000) })
+/** A list to choose from; a value that is not in it (it could be set through the API) is added */
+export const spanOptions = (list, current) => [...new Set([...list, current])].sort((a, b) => a - b).map((value) => ({ value, label: spanLabel(value) }))
+export const WAITS = [0, 10_000, 30_000, 60_000, 300_000]
+export const REPEATS = [0.5, 1, 4, 12, 24].map((h) => h * 3_600_000)
+
+/** Alert value with a unit: 93.4 % */
+export function valueText(value, unit, maxAbs = Math.abs(value)) {
+  const f = unitFormat(unit, maxAbs)
+  return formatValue(value, f.scale === 1 && Number.isInteger(value) ? { ...f, decimals: 0 } : f)
+}
 
 /** The rule's resulting PromQL: query + condition */
 export const ruleExpr = (rule) => (rule.op ? `${rule.query} ${rule.op} ${rule.threshold}` : rule.query)
@@ -65,7 +81,7 @@ export function renderTemplate(tpl, labels, value) {
  * Returns instances (pending/firing), query series for the chart and the value format.
  */
 export function evaluateRule(rule, store) {
-  const out = { instances: [], query: [], format: unitFormat('none', 0), error: null }
+  const out = { instances: [], query: [], unit: 'none', error: null }
   let condition
   let queryRes
   let queryAst
@@ -77,10 +93,12 @@ export function evaluateRule(rule, store) {
     out.error = e instanceof PromqlError ? e.message : t('alerts.evalFailed', { msg: e.message })
     return out
   }
-  const series = (r) => (r.kind === 'scalar' ? [{ labels: {}, values: r.values }] : r.series)
+  // A project rule sees only its own data
+  const mine = (x) => !rule.project || x.labels.project === rule.project
+  const series = (r) => (r.kind === 'scalar' ? [{ labels: {}, values: r.values }] : r.series.filter(mine))
   out.query = series(queryRes)
   const maxAbs = Math.max(0, ...out.query.flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
-  out.format = unitFormat(unitOf(queryAst), maxAbs)
+  out.unit = unitOf(queryAst)
 
   const times = store.times
   const end = times.at(-1)
@@ -98,7 +116,7 @@ export function evaluateRule(rule, store) {
       ruleId: rule.id,
       labels,
       value,
-      valueText: `${num(value / out.format.scale, Number.isInteger(value) ? 0 : out.format.decimals)}${out.format.suffix ? ` ${out.format.suffix}` : ''}`,
+      valueText: valueText(value, out.unit, maxAbs),
       state: activeFor >= (rule.for ?? 0) ? 'firing' : 'pending',
       since: times[start],
       firedAt: times[start] + (rule.for ?? 0),

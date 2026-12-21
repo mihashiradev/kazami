@@ -53,7 +53,7 @@ export const setupBackend = {
       owner: { name: owner.name, email: owner.email, password: secrets.password, lang: /** @type {'ru' | 'uk' | 'en'} */ (locale) },
       signin: { sso: signin.sso, ...sso(draft, secrets), domains: signin.domains, jit: signin.jit, defaultRole: signin.defaultRole },
       mail: { enabled: draft.mail.enabled, ...mail(draft, secrets) },
-      data: { retention: data.retention, backups: data.backups, storage: storage(draft, secrets) },
+      data: { retention: data.retention, rules: data.rules, backups: data.backups, storage: storage(draft, secrets) },
       ai: { enabled: draft.ai.enabled, ...ai(draft, secrets) },
     }
     let done = false

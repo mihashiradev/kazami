@@ -112,6 +112,11 @@ export default {
       restarts: '{container}: {value} restarts in 15 min',
       logErrors: '{host}: {value} errors per minute',
     },
+    scope: 'Whose data to check',
+    everywhere: 'Whole organization',
+    scopeAllHint: 'The rule sees the data of all projects and of hosts without a project',
+    scopeProjectHint: 'The rule sees only the data of this project. Admins of the project can change it too',
+    firedBefore: 'It would have fired {n} time in this period | It would have fired {n} times in this period',
   },
   silence: {
     title: 'Silence',
@@ -171,6 +176,8 @@ export default {
     expire: 'Expire',
     repeat: 'Repeat',
     newSilence: 'New silence',
+    ruleError: 'The rule cannot be evaluated: {error}',
+    onlyProject: 'only project {name}',
   },
   history: {
     label: 'Events',
@@ -178,7 +185,7 @@ export default {
     fired: 'Firings',
     actions: 'Human actions',
     silence: 'Silence',
-    empty: 'No events in the selected period.',
+    empty: 'No events.',
     event: {
       fired: 'fired',
       resolved: 'resolved',
@@ -188,6 +195,7 @@ export default {
       unsilenced: 'silence expired',
       test: 'channel test',
     },
+    more: 'Show more',
   },
   demo: {
     me: 'Danil',
@@ -207,4 +215,24 @@ export default {
       reindex: 'Reindexing, load is expected',
     },
   },
+  builtin: {
+    hint: 'The hub checks this itself. It cannot be turned off, but it can be silenced.',
+    disk: {
+      name: 'The hub is running out of disk space',
+      summary: "The disk with the data of Kazami is {'{{value}}'} full. With less than 1 GB left the hub stops taking logs.",
+    },
+    store: {
+      name: 'The data of a project cannot be opened',
+      summary: "The store {'{{store}}'} cannot be opened, new data is not written. The log of the hub has the reason.",
+    },
+    channel: {
+      name: 'A channel does not deliver',
+      summary: "The last message to the channel “{'{{channel}}'}” was not delivered.",
+    },
+    rule: {
+      name: 'An alert rule does not work',
+      summary: "The rule “{'{{rule}}'}” cannot be evaluated. Open it to see the error.",
+    },
+  },
+  fireNow: 'fires at once',
 }

@@ -1,89 +1,21 @@
-import { computed, reactive, watch } from 'vue'
-import { Hash, Mail, MessageCircle, Send, Siren, Webhook } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { metricStore } from '@/data/metricsMock'
 import { evaluateRule, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
+import { channelType } from '@/lib/channels'
+import { HOSTS, PROJECTS } from '@/data/mock'
+import { projectOfLabels } from '@/lib/projects'
+import { labelString } from '@/lib/promql/format'
 import { hash } from '@/lib/random'
-import { LOCALES, i18n, t } from '@/i18n'
+import { sleep } from '@/lib/time'
+import { LOCALES, i18n, locale, t } from '@/i18n'
 
-// Alerting: rules, silences, acknowledgements, channels and routes.
+// The same alerts and notifications as in hub/alerting.js, on demo data.
 // Settings are stored in localStorage; active alerts and history
-// are computed from metrics on the fly, as the hub will do.
+// are computed from metrics on the fly, as the hub does.
 
-export const ME = t('alerts.demo.me')
+const ME = t('alerts.demo.me')
 const ANNA = t('alerts.demo.anna')
-
-// ——— Channel types ———
-// fields — what needs to be filled in; secret — the field is hidden when shown
-export const CHANNEL_TYPES = [
-  {
-    type: 'telegram',
-    label: 'Telegram',
-    icon: Send,
-    color: '#2aa3d8',
-    fields: [
-      { key: 'token', label: t('notifications.field.botToken'), placeholder: '123456:ABC-DEF…', secret: true, required: true },
-      { key: 'chat', label: t('notifications.field.chat'), placeholder: t('notifications.field.chatPlaceholder'), required: true },
-    ],
-    target: (c) => c.chat,
-  },
-  {
-    type: 'slack',
-    label: 'Slack',
-    icon: Hash,
-    color: '#8a63c9',
-    fields: [
-      { key: 'url', label: 'Incoming webhook URL', placeholder: 'https://hooks.slack.com/services/…', secret: true, required: true },
-      { key: 'channel', label: t('notifications.field.channel'), placeholder: '#infra-alerts' },
-    ],
-    target: (c) => c.channel || 'webhook',
-  },
-  {
-    type: 'discord',
-    label: 'Discord',
-    icon: MessageCircle,
-    color: '#5865f2',
-    fields: [
-      { key: 'url', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/…', secret: true, required: true },
-      { key: 'channel', label: t('notifications.field.channelLabel'), placeholder: '#ops' },
-    ],
-    target: (c) => c.channel || 'webhook',
-  },
-  {
-    type: 'email',
-    label: t('notifications.type.email'),
-    icon: Mail,
-    color: '#d4892a',
-    fields: [{ key: 'to', label: t('notifications.field.to'), placeholder: 'oncall@company.ru, sre@company.ru', required: true }],
-    target: (c) => c.to,
-  },
-  {
-    type: 'webhook',
-    label: 'Webhook',
-    icon: Webhook,
-    color: '#5a9a6b',
-    fields: [
-      { key: 'url', label: 'URL', placeholder: 'https://example.com/alerts', required: true },
-      { key: 'secret', label: t('notifications.field.signSecret'), placeholder: t('notifications.optional'), secret: true },
-    ],
-    target: (c) => {
-      try {
-        return new URL(c.url).host
-      } catch {
-        return c.url
-      }
-    },
-  },
-  {
-    type: 'pagerduty',
-    label: 'PagerDuty',
-    icon: Siren,
-    color: '#3f9a62',
-    fields: [{ key: 'key', label: 'Integration key', placeholder: 'R0123…', secret: true, required: true }],
-    target: () => 'Events API v2',
-  },
-]
-export const channelType = (type) => CHANNEL_TYPES.find((c) => c.type === type) ?? CHANNEL_TYPES[0]
 
 // ——— Initial settings ———
 const m = (label, value, op = '=') => ({ label, op, value })
@@ -109,16 +41,16 @@ function seeds() {
       { id: 'telegram', type: 'telegram', name: t('notifications.demo.channels.telegram'), config: { token: '7012345678:AAH…', chat: '#on-call' }, enabled: true, createdAt: now - 90 * 86400000 },
       { id: 'slack', type: 'slack', name: t('notifications.demo.channels.slack'), config: { url: 'https://hooks.slack.com/services/T0/B0/xyz', channel: '#infra-alerts' }, enabled: true, createdAt: now - 90 * 86400000 },
       { id: 'discord', type: 'discord', name: t('notifications.demo.channels.discord'), config: { url: 'https://discord.com/api/webhooks/1/abc', channel: '#ops' }, enabled: true, createdAt: now - 30 * 86400000, failing: t('notifications.demo.discordFailing') },
-      { id: 'webhook', type: 'webhook', name: 'incident.io', config: { url: 'https://api.incident.io/v2/alert_events/http/abc', secret: 'whsec_…' }, enabled: true, createdAt: now - 45 * 86400000 },
+      { id: 'webhook', type: 'incidentio', name: 'incident.io', config: { source: '01HXYZ7K', token: 'inc_…' }, enabled: true, createdAt: now - 45 * 86400000 },
       { id: 'email', type: 'email', name: t('notifications.demo.channels.email'), config: { to: 'sre@kazami.local' }, enabled: false, createdAt: now - 45 * 86400000 },
     ],
     routes: [
-      { id: 'rt-crit', name: t('notifications.demo.routes.crit'), matchers: [m('severity', 'critical')], channels: ['webhook'], continue: true, groupBy: ['alertname'], groupWait: '30s', repeat: '1h', enabled: true },
-      { id: 'rt-prod-crit', name: t('notifications.demo.routes.prodCrit'), matchers: [m('severity', 'critical'), m('project', 'prod')], channels: ['telegram'], continue: true, groupBy: ['alertname', 'host'], groupWait: '10s', repeat: '30m', enabled: true },
-      { id: 'rt-prod', name: t('notifications.demo.routes.prod'), matchers: [m('project', 'prod')], channels: ['slack'], continue: false, groupBy: ['alertname', 'host'], groupWait: '30s', repeat: '4h', enabled: true },
-      { id: 'rt-stage', name: t('notifications.demo.routes.stage'), matchers: [m('project', 'stage')], channels: ['discord'], continue: false, groupBy: ['alertname'], groupWait: '1m', repeat: '12h', enabled: true },
+      { id: 'rt-crit', name: t('notifications.demo.routes.crit'), matchers: [m('severity', 'critical')], channels: ['webhook'], continue: true, groupBy: ['alertname'], wait: 30000, repeat: 3600000, enabled: true },
+      { id: 'rt-prod-crit', name: t('notifications.demo.routes.prodCrit'), matchers: [m('severity', 'critical'), m('project', 'prod')], channels: ['telegram'], continue: true, groupBy: ['alertname', 'host'], wait: 10000, repeat: 1800000, enabled: true },
+      { id: 'rt-prod', name: t('notifications.demo.routes.prod'), matchers: [m('project', 'prod')], channels: ['slack'], continue: false, groupBy: ['alertname', 'host'], wait: 30000, repeat: 14400000, enabled: true },
+      { id: 'rt-stage', name: t('notifications.demo.routes.stage'), matchers: [m('project', 'stage')], channels: ['discord'], continue: false, groupBy: ['alertname'], wait: 60000, repeat: 43200000, enabled: true },
     ],
-    defaultRoute: { id: 'default', name: t('notifications.demo.routes.default'), matchers: [], channels: ['slack'], continue: false, groupBy: ['alertname'], groupWait: '30s', repeat: '4h' },
+    defaultRoute: { id: 'default', name: t('notifications.demo.routes.default'), matchers: [], channels: ['slack'], continue: false, groupBy: ['alertname'], wait: 30000, repeat: 14400000 },
     acks: {},
     // manual events: acknowledgements, silences, channel tests
     events: [
@@ -128,7 +60,7 @@ function seeds() {
 }
 
 // ——— Storage ———
-const KEY = 'kazami:alerting:v1'
+const KEY = 'kazami:alerting:v2'
 
 // Demo strings are saved in localStorage in the language used at the first
 // run. After a language change we translate them: a string that exactly matches a demo text
@@ -259,7 +191,7 @@ function build(tel) {
     void tel.state.anchor
     const store = metricStore(tel)
     const auto = state.rules.filter((r) => r.enabled).flatMap((r) => ruleHistory(r, store).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
-    return [...auto, ...pastEvents(store.times[0]), ...state.events].sort((a, b) => b.ts - a.ts)
+    return [...auto, ...pastEvents(store.times[0]), ...state.events].sort((a, b) => b.ts - a.ts).map((e) => ({ ...e, title: e.labels?.alertname ?? '' }))
   })
 
   // Delivery log: every firing and recovery goes along the routes
@@ -288,7 +220,9 @@ function build(tel) {
           ts: e.ts + (hash(`${e.key}${cid}`) % 4000),
           kind: e.type,
           channel: ch,
+          title: e.title,
           labels: e.labels ?? {},
+          more: 0,
           status,
           error,
           latencyMs: 120 + (hash(`${e.key}${cid}lat`) % 600),
@@ -305,7 +239,8 @@ function build(tel) {
         const last = deliveries.value.find((d) => d.channel.id === c.id && d.status !== 'silenced' && d.status !== 'skipped')
         const sent = deliveries.value.filter((d) => d.channel.id === c.id && d.status === 'ok').length
         const failed = deliveries.value.filter((d) => d.channel.id === c.id && d.status === 'error').length
-        return [c.id, { last, sent, failed, ok: c.enabled && (!last || last.status === 'ok') }]
+        const silent = deliveries.value.filter((d) => d.channel.id === c.id && d.status === 'silenced').length
+        return [c.id, { last, sent, failed, silenced: silent, ok: c.enabled && (!last || last.status === 'ok') }]
       }),
     ),
   )
@@ -320,29 +255,52 @@ export function useAlerting() {
   return {
     state,
     ...derived,
+    ready: ref(true),
+    notifyReady: ref(true),
+    failed: ref(''),
+    defaultLang: locale,
+
+    // Everything is allowed in the demo
+    canRule: () => true,
+    canAct: () => true,
+    canSilence: ref(true),
+    canNotify: ref(true),
+    seesNotify: ref(true),
+    ruleScopes: computed(() => [{ value: null, label: t('alerts.rule.everywhere') }, ...PROJECTS.map((p) => ({ value: p.id, label: p.name }))]),
+
+    projectOf: projectOfLabels,
+    hostProject: (name) => HOSTS.find((h) => h.id === name)?.project ?? null,
+    loadHints() {},
+    valueHints: computed(() => ({
+      host: HOSTS.map((h) => h.id),
+      severity: ['critical', 'warning', 'info'],
+      project: PROJECTS.map((p) => p.id),
+      alertname: state.rules.map((r) => r.name),
+    })),
 
     // Rules
-    saveRule(rule) {
+    async saveRule(rule) {
       const i = state.rules.findIndex((r) => r.id === rule.id)
       if (i >= 0) state.rules.splice(i, 1, rule)
       else state.rules.unshift({ ...rule, id: rule.id ?? uid('r'), createdAt: Date.now() })
     },
-    removeRule: (id) => removeById(state.rules, id),
-    toggleRule: (r) => (r.enabled = !r.enabled),
-    newRuleId: () => uid('r'),
+    removeRule: async (id) => removeById(state.rules, id),
+    toggleRule: async (r) => (r.enabled = !r.enabled),
+    ruleChannels: (r) =>
+      routeAlert(state.routes, state.defaultRoute, { alertname: r.name, severity: r.severity, ...(r.project && { project: r.project }), ...Object.fromEntries(r.labels.map((l) => [l.key, l.value])) }).channels,
 
     // Acknowledgement: "acknowledged"
-    ack(inst, comment = '') {
+    async ack(inst, comment = '') {
       state.acks[inst.key] = { by: ME, at: Date.now(), comment }
       pushEvent({ type: 'acked', key: inst.key, labels: inst.labels, by: ME, comment })
     },
-    unack(inst) {
+    async unack(inst) {
       delete state.acks[inst.key]
       pushEvent({ type: 'unacked', key: inst.key, labels: inst.labels, by: ME })
     },
 
     // Silences
-    saveSilence(s) {
+    async saveSilence(s) {
       const i = state.silences.findIndex((x) => x.id === s.id)
       if (i >= 0) state.silences.splice(i, 1, s)
       else {
@@ -351,25 +309,27 @@ export function useAlerting() {
         pushEvent({ type: 'silenced', labels: Object.fromEntries(s.matchers.map((x) => [x.label, x.value])), by: ME, comment: s.comment })
       }
     },
-    expireSilence(s) {
+    async expireSilence(s) {
       s.endsAt = Date.now()
       pushEvent({ type: 'unsilenced', labels: Object.fromEntries(s.matchers.map((x) => [x.label, x.value])), by: ME })
     },
-    removeSilence: (id) => removeById(state.silences, id),
+    removeSilence: async (id) => removeById(state.silences, id),
     silenceActive,
 
     // Channels
-    saveChannel(c) {
+    async saveChannel(c) {
       const i = state.channels.findIndex((x) => x.id === c.id)
       if (i >= 0) state.channels.splice(i, 1, c)
       else state.channels.push({ ...c, id: c.id ?? uid('c'), createdAt: Date.now() })
     },
-    removeChannel(id) {
+    toggleChannel: async (c) => (c.enabled = !c.enabled),
+    async removeChannel(id) {
       removeById(state.channels, id)
       for (const r of [...state.routes, state.defaultRoute]) r.channels = r.channels.filter((x) => x !== id)
     },
     /** Test send: in the demo, field validation and known failures */
-    testChannel(c) {
+    async testChannel(c) {
+      await sleep(700)
       const type = channelType(c.type)
       const missing = type.fields.find((f) => f.required && !c.config?.[f.key]?.trim())
       const result = missing
@@ -384,24 +344,102 @@ export function useAlerting() {
     },
 
     // Routes
-    saveRoute(r) {
+    async saveRoute(r) {
       if (r.id === 'default') return Object.assign(state.defaultRoute, r)
       const i = state.routes.findIndex((x) => x.id === r.id)
       if (i >= 0) state.routes.splice(i, 1, r)
       else state.routes.push({ ...r, id: uid('rt') })
     },
-    removeRoute: (id) => removeById(state.routes, id),
-    moveRoute(id, dir) {
+    removeRoute: async (id) => removeById(state.routes, id),
+    async moveRoute(id, dir) {
       const i = state.routes.findIndex((r) => r.id === id)
       const j = i + dir
       if (i < 0 || j < 0 || j >= state.routes.length) return
       const [r] = state.routes.splice(i, 1)
       state.routes.splice(j, 0, r)
     },
-    route: (labels) => routeAlert(state.routes, state.defaultRoute, labels),
-
-    resetToSeeds() {
-      Object.assign(state, seeds())
-    },
   }
+}
+
+const PEOPLE = ['acked', 'unacked', 'silenced', 'unsilenced']
+const pages = (items) => ({ items, next: ref(''), ready: ref(true), busy: ref(false), failed: ref(''), more: async () => {} })
+
+/** History: { project, who } — who: people | alerts | ''; null — not needed yet */
+export function useAlertHistory(filter = () => ({})) {
+  const al = useAlerting()
+  return pages(
+    computed(() => {
+      const { project, who } = filter() ?? {}
+      return al.history.value
+        .filter((e) => e.type !== 'test' && (!project || projectOfLabels(e.labels) === project) && (!who || (who === 'people') === PEOPLE.includes(e.type)))
+        .slice(0, 300)
+    }),
+  )
+}
+
+/** Delivery log: { channel, status }; null — not needed yet */
+export function useDeliveries(filter = () => ({})) {
+  const al = useAlerting()
+  return pages(
+    computed(() => {
+      const { channel, status } = filter() ?? {}
+      return al.deliveries.value.filter((d) => (!channel || d.channel.id === channel) && (!status || d.status === status)).slice(0, 300)
+    }),
+  )
+}
+
+/** Alert details: query chart, timeline and sent notifications */
+export function useAlertDetails(alert) {
+  const tel = useTelemetry()
+  const al = useAlerting()
+  return {
+    chart: computed(() => {
+      const a = alert()
+      const ev = a && al.evaluation.value[a.ruleId]
+      if (!ev) return null
+      const own = a.key.slice(a.ruleId.length + 1)
+      const s = ev.query.find(({ labels: { __name__, ...base } }) => labelString(base) === own)
+      return s ? { unit: ev.unit, values: s.values, times: metricStore(tel).times, op: a.rule.op, threshold: Number(a.rule.threshold) } : null
+    }),
+    timeline: computed(() => al.history.value.filter((e) => e.key && e.key === alert()?.key).slice(0, 20)),
+    deliveries: computed(() => (alert() ? al.deliveries.value.filter((d) => d.id.startsWith(`${alert().key}@`)).slice(0, 8) : [])),
+  }
+}
+
+/** What the rule sees now: query series, future alerts and how many times it would have fired */
+export function useRulePreview(draft) {
+  const tel = useTelemetry()
+  return {
+    busy: ref(false),
+    result: computed(() => {
+      const d = draft()
+      if (!d?.query.trim()) return null
+      void tel.state.anchor
+      const store = metricStore(tel)
+      const e = evaluateRule({ ...d, name: d.name || t('alerts.rule.newTitle') }, store)
+      if (e.error) return { error: e.error, series: [], times: [], instances: [], total: 0, fired: 0 }
+      // First the series that fire, then a few more for comparison
+      const hot = new Set(e.instances.map((i) => i.key))
+      const ranked = e.query
+        .map(({ labels: { __name__, ...labels }, values }) => ({ labels, values, hot: hot.has(`${d.id}:${labelString(labels)}`) ? 1 : 0, last: values.findLast((v) => v != null) ?? -Infinity }))
+        .sort((a, b) => b.hot - a.hot || b.last - a.last)
+      return {
+        error: '',
+        unit: e.unit,
+        series: ranked.slice(0, 8),
+        times: store.times,
+        instances: e.instances,
+        total: e.instances.length,
+        fired: ruleHistory(d, store).filter((x) => x.type === 'fired').length,
+      }
+    }),
+  }
+}
+
+/** Through which routes and to which channels an alert with these labels will go */
+export function useRouting(labels) {
+  return computed(() => {
+    const way = routeAlert(state.routes, state.defaultRoute, labels())
+    return { routes: way.routes.map((r) => r.id), channels: way.channels }
+  })
 }

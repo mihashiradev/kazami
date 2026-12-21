@@ -22,7 +22,7 @@ let linking = false // the password is entered to link the account to the provid
 // ——— Profile: the screen edits these objects, changes go to the hub by themselves ———
 const person = reactive({ name: '', title: '', telegram: '', avatar: '' })
 const prefs = reactive({ timezone: 'org', timeFormat: 'org', startPage: '/' })
-const notify = reactive({ email: true, telegram: false, onlyMine: true, quiet: false, quietFrom: '23:00', quietTo: '08:00' })
+const notify = reactive({ email: false, telegram: false, onlyMine: true, quiet: false, quietFrom: '23:00', quietTo: '08:00' })
 const passwordChangedAt = ref(/** @type {number | null} */ (null))
 const recoveryLeft = ref(0)
 const projects = ref(/** @type {any[]} */ ([])) // my roles in projects, filled by projects.js
@@ -54,7 +54,6 @@ const savers = {
   }),
   notify: useAutosave(notify, (body) => api('patch', '/me/notify', { body }), {
     valid: (k, v) => !k.startsWith('quietF') && !k.startsWith('quietT') ? true : CLOCK.test(v),
-    undo: ['telegram'],
   }),
 }
 const saveError = computed(() => Object.values(savers).map((s) => s.error.value).find(Boolean) ?? '')
@@ -144,7 +143,6 @@ export function useAuth() {
     expired,
     mustSetupMfa,
     saveError,
-    telegramReady: false, // the hub cannot yet run a bot that writes to people
     savedAt,
     reload,
 

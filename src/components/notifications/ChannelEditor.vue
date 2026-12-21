@@ -4,10 +4,13 @@ import { Eye, EyeOff, Send, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import KazamiLogo from '@/components/brand/KazamiLogo.vue'
-import { CHANNEL_TYPES, channelType, useAlerting } from '@/composables/useAlerting'
+import { useAlerting } from '@backend/alerting'
+import { CHANNEL_TYPES, channelType } from '@/lib/channels'
+import UiSelect from '@/components/ui/UiSelect.vue'
+import { useAction } from '@/composables/useAction'
 import { clock } from '@/lib/time'
 import { duration, num } from '@/lib/format'
-import { t } from '@/i18n'
+import { LOCALES, t } from '@/i18n'
 
 // Notification channel: type, address and a check by sending a test message.
 // On the right, how the message will look in the messenger.
@@ -15,17 +18,23 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ channel: { type: Object, default: null } })
 
 const al = useAlerting()
+const { busy, error, fields, run } = useAction()
 const draft = ref(null)
 const reveal = ref({})
 const test = ref(null) // { status, error, at }
 const testing = ref(false)
+const confirmDelete = ref(false)
 
 watch(open, (v) => {
   if (!v) return
   draft.value = props.channel
     ? JSON.parse(JSON.stringify(props.channel))
-    : { type: 'telegram', name: '', config: {}, enabled: true, sendResolved: true }
+    : { type: 'telegram', name: '', config: {}, enabled: true, sendResolved: true, lang: al.defaultLang }
   draft.value.sendResolved ??= true
+  draft.value.lang ??= al.defaultLang
+  error.value = ''
+  fields.value = {}
+  confirmDelete.value = false
   reveal.value = {}
   test.value = null
 }, { immediate: true })
@@ -38,21 +47,26 @@ function pickType(type) {
   test.value = null
 }
 
-const filled = computed(() => type.value.fields.every((f) => !f.required || draft.value.config[f.key]?.trim()))
+/** The hub does not show the secret of a saved channel: an empty field means "keep the old one" */
+const kept = (f) => f.secret && props.channel?.hasSecret
+const filled = computed(() => type.value.fields.every((f) => !f.required || kept(f) || draft.value.config[f.key]?.trim()))
 const valid = computed(() => draft.value?.name.trim() && filled.value)
 
 async function sendTest() {
   testing.value = true
-  await new Promise((r) => setTimeout(r, 700))
-  test.value = { ...al.testChannel(draft.value), at: Date.now() }
+  const res = await al.testChannel(draft.value).catch((e) => ({ status: 'error', error: e.text ?? String(e) }))
+  test.value = { ...res, at: Date.now() }
   testing.value = false
 }
 
-function save() {
+async function save() {
   if (!valid.value) return
-  al.saveChannel({ ...draft.value, name: draft.value.name.trim() })
-  open.value = false
+  if (await run(async () => void (await al.saveChannel({ ...draft.value, name: draft.value.name.trim() })))) open.value = false
 }
+async function remove() {
+  if (await run(async () => void (await al.removeChannel(props.channel.id)))) open.value = false
+}
+const otherError = computed(() => error.value && !type.value.fields.some((f) => fields.value[f.key]) && !fields.value.name)
 
 // Sample message
 const sample = {
@@ -91,7 +105,8 @@ const sample = {
 
           <label class="k-field">
             <span>{{ t('notifications.editor.nameLabel') }}</span>
-            <input v-model="draft.name" class="k-input" :placeholder="t('notifications.editor.namePlaceholder', { type: type.label })" />
+            <input v-model="draft.name" class="k-input" maxlength="80" :placeholder="t('notifications.editor.namePlaceholder', { type: type.label })" />
+            <small v-if="fields.name" class="is-err">{{ fields.name }}</small>
           </label>
 
           <label v-for="f in type.fields" :key="f.key" class="k-field">
@@ -101,7 +116,7 @@ const sample = {
                 v-model="draft.config[f.key]"
                 class="k-input is-mono"
                 :type="f.secret && !reveal[f.key] ? 'password' : 'text'"
-                :placeholder="f.placeholder"
+                :placeholder="kept(f) ? t('notifications.editor.keepSecret', { end: channel.secretLast4 || '••••' }) : f.placeholder"
                 autocomplete="off"
                 spellcheck="false"
               />
@@ -109,6 +124,12 @@ const sample = {
                 <component :is="reveal[f.key] ? EyeOff : Eye" :size="15" />
               </button>
             </span>
+            <small v-if="fields[f.key]" class="is-err">{{ fields[f.key] }}</small>
+          </label>
+
+          <label class="k-field">
+            <span>{{ t('notifications.editor.lang') }}</span>
+            <UiSelect v-model="draft.lang" :options="LOCALES" />
           </label>
 
           <button type="button" class="k-switch" :aria-pressed="draft.sendResolved" @click="draft.sendResolved = !draft.sendResolved">
@@ -131,7 +152,7 @@ const sample = {
               <p class="msg__title">{{ t('notifications.editor.msgFired', { title: sample.title }) }}</p>
               <p>{{ sample.text }}</p>
               <p class="msg__labels">{{ sample.labels }}</p>
-              <p class="msg__links">{{ t('notifications.editor.msgLinks', { h: t('format.h', { n: 1 }) }) }}</p>
+              <p class="msg__links">{{ t('notifications.editor.msgLinks') }}</p>
             </div>
             <div v-if="draft.sendResolved" class="msg__card is-resolved">
               <p class="msg__title">{{ t('notifications.editor.msgResolved', { title: sample.title }) }}</p>
@@ -151,9 +172,11 @@ const sample = {
       </div>
 
       <footer class="cedit__foot">
-        <UiButton v-if="channel" variant="quiet" class="cedit__delete" @click="(al.removeChannel(channel.id), (open = false))">{{ t('notifications.editor.delete') }}</UiButton>
+        <UiButton v-if="channel && !confirmDelete" variant="quiet" class="cedit__delete" @click="confirmDelete = true">{{ t('notifications.editor.delete') }}</UiButton>
+        <UiButton v-else-if="channel" variant="quiet" class="cedit__delete is-err" :disabled="busy" @click="remove">{{ t('notifications.editor.confirmDelete') }}</UiButton>
+        <p v-if="otherError" class="cedit__refused is-err" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ channel ? t('common.save') : t('notifications.editor.add') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="save">{{ channel ? t('common.save') : t('notifications.editor.add') }}</UiButton>
       </footer>
     </div>
   </UiModal>

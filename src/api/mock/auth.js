@@ -41,7 +41,7 @@ const defaultProfile = () => ({
   telegram: '',
   avatar: '', // data URL of the downscaled photo
   prefs: { timezone: 'org', timeFormat: 'org', startPage: '/' },
-  notify: { email: true, telegram: false, onlyMine: true, quiet: false, quietFrom: '23:00', quietTo: '08:00' },
+  notify: { email: false, telegram: false, onlyMine: true, quiet: false, quietFrom: '23:00', quietTo: '08:00' },
   passwordChangedAt: Date.now() - 120 * 24 * 60 * MIN,
   recoveryLeft: 8,
   sessions: null,
@@ -157,7 +157,6 @@ export function useAuth() {
     expired: ref(false),
     mustSetupMfa: ref(false),
     saveError: ref(''),
-    telegramReady: true,
     reload: async () => {},
 
     // ——— Sign-in ———

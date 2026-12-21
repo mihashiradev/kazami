@@ -51,12 +51,21 @@ export function useOrganizations() {
       await api('post', '/orgs/{org}/switch', { params: { org: o.slug } })
       open(samePage())
     },
+    /** A link from a notification may lead to another organization: true — the page is about to reopen */
+    async follow(slug) {
+      if (!slug || slug === current.value?.slug) return false
+      await load()
+      if (!list.value.some((o) => o.slug === slug)) return false
+      await api('post', '/orgs/{org}/switch', { params: { org: slug } })
+      location.reload()
+      return true
+    },
     /**
      * @param {string} name
-     * @param {{ tint?: any, slug?: string, copyFrom?: string | null }} [options]
+     * @param {{ tint?: any, slug?: string, copyFrom?: string | null, rules?: boolean }} [options]
      */
-    async create(name, { tint, slug, copyFrom } = {}) {
-      const o = await api('post', '/orgs', { body: { name, ...(tint && { tint }), ...(slug && { slug }), ...(copyFrom && { copyFrom }) } })
+    async create(name, { tint, slug, copyFrom, rules = true } = {}) {
+      const o = await api('post', '/orgs', { body: { name, ...(tint && { tint }), ...(slug && { slug }), ...(copyFrom && { copyFrom }), rules } })
       await load()
       return view(o)
     },

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { DatabaseBackup } from 'lucide-vue-next'
+import { BellRing, DatabaseBackup } from 'lucide-vue-next'
 import SetupField from '@/components/setup/SetupField.vue'
 import SetupTest from '@/components/setup/SetupTest.vue'
 import SetupToggle from '@/components/setup/SetupToggle.vue'
@@ -61,6 +61,7 @@ const keyPh = computed(() => (s.provider === 'r2' ? t('settings.storage.r2KeyIdP
       <p class="su-muted">{{ t('setup.data.retentionHint') }}</p>
     </div>
 
+    <SetupToggle v-model="d.rules" :icon="BellRing" :title="t('setup.data.rules')" :text="t('setup.data.rulesText')" />
     <SetupToggle v-model="d.backups" :icon="DatabaseBackup" :title="t('setup.data.backups')" :text="t('setup.data.backupsText')" />
 
     <UiAutoHeight>

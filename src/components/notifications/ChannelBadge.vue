@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { channelType } from '@/composables/useAlerting'
+import { channelType } from '@/lib/channels'
 
 // Notification channel: a type icon in its color and the name.
 const props = defineProps({

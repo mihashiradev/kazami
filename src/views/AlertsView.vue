@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BellOff, Copy, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { BellOff, Copy, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -14,8 +14,10 @@ import ActiveAlertList from '@/components/alerts/ActiveAlertList.vue'
 import RuleEditor from '@/components/alerts/RuleEditor.vue'
 import SilenceEditor from '@/components/alerts/SilenceEditor.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
-import { useAlerting } from '@/composables/useAlerting'
-import { forLabel, matcherText, ruleExpr, severityInfo } from '@/lib/alerting'
+import { useAlertHistory, useAlerting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
+import { useOrganizations } from '@/composables/useOrganizations'
+import { holdText, matcherText, ruleExpr, severityInfo } from '@/lib/alerting'
 import { duration, normalize } from '@/lib/format'
 import { clock, dayShort, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -24,6 +26,7 @@ import { t } from '@/i18n'
 const route = useRoute()
 const router = useRouter()
 const al = useAlerting()
+const { busy, error, run } = useAction()
 
 const TABS = ['active', 'rules', 'silences', 'history']
 const tab = computed({
@@ -79,6 +82,25 @@ function openDetails(a) {
   detailsKey.value = a.key
   detailsOpen.value = true
 }
+// Link from a notification: ?org=…&alert=…. If the alert has already ended, show the history
+useOrganizations()
+  .follow(route.query.org)
+  .then((leaving) => {
+    if (leaving) return
+    const key = route.query.alert
+    const stop = watch(
+      al.ready,
+      (ready) => {
+        if (!ready) return
+        queueMicrotask(() => stop())
+        const a = key && al.active.value.find((x) => x.key === key)
+        if (a) openDetails(a)
+        if (route.query.org || key) router.replace({ query: { ...route.query, org: undefined, alert: undefined, ...(key && !a && { tab: 'history' }) } })
+      },
+      { immediate: true },
+    )
+  })
+  .catch((e) => (error.value = e.text ?? String(e)))
 
 // ——— Rules ———
 const ruleOpen = ref(false)
@@ -89,7 +111,7 @@ function editRule(r = null) {
   ruleOpen.value = true
 }
 function duplicateRule(r) {
-  al.saveRule({ ...JSON.parse(JSON.stringify(r)), id: al.newRuleId(), name: t('alerts.view.copyName', { name: r.name }), enabled: false })
+  run(() => al.saveRule({ ...JSON.parse(JSON.stringify(r)), id: undefined, name: t('alerts.view.copyName', { name: r.name }), enabled: false }))
 }
 const confirmDelete = ref(null)
 const firingByRule = computed(() => {
@@ -104,9 +126,11 @@ const firingByRule = computed(() => {
 const rules = computed(() =>
   al.state.rules
     .filter((r) => matchesQuery(`${r.name} ${r.query}`))
-    .sort((a, b) => Number(b.enabled) - Number(a.enabled) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
+    .sort((a, b) => Number(!!a.builtIn) - Number(!!b.builtIn) || Number(b.enabled) - Number(a.enabled) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
 )
-const ruleChannels = (r) => channelsOf(al.route({ alertname: r.name, severity: r.severity, ...Object.fromEntries(r.labels.map((l) => [l.key, l.value])) }).channels)
+const ruleChannels = (r) => channelsOf(al.ruleChannels(r))
+const mayRule = computed(() => al.ruleScopes.value.length > 0)
+const scopeOf = (r) => al.ruleScopes.value.find((s) => s.value === r.project)?.label ?? r.project
 
 // ——— Silences ———
 const silenceOpen = ref(false)
@@ -134,6 +158,8 @@ const silences = computed(() => {
     .sort((a, b) => (a.state === 'expired') - (b.state === 'expired') || b.startsAt - a.startsAt)
 })
 const silencedCount = (s) => al.active.value.filter((a) => a.silence?.id === s.id).length
+/** The project the silence is limited to: rights depend on it */
+const silenceProject = (s) => s.matchers.find((m) => m.label === 'project' && m.op === '=')?.value ?? null
 const left = (ms) => duration(Math.max(1, Math.round((ms - Date.now()) / 60000)))
 
 // ——— History ———
@@ -155,13 +181,9 @@ const HISTORY_OPTIONS = [
   { value: 'fired', label: t('alerts.history.fired') },
   { value: 'actions', label: t('alerts.history.actions') },
 ]
-const historyRows = computed(() =>
-  al.history.value
-    .filter((e) => e.type !== 'test')
-    .filter((e) => historyKind.value === 'all' || (historyKind.value === 'fired' ? e.type === 'fired' || e.type === 'resolved' : !['fired', 'resolved'].includes(e.type)))
-    .filter((e) => matchesQuery(`${e.labels?.alertname ?? ''} ${Object.values(e.labels ?? {}).join(' ')}`))
-    .slice(0, 300),
-)
+const WHO = { all: '', fired: 'alerts', actions: 'people' }
+const past = useAlertHistory(() => (tab.value === 'history' ? { who: WHO[historyKind.value] } : null))
+const historyRows = computed(() => past.items.value.filter((e) => matchesQuery(`${e.title} ${e.comment ?? ''} ${Object.values(e.labels ?? {}).join(' ')}`)))
 // Split by day
 const historyDays = computed(() => {
   const days = []
@@ -173,16 +195,16 @@ const historyDays = computed(() => {
   return days
 })
 
-watch(tab, () => (query.value = ''))
+watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value = null)))
 </script>
 
 <template>
   <PageTopBar :title="t('alerts.title')">
-    <UiButton variant="ghost" size="sm" @click="newSilence()">
+    <UiButton v-if="al.canSilence.value" variant="ghost" size="sm" @click="newSilence()">
       <BellOff />
       <span class="hide-sm">{{ t('alerts.actions.silence') }}</span>
     </UiButton>
-    <UiButton variant="primary" size="sm" @click="editRule()">
+    <UiButton v-if="mayRule" variant="primary" size="sm" @click="editRule()">
       <Plus />
       <span class="hide-sm">{{ t('alerts.view.newRule') }}</span>
     </UiButton>
@@ -221,6 +243,8 @@ watch(tab, () => (query.value = ''))
       <UiSearchInput v-if="tab !== 'silences'" v-model="query" :placeholder="tab === 'rules' ? t('alerts.view.searchRules') : t('alerts.view.searchAlerts')" class="alerts__search" />
     </div>
 
+    <p v-if="error || al.failed.value" class="alerts__err" role="alert">{{ error || al.failed.value }}</p>
+
     <!-- Active -->
     <section v-if="tab === 'active'">
       <div class="alerts__filters">
@@ -229,7 +253,7 @@ watch(tab, () => (query.value = ''))
       </div>
 
       <ActiveAlertList v-if="shown.length" :alerts="shown" @open="openDetails" @silence="silenceAlert" />
-      <div v-else class="alerts__empty">
+      <div v-else-if="al.ready.value" class="alerts__empty">
         <UiStatusDot status="ok" />
         <p>{{ al.active.value.length ? t('alerts.view.emptyFiltered') : t('alerts.view.emptyAll') }}</p>
       </div>
@@ -239,32 +263,38 @@ watch(tab, () => (query.value = ''))
     <section v-else-if="tab === 'rules'">
       <ul class="rlist">
         <li v-for="r in rules" :key="r.id" class="rrow" :class="{ 'is-off': !r.enabled }">
-          <button type="button" class="k-switch" :aria-pressed="r.enabled" :title="r.enabled ? t('alerts.view.turnOff') : t('alerts.view.turnOn')" @click="al.toggleRule(r)"><i /></button>
-          <div class="rrow__main" @click="editRule(r)">
+          <span v-if="r.builtIn" class="rrow__own" :title="t('alerts.builtin.hint')"><ShieldCheck :size="18" /></span>
+          <button v-else type="button" class="k-switch" :disabled="busy || !al.canRule(r.project)" :aria-pressed="r.enabled" :title="r.enabled ? t('alerts.view.turnOff') : t('alerts.view.turnOn')" @click="run(() => al.toggleRule(r))"><i /></button>
+          <div class="rrow__main" :class="{ 'is-fixed': r.builtIn || !al.canRule(r.project) }" @click="!r.builtIn && al.canRule(r.project) && editRule(r)">
             <div class="rrow__title">
               <strong>{{ r.name }}</strong>
               <UiBadge :tone="severityInfo(r.severity).tone">{{ severityInfo(r.severity).label }}</UiBadge>
               <span v-if="firingByRule[r.id]?.firing" class="rrow__count is-crit tnum">{{ t('alerts.view.firingCount', { n: firingByRule[r.id].firing }) }}</span>
               <span v-if="firingByRule[r.id]?.pending" class="rrow__count is-warn tnum">{{ t('alerts.view.pendingCount', { n: firingByRule[r.id].pending }) }}</span>
             </div>
-            <code class="rrow__expr">{{ ruleExpr(r) }}</code>
-            <p class="rrow__meta">
-              {{ t('alerts.holdsFor', { for: forLabel(r.for) }) }}
+            <template v-if="r.builtIn">
+              <p class="rrow__meta">{{ t('alerts.builtin.hint') }}</p>
+            </template>
+            <code v-else class="rrow__expr">{{ ruleExpr(r) }}</code>
+            <p v-if="r.error" class="alerts__err">{{ t('alerts.view.ruleError', { error: r.error }) }}</p>
+            <p v-if="!r.builtIn" class="rrow__meta">
+              {{ holdText(r.for) }}
+              <template v-if="r.project"> · {{ t('alerts.view.onlyProject', { name: scopeOf(r) }) }}</template>
               <template v-if="r.labels.length"> · <span v-for="l in r.labels" :key="l.key" class="k-chip"><b>{{ l.key }}=</b>{{ l.value }}</span></template>
             </p>
           </div>
           <span class="rrow__channels">
             <ChannelBadge v-for="c in ruleChannels(r)" :key="c.id" :channel="c" compact />
           </span>
-          <div class="rrow__actions">
+          <div v-if="!r.builtIn && al.canRule(r.project)" class="rrow__actions">
             <UiButton variant="quiet" size="sm" icon-only :title="t('common.edit')" @click="editRule(r)"><Pencil /></UiButton>
             <UiButton variant="quiet" size="sm" icon-only :title="t('alerts.view.duplicate')" @click="duplicateRule(r)"><Copy /></UiButton>
             <UiButton v-if="confirmDelete !== r.id" variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="confirmDelete = r.id"><Trash2 /></UiButton>
-            <UiButton v-else variant="primary" size="sm" @click="al.removeRule(r.id)">{{ t('alerts.view.confirmDelete') }}</UiButton>
+            <UiButton v-else variant="primary" size="sm" :disabled="busy" @click="run(() => al.removeRule(r.id))">{{ t('alerts.view.confirmDelete') }}</UiButton>
           </div>
         </li>
       </ul>
-      <p v-if="!rules.length" class="alerts__muted">{{ t('alerts.view.noRules') }}</p>
+      <p v-if="!rules.length && al.ready.value" class="alerts__muted">{{ t('alerts.view.noRules') }}</p>
     </section>
 
     <!-- Silences -->
@@ -286,19 +316,19 @@ watch(tab, () => (query.value = ''))
               <template v-if="s.state === 'active'"> · {{ t('alerts.view.silencing', silencedCount(s)) }}</template>
             </small>
           </div>
-          <div class="srow__actions">
+          <div v-if="al.canAct(silenceProject(s))" class="srow__actions">
             <template v-if="s.state !== 'expired'">
               <UiButton variant="ghost" size="sm" @click="editSilence(s.src)">{{ t('alerts.view.extend') }}</UiButton>
-              <UiButton variant="ghost" size="sm" @click="al.expireSilence(s.src)">{{ t('alerts.view.expire') }}</UiButton>
+              <UiButton variant="ghost" size="sm" :disabled="busy" @click="run(() => al.expireSilence(s.src))">{{ t('alerts.view.expire') }}</UiButton>
             </template>
             <template v-else>
               <UiButton variant="ghost" size="sm" @click="newSilence(s.matchers)">{{ t('alerts.view.repeat') }}</UiButton>
-              <UiButton variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="al.removeSilence(s.id)"><Trash2 /></UiButton>
+              <UiButton variant="quiet" size="sm" icon-only :title="t('common.delete')" :disabled="busy" @click="run(() => al.removeSilence(s.id))"><Trash2 /></UiButton>
             </template>
           </div>
         </li>
       </ul>
-      <UiButton variant="ghost" class="alerts__add" @click="newSilence()"><Plus />{{ t('alerts.view.newSilence') }}</UiButton>
+      <UiButton v-if="al.canSilence.value" variant="ghost" class="alerts__add" @click="newSilence()"><Plus />{{ t('alerts.view.newSilence') }}</UiButton>
     </section>
 
     <!-- History -->
@@ -313,19 +343,21 @@ watch(tab, () => (query.value = ''))
             <time class="tnum">{{ clock(e.ts) }}</time>
             <i class="hrow__dot" />
             <span class="hrow__what">
-              <strong>{{ e.labels?.alertname ?? t('alerts.history.silence') }}</strong>
-              {{ HISTORY_TEXT[e.type] }}<template v-if="e.by"> · {{ e.by }}</template>
+              <strong>{{ e.title || t('alerts.history.silence') }}</strong>
+              {{ HISTORY_TEXT[e.type] }}<template v-if="e.by"> · {{ e.by }}</template><template v-if="e.comment"> · «{{ e.comment }}»</template>
             </span>
             <AlertLabels :labels="e.labels ?? {}" :limit="3" />
           </li>
         </ul>
       </div>
-      <p v-if="!historyDays.length" class="alerts__muted">{{ t('alerts.history.empty') }}</p>
+      <p v-if="past.failed.value" class="alerts__err" role="alert">{{ past.failed.value }}</p>
+      <p v-else-if="!historyDays.length && past.ready.value" class="alerts__muted">{{ t('alerts.history.empty') }}</p>
+      <UiButton v-if="past.next.value" variant="ghost" class="alerts__add" :disabled="past.busy.value" @click="past.more()">{{ t('alerts.history.more') }}</UiButton>
     </section>
   </div>
 
   <AlertDetails v-model:open="detailsOpen" :alert="details" @silence="silenceAlert" @edit-rule="editRule" />
-  <RuleEditor v-model:open="ruleOpen" :rule="ruleEditing" @save="al.saveRule" />
+  <RuleEditor v-model:open="ruleOpen" :rule="ruleEditing" />
   <SilenceEditor v-model:open="silenceOpen" :silence="silenceEditing" :preset="silencePreset" />
 </template>
 
@@ -425,6 +457,16 @@ watch(tab, () => (query.value = ''))
   color: var(--color-slate-gray);
 }
 
+.alerts__err {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
+.rrow .alerts__err {
+  margin: 0;
+}
+
 .alerts__empty {
   display: flex;
   align-items: center;
@@ -481,6 +523,17 @@ watch(tab, () => (query.value = ''))
   gap: 5px;
   min-width: 0;
   cursor: pointer;
+}
+
+.rrow__main.is-fixed {
+  cursor: default;
+}
+
+.rrow__own {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  color: var(--color-ash-gray);
 }
 
 .rrow__title {

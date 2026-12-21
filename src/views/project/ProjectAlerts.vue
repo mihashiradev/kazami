@@ -10,8 +10,8 @@ import AlertLabels from '@/components/alerts/AlertLabels.vue'
 import RuleEditor from '@/components/alerts/RuleEditor.vue'
 import SilenceEditor from '@/components/alerts/SilenceEditor.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
-import { useAlerting } from '@/composables/useAlerting'
-import { hostsOf, projectOfLabels } from '@/lib/projects'
+import { useAlertHistory, useAlerting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
 import { SEVERITIES, matchLabels, matcherText } from '@/lib/alerting'
 import { t } from '@/i18n'
 import { clock, dayShort, stamp } from '@/lib/time'
@@ -23,10 +23,12 @@ const props = defineProps({
 })
 
 const al = useAlerting()
+const { error, run } = useAction()
+al.loadHints()
 const id = computed(() => props.project.id)
 
 // ——— Active ———
-const own = computed(() => al.active.value.filter((a) => projectOfLabels(a.labels) === id.value))
+const own = computed(() => al.active.value.filter((a) => al.projectOf(a.labels) === id.value))
 const RANK = { firing: 0, pending: 1, acked: 2, silenced: 3 }
 const SEV = SEVERITIES.map((x) => x.value)
 const filter = ref('all')
@@ -71,13 +73,12 @@ function silenceAlert(a) {
   const keys = ['alertname', 'host', 'container', 'service', 'mount'].filter((k) => a.labels[k])
   newSilence(keys.map((k) => ({ label: k, op: '=', value: a.labels[k] })))
 }
-const projectHosts = computed(() => new Set(hostsOf(id.value).map((h) => h.id)))
 // A silence belongs to the project if it silences the project itself or one of its hosts
 const silences = computed(() => {
   const now = Date.now()
   return al.state.silences
     .filter((s) => s.endsAt > now)
-    .filter((s) => s.matchers.some((m) => (m.label === 'project' && m.value === id.value) || (m.label === 'host' && projectHosts.value.has(m.value))))
+    .filter((s) => s.matchers.some((m) => (m.label === 'project' && m.value === id.value) || (m.label === 'host' && al.hostProject(m.value) === id.value)))
     .map((s) => ({ ...s, src: s, planned: s.startsAt > now }))
 })
 const left = (ms) => {
@@ -99,8 +100,15 @@ const fallback = computed(() => ({ ...al.state.defaultRoute, channelObjs: al.sta
 const EVENT_TEXT = Object.fromEntries(
   ['fired', 'resolved', 'acked', 'unacked', 'silenced', 'unsilenced'].map((k) => [k, t(`projects.event.${k}`)]),
 )
-const history = computed(() => al.history.value.filter((e) => EVENT_TEXT[e.type] && projectOfLabels(e.labels) === id.value).slice(0, 14))
-const firedWeek = computed(() => al.history.value.filter((e) => e.type === 'fired' && projectOfLabels(e.labels) === id.value).length)
+const past = useAlertHistory(() => ({ project: id.value }))
+const history = computed(() => past.items.value.slice(0, 14))
+// How many in a week, only if the loaded history covers a week
+const WEEK = 7 * 86_400_000
+const firedWeek = computed(() => {
+  const from = Date.now() - WEEK
+  const list = past.items.value
+  return past.next.value && list.at(-1)?.ts > from ? null : list.filter((e) => e.type === 'fired' && e.ts > from).length
+})
 const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString()
 </script>
 
@@ -118,8 +126,10 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
       </div>
     </section>
 
+    <p v-if="error" class="palerts__err" role="alert">{{ error }}</p>
+
     <div class="palerts__grid">
-      <section class="ptab__section">
+      <section v-if="al.seesNotify.value" class="ptab__section">
         <header class="ptab__section-head">
           <h2>{{ t('projects.alerts.routesTitle') }}</h2>
           <UiLinkMore to="/notifications?tab=routes">{{ t('projects.alerts.routes') }}</UiLinkMore>
@@ -152,7 +162,7 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
       <section class="ptab__section">
         <header class="ptab__section-head">
           <h2>{{ t('projects.alerts.silences') }}</h2>
-          <UiButton variant="ghost" size="sm" @click="newSilence([{ label: 'project', op: '=', value: project.id }])">
+          <UiButton v-if="al.canAct(project.id)" variant="ghost" size="sm" @click="newSilence([{ label: 'project', op: '=', value: project.id }])">
             <BellOff />{{ t('projects.alerts.silenceProject') }}
           </UiButton>
         </header>
@@ -169,7 +179,7 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
                 <template v-else>{{ t('projects.alerts.silenceLeft', { left: left(s.endsAt), to: stamp(s.endsAt) }) }}</template>
               </small>
             </div>
-            <UiButton variant="quiet" size="sm" @click="al.expireSilence(s.src)">{{ t('projects.alerts.expire') }}</UiButton>
+            <UiButton v-if="al.canAct(project.id)" variant="quiet" size="sm" @click="run(() => al.expireSilence(s.src))">{{ t('projects.alerts.expire') }}</UiButton>
           </li>
         </ul>
         <p v-else class="palerts__muted">{{ t('projects.alerts.noSilences') }}</p>
@@ -179,7 +189,7 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
     <section class="ptab__section">
       <header class="ptab__section-head">
         <h2>{{ t('projects.alerts.history') }}</h2>
-        <p class="tnum">
+        <p v-if="firedWeek != null" class="tnum">
           {{ t('projects.alerts.firedWeek', firedWeek) }}
         </p>
         <UiLinkMore to="/alerts?tab=history">{{ t('projects.alerts.fullLog') }}</UiLinkMore>
@@ -189,7 +199,7 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
           <time class="tnum">{{ sameDay(e.ts) ? clock(e.ts) : `${dayShort(e.ts)}, ${clock(e.ts)}` }}</time>
           <span class="hist__dot" />
           <span class="hist__what">
-            <strong>{{ e.labels?.alertname ?? t('projects.event.alert') }}</strong> {{ EVENT_TEXT[e.type] }}<template v-if="e.by"> · {{ e.by }}</template>
+            <strong>{{ e.title || t('projects.event.alert') }}</strong> {{ EVENT_TEXT[e.type] }}<template v-if="e.by"> · {{ e.by }}</template>
           </span>
           <AlertLabels :labels="e.labels ?? {}" :limit="3" class="hist__labels" />
         </li>
@@ -197,11 +207,11 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
       <p v-else class="palerts__muted">{{ t('projects.alerts.noHistory') }}</p>
     </section>
 
-    <UiButton variant="ghost" class="palerts__add" @click="editRule(null)"><Plus />{{ t('projects.alerts.newRule') }}</UiButton>
+    <UiButton v-if="al.canRule(project.id)" variant="ghost" class="palerts__add" @click="editRule(null)"><Plus />{{ t('projects.alerts.newRule') }}</UiButton>
   </div>
 
   <AlertDetails v-model:open="detailsOpen" :alert="details" @silence="silenceAlert" @edit-rule="editRule" />
-  <RuleEditor v-model:open="ruleOpen" :rule="ruleEditing" @save="al.saveRule" />
+  <RuleEditor v-model:open="ruleOpen" :rule="ruleEditing" :project="project.id" />
   <SilenceEditor v-model:open="silenceOpen" :silence="silenceEditing" :preset="silencePreset" />
 </template>
 
@@ -232,6 +242,11 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
 .palerts__calm svg {
   flex: none;
   color: var(--status-ok);
+}
+
+.palerts__err {
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .palerts__muted {

@@ -134,6 +134,8 @@ export default {
     test: 'Test access',
     testing: 'Writing a test file…',
     testOk: 'Wrote and deleted a test file in {url}.',
+    rules: 'Ready-made alert rules',
+    rulesText: 'A silent host, an almost full disk, a container that runs out of memory, keeps restarting or fails its health check. Any rule can be changed or deleted',
   },
 
   ai: {
@@ -169,6 +171,8 @@ export default {
     passwordOnly: 'email and password',
     passwordSso: 'password and {provider}',
     retentionValue: 'metrics {m} · logs {l}',
+    rules: 'Alert rules',
+    rulesOn: 'Ready-made set',
   },
 
   finish: {

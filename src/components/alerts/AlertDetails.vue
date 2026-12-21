@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { BellOff, Check, FileText, LineChart, Server, Undo2, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -7,11 +7,10 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import AlertLabels from './AlertLabels.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { useAlerting } from '@/composables/useAlerting'
-import { metricStore } from '@/data/metricsMock'
-import { forLabel, renderTemplate, ruleExpr, severityInfo } from '@/lib/alerting'
-import { labelString } from '@/lib/promql/format'
+import { useAlertDetails, useAlerting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
+import { forLabel, holdText, renderTemplate, ruleExpr, severityInfo } from '@/lib/alerting'
+import { unitFormat } from '@/lib/promql/format'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -22,53 +21,47 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ alert: { type: Object, default: null } })
 const emit = defineEmits(['silence', 'edit-rule'])
 
-const tel = useTelemetry()
 const al = useAlerting()
+const { busy, error, run } = useAction()
 
 const a = computed(() => props.alert)
 const sev = computed(() => severityInfo(a.value?.rule.severity))
 const summary = computed(() => (a.value ? renderTemplate(a.value.rule.summary || a.value.rule.name, a.value.labels, a.value.valueText) : ''))
 
+const { chart: found, timeline: events, deliveries } = useAlertDetails(() => (open.value ? a.value : null))
 // The series of this very instance
 const chart = computed(() => {
-  if (!a.value) return null
-  void tel.state.anchor
-  const ev = al.evaluation.value[a.value.ruleId]
-  if (!ev) return null
-  const own = a.value.key.slice(a.value.ruleId.length + 1)
-  const s = ev.query.find((q) => {
-    const { __name__, ...base } = q.labels
-    return labelString(base) === own
-  })
-  if (!s) return null
-  const r = a.value.rule
+  const c = found.value
+  if (!a.value || !c) return null
+  const vals = c.values.filter((v) => v != null)
+  const top = Math.max(0, ...vals.map(Math.abs))
+  const f = unitFormat(c.unit, top)
+  const l = a.value.labels
   return {
-    series: [{ name: a.value.labels.container ?? a.value.labels.host ?? a.value.labels.service ?? r.name, values: s.values.map((v) => (v == null ? null : v / ev.format.scale)) }],
-    threshold: r.op ? { value: Number(r.threshold) / ev.format.scale, label: `${r.op} ${r.threshold}` } : null,
-    decimals: ev.format.decimals,
+    series: [{ name: l.container ?? l.host ?? l.service ?? a.value.rule.name, values: c.values.map((v) => (v == null ? null : v / f.scale)) }],
+    labels: c.times.map((ms) => clock(ms)),
+    threshold: c.op ? { value: c.threshold / f.scale, label: `${c.op} ${c.threshold}` } : null,
+    decimals: f.decimals,
+    max: f.suffix === '%' && top <= 100 ? 100 : null, // percentages: a scale up to 100 if the values do not go beyond it
   }
-})
-const labels = computed(() => {
-  void tel.state.anchor
-  return metricStore(tel).times.map((ms) => clock(ms))
 })
 
 const timeline = computed(() => {
-  if (!a.value) return []
-  const out = al.history.value.filter((e) => e.key === a.value.key).slice(0, 8)
-  if (a.value.state === 'pending') out.unshift({ id: 'pending', ts: a.value.since, type: 'pending' })
-  return out
+  const list = events.value.slice(0, 8)
+  return a.value?.state === 'pending' ? [{ id: 'pending', ts: a.value.since, type: 'pending' }, ...list] : list
 })
-const deliveries = computed(() => (a.value ? al.deliveries.value.filter((d) => d.id.startsWith(`${a.value.key}@`)).slice(0, 8) : []))
+watch(open, () => (error.value = ''))
 const EVENT_TEXT = Object.fromEntries(['fired', 'resolved', 'pending', 'acked', 'unacked'].map((k) => [k, t(`alerts.details.event.${k}`)]))
 const DELIVERY = {
   ok: ['ok', t('notifications.delivery.ok')],
   error: ['crit', t('notifications.delivery.error')],
   silenced: ['muted', t('notifications.delivery.silenced')],
   skipped: ['muted', t('notifications.delivery.skipped')],
+  queued: ['warn', t('notifications.delivery.queued')],
 }
 
 const host = computed(() => a.value?.labels.host)
+const channels = computed(() => al.state.channels.filter((c) => a.value?.route.channels.includes(c.id)))
 const logsLink = computed(() => {
   const q = { from: String(a.value.since - 10 * 60000), to: String(Date.now()) }
   if (host.value) q.host = host.value
@@ -77,12 +70,6 @@ const logsLink = computed(() => {
 })
 const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
 
-// Percentages: a scale up to 100 if the values do not go beyond it
-const percentMax = computed(() => {
-  const vals = (chart.value?.series ?? []).flatMap((s) => s.values).filter((v) => v != null)
-  const isPct = vals.length && props.alert?.valueText.endsWith('%')
-  return isPct && Math.max(...vals) <= 100 ? 100 : null
-})
 </script>
 
 <template>
@@ -93,9 +80,9 @@ const percentMax = computed(() => {
           <p class="adet__kicker">
             <UiBadge :tone="a.status === 'firing' ? sev.tone : a.status === 'pending' ? 'warn' : 'muted'">{{ sev.label }}</UiBadge>
             <span v-if="a.status === 'firing'">{{ t('alerts.details.firingFor', { d: duration(minutes(a.firedAt)) }) }}</span>
-            <span v-else-if="a.status === 'pending'">{{ t('alerts.details.pendingFor', { for: forLabel(a.rule.for) }) }}</span>
+            <span v-else-if="a.status === 'pending'">{{ a.rule.for == null ? t('alerts.status.pending') : t('alerts.details.pendingFor', { for: forLabel(a.rule.for) }) }}</span>
             <span v-else-if="a.status === 'acked'">{{ t('alerts.details.ackedBy', { who: a.ack.by, time: clock(a.ack.at) }) }}</span>
-            <span v-else-if="a.status === 'silenced'">{{ t('alerts.details.silencedUntil', { time: stamp(a.silence.endsAt) }) }}</span>
+            <span v-else-if="a.status === 'silenced'">{{ a.silence.endsAt ? t('alerts.details.silencedUntil', { time: stamp(a.silence.endsAt) }) : t('alerts.status.silenced') }}</span>
           </p>
           <h2>{{ a.rule.name }}</h2>
           <p class="adet__summary">{{ summary }}</p>
@@ -104,26 +91,29 @@ const percentMax = computed(() => {
       </header>
 
       <div class="adet__actions">
-        <UiButton v-if="!a.ack" variant="primary" size="sm" @click="al.ack(a)"><Check />{{ t('alerts.actions.ack') }}</UiButton>
-        <UiButton v-else variant="ghost" size="sm" @click="al.unack(a)"><Undo2 />{{ t('alerts.actions.unack') }}</UiButton>
-        <UiButton v-if="!a.silence" variant="ghost" size="sm" @click="emit('silence', a)"><BellOff />{{ t('alerts.actions.silence') }}</UiButton>
+        <template v-if="al.canAct(al.projectOf(a.labels))">
+          <UiButton v-if="!a.ack" variant="primary" size="sm" :disabled="busy" @click="run(() => al.ack(a))"><Check />{{ t('alerts.actions.ack') }}</UiButton>
+          <UiButton v-else variant="ghost" size="sm" :disabled="busy" @click="run(() => al.unack(a))"><Undo2 />{{ t('alerts.actions.unack') }}</UiButton>
+          <UiButton v-if="!a.silence" variant="ghost" size="sm" @click="emit('silence', a)"><BellOff />{{ t('alerts.actions.silence') }}</UiButton>
+        </template>
         <UiButton v-if="host" variant="quiet" size="sm" as="RouterLink" :to="`/hosts/${host}`"><Server />{{ t('alerts.details.host') }}</UiButton>
         <UiButton variant="quiet" size="sm" as="RouterLink" :to="logsLink"><FileText />{{ t('alerts.details.logs') }}</UiButton>
-        <UiButton variant="quiet" size="sm" as="RouterLink" :to="{ path: '/metrics', query: { q: a.rule.query } }"><LineChart />{{ t('alerts.details.query') }}</UiButton>
+        <UiButton v-if="a.rule.query" variant="quiet" size="sm" as="RouterLink" :to="{ path: '/metrics', query: { q: a.rule.query } }"><LineChart />{{ t('alerts.details.query') }}</UiButton>
       </div>
 
       <div class="adet__body">
         <section class="adet__main">
+          <p v-if="error" class="adet__err" role="alert">{{ error }}</p>
           <div class="adet__labels"><AlertLabels :labels="a.labels" :limit="10" /></div>
           <div v-if="chart" class="adet__chart">
             <div class="adet__chart-head">
               <span>{{ t('alerts.details.valueNow') }}</span>
               <b class="tnum">{{ a.valueText }}</b>
             </div>
-            <TimeChart :series="chart.series" :labels="labels" :threshold="chart.threshold" :decimals="chart.decimals" :max="percentMax" :height="170" :colors="[sev.color]" />
+            <TimeChart :series="chart.series" :labels="chart.labels" :threshold="chart.threshold" :decimals="chart.decimals" :max="chart.max" :height="170" :colors="[sev.color]" />
           </div>
-          <code class="adet__expr">{{ ruleExpr(a.rule) }} · {{ t('alerts.holdsFor', { for: forLabel(a.rule.for) }) }}</code>
-          <button type="button" class="adet__rule" @click="emit('edit-rule', a.rule)">{{ t('alerts.details.openRule') }}</button>
+          <code v-if="a.rule.query" class="adet__expr">{{ ruleExpr(a.rule) }} · {{ holdText(a.rule.for) }}</code>
+          <button v-if="a.rule.query && al.canRule(a.rule.project)" type="button" class="adet__rule" @click="emit('edit-rule', a.rule)">{{ t('alerts.details.openRule') }}</button>
           <p v-if="a.ack?.comment" class="adet__note">{{ t('alerts.details.ackNote', { comment: a.ack.comment, who: a.ack.by }) }}</p>
           <p v-if="a.silence" class="adet__note">{{ t('alerts.details.silenceNote', { comment: a.silence.comment, who: a.silence.author }) }}</p>
         </section>
@@ -138,18 +128,19 @@ const percentMax = computed(() => {
             <li v-if="!timeline.length" class="adet__muted">{{ t('alerts.details.noEvents') }}</li>
           </ol>
 
-          <h3>{{ t('alerts.details.notifications') }}</h3>
-          <ul class="adet__deliveries">
+          <h3 v-if="al.seesNotify.value">{{ t('alerts.details.notifications') }}</h3>
+          <ul v-if="al.seesNotify.value" class="adet__deliveries">
             <li v-for="d in deliveries" :key="d.id + d.ts">
               <ChannelBadge :channel="d.channel" />
               <UiBadge :tone="DELIVERY[d.status][0]">{{ DELIVERY[d.status][1] }}</UiBadge>
               <time class="tnum">{{ clock(d.ts) }}</time>
             </li>
             <li v-if="!deliveries.length" class="adet__muted">
-              <template v-if="a.status === 'pending'">{{ t('alerts.details.willSend', { for: forLabel(a.rule.for) }) }}</template>
+              <template v-if="a.status === 'pending' && a.rule.for != null">{{ t('alerts.details.willSend', { for: forLabel(a.rule.for) }) }}</template>
               <template v-else>{{ t('alerts.details.notSent') }}</template>
               <span class="adet__route">
-                <ChannelBadge v-for="cid in a.route.channels" :key="cid" :channel="al.state.channels.find((c) => c.id === cid)" compact />
+                <ChannelBadge v-for="c in channels" :key="c.id" :channel="c" compact />
+                <template v-if="!channels.length">{{ t('alerts.rule.routeNowhere') }}</template>
               </span>
             </li>
           </ul>
@@ -264,6 +255,11 @@ const percentMax = computed(() => {
   font-size: 11.5px;
   word-break: break-all;
   color: var(--color-slate-gray);
+}
+
+.adet__err {
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .adet__rule {

@@ -1,9 +1,10 @@
 // @ts-check
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
+import { alertList, firingByHost } from './alertList'
 import { INSTANCE } from './instance'
-import { onChange } from './live'
+import { useList } from './list'
 import { useMetrics } from './metrics'
 import { useProjects } from './projects'
 import { useTimeRange } from '@/composables/useTimeRange'
@@ -19,7 +20,7 @@ const metrics = useMetrics()
 const time = useTimeRange()
 const org = () => auth.org.value?.slug ?? ''
 
-export const hasAlerts = false // will appear together with the "Alerts" section
+export const hasAlerts = true
 
 const MIN = 60_000
 const minutes = (iso) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / MIN)) : null)
@@ -57,8 +58,8 @@ export function hostRowOf(h, trend = []) {
     cpu: m.cpu, mem: m.memory, disk: m.disk, load: m.load, temp: m.celsius,
     net: m.network == null ? null : (m.network * 8) / 1e6,
     trend,
-    alerts: 0,
-    problem: !h.online || h.containers.failing > 0,
+    alerts: firingByHost.value[h.name] ?? 0,
+    problem: !h.online || h.containers.failing > 0 || !!firingByHost.value[h.name],
     ctrDown: h.containers.failing,
     agentOld: RELEASE.test(h.agentVersion) && RELEASE.test(INSTANCE.version) && h.agentVersion !== INSTANCE.version,
     notes,
@@ -94,48 +95,8 @@ export function containerRowOf(c, hostStatus = 'ok') {
 }
 
 // ——— Loading: while someone needs the list ———
-function useList(topic, load) {
-  const items = shallowRef(/** @type {any[]} */ ([]))
-  const ready = ref(false)
-  const failed = ref('')
-  let users = 0
-  let round = 0
-  async function read() {
-    const mine = ++round
-    const slug = org()
-    if (!slug) return
-    try {
-      const list = await load(slug)
-      if (mine !== round || slug !== org()) return
-      items.value = list
-      Object.assign(ready, { value: true }), (failed.value = '')
-    } catch (e) {
-      if (mine === round) failed.value = e.text ?? String(e)
-    }
-  }
-  watch(
-    () => auth.org.value?.id,
-    () => {
-      round++
-      items.value = []
-      ready.value = false
-      if (users) read()
-    },
-  )
-  watch(() => time.state.now, () => users && read())
-  return {
-    items, ready, failed, read,
-    use() {
-      users++
-      onScopeDispose(() => users--)
-      read()
-      onChange([topic], read)
-    },
-  }
-}
-
-const hostList = useList('hosts', async (slug) => (await api('get', '/orgs/{org}/hosts', { params: { org: slug } })).items)
-const containerList = useList('containers', async (slug) => (await api('get', '/orgs/{org}/containers', { params: { org: slug } })).items)
+const hostList = useList(['hosts'], async (slug) => (await api('get', '/orgs/{org}/hosts', { params: { org: slug } })).items)
+const containerList = useList(['containers'], async (slug) => (await api('get', '/orgs/{org}/containers', { params: { org: slug } })).items)
 export const hosts = hostList.items
 export const loadHosts = hostList.read
 
@@ -163,6 +124,7 @@ watch(() => time.state.now, () => trendUsers && Date.now() - trendAt > Math.min(
 const rows = computed(() => hosts.value.map((h) => hostRowOf(h, trends.value[h.name])))
 export function useFleet() {
   hostList.use()
+  alertList.use()
   trendUsers++
   onScopeDispose(() => trendUsers--)
   loadTrends()

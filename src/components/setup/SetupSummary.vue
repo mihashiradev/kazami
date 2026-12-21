@@ -37,6 +37,7 @@ const rows = computed(() => {
       label: t('setup.summary.retention'),
       value: t('setup.summary.retentionValue', { m: days(d.data.retention.metrics), l: days(d.data.retention.logs) }),
     },
+    { id: 'rules', step: 'data', label: t('setup.summary.rules'), value: d.data.rules ? t('setup.summary.rulesOn') : off, off: !d.data.rules },
     {
       id: 'backups',
       step: 'data',

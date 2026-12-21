@@ -11,29 +11,33 @@ import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import AlertLabels from './AlertLabels.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { useAlerting } from '@/composables/useAlerting'
-import { metricStore } from '@/data/metricsMock'
-import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, evaluateRule, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
-import { legendNames } from '@/lib/promql/format'
-import { localeTag, t } from '@/i18n'
+import { useAlerting, useRouting, useRulePreview } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
+import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
+import { legendNames, unitFormat } from '@/lib/promql/format'
+import { clock } from '@/lib/time'
+import { t } from '@/i18n'
 
 // Alert rule: query, condition, duration, severity and notification text.
 // On the right is what the rule sees right now: a chart with the threshold, which series
 // will fire and which channels the notification will go to.
 const open = defineModel('open', { type: Boolean, default: false })
-const props = defineProps({ rule: { type: Object, default: null } })
-const emit = defineEmits(['save'])
+const props = defineProps({
+  rule: { type: Object, default: null },
+  project: { type: String, default: null }, // which project to suggest a new rule for
+})
 
-const tel = useTelemetry()
 const al = useAlerting()
+const { busy, error, fields, run } = useAction()
 const draft = ref(null)
 
 watch(open, (v) => {
   if (!v) return
+  error.value = ''
+  fields.value = {}
   draft.value = props.rule
-    ? JSON.parse(JSON.stringify(props.rule))
-    : { id: al.newRuleId(), name: '', query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
+    ? { project: null, ...JSON.parse(JSON.stringify(props.rule)) }
+    : { project: props.project ?? al.ruleScopes.value[0]?.value ?? null, name: '', query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
 }, { immediate: true })
 
 const TEMPLATES = [
@@ -55,58 +59,50 @@ const TPL_HINT = t('alerts.rule.summaryHint', TPL_VARS)
 const COND_OPTIONS = [{ value: '', label: t('alerts.rule.hasData') }, ...OPS.map((o) => ({ value: o, label: o }))]
 
 // ——— Preview ———
-const evaluation = computed(() => {
-  if (!draft.value?.query.trim()) return null
-  void tel.state.anchor
-  return evaluateRule({ ...draft.value, name: draft.value.name || t('alerts.rule.newTitle') }, metricStore(tel))
-})
-const store = computed(() => {
-  void tel.state.anchor
-  return metricStore(tel)
+const { result, busy: looking } = useRulePreview(() => (open.value ? draft.value : null))
+const format = computed(() => {
+  const top = Math.max(0, ...(result.value?.series ?? []).flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
+  return { ...unitFormat(result.value?.unit ?? 'none', top), top }
 })
 const chart = computed(() => {
-  const e = evaluation.value
-  if (!e || e.error) return null
-  // The chart shows the series that fire, plus a few more for context
-  const firingKeys = new Set(e.instances.map((i) => JSON.stringify({ ...i.labels, alertname: undefined, severity: undefined })))
-  const ranked = [...e.query]
-    .map((s) => ({ s, hot: firingKeys.has(JSON.stringify({ ...s.labels, __name__: undefined })) ? 1 : 0, last: s.values.findLast((v) => v != null) ?? -Infinity }))
-    .sort((a, b) => b.hot - a.hot || b.last - a.last)
-    .slice(0, 8)
-    .map((r) => r.s)
-  const names = legendNames(ranked)
+  const { series = [], times = [] } = result.value ?? {}
+  if (!series.length) return null
+  const names = legendNames(series)
+  const { scale, suffix, top } = format.value
   return {
-    series: ranked.map((s, k) => ({ name: names[k], values: s.values.map((v) => (v == null ? null : v / e.format.scale)) })),
-    threshold: draft.value.op && draft.value.threshold !== '' ? { value: Number(draft.value.threshold) / e.format.scale, label: `${draft.value.op} ${draft.value.threshold}` } : null,
+    series: series.map((s, k) => ({ name: names[k], values: s.values.map((v) => (v == null ? null : v / scale)) })),
+    labels: times.map((ms) => clock(ms)),
+    threshold: draft.value.op && draft.value.threshold !== '' ? { value: Number(draft.value.threshold) / scale, label: `${draft.value.op} ${draft.value.threshold}` } : null,
+    max: suffix === '%' && top <= 100 ? 100 : null, // percentages: a scale up to 100 if the values do not go beyond it
   }
 })
-const labels = computed(() =>
-  store.value.times.map((ms) => new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })),
-)
-const instances = computed(() => evaluation.value?.instances ?? [])
-const sampleLabels = computed(
-  () => instances.value[0]?.labels ?? { severity: draft.value?.severity, alertname: draft.value?.name, ...Object.fromEntries((draft.value?.labels ?? []).map((l) => [l.key, l.value])) },
-)
-const routing = computed(() => al.route({ ...sampleLabels.value, severity: draft.value?.severity }))
+const own = computed(() => ({
+  ...Object.fromEntries((draft.value?.labels ?? []).filter((l) => l.key.trim()).map((l) => [l.key.trim(), l.value])),
+  ...(draft.value?.project && { project: draft.value.project }),
+  alertname: draft.value?.name ?? '',
+  severity: draft.value?.severity ?? 'warning',
+}))
+const instances = computed(() => (result.value?.instances ?? []).map((i) => ({ ...i, labels: { ...i.labels, ...own.value } })))
+const routing = useRouting(() => instances.value[0]?.labels ?? own.value)
 const routeChannels = computed(() => routing.value.channels.map((id) => al.state.channels.find((c) => c.id === id)).filter(Boolean))
 const summaryPreview = computed(() =>
   instances.value[0] ? renderTemplate(draft.value.summary || draft.value.name, instances.value[0].labels, instances.value[0].valueText) : '',
 )
 
-const valid = computed(() => draft.value?.name.trim() && draft.value.query.trim() && !evaluation.value?.error)
-function save() {
+const forOptions = computed(() => (FOR_OPTIONS.some((o) => o.value === draft.value.for) ? FOR_OPTIONS : [...FOR_OPTIONS, { value: draft.value.for, label: forLabel(draft.value.for) }]))
+const scopes = computed(() => {
+  const list = al.ruleScopes.value
+  const { project } = draft.value
+  return list.some((s) => s.value === project) ? list : [...list, { value: project, label: project ?? t('alerts.rule.everywhere') }]
+})
+
+const valid = computed(() => draft.value?.name.trim() && draft.value.query.trim() && !result.value?.error)
+async function save() {
   if (!valid.value) return
   const d = draft.value
-  emit('save', { ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels: d.labels.filter((l) => l.key.trim()) })
-  open.value = false
+  const labels = d.labels.filter((l) => l.key.trim())
+  if (await run(async () => void (await al.saveRule({ ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels })))) open.value = false
 }
-
-// Percentages: a scale up to 100 if the values do not go beyond it
-const percentMax = computed(() => {
-  const vals = (chart.value?.series ?? []).flatMap((s) => s.values).filter((v) => v != null)
-  const isPct = vals.length && evaluation.value?.format.suffix === '%'
-  return isPct && Math.max(...vals) <= 100 ? 100 : null
-})
 </script>
 
 <template>
@@ -121,12 +117,19 @@ const percentMax = computed(() => {
         <div class="redit__form">
           <label class="k-field">
             <span>{{ t('alerts.rule.nameLabel') }}</span>
-            <input v-model="draft.name" class="k-input" :placeholder="t('alerts.rule.namePlaceholder')" />
+            <input v-model="draft.name" class="k-input" maxlength="120" :placeholder="t('alerts.rule.namePlaceholder')" />
+            <small v-if="fields.name" class="redit__error">{{ fields.name }}</small>
+          </label>
+
+          <label v-if="scopes.length > 1" class="k-field">
+            <span>{{ t('alerts.rule.scope') }}</span>
+            <UiSelect v-model="draft.project" :options="scopes" />
+            <small>{{ draft.project ? t('alerts.rule.scopeProjectHint') : t('alerts.rule.scopeAllHint') }}</small>
           </label>
 
           <div class="k-field">
             <span>{{ t('alerts.rule.queryLabel') }}</span>
-            <PromqlEditor v-model="draft.query" :placeholder="t('alerts.rule.queryPlaceholder')" />
+            <PromqlEditor v-model="draft.query" :error-pos="result?.pos ?? null" :placeholder="t('alerts.rule.queryPlaceholder')" />
             <div class="redit__templates">
               <span>{{ t('alerts.rule.templates') }}</span>
               <button v-for="tp in TEMPLATES" :key="tp.label" type="button" :title="tp.query" @click="useTemplate(tp)">{{ tp.label }}</button>
@@ -143,7 +146,7 @@ const percentMax = computed(() => {
             </label>
             <label class="k-field">
               <span>{{ t('alerts.rule.holds') }}</span>
-              <UiSelect v-model="draft.for" :options="FOR_OPTIONS" />
+              <UiSelect v-model="draft.for" :options="forOptions" />
             </label>
           </div>
 
@@ -165,6 +168,7 @@ const percentMax = computed(() => {
               <button type="button" class="redit__icon" :aria-label="t('alerts.rule.removeLabel')" @click="draft.labels.splice(i, 1)"><Trash2 :size="14" /></button>
             </div>
             <button type="button" class="redit__add" @click="draft.labels.push({ key: '', value: '' })"><Plus :size="14" />{{ t('alerts.rule.addLabel') }}</button>
+            <small v-if="fields.labels" class="redit__error">{{ fields.labels }}</small>
           </div>
 
           <button type="button" class="k-switch" :aria-pressed="draft.enabled" @click="draft.enabled = !draft.enabled">
@@ -175,19 +179,20 @@ const percentMax = computed(() => {
         <aside class="redit__preview">
           <h3>{{ t('alerts.rule.previewTitle') }}</h3>
           <p v-if="!draft.query.trim()" class="redit__muted">{{ t('alerts.rule.previewEmpty') }}</p>
-          <p v-else-if="evaluation?.error" class="redit__error">{{ evaluation.error }}</p>
-          <template v-else-if="evaluation">
+          <p v-else-if="result?.error" class="redit__error">{{ result.error }}</p>
+          <template v-else-if="result">
             <code class="redit__expr">{{ ruleExpr(draft) }}</code>
-            <div v-if="chart?.series.length" class="redit__chart">
-              <TimeChart :series="chart.series" :labels="labels" :threshold="chart.threshold" :decimals="evaluation.format.decimals" :max="percentMax" fill="none" :height="160" />
+            <div v-if="chart" class="redit__chart" :class="{ 'is-old': looking }">
+              <TimeChart :series="chart.series" :labels="chart.labels" :threshold="chart.threshold" :decimals="format.decimals" :max="chart.max" fill="none" :height="160" />
             </div>
 
             <div class="redit__state">
-              <strong v-if="instances.length">
+              <strong v-if="result.total">
                 <UiStatusDot status="crit" />
-                {{ t('alerts.rule.willFire', instances.length) }}
+                {{ t('alerts.rule.willFire', result.total) }}
               </strong>
               <strong v-else><UiStatusDot status="ok" />{{ t('alerts.rule.notFiring') }}</strong>
+              <p v-if="result.fired" class="redit__muted">{{ t('alerts.rule.firedBefore', result.fired) }}</p>
             </div>
             <ul v-if="instances.length" class="redit__instances">
               <li v-for="i in instances.slice(0, 6)" :key="i.key">
@@ -195,7 +200,7 @@ const percentMax = computed(() => {
                 <AlertLabels :labels="i.labels" :limit="3" />
                 <b class="tnum">{{ i.valueText }}</b>
               </li>
-              <li v-if="instances.length > 6" class="redit__muted">{{ t('alerts.rule.andMore', { n: instances.length - 6 }) }}</li>
+              <li v-if="result.total > 6" class="redit__muted">{{ t('alerts.rule.andMore', { n: result.total - 6 }) }}</li>
             </ul>
 
             <div v-if="summaryPreview" class="redit__msg">
@@ -203,7 +208,7 @@ const percentMax = computed(() => {
               <p>{{ summaryPreview }}</p>
             </div>
 
-            <div class="redit__route">
+            <div v-if="al.seesNotify.value" class="redit__route">
               <span>{{ t('alerts.rule.routeTo') }}</span>
               <div>
                 <ChannelBadge v-for="c in routeChannels" :key="c.id" :channel="c" />
@@ -215,8 +220,9 @@ const percentMax = computed(() => {
       </div>
 
       <footer class="redit__foot">
+        <p v-if="error && !fields.name && !fields.labels" class="redit__error redit__refused" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ rule ? t('common.save') : t('alerts.rule.create') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="save">{{ rule ? t('common.save') : t('alerts.rule.create') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -427,6 +433,15 @@ const percentMax = computed(() => {
 .redit__error {
   font-size: 12.5px;
   color: var(--status-crit);
+}
+
+.redit__refused {
+  flex: 1;
+  align-self: center;
+}
+
+.redit__chart.is-old {
+  opacity: 0.55;
 }
 
 .redit__foot {

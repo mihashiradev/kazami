@@ -38,7 +38,7 @@ function fresh() {
     owner: { name: '', email: '' },
     signin: { sso: false, provider: 'keycloak', issuer: '', clientId: 'kazami', domains: [], jit: true, defaultRole: 'viewer', test: null },
     mail: { enabled: true, host: '', port: 587, security: 'starttls', user: '', from: '', test: null },
-    data: { retention: { metrics: 30, logs: 14 }, backups: false, storage: freshStorage(), test: null },
+    data: { retention: { metrics: 30, logs: 14 }, rules: true, backups: false, storage: freshStorage(), test: null },
     ai: { enabled: false, provider: 'anthropic', baseUrl: '', model: 'claude-sonnet-5-5', test: null },
   }
 }

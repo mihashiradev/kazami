@@ -13,8 +13,10 @@ import ChannelEditor from '@/components/notifications/ChannelEditor.vue'
 import RouteEditor from '@/components/notifications/RouteEditor.vue'
 import MatchersEditor from '@/components/alerts/MatchersEditor.vue'
 import AlertLabels from '@/components/alerts/AlertLabels.vue'
-import { channelType, useAlerting } from '@/composables/useAlerting'
-import { matcherText } from '@/lib/alerting'
+import { useAlerting, useDeliveries, useRouting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
+import { channelType } from '@/lib/channels'
+import { matcherText, spanLabel } from '@/lib/alerting'
 import { clock, dayShort, stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
@@ -22,6 +24,8 @@ import { t } from '@/i18n'
 const route = useRoute()
 const router = useRouter()
 const al = useAlerting()
+const { busy, error, run } = useAction()
+al.loadHints()
 
 const TABS = ['channels', 'routes', 'log']
 const tab = computed({
@@ -44,10 +48,10 @@ function editChannel(c = null) {
 }
 // Old /notifications/:id links lead here with ?channel=
 watch(
-  () => route.query.channel,
-  (id) => {
+  () => [route.query.channel, al.notifyReady.value],
+  ([id]) => {
     const c = id && al.state.channels.find((x) => x.id === id)
-    if (c) editChannel(c)
+    if (c && !channelOpen.value) editChannel(c)
   },
   { immediate: true },
 )
@@ -55,10 +59,12 @@ watch(channelOpen, (v) => {
   if (!v && route.query.channel) router.replace({ query: { ...route.query, channel: undefined } })
 })
 const usedIn = (id) => [...al.state.routes, al.state.defaultRoute].filter((r) => r.channels.includes(id))
+/** Enabled channels that no route leads to: nothing will arrive there */
+const lonely = computed(() => al.state.channels.filter((c) => c.enabled && !usedIn(c.id).length))
 const testResult = ref({})
-function quickTest(c) {
+async function quickTest(c) {
   testResult.value[c.id] = { pending: true }
-  setTimeout(() => (testResult.value[c.id] = al.testChannel(c)), 600)
+  testResult.value[c.id] = await al.testChannel(c).catch((e) => ({ status: 'error', error: e.text ?? String(e) }))
 }
 
 // ——— Routes ———
@@ -74,12 +80,10 @@ const channelsOf = (ids) => ids.map((id) => al.state.channels.find((c) => c.id =
 // Test: which routes and channels will get an alert with these labels
 const sim = ref([
   { label: 'severity', op: '=', value: 'critical' },
-  { label: 'project', op: '=', value: 'prod' },
-  { label: 'host', op: '=', value: 'db-01' },
 ])
 const simLabels = computed(() => Object.fromEntries(sim.value.filter((m) => m.label.trim()).map((m) => [m.label.trim(), m.value])))
-const simResult = computed(() => al.route(simLabels.value))
-const simHit = (r) => simResult.value.routes.some((x) => x.id === r.id)
+const simResult = useRouting(() => simLabels.value)
+const simHit = (r) => simResult.value.routes.includes(r.id)
 
 // ——— Log ———
 const logChannel = ref('all')
@@ -89,17 +93,14 @@ const DELIVERY = {
   error: ['crit', t('notifications.delivery.error')],
   silenced: ['muted', t('notifications.delivery.silenced')],
   skipped: ['muted', t('notifications.delivery.skipped')],
+  queued: ['warn', t('notifications.delivery.queued')],
 }
-const KIND = { fired: t('notifications.kind.fired'), resolved: t('notifications.kind.resolved'), test: t('notifications.kind.test') }
-const log = computed(() =>
-  al.deliveries.value
-    .filter((d) => logChannel.value === 'all' || d.channel.id === logChannel.value)
-    .filter((d) => logStatus.value === 'all' || d.status === logStatus.value)
-    .slice(0, 300),
-)
+const KIND = { fired: t('notifications.kind.fired'), repeated: t('notifications.kind.repeated'), resolved: t('notifications.kind.resolved'), test: t('notifications.kind.test') }
+const all = (v) => (v === 'all' ? undefined : v)
+const log = useDeliveries(() => (tab.value === 'log' ? { channel: all(logChannel.value), status: all(logStatus.value) } : null))
 const logDays = computed(() => {
   const days = []
-  for (const d of log.value) {
+  for (const d of log.items.value) {
     const day = dayShort(d.ts)
     if (days.at(-1)?.day !== day) days.push({ day, items: [] })
     days.at(-1).items.push(d)
@@ -108,18 +109,19 @@ const logDays = computed(() => {
 })
 const logChannelOptions = computed(() => [{ value: 'all', label: t('notifications.view.allChannels') }, ...al.state.channels.map((c) => ({ value: c.id, label: c.name }))])
 const simRoutes = computed(() =>
-  simResult.value.routes.map((r) => (r.id === 'default' ? t('notifications.view.simDefault') : t('notifications.view.simNum', { n: al.state.routes.indexOf(r) + 1 }))).join(' → '),
+  simResult.value.routes.map((id) => (id === 'default' ? t('notifications.view.simDefault') : t('notifications.view.simNum', { n: al.state.routes.findIndex((r) => r.id === id) + 1 }))).join(' → '),
 )
 const stats = computed(() => {
   const s = { ok: 0, error: 0, silenced: 0 }
-  for (const d of al.deliveries.value) if (d.status in s) s[d.status]++
+  for (const c of Object.values(al.channelStatus.value)) (s.ok += c.sent), (s.error += c.failed), (s.silenced += c.silenced)
   return s
 })
 </script>
 
 <template>
   <PageTopBar :title="t('notifications.title')">
-    <UiButton v-if="tab === 'routes'" variant="primary" size="sm" @click="editRoute()">
+    <template v-if="!al.canNotify.value" />
+    <UiButton v-else-if="tab === 'routes'" variant="primary" size="sm" @click="editRoute()">
       <Plus />
       <span class="hide-sm">{{ t('notifications.view.newRoute') }}</span>
     </UiButton>
@@ -151,16 +153,20 @@ const stats = computed(() => {
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('notifications.view.tabs.label')" />
     </div>
 
+    <p v-if="error || al.failed.value" class="notif__err" role="alert">{{ error || al.failed.value }}</p>
+    <p v-if="!al.canNotify.value" class="notif__muted notif__note">{{ t('notifications.view.readOnly') }}</p>
+    <p v-else-if="tab !== 'log' && lonely.length" class="notif__muted notif__note">{{ t('notifications.view.unused', { list: lonely.map((c) => c.name).join(', ') }) }}</p>
+
     <!-- Channels -->
     <section v-if="tab === 'channels'" class="cgrid">
       <article v-for="c in al.state.channels" :key="c.id" class="ccard" :class="{ 'is-off': !c.enabled }">
-        <header class="ccard__head" @click="editChannel(c)">
+        <header class="ccard__head" @click="al.canNotify.value && editChannel(c)">
           <i :style="{ background: channelType(c.type).color }"><component :is="channelType(c.type).icon" :size="18" /></i>
           <div>
             <h2>{{ c.name }}</h2>
             <p>{{ channelType(c.type).label }} · {{ channelType(c.type).target(c.config) }}</p>
           </div>
-          <button type="button" class="k-switch" :aria-pressed="c.enabled" :title="c.enabled ? t('alerts.view.turnOff') : t('alerts.view.turnOn')" @click.stop="c.enabled = !c.enabled"><i /></button>
+          <button type="button" class="k-switch" :aria-pressed="c.enabled" :disabled="busy || !al.canNotify.value" :title="c.enabled ? t('alerts.view.turnOff') : t('alerts.view.turnOn')" @click.stop="run(() => al.toggleChannel(c))"><i /></button>
         </header>
 
         <div class="ccard__status">
@@ -189,16 +195,16 @@ const stats = computed(() => {
           </div>
         </dl>
 
-        <footer class="ccard__foot">
+        <footer v-if="al.canNotify.value" class="ccard__foot">
           <UiButton variant="ghost" size="sm" :disabled="!c.enabled || testResult[c.id]?.pending" @click="quickTest(c)"><Send />{{ t('notifications.view.test') }}</UiButton>
           <UiButton variant="quiet" size="sm" @click="editChannel(c)"><Pencil />{{ t('notifications.view.configure') }}</UiButton>
-          <span v-if="testResult[c.id] && !testResult[c.id].pending" class="ccard__test" :class="testResult[c.id].status === 'ok' ? 'is-ok' : 'is-err'">
+          <span v-if="testResult[c.id] && !testResult[c.id].pending" class="ccard__test" :title="testResult[c.id].error" :class="testResult[c.id].status === 'ok' ? 'is-ok' : 'is-err'">
             {{ testResult[c.id].status === 'ok' ? t('notifications.view.delivered') : t('notifications.view.error') }}
           </span>
         </footer>
       </article>
 
-      <button type="button" class="ccard ccard--add" @click="editChannel()">
+      <button v-if="al.canNotify.value" type="button" class="ccard ccard--add" @click="editChannel()">
         <Plus :size="20" />
         <span>{{ t('notifications.view.addChannel') }}</span>
         <small>{{ t('notifications.view.addChannelTypes') }}</small>
@@ -211,7 +217,7 @@ const stats = computed(() => {
         <ol class="rtlist">
           <li v-for="(r, i) in al.state.routes" :key="r.id" class="rt" :class="{ 'is-hit': simHit(r), 'is-off': r.enabled === false }">
             <span class="rt__num tnum">{{ i + 1 }}</span>
-            <div class="rt__main" @click="editRoute(r)">
+            <div class="rt__main" @click="al.canNotify.value && editRoute(r)">
               <strong>{{ r.name }}</strong>
               <div class="rt__matchers">
                 <span v-for="m in r.matchers" :key="m.label + m.value" class="k-chip">{{ matcherText(m) }}</span>
@@ -222,41 +228,43 @@ const stats = computed(() => {
                 <ChannelBadge v-for="c in channelsOf(r.channels)" :key="c.id" :channel="c" />
               </div>
               <small class="tnum">
-                {{ t('notifications.view.routeMeta', { keys: r.groupBy.join(', ') || '—', wait: r.groupWait, repeat: r.repeat }) }}
+                {{ t('notifications.view.routeMeta', { keys: r.groupBy.join(', ') || '—', wait: spanLabel(r.wait), repeat: spanLabel(r.repeat) }) }}
                 <template v-if="r.continue"> · <CornerDownRight :size="12" /> {{ t('notifications.view.continues') }}</template>
               </small>
             </div>
-            <div class="rt__actions">
-              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.up')" :disabled="i === 0" @click="al.moveRoute(r.id, -1)"><ArrowUp /></UiButton>
-              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.down')" :disabled="i === al.state.routes.length - 1" @click="al.moveRoute(r.id, 1)"><ArrowDown /></UiButton>
+            <div v-if="al.canNotify.value" class="rt__actions">
+              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.up')" :disabled="busy || i === 0" @click="run(() => al.moveRoute(r.id, -1))"><ArrowUp /></UiButton>
+              <UiButton variant="quiet" size="sm" icon-only :title="t('notifications.view.down')" :disabled="busy || i === al.state.routes.length - 1" @click="run(() => al.moveRoute(r.id, 1))"><ArrowDown /></UiButton>
               <UiButton v-if="confirmDelete !== r.id" variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="confirmDelete = r.id"><Trash2 /></UiButton>
-              <UiButton v-else variant="primary" size="sm" @click="al.removeRoute(r.id)">{{ t('alerts.view.confirmDelete') }}</UiButton>
+              <UiButton v-else variant="primary" size="sm" :disabled="busy" @click="run(() => al.removeRoute(r.id))">{{ t('alerts.view.confirmDelete') }}</UiButton>
             </div>
           </li>
           <li class="rt is-default" :class="{ 'is-hit': simHit(al.state.defaultRoute) }">
             <span class="rt__num">∗</span>
-            <div class="rt__main" @click="editRoute(al.state.defaultRoute)">
+            <div class="rt__main" @click="al.canNotify.value && editRoute(al.state.defaultRoute)">
               <strong>{{ t('notifications.view.default') }}</strong>
               <div class="rt__matchers"><span class="k-chip">{{ t('notifications.view.defaultMatch') }}</span></div>
               <div class="rt__to">
                 <span class="rt__arrow">→</span>
                 <ChannelBadge v-for="c in channelsOf(al.state.defaultRoute.channels)" :key="c.id" :channel="c" />
+                <em v-if="!al.state.defaultRoute.channels.length">{{ t('notifications.view.nowhere') }}</em>
               </div>
-              <small class="tnum">{{ t('notifications.view.defaultMeta', { wait: al.state.defaultRoute.groupWait, repeat: al.state.defaultRoute.repeat }) }}</small>
+              <small class="tnum">{{ t('notifications.view.defaultMeta', { wait: spanLabel(al.state.defaultRoute.wait), repeat: spanLabel(al.state.defaultRoute.repeat) }) }}</small>
             </div>
           </li>
         </ol>
-        <UiButton variant="ghost" class="routes__add" @click="editRoute()"><Plus />{{ t('notifications.route.add') }}</UiButton>
+        <UiButton v-if="al.canNotify.value" variant="ghost" class="routes__add" @click="editRoute()"><Plus />{{ t('notifications.route.add') }}</UiButton>
       </div>
 
       <aside class="sim">
         <h3>{{ t('notifications.view.simTitle') }}</h3>
         <p>{{ t('notifications.view.simHint') }}</p>
-        <MatchersEditor v-model="sim" :empty-text="t('notifications.view.simEmpty')" />
+        <MatchersEditor v-model="sim" :value-hints="al.valueHints.value" :empty-text="t('notifications.view.simEmpty')" />
         <div class="sim__result">
           <span>{{ t('notifications.view.simRecipients') }}</span>
           <div>
             <ChannelBadge v-for="c in channelsOf(simResult.channels)" :key="c.id" :channel="c" />
+            <em v-if="!simResult.channels.length">{{ t('notifications.view.nobody') }}</em>
           </div>
           <small>
             {{ t('notifications.view.simVia', { n: simResult.routes.length, list: simRoutes }, simResult.routes.length) }}
@@ -289,7 +297,8 @@ const stats = computed(() => {
             <ChannelBadge :channel="x.channel" class="lrow__ch" />
             <span class="lrow__what">
               <span class="lrow__kind" :class="`is-${x.kind}`">{{ KIND[x.kind] }}</span>
-              <strong>{{ x.labels.alertname }}</strong>
+              <strong>{{ x.title }}</strong>
+              <span v-if="x.more" class="k-chip">{{ t('notifications.view.andMore', { n: x.more }) }}</span>
               <AlertLabels :labels="x.labels" :limit="2" />
             </span>
             <span class="lrow__status">
@@ -300,7 +309,9 @@ const stats = computed(() => {
           </li>
         </ul>
       </div>
-      <p v-if="!logDays.length" class="notif__muted">{{ t('notifications.view.logEmpty') }}</p>
+      <p v-if="log.failed.value" class="notif__err" role="alert">{{ log.failed.value }}</p>
+      <p v-else-if="!logDays.length && log.ready.value" class="notif__muted">{{ t('notifications.view.logEmpty') }}</p>
+      <UiButton v-if="log.next.value" variant="ghost" class="routes__add" :disabled="log.busy.value" @click="log.more()">{{ t('alerts.history.more') }}</UiButton>
     </section>
   </div>
 
@@ -352,6 +363,16 @@ const stats = computed(() => {
 .notif__muted {
   font-size: 13px;
   color: var(--color-slate-gray);
+}
+
+.notif__err {
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
+.notif__note {
+  margin-bottom: 12px;
 }
 
 .is-err {

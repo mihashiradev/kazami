@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { confirmRequired } from './settings'
-import { useAlerting } from '@/composables/useAlerting'
+import { useAlerting } from '@backend/alerting'
 import { useProjects as useDemoProjects } from '@/composables/useProjects'
 import { useSettings } from '@/composables/useSettings'
 import { useSources } from '@/composables/useSources'

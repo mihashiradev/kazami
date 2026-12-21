@@ -6,9 +6,9 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import MatchersEditor from '@/components/alerts/MatchersEditor.vue'
 import ChannelBadge from './ChannelBadge.vue'
-import { useAlerting } from '@/composables/useAlerting'
-import { matchLabels } from '@/lib/alerting'
-import { HOSTS } from '@/data/mock'
+import { useAlerting } from '@backend/alerting'
+import { useAction } from '@/composables/useAction'
+import { REPEATS, WAITS, matchLabels, spanOptions } from '@/lib/alerting'
 import { t } from '@/i18n'
 
 // Route: which alerts (by labels) go to which channels, how to group them
@@ -17,21 +17,19 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ route: { type: Object, default: null } })
 
 const al = useAlerting()
+const { busy, error, run } = useAction()
 const draft = ref(null)
 const isDefault = computed(() => props.route?.id === 'default')
 
 watch(open, (v) => {
   if (!v) return
+  error.value = ''
+  al.loadHints()
   draft.value = props.route
     ? JSON.parse(JSON.stringify(props.route))
-    : { name: '', matchers: [{ label: 'severity', op: '=', value: 'critical' }], channels: [], continue: false, groupBy: ['alertname'], groupWait: '30s', repeat: '4h', enabled: true }
+    : { name: '', matchers: [{ label: 'severity', op: '=', value: 'critical' }], channels: [], continue: false, groupBy: ['alertname'], wait: 30_000, repeat: 4 * 3_600_000, enabled: true }
 }, { immediate: true })
 
-// '30s' → "30 s", '1m' → "1 min", '4h' → "4 h"
-const UNIT = { s: 'notifications.route.sec', m: 'format.min', h: 'format.h' }
-const span = (v) => (parseInt(v) === 0 ? t('notifications.route.now') : t(UNIT[v.slice(-1)], { n: parseInt(v) }))
-const WAITS = ['0s', '10s', '30s', '1m', '5m'].map((v) => ({ value: v, label: span(v) }))
-const REPEATS = ['30m', '1h', '4h', '12h', '24h'].map((v) => ({ value: v, label: span(v) }))
 const GROUP_KEYS = ['alertname', 'host', 'container', 'service', 'project', 'severity']
 
 const toggle = (list, v) => {
@@ -43,19 +41,14 @@ const affected = computed(() => {
   const ms = draft.value?.matchers.filter((m) => m.label.trim() && m.value !== '') ?? []
   return al.active.value.filter((a) => matchLabels(ms, a.labels)).length
 })
-const valueHints = computed(() => ({
-  host: HOSTS.map((h) => h.id),
-  severity: ['critical', 'warning', 'info'],
-  project: ['prod', 'stage', 'home'],
-  alertname: al.state.rules.map((r) => r.name),
-}))
 
-const valid = computed(() => (isDefault.value || draft.value?.name.trim()) && draft.value?.channels.length)
-function save() {
+// The default route may lead nowhere: then the remaining alerts are seen only in the interface
+const valid = computed(() => isDefault.value || (draft.value?.name.trim() && draft.value?.channels.length))
+async function save() {
   if (!valid.value) return
   const d = draft.value
-  al.saveRoute({ ...d, name: d.name.trim(), matchers: d.matchers.filter((m) => m.label.trim() && m.value !== '') })
-  open.value = false
+  const next = { ...d, name: d.name.trim(), matchers: d.matchers.filter((m) => m.label.trim() && m.value !== '') }
+  if (await run(async () => void (await al.saveRoute(next)))) open.value = false
 }
 </script>
 
@@ -77,7 +70,7 @@ function save() {
 
           <div class="k-field">
             <span>{{ t('notifications.route.forLabels') }} <small>— {{ t('notifications.route.matchingNow', { n: affected }) }}</small></span>
-            <MatchersEditor v-model="draft.matchers" :value-hints="valueHints" />
+            <MatchersEditor v-model="draft.matchers" :value-hints="al.valueHints.value" />
           </div>
         </template>
 
@@ -94,6 +87,7 @@ function save() {
             >
               <ChannelBadge :channel="c" />
             </button>
+            <small v-if="!al.state.channels.length" class="rtedit__hint">{{ t('notifications.route.noChannels') }}</small>
           </div>
         </div>
 
@@ -107,11 +101,11 @@ function save() {
         <div class="rtedit__grid">
           <label class="k-field">
             <span>{{ t('notifications.route.wait') }}</span>
-            <UiSelect v-model="draft.groupWait" :options="WAITS" />
+            <UiSelect v-model="draft.wait" :options="spanOptions(WAITS, draft.wait)" />
           </label>
           <label class="k-field">
             <span>{{ t('notifications.route.repeat') }}</span>
-            <UiSelect v-model="draft.repeat" :options="REPEATS" />
+            <UiSelect v-model="draft.repeat" :options="spanOptions(REPEATS, draft.repeat)" />
           </label>
         </div>
 
@@ -126,8 +120,9 @@ function save() {
       </div>
 
       <footer class="rtedit__foot">
+        <p v-if="error" class="rtedit__err" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ route ? t('common.save') : t('notifications.route.add') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="save">{{ route ? t('common.save') : t('notifications.route.add') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -236,6 +231,13 @@ small.rtedit__hint {
 
 .k-switch {
   align-self: flex-start;
+}
+
+.rtedit__err {
+  flex: 1;
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .rtedit__foot {
