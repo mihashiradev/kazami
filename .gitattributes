@@ -17,3 +17,4 @@ internal/**/*.html text eol=lf
 # Snapshots of Linux files must stay as they are
 agent/hoststat/testdata/** -text
 *.service text eol=lf
+*.proto text eol=lf

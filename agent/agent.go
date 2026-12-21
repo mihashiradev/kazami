@@ -79,9 +79,6 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 		a.name = host.Hostname()
 	}
 	if a.id, err = hostID(filepath.Join(conf.StateDir, "host-id"), host.MachineID(), host.Hostname()); err != nil {
-		if a.id == "" {
-			return err
-		}
 		log.Warn("the state is not saved: mount a volume to "+conf.StateDir, "error", err)
 	}
 	if a.hub, err = deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, HostID: a.id, Insecure: conf.Insecure, CAFile: conf.CAFile}); err != nil {

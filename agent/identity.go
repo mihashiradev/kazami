@@ -29,16 +29,16 @@ func hostID(path, machine, hostname string) (string, error) {
 			return known.ID, nil
 		}
 	}
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
 	next := identity{ID: id.New(), Machine: machine}
 	if machine != "" {
 		sum := sha256.Sum256([]byte("kazami-agent\n" + machine + "\n" + hostname))
 		next.ID = ulid.ULID(sum[:16]).String()
 	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return next.ID, err // what cannot be read is not overwritten
+	}
 	if raw, err = json.Marshal(next); err != nil {
-		return "", err
+		return next.ID, err
 	}
 	return next.ID, logs.WriteFile(path, raw)
 }
