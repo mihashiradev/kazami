@@ -112,6 +112,7 @@ type DataInput struct {
 		Metrics int64 `json:"metrics" minimum:"1" maximum:"3650"`
 		Logs    int64 `json:"logs" minimum:"1" maximum:"3650"`
 	} `json:"retention"`
+	Rules   *bool        `json:"rules,omitempty" description:"Add the starter rules of alerts, true by default"`
 	Backups bool         `json:"backups"`
 	Storage StorageInput `json:"storage"`
 }
@@ -145,6 +146,7 @@ type plan struct {
 	mail      *mail.Server
 	metrics   int64
 	logs      int64
+	rules     bool
 	storage   *objstore.Target
 	storageKV string // JSON
 	ai        *llm.Access
@@ -216,7 +218,7 @@ func (in Input) validate() (plan, error) {
 		})
 	}
 	section(f, "data", func(f apperr.Fields) {
-		p.metrics, p.logs = in.Data.Retention.Metrics, in.Data.Retention.Logs
+		p.metrics, p.logs, p.rules = in.Data.Retention.Metrics, in.Data.Retention.Logs, in.Data.Rules == nil || *in.Data.Rules
 		if p.metrics < 1 || p.metrics > maxRetentionDays {
 			f.Add("metrics", "err.range", "min", 1, "max", maxRetentionDays)
 		}

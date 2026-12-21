@@ -89,7 +89,7 @@ type Notify struct {
 }
 
 func defaultNotify() Notify {
-	return Notify{Email: true, OnlyMine: true, QuietFrom: "23:00", QuietTo: "08:00"}
+	return Notify{OnlyMine: true, QuietFrom: "23:00", QuietTo: "08:00"}
 }
 
 // NotifyPatch holds the fields to change; nil keeps the old value.

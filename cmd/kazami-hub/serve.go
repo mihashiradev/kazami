@@ -19,10 +19,12 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
+	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -106,6 +108,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	hostsSvc := hosts.New(c, telemetrySvc, bus)
 	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine})
 	orgSvc := org.New(c, ingestSvc)
+	notifySvc := notify.New(c, bus)
+	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
+	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx)); err != nil {
+		return err
+	}
 
 	var stopping atomic.Bool
 	handler := httpapi.New(httpapi.Deps{
@@ -117,6 +124,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Account:        account.New(c, authSvc),
 		Org:            orgSvc,
 		Hosts:          hostsSvc,
+		Alerts:         alertsSvc,
+		Notify:         notifySvc,
 		Ingest:         ingestSvc,
 		Sources:        sources.New(c, ingestSvc),
 		Telemetry:      telemetrySvc,
@@ -153,6 +162,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("sync-stores", stores.RunSync)
 	sup.Go("hosts", hostsSvc.Run)
 	sup.Go("count-log-lines", ingestSvc.RunCounts)
+	sup.Go("alerts", alertsSvc.Run)
+	sup.Go("plan-notifications", notifySvc.RunPlans)
+	sup.Go("send-notifications", notifySvc.RunQueue)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}

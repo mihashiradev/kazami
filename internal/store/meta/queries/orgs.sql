@@ -13,6 +13,9 @@ WHERE id = ? AND version = ?;
 -- name: MarkOrgDeleting :execrows
 UPDATE orgs SET state = 'deleting', updated_at = ?, version = version + 1 WHERE id = ? AND state = 'active';
 
+-- name: ListActiveOrgs :many
+SELECT id FROM orgs WHERE state = 'active' ORDER BY id;
+
 -- name: ListDeletingOrgs :many
 SELECT id FROM orgs WHERE state = 'deleting' ORDER BY id;
 

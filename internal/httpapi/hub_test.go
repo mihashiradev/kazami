@@ -27,10 +27,12 @@ import (
 	"github.com/mihashiradev/kazami/internal/mail/mailtest"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
+	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -132,10 +134,12 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	tel, bus := telemetry.New(c, engine, 0), live.New()
 	hs := hosts.New(c, tel, bus)
 	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine})
+	ns := notify.New(c, bus)
+	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path)})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),
-		Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317",
+		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317",
 	}
 	for _, fn := range change {
 		fn(&h.deps)

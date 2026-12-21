@@ -8,11 +8,15 @@ import "sync"
 const (
 	Hosts      = "hosts"
 	Containers = "containers"
+	// Alerts are rules, alerts and silences.
+	Alerts = "alerts"
+	// Notifications are channels, routes and deliveries.
+	Notifications = "notifications"
 )
 
 // Event is a change of something in a project.
 type Event struct {
-	Topic   string `json:"topic" enum:",hosts,containers" description:"Empty means everything"`
+	Topic   string `json:"topic" enum:",hosts,containers,alerts,notifications" description:"Empty means everything"`
 	Project string `json:"project" description:"Empty if the thing belongs to no project"`
 }
 

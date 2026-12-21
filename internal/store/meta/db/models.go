@@ -32,6 +32,56 @@ type AiSetting struct {
 	Version       int64
 }
 
+type Alert struct {
+	OrgID   string
+	ID      string
+	RuleID  string
+	Series  string
+	State   string
+	Since   int64
+	FiredAt *int64
+	Value   float64
+	AckedBy *string
+	AckedAt *int64
+	AckNote string
+}
+
+type AlertEvent struct {
+	ID        string
+	OrgID     string
+	At        int64
+	Kind      string
+	AlertID   string
+	RuleID    string
+	ProjectID *string
+	Labels    string
+	Value     *float64
+	Unit      string
+	ByName    string
+	Note      string
+}
+
+type AlertRule struct {
+	OrgID      string
+	ID         string
+	ProjectID  *string
+	Name       string
+	Query      string
+	Op         string
+	Threshold  float64
+	ForMs      int64
+	Severity   string
+	Summary    string
+	Labels     string
+	Enabled    bool
+	CreatedBy  string
+	CreatedAt  int64
+	UpdatedAt  int64
+	Version    int64
+	LastEvalAt *int64
+	LastError  string
+}
+
 type ApiToken struct {
 	ID         string
 	OrgID      string
@@ -81,6 +131,24 @@ type BackupSetting struct {
 	Version     int64
 }
 
+type Channel struct {
+	OrgID        string
+	ID           string
+	Type         string
+	Name         string
+	Config       string
+	Secret       crypto.Secret
+	SecretLast4  string
+	Enabled      bool
+	SendResolved bool
+	Lang         string
+	CreatedAt    int64
+	UpdatedAt    int64
+	Version      int64
+	LastAt       *int64
+	LastError    string
+}
+
 type Container struct {
 	OrgID          string
 	HostID         string
@@ -117,6 +185,21 @@ type ContainerEvent struct {
 	Times    int64
 	ExitCode int64
 	Detail   string
+}
+
+type Delivery struct {
+	ID        string
+	OrgID     string
+	At        int64
+	Kind      string
+	Target    string
+	RouteID   string
+	Alerts    string
+	Status    string
+	Error     string
+	LatencyMs int64
+	Attempts  int64
+	NextAt    int64
 }
 
 type Host struct {
@@ -237,6 +320,11 @@ type MfaChallenge struct {
 	ExpiresAt int64
 }
 
+type NotifyState struct {
+	OrgID string
+	State string
+}
+
 type Org struct {
 	ID           string
 	Slug         string
@@ -251,6 +339,7 @@ type Org struct {
 	CreatedAt    int64
 	UpdatedAt    int64
 	Version      int64
+	AlertsReady  bool
 }
 
 type OrgMember struct {
@@ -321,6 +410,24 @@ type Role struct {
 	Description string
 }
 
+type Route struct {
+	OrgID     string
+	ID        string
+	IsDefault bool
+	Position  int64
+	Name      string
+	Matchers  string
+	Channels  string
+	Continues bool
+	GroupBy   string
+	WaitMs    int64
+	RepeatMs  int64
+	Enabled   bool
+	CreatedAt int64
+	UpdatedAt int64
+	Version   int64
+}
+
 type SecuritySetting struct {
 	OrgID         string
 	PasswordLogin bool
@@ -353,6 +460,17 @@ type Session struct {
 type SetupToken struct {
 	TokenHash []byte
 	ExpiresAt int64
+}
+
+type Silence struct {
+	OrgID     string
+	ID        string
+	Matchers  string
+	StartsAt  int64
+	EndsAt    int64
+	Comment   string
+	Author    string
+	CreatedAt int64
 }
 
 type SsoGroupMapping struct {
@@ -433,4 +551,13 @@ type UserPref struct {
 	Key       string
 	Value     string
 	UpdatedAt int64
+}
+
+type UserTelegram struct {
+	OrgID     string
+	UserID    string
+	ChannelID string
+	ChatID    int64
+	Username  string
+	LinkedAt  int64
 }

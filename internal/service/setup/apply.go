@@ -6,8 +6,10 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -135,6 +137,14 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 			backup.Secret, backup.SecretLast4, backup.SecretSetAt = storageSecret.secret, storageSecret.last4, storageSecret.setAt
 		}
 		if err := q.UpsertBackupSettings(ctx, backup); err != nil {
+			return err
+		}
+		if p.rules {
+			if err := alerts.AddStarters(ctx, q, orgID, i18n.Lang(p.owner.Lang), p.owner.Name, ms); err != nil {
+				return err
+			}
+		}
+		if err := q.SetAlertsReady(ctx, orgID); err != nil {
 			return err
 		}
 		done = append(done, "data")

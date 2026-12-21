@@ -988,6 +988,126 @@
         ]
       }
     },
+    "/me/telegram": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Chats with the bots of my organizations",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/me/telegram/{org}": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Get a link to the bot; it works for 15 minutes",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization whose bot writes",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization whose bot writes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedLink"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Forget the chat",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization whose bot writes",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization whose bot writes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs": {
       "get": {
         "tags": [
@@ -1220,6 +1340,582 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alert-events": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "History of alerts, 90 days",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "300 at most",
+            "schema": {
+              "description": "300 at most",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alert-rules": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Rules of alerts",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Create a rule",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRuleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alert-rules/preview": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "What a rule would have done in the last 6 hours",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRuleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alert-rules/{id}": {
+      "put": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Change a rule",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRuleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Delete a rule, its alerts end without messages",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alerts": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Alerts that are on now",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alerts/{id}": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "An alert with its chart and history",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/alerts/{id}/ack": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Say that you work on an alert",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Say that you do not work on an alert any more",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           }
         },
         "security": [
@@ -1489,6 +2185,303 @@
         ]
       }
     },
+    "/orgs/{org}/channels": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Channels without their secrets",
+        "description": "Permission: notifications:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Add a channel",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChannelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/channels/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send a test message at once",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestChannelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/channels/{id}": {
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Change a channel",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChannelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Channel"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Delete a channel, also from the routes",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/containers": {
       "get": {
         "tags": [
@@ -1533,6 +2526,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContainerList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/deliveries": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Messages of the last 30 days",
+        "description": "Permission: notifications:read",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "300 at most",
+            "schema": {
+              "description": "300 at most",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "description": "Id of a channel, all of them by default",
+            "schema": {
+              "description": "Id of a channel, all of them by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "queued",
+                "ok",
+                "error",
+                "silenced",
+                "skipped"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryPage"
                 }
               }
             }
@@ -4403,6 +5487,363 @@
         ]
       }
     },
+    "/orgs/{org}/routes": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Routes in their order, the default one is the last",
+        "description": "Permission: notifications:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Add a route",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRouteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/routes/reorder": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Set the order of the routes",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/routes/simulate": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Which routes and channels an alert would take",
+        "description": "Permission: notifications:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Way"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/routes/{id}": {
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Change a route; the id \"default\" always exists",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRouteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Route"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Delete a route",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/settings/retention": {
       "get": {
         "tags": [
@@ -4799,6 +6240,229 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/silences": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Silences",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SilenceList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Mute messages about alerts for a while",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSilenceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Silence"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/silences/{id}": {
+      "put": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Change a silence",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSilenceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Silence"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "End a silence now, or delete one that is over",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           }
         },
         "security": [
@@ -5513,6 +7177,35 @@
         ],
         "type": "object"
       },
+      "Ack": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "note"
+        ],
+        "type": "object"
+      },
+      "AckIn": {
+        "properties": {
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AddMemberIn": {
         "properties": {
           "email": {
@@ -5531,6 +7224,129 @@
         "required": [
           "email",
           "role"
+        ],
+        "type": "object"
+      },
+      "Alert": {
+        "properties": {
+          "ack": {
+            "$ref": "#/components/schemas/Ack"
+          },
+          "channels": {
+            "description": "Ids of the channels where it goes",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "firedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "silence": {
+            "description": "Id of the silence that mutes it",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "since": {
+            "description": "When the condition became true",
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "firing"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "The state together with what people did",
+            "enum": [
+              "pending",
+              "firing",
+              "acked",
+              "silenced"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "The text of the rule with places like {{host}}",
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "name",
+          "severity",
+          "summary",
+          "project",
+          "labels",
+          "state",
+          "status",
+          "since",
+          "firedAt",
+          "value",
+          "unit",
+          "ack",
+          "silence",
+          "channels"
+        ],
+        "type": "object"
+      },
+      "AlertList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5723,6 +7539,140 @@
         ],
         "type": "object"
       },
+      "Channel": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hasSecret": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lang": {
+            "enum": [
+              "ru",
+              "uk",
+              "en"
+            ],
+            "type": "string"
+          },
+          "lastAt": {
+            "description": "The last attempt to deliver",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "description": "Empty if the last delivery was good",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "secretLast4": {
+            "description": "The end of the secret; empty if it is short",
+            "type": "string"
+          },
+          "sendResolved": {
+            "type": "boolean"
+          },
+          "sent": {
+            "description": "Messages in the last 30 days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "telegram",
+              "slack",
+              "discord",
+              "email",
+              "webhook",
+              "pagerduty",
+              "incidentio"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "config",
+          "hasSecret",
+          "secretLast4",
+          "enabled",
+          "sendResolved",
+          "lang",
+          "createdAt",
+          "version",
+          "lastAt",
+          "lastError",
+          "sent",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "ChannelList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Channel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Chart": {
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stepMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "stepMs",
+          "values"
+        ],
+        "type": "object"
+      },
       "Check": {
         "properties": {
           "error": {
@@ -5768,6 +7718,31 @@
         "required": [
           "recoveryCodes"
         ],
+        "type": "object"
+      },
+      "Config": {
+        "properties": {
+          "channel": {
+            "description": "Slack and Discord: a caption for people",
+            "type": "string"
+          },
+          "chat": {
+            "description": "Telegram: @name of a channel or the number of a chat",
+            "type": "string"
+          },
+          "source": {
+            "description": "incident.io: the id of the HTTP alert source",
+            "type": "string"
+          },
+          "to": {
+            "description": "Email: addresses separated by commas",
+            "type": "string"
+          },
+          "url": {
+            "description": "Webhook: the address",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Container": {
@@ -5986,6 +7961,59 @@
         ],
         "type": "object"
       },
+      "CreateChannelIn": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lang": {
+            "description": "Language of the messages",
+            "enum": [
+              "ru",
+              "uk",
+              "en"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "secret": {
+            "description": "Token, key or address of the service. Without a value the saved one stays",
+            "type": "string"
+          },
+          "sendResolved": {
+            "description": "Tell when an alert is over",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "Cannot be changed later",
+            "enum": [
+              "telegram",
+              "slack",
+              "discord",
+              "email",
+              "webhook",
+              "pagerduty",
+              "incidentio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "config",
+          "enabled",
+          "sendResolved",
+          "lang"
+        ],
+        "type": "object"
+      },
       "CreateIngestKeyIn": {
         "properties": {
           "kind": {
@@ -6024,6 +8052,13 @@
             "maxLength": 60,
             "minLength": 2,
             "type": "string"
+          },
+          "rules": {
+            "description": "Add the starter rules of alerts, true by default; a copy gets the rules of the other organization",
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "slug": {
             "description": "Made from the name when empty; cannot be changed later",
@@ -6094,6 +8129,157 @@
         "required": [
           "name",
           "from"
+        ],
+        "type": "object"
+      },
+      "CreateRouteIn": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "continue": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groupBy": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "repeatMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waitMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "matchers",
+          "channels",
+          "continue",
+          "groupBy",
+          "waitMs",
+          "repeatMs",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "CreateRuleIn": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "forMs": {
+            "description": "How long the condition has to hold",
+            "format": "int64",
+            "type": "integer"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "op": {
+            "description": "Empty means that any data is an alert",
+            "enum": [
+              "",
+              "\u003e",
+              "\u003e=",
+              "\u003c",
+              "\u003c=",
+              "==",
+              "!="
+            ],
+            "type": "string"
+          },
+          "project": {
+            "description": "The rule sees only the data of this project; null means the whole organization",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "description": "PromQL",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "Text of the message, with places like {{host}} and {{value}}",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "project",
+          "query",
+          "op",
+          "threshold",
+          "forMs",
+          "severity",
+          "summary",
+          "labels",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "CreateSilenceIn": {
+        "properties": {
+          "comment": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers",
+            "description": "All of them have to fit"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matchers",
+          "startsAt",
+          "endsAt",
+          "comment"
         ],
         "type": "object"
       },
@@ -6178,6 +8364,13 @@
             ],
             "type": "object"
           },
+          "rules": {
+            "description": "Add the starter rules of alerts, true by default",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "storage": {
             "$ref": "#/components/schemas/StorageInput"
           }
@@ -6210,6 +8403,131 @@
         },
         "required": [
           "name"
+        ],
+        "type": "object"
+      },
+      "Delivery": {
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryAlert"
+            },
+            "type": "array"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "error": {
+            "description": "Of the last attempt",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "fired",
+              "repeated",
+              "resolved",
+              "test"
+            ],
+            "type": "string"
+          },
+          "latencyMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "nextAt": {
+            "description": "When a queued message is tried again",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "route": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "ok",
+              "error",
+              "silenced",
+              "skipped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "channel",
+          "route",
+          "alerts",
+          "status",
+          "error",
+          "latencyMs",
+          "attempts",
+          "nextAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryAlert": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "name",
+          "severity",
+          "labels"
+        ],
+        "type": "object"
+      },
+      "DeliveryPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Delivery"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Empty on the last page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ],
         "type": "object"
       },
@@ -6312,6 +8630,146 @@
           "permissions",
           "version",
           "contactEmail"
+        ],
+        "type": "object"
+      },
+      "DetailsType2": {
+        "properties": {
+          "ack": {
+            "$ref": "#/components/schemas/Ack"
+          },
+          "channels": {
+            "description": "Ids of the channels where it goes",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "chart": {
+            "$ref": "#/components/schemas/Chart",
+            "description": "null for alerts of the hub itself"
+          },
+          "events": {
+            "description": "The newest first",
+            "items": {
+              "$ref": "#/components/schemas/EventType3"
+            },
+            "type": "array"
+          },
+          "firedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "forMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "silence": {
+            "description": "Id of the silence that mutes it",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "since": {
+            "description": "When the condition became true",
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "firing"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "The state together with what people did",
+            "enum": [
+              "pending",
+              "firing",
+              "acked",
+              "silenced"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "The text of the rule with places like {{host}}",
+            "type": "string"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "name",
+          "severity",
+          "summary",
+          "project",
+          "labels",
+          "state",
+          "status",
+          "since",
+          "firedAt",
+          "value",
+          "unit",
+          "ack",
+          "silence",
+          "channels",
+          "query",
+          "op",
+          "threshold",
+          "forMs",
+          "chart",
+          "events"
         ],
         "type": "object"
       },
@@ -6470,6 +8928,25 @@
         ],
         "type": "object"
       },
+      "EventPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventType3"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Empty on the last page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
       "EventType2": {
         "properties": {
           "project": {
@@ -6481,7 +8958,9 @@
             "enum": [
               "",
               "hosts",
-              "containers"
+              "containers",
+              "alerts",
+              "notifications"
             ],
             "type": "string"
           }
@@ -6489,6 +8968,77 @@
         "required": [
           "topic",
           "project"
+        ],
+        "type": "object"
+      },
+      "EventType3": {
+        "properties": {
+          "alert": {
+            "description": "Empty for silences",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "description": "Empty if it happened by itself",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "fired",
+              "resolved",
+              "acked",
+              "unacked",
+              "silenced",
+              "unsilenced"
+            ],
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "note": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rule": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "alert",
+          "rule",
+          "project",
+          "labels",
+          "value",
+          "unit",
+          "by",
+          "note"
         ],
         "type": "object"
       },
@@ -7109,6 +9659,21 @@
         ],
         "type": "object"
       },
+      "Label": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "type": "object"
+      },
       "LogFacets": {
         "properties": {
           "host": {
@@ -7584,6 +10149,40 @@
           "from"
         ],
         "type": "object"
+      },
+      "Matcher": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "op": {
+            "enum": [
+              "=",
+              "!=",
+              "=~",
+              "!~"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "op",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Matchers": {
+        "items": {
+          "$ref": "#/components/schemas/Matcher"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "Me": {
         "properties": {
@@ -8386,6 +10985,149 @@
         ],
         "type": "object"
       },
+      "Preview": {
+        "properties": {
+          "alerts": {
+            "description": "Alerts that would be on now",
+            "items": {
+              "$ref": "#/components/schemas/PreviewAlert"
+            },
+            "type": "array"
+          },
+          "fired": {
+            "description": "How many times the rule would have fired in this time",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "series": {
+            "description": "Series of the query, first those that would fire",
+            "items": {
+              "$ref": "#/components/schemas/PreviewLine"
+            },
+            "type": "array"
+          },
+          "stepMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many alerts would be on now, the list may be shorter",
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "from",
+          "stepMs",
+          "series",
+          "alerts",
+          "total",
+          "fired"
+        ],
+        "type": "object"
+      },
+      "PreviewAlert": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "firing"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "labels",
+          "value",
+          "state",
+          "since"
+        ],
+        "type": "object"
+      },
+      "PreviewLine": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "values": {
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "labels",
+          "values"
+        ],
+        "type": "object"
+      },
+      "PreviewRuleIn": {
+        "properties": {
+          "forMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "op": {
+            "enum": [
+              "",
+              "\u003e",
+              "\u003e=",
+              "\u003c",
+              "\u003c=",
+              "==",
+              "!="
+            ],
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "query",
+          "op",
+          "threshold",
+          "forMs"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -8585,6 +11327,21 @@
         ],
         "type": "object"
       },
+      "ReorderIn": {
+        "properties": {
+          "ids": {
+            "description": "All routes except the default one, the first one is checked first",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
       "ResetIn": {
         "properties": {
           "password": {
@@ -8707,6 +11464,82 @@
         ],
         "type": "object"
       },
+      "Route": {
+        "properties": {
+          "channels": {
+            "description": "Ids of channels",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "continue": {
+            "description": "The routes below may take the alert too",
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groupBy": {
+            "description": "Labels: alerts with the same values come in one message",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "\"default\" for the route that takes what the others have left",
+            "type": "string"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers"
+          },
+          "name": {
+            "type": "string"
+          },
+          "repeatMs": {
+            "description": "How often to remind about an alert that is still on",
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waitMs": {
+            "description": "How long the first message waits for other alerts",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "matchers",
+          "channels",
+          "continue",
+          "groupBy",
+          "waitMs",
+          "repeatMs",
+          "enabled",
+          "version"
+        ],
+        "type": "object"
+      },
+      "RouteList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Route"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Row": {
         "properties": {
           "metric": {
@@ -8731,6 +11564,150 @@
         },
         "required": [
           "metric"
+        ],
+        "type": "object"
+      },
+      "Rule": {
+        "properties": {
+          "builtIn": {
+            "description": "A rule of the hub about itself: it cannot be changed",
+            "type": "boolean"
+          },
+          "channels": {
+            "description": "Where its alerts go, as far as it is known without the labels of the series",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "firing": {
+            "type": "integer"
+          },
+          "forMs": {
+            "description": "How long the condition has to hold",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            },
+            "type": "array"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "lastEvalAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "op": {
+            "description": "Empty means that any data is an alert",
+            "enum": [
+              "",
+              "\u003e",
+              "\u003e=",
+              "\u003c",
+              "\u003c=",
+              "==",
+              "!="
+            ],
+            "type": "string"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "project": {
+            "description": "The rule sees only the data of this project; null means the whole organization",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "description": "PromQL",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "Text of the message, with places like {{host}} and {{value}}",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "project",
+          "query",
+          "op",
+          "threshold",
+          "forMs",
+          "severity",
+          "summary",
+          "labels",
+          "enabled",
+          "id",
+          "builtIn",
+          "createdBy",
+          "createdAt",
+          "version",
+          "lastEvalAt",
+          "lastError",
+          "pending",
+          "firing",
+          "channels"
+        ],
+        "type": "object"
+      },
+      "RuleList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -9586,6 +12563,88 @@
         ],
         "type": "object"
       },
+      "Silence": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "matchers",
+          "startsAt",
+          "endsAt",
+          "comment",
+          "author",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "SilenceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Silence"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "SimulateIn": {
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "type": "object"
+      },
+      "StartedLink": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "Step": {
         "properties": {
           "id": {
@@ -9808,6 +12867,63 @@
         ],
         "type": "object"
       },
+      "TelegramLink": {
+        "properties": {
+          "error": {
+            "description": "Why the bot cannot be listened to",
+            "type": "string"
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "linkedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "org": {
+            "description": "Short name",
+            "type": "string"
+          },
+          "orgName": {
+            "type": "string"
+          },
+          "ready": {
+            "description": "The organization has a Telegram channel, whose bot can write to people",
+            "type": "boolean"
+          },
+          "username": {
+            "description": "Of the person in Telegram",
+            "type": "string"
+          }
+        },
+        "required": [
+          "org",
+          "orgName",
+          "ready",
+          "linked",
+          "username",
+          "linkedAt",
+          "error"
+        ],
+        "type": "object"
+      },
+      "TelegramLinkList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TelegramLink"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Term": {
         "properties": {
           "any": {
@@ -9830,6 +12946,66 @@
         "required": [
           "kind",
           "any"
+        ],
+        "type": "object"
+      },
+      "TestChannelIn": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "id": {
+            "description": "A saved channel; its secret is used if the form has none",
+            "type": "string"
+          },
+          "lang": {
+            "enum": [
+              "ru",
+              "uk",
+              "en"
+            ],
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "telegram",
+              "slack",
+              "discord",
+              "email",
+              "webhook",
+              "pagerduty",
+              "incidentio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config",
+          "lang"
+        ],
+        "type": "object"
+      },
+      "TestResult": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "latencyMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "latencyMs",
+          "error"
         ],
         "type": "object"
       },
@@ -9902,6 +13078,59 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "UpdateChannelIn": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lang": {
+            "description": "Language of the messages",
+            "enum": [
+              "ru",
+              "uk",
+              "en"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "secret": {
+            "description": "Token, key or address of the service. Without a value the saved one stays",
+            "type": "string"
+          },
+          "sendResolved": {
+            "description": "Tell when an alert is over",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "Cannot be changed later",
+            "enum": [
+              "telegram",
+              "slack",
+              "discord",
+              "email",
+              "webhook",
+              "pagerduty",
+              "incidentio"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "config",
+          "enabled",
+          "sendResolved",
+          "lang"
         ],
         "type": "object"
       },
@@ -10122,6 +13351,157 @@
         },
         "type": "object"
       },
+      "UpdateRouteIn": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "continue": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groupBy": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "repeatMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waitMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "matchers",
+          "channels",
+          "continue",
+          "groupBy",
+          "waitMs",
+          "repeatMs",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "UpdateRuleIn": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "forMs": {
+            "description": "How long the condition has to hold",
+            "format": "int64",
+            "type": "integer"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/Label"
+            },
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "op": {
+            "description": "Empty means that any data is an alert",
+            "enum": [
+              "",
+              "\u003e",
+              "\u003e=",
+              "\u003c",
+              "\u003c=",
+              "==",
+              "!="
+            ],
+            "type": "string"
+          },
+          "project": {
+            "description": "The rule sees only the data of this project; null means the whole organization",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "query": {
+            "description": "PromQL",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "info"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "description": "Text of the message, with places like {{host}} and {{value}}",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "threshold": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "project",
+          "query",
+          "op",
+          "threshold",
+          "forMs",
+          "severity",
+          "summary",
+          "labels",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "UpdateSilenceIn": {
+        "properties": {
+          "comment": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "matchers": {
+            "$ref": "#/components/schemas/Matchers",
+            "description": "All of them have to fit"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "matchers",
+          "startsAt",
+          "endsAt",
+          "comment"
+        ],
+        "type": "object"
+      },
       "UpdateUserIn": {
         "properties": {
           "role": {
@@ -10324,6 +13704,27 @@
         "required": [
           "code",
           "detail"
+        ],
+        "type": "object"
+      },
+      "Way": {
+        "properties": {
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "routes",
+          "channels"
         ],
         "type": "object"
       }

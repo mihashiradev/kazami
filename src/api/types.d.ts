@@ -1134,6 +1134,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chats with the bots of my organizations */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TelegramLinkList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/telegram/{org}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get a link to the bot; it works for 15 minutes */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization whose bot writes */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartedLink"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        /** Forget the chat */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization whose bot writes */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs": {
         parameters: {
             query?: never;
@@ -1337,6 +1457,450 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orgs/{org}/alert-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of alerts, 90 days */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    /** @description 300 at most */
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EventPage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rules of alerts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a rule */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRuleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Rule"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alert-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a rule would have done in the last 6 hours */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PreviewRuleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Preview"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alert-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a rule */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRuleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Rule"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a rule, its alerts end without messages */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alerts that are on now */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AlertList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alerts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An alert with its chart and history */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DetailsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/alerts/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Say that you work on an alert */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AckIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        /** Say that you do not work on an alert any more */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/api-tokens": {
         parameters: {
             query?: never;
@@ -1534,6 +2098,239 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channels without their secrets
+         * @description Permission: notifications:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChannelList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a channel
+         * @description Permission: notifications:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateChannelIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Channel"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/channels/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message at once
+         * @description Permission: notifications:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TestChannelIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestResult"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a channel
+         * @description Permission: notifications:write
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateChannelIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Channel"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a channel, also from the routes
+         * @description Permission: notifications:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/containers": {
         parameters: {
             query?: never;
@@ -1564,6 +2361,63 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ContainerList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages of the last 30 days
+         * @description Permission: notifications:read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    /** @description 300 at most */
+                    limit?: number;
+                    /** @description Id of a channel, all of them by default */
+                    channel?: string;
+                    status?: "queued" | "ok" | "error" | "silenced" | "skipped";
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeliveryPage"];
                     };
                 };
                 default: {
@@ -3744,6 +4598,293 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orgs/{org}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Routes in their order, the default one is the last
+         * @description Permission: notifications:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RouteList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a route
+         * @description Permission: notifications:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateRouteIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Route"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/routes/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the order of the routes
+         * @description Permission: notifications:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReorderIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RouteList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/routes/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which routes and channels an alert would take
+         * @description Permission: notifications:read
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SimulateIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Way"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a route; the id "default" always exists
+         * @description Permission: notifications:write
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRouteIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Route"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a route
+         * @description Permission: notifications:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/settings/retention": {
         parameters: {
             query?: never;
@@ -4062,6 +5203,170 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/silences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Silences */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SilenceList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Mute messages about alerts for a while */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateSilenceIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Silence"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/silences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a silence */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSilenceIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Silence"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** End a silence now, or delete one that is over */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4749,10 +6054,57 @@ export interface components {
             name: string;
             password: string;
         };
+        Ack: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            note: string;
+        };
+        AckIn: {
+            note?: string;
+        };
         AddMemberIn: {
             email: string;
             /** @enum {string} */
             role: "owner" | "admin" | "editor" | "viewer";
+        };
+        Alert: {
+            ack: components["schemas"]["Ack"];
+            /** @description Ids of the channels where it goes */
+            channels: string[];
+            /** Format: date-time */
+            firedAt: null | string;
+            id: string;
+            labels: {
+                [key: string]: string;
+            };
+            name: string;
+            project: null | string;
+            rule: string;
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** @description Id of the silence that mutes it */
+            silence: null | string;
+            /**
+             * Format: date-time
+             * @description When the condition became true
+             */
+            since: string;
+            /** @enum {string} */
+            state: "pending" | "firing";
+            /**
+             * @description The state together with what people did
+             * @enum {string}
+             */
+            status: "pending" | "firing" | "acked" | "silenced";
+            /** @description The text of the rule with places like {{host}} */
+            summary: string;
+            unit: string;
+            /** Format: double */
+            value: number;
+        };
+        AlertList: {
+            items: components["schemas"]["Alert"][];
         };
         Answer: {
             data: components["schemas"]["Data"];
@@ -4808,6 +6160,48 @@ export interface components {
             current: string;
             next: string;
         };
+        Channel: {
+            config: components["schemas"]["Config"];
+            /** Format: date-time */
+            createdAt: string;
+            enabled: boolean;
+            /** Format: int64 */
+            failed: number;
+            hasSecret: boolean;
+            id: string;
+            /** @enum {string} */
+            lang: "ru" | "uk" | "en";
+            /**
+             * Format: date-time
+             * @description The last attempt to deliver
+             */
+            lastAt: null | string;
+            /** @description Empty if the last delivery was good */
+            lastError: string;
+            name: string;
+            /** @description The end of the secret; empty if it is short */
+            secretLast4: string;
+            sendResolved: boolean;
+            /**
+             * Format: int64
+             * @description Messages in the last 30 days
+             */
+            sent: number;
+            /** @enum {string} */
+            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+            /** Format: int64 */
+            version: number;
+        };
+        ChannelList: {
+            items: components["schemas"]["Channel"][];
+        };
+        Chart: {
+            /** Format: date-time */
+            from: string;
+            /** Format: int64 */
+            stepMs: number;
+            values: (null | number)[];
+        };
         Check: {
             error?: string;
             ok: boolean;
@@ -4819,6 +6213,18 @@ export interface components {
         Codes: {
             /** @description Shown only once */
             recoveryCodes: string[];
+        };
+        Config: {
+            /** @description Slack and Discord: a caption for people */
+            channel?: string;
+            /** @description Telegram: @name of a channel or the number of a chat */
+            chat?: string;
+            /** @description incident.io: the id of the HTTP alert source */
+            source?: string;
+            /** @description Email: addresses separated by commas */
+            to?: string;
+            /** @description Webhook: the address */
+            url?: string;
         };
         Container: {
             /** @description Project of Docker Compose */
@@ -4891,6 +6297,25 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        CreateChannelIn: {
+            config: components["schemas"]["Config"];
+            enabled: boolean;
+            /**
+             * @description Language of the messages
+             * @enum {string}
+             */
+            lang: "ru" | "uk" | "en";
+            name: string;
+            /** @description Token, key or address of the service. Without a value the saved one stays */
+            secret?: string;
+            /** @description Tell when an alert is over */
+            sendResolved: boolean;
+            /**
+             * @description Cannot be changed later
+             * @enum {string}
+             */
+            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+        };
         CreateIngestKeyIn: {
             /**
              * @description Agents need a key of their own kind
@@ -4906,6 +6331,8 @@ export interface components {
             /** @description Short name of an organization to take settings from */
             copyFrom?: string;
             name: string;
+            /** @description Add the starter rules of alerts, true by default; a copy gets the rules of the other organization */
+            rules?: null | boolean;
             /** @description Made from the name when empty; cannot be changed later */
             slug?: string;
             /** @description Make it the current organization */
@@ -4924,6 +6351,52 @@ export interface components {
             /** @description Id of the role whose permissions are copied */
             from: string;
             name: string;
+        };
+        CreateRouteIn: {
+            channels: string[];
+            continue: boolean;
+            enabled: boolean;
+            groupBy: string[];
+            matchers: components["schemas"]["Matchers"];
+            name: string;
+            /** Format: int64 */
+            repeatMs: number;
+            /** Format: int64 */
+            waitMs: number;
+        };
+        CreateRuleIn: {
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How long the condition has to hold
+             */
+            forMs: number;
+            labels: components["schemas"]["Label"][];
+            name: string;
+            /**
+             * @description Empty means that any data is an alert
+             * @enum {string}
+             */
+            op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
+            /** @description The rule sees only the data of this project; null means the whole organization */
+            project: null | string;
+            /** @description PromQL */
+            query: string;
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** @description Text of the message, with places like {{host}} and {{value}} */
+            summary: string;
+            /** Format: double */
+            threshold: number;
+        };
+        CreateSilenceIn: {
+            comment: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description All of them have to fit */
+            matchers: components["schemas"]["Matchers"];
+            /** Format: date-time */
+            startsAt: string;
         };
         CreateTokenIn: {
             /**
@@ -4948,6 +6421,8 @@ export interface components {
                 /** Format: int64 */
                 metrics: number;
             };
+            /** @description Add the starter rules of alerts, true by default */
+            rules?: null | boolean;
             storage: components["schemas"]["StorageInput"];
         };
         DeleteOrgIn: {
@@ -4957,6 +6432,43 @@ export interface components {
         DeleteProjectIn: {
             /** @description Exact name of what is deleted */
             name: string;
+        };
+        Delivery: {
+            alerts: components["schemas"]["DeliveryAlert"][];
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            attempts: number;
+            channel: string;
+            /** @description Of the last attempt */
+            error: string;
+            id: string;
+            /** @enum {string} */
+            kind: "fired" | "repeated" | "resolved" | "test";
+            /** Format: int64 */
+            latencyMs: number;
+            /**
+             * Format: date-time
+             * @description When a queued message is tried again
+             */
+            nextAt: null | string;
+            route: string;
+            /** @enum {string} */
+            status: "queued" | "ok" | "error" | "silenced" | "skipped";
+        };
+        DeliveryAlert: {
+            id: string;
+            labels: {
+                [key: string]: string;
+            };
+            name: string;
+            rule: string;
+            severity: string;
+        };
+        DeliveryPage: {
+            items: components["schemas"]["Delivery"][];
+            /** @description Empty on the last page */
+            nextCursor: string;
         };
         Description: {
             help: string;
@@ -4991,6 +6503,51 @@ export interface components {
              * @enum {integer}
              */
             weekStart: 0 | 1;
+        };
+        DetailsType2: {
+            ack: components["schemas"]["Ack"];
+            /** @description Ids of the channels where it goes */
+            channels: string[];
+            /** @description null for alerts of the hub itself */
+            chart: components["schemas"]["Chart"];
+            /** @description The newest first */
+            events: components["schemas"]["EventType3"][];
+            /** Format: date-time */
+            firedAt: null | string;
+            /** Format: int64 */
+            forMs: number;
+            id: string;
+            labels: {
+                [key: string]: string;
+            };
+            name: string;
+            op: string;
+            project: null | string;
+            query: string;
+            rule: string;
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** @description Id of the silence that mutes it */
+            silence: null | string;
+            /**
+             * Format: date-time
+             * @description When the condition became true
+             */
+            since: string;
+            /** @enum {string} */
+            state: "pending" | "firing";
+            /**
+             * @description The state together with what people did
+             * @enum {string}
+             */
+            status: "pending" | "firing" | "acked" | "silenced";
+            /** @description The text of the rule with places like {{host}} */
+            summary: string;
+            /** Format: double */
+            threshold: number;
+            unit: string;
+            /** Format: double */
+            value: number;
         };
         EmailIn: {
             email: string;
@@ -5042,6 +6599,11 @@ export interface components {
         EventList: {
             items: components["schemas"]["Event"][];
         };
+        EventPage: {
+            items: components["schemas"]["EventType3"][];
+            /** @description Empty on the last page */
+            nextCursor: string;
+        };
         EventType2: {
             /** @description Empty if the thing belongs to no project */
             project: string;
@@ -5049,7 +6611,26 @@ export interface components {
              * @description Empty means everything
              * @enum {string}
              */
-            topic: "" | "hosts" | "containers";
+            topic: "" | "hosts" | "containers" | "alerts" | "notifications";
+        };
+        EventType3: {
+            /** @description Empty for silences */
+            alert: string;
+            /** Format: date-time */
+            at: string;
+            /** @description Empty if it happened by itself */
+            by: string;
+            id: string;
+            /** @enum {string} */
+            kind: "fired" | "resolved" | "acked" | "unacked" | "silenced" | "unsilenced";
+            labels: {
+                [key: string]: string;
+            };
+            note: string;
+            project: null | string;
+            rule: string;
+            unit: string;
+            value: null | number;
         };
         Extra: {
             /** @enum {string} */
@@ -5229,6 +6810,10 @@ export interface components {
             /** @enum {string} */
             provider: "anthropic" | "openai" | "google" | "local";
         };
+        Label: {
+            key: string;
+            value: string;
+        };
         LogFacets: {
             host: components["schemas"]["Facet"];
             level: components["schemas"]["Facet"];
@@ -5361,6 +6946,13 @@ export interface components {
             security: "starttls" | "tls" | "none";
             user: string;
         };
+        Matcher: {
+            label: string;
+            /** @enum {string} */
+            op: "=" | "!=" | "=~" | "!~";
+            value: string;
+        };
+        Matchers: components["schemas"]["Matcher"][] | null;
         Me: {
             /** @enum {string} */
             auth: "password" | "sso";
@@ -5584,6 +7176,48 @@ export interface components {
         PresetList: {
             items: components["schemas"]["Preset"][];
         };
+        Preview: {
+            /** @description Alerts that would be on now */
+            alerts: components["schemas"]["PreviewAlert"][];
+            /** @description How many times the rule would have fired in this time */
+            fired: number;
+            /** Format: date-time */
+            from: string;
+            /** @description Series of the query, first those that would fire */
+            series: components["schemas"]["PreviewLine"][];
+            /** Format: int64 */
+            stepMs: number;
+            /** @description How many alerts would be on now, the list may be shorter */
+            total: number;
+            unit: string;
+        };
+        PreviewAlert: {
+            labels: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            since: string;
+            /** @enum {string} */
+            state: "pending" | "firing";
+            /** Format: double */
+            value: number;
+        };
+        PreviewLine: {
+            labels: {
+                [key: string]: string;
+            };
+            values: (null | number)[];
+        };
+        PreviewRuleIn: {
+            /** Format: int64 */
+            forMs: number;
+            /** @enum {string} */
+            op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
+            project?: null | string;
+            query: string;
+            /** Format: double */
+            threshold: number;
+        };
         Problem: {
             /** @enum {string} */
             code: "docker_unavailable" | "metrics" | "logs" | "journal" | "rejected" | "buffer_full";
@@ -5638,6 +7272,10 @@ export interface components {
             /** @enum {string} */
             reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta";
         };
+        ReorderIn: {
+            /** @description All routes except the default one, the first one is checked first */
+            ids: string[];
+        };
         ResetIn: {
             password: string;
             token: string;
@@ -5686,6 +7324,34 @@ export interface components {
         RoleList: {
             items: components["schemas"]["Role"][];
         };
+        Route: {
+            /** @description Ids of channels */
+            channels: string[];
+            /** @description The routes below may take the alert too */
+            continue: boolean;
+            enabled: boolean;
+            /** @description Labels: alerts with the same values come in one message */
+            groupBy: string[];
+            /** @description "default" for the route that takes what the others have left */
+            id: string;
+            matchers: components["schemas"]["Matchers"];
+            name: string;
+            /**
+             * Format: int64
+             * @description How often to remind about an alert that is still on
+             */
+            repeatMs: number;
+            /** Format: int64 */
+            version: number;
+            /**
+             * Format: int64
+             * @description How long the first message waits for other alerts
+             */
+            waitMs: number;
+        };
+        RouteList: {
+            items: components["schemas"]["Route"][];
+        };
         Row: {
             metric: {
                 [key: string]: string;
@@ -5694,6 +7360,49 @@ export interface components {
             value?: unknown[];
             /** @description Pairs of Unix time in seconds and a value as text */
             values?: unknown[][];
+        };
+        Rule: {
+            /** @description A rule of the hub about itself: it cannot be changed */
+            builtIn: boolean;
+            /** @description Where its alerts go, as far as it is known without the labels of the series */
+            channels: string[];
+            /** Format: date-time */
+            createdAt: null | string;
+            createdBy: string;
+            enabled: boolean;
+            firing: number;
+            /**
+             * Format: int64
+             * @description How long the condition has to hold
+             */
+            forMs: number;
+            id: string;
+            labels: components["schemas"]["Label"][];
+            lastError: string;
+            /** Format: date-time */
+            lastEvalAt: null | string;
+            name: string;
+            /**
+             * @description Empty means that any data is an alert
+             * @enum {string}
+             */
+            op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
+            pending: number;
+            /** @description The rule sees only the data of this project; null means the whole organization */
+            project: null | string;
+            /** @description PromQL */
+            query: string;
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** @description Text of the message, with places like {{host}} and {{value}} */
+            summary: string;
+            /** Format: double */
+            threshold: number;
+            /** Format: int64 */
+            version: number;
+        };
+        RuleList: {
+            items: components["schemas"]["Rule"][];
         };
         SSO: {
             claims: components["schemas"]["SSOClaims"];
@@ -5920,6 +7629,31 @@ export interface components {
             provider: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other";
             sso: boolean;
         };
+        Silence: {
+            author: string;
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            id: string;
+            matchers: components["schemas"]["Matchers"];
+            /** Format: date-time */
+            startsAt: string;
+        };
+        SilenceList: {
+            items: components["schemas"]["Silence"][];
+        };
+        SimulateIn: {
+            labels: {
+                [key: string]: string;
+            };
+        };
+        StartedLink: {
+            /** Format: date-time */
+            expiresAt: string;
+            url: string;
+        };
         Step: {
             id: string;
             /** Format: int64 */
@@ -5996,11 +7730,44 @@ export interface components {
             dropped: number;
             lines: components["schemas"]["LogLine"][];
         };
+        TelegramLink: {
+            /** @description Why the bot cannot be listened to */
+            error: string;
+            linked: boolean;
+            /** Format: date-time */
+            linkedAt: null | string;
+            /** @description Short name */
+            org: string;
+            orgName: string;
+            /** @description The organization has a Telegram channel, whose bot can write to people */
+            ready: boolean;
+            /** @description Of the person in Telegram */
+            username: string;
+        };
+        TelegramLinkList: {
+            items: components["schemas"]["TelegramLink"][];
+        };
         Term: {
             /** @description Spellings, any of them fits; a part is found in any case */
             any: string[];
             /** @enum {string} */
             kind: "word" | "prefix" | "part" | "regexp";
+        };
+        TestChannelIn: {
+            config: components["schemas"]["Config"];
+            /** @description A saved channel; its secret is used if the form has none */
+            id?: string;
+            /** @enum {string} */
+            lang: "ru" | "uk" | "en";
+            secret?: string;
+            /** @enum {string} */
+            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+        };
+        TestResult: {
+            error: string;
+            /** Format: int64 */
+            latencyMs: number;
+            ok: boolean;
         };
         Token: {
             /** Format: date-time */
@@ -6020,6 +7787,25 @@ export interface components {
         };
         TokenList: {
             items: components["schemas"]["Token"][];
+        };
+        UpdateChannelIn: {
+            config: components["schemas"]["Config"];
+            enabled: boolean;
+            /**
+             * @description Language of the messages
+             * @enum {string}
+             */
+            lang: "ru" | "uk" | "en";
+            name: string;
+            /** @description Token, key or address of the service. Without a value the saved one stays */
+            secret?: string;
+            /** @description Tell when an alert is over */
+            sendResolved: boolean;
+            /**
+             * @description Cannot be changed later
+             * @enum {string}
+             */
+            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
         UpdateHostIn: {
             /** @description Short name of a project, null for none */
@@ -6071,6 +7857,52 @@ export interface components {
             permissions?: {
                 [key: string]: string;
             };
+        };
+        UpdateRouteIn: {
+            channels: string[];
+            continue: boolean;
+            enabled: boolean;
+            groupBy: string[];
+            matchers: components["schemas"]["Matchers"];
+            name: string;
+            /** Format: int64 */
+            repeatMs: number;
+            /** Format: int64 */
+            waitMs: number;
+        };
+        UpdateRuleIn: {
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How long the condition has to hold
+             */
+            forMs: number;
+            labels: components["schemas"]["Label"][];
+            name: string;
+            /**
+             * @description Empty means that any data is an alert
+             * @enum {string}
+             */
+            op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
+            /** @description The rule sees only the data of this project; null means the whole organization */
+            project: null | string;
+            /** @description PromQL */
+            query: string;
+            /** @enum {string} */
+            severity: "critical" | "warning" | "info";
+            /** @description Text of the message, with places like {{host}} and {{value}} */
+            summary: string;
+            /** Format: double */
+            threshold: number;
+        };
+        UpdateSilenceIn: {
+            comment: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description All of them have to fit */
+            matchers: components["schemas"]["Matchers"];
+            /** Format: date-time */
+            startsAt: string;
         };
         UpdateUserIn: {
             role?: null | string;
@@ -6141,6 +7973,10 @@ export interface components {
             code: "windowSmall" | "noMatch" | "projectUnavailable" | "diskFull";
             /** @description A selector without data or the name of a project whose data cannot be read */
             detail: string;
+        };
+        Way: {
+            channels: string[];
+            routes: string[];
         };
     };
     responses: never;

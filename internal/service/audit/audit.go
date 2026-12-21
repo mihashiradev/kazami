@@ -60,6 +60,21 @@ const (
 	RemoveHost         = "removeHost"
 	MoveHost           = "moveHost"
 	HostLogs           = "hostLogs"
+	CreateRule         = "createRule"
+	UpdateRule         = "updateRule"
+	RemoveRule         = "removeRule"
+	AckAlert           = "ackAlert"
+	UnackAlert         = "unackAlert"
+	CreateSilence      = "createSilence"
+	UpdateSilence      = "updateSilence"
+	RemoveSilence      = "removeSilence"
+	CreateChannel      = "createChannel"
+	UpdateChannel      = "updateChannel"
+	RemoveChannel      = "removeChannel"
+	CreateRoute        = "createRoute"
+	UpdateRoute        = "updateRoute"
+	RemoveRoute        = "removeRoute"
+	MoveRoutes         = "moveRoutes"
 )
 
 // Kinds of actors.

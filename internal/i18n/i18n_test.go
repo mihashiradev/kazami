@@ -30,8 +30,9 @@ func TestFromHeader(t *testing.T) {
 }
 
 var (
-	reParam = regexp.MustCompile(`\{\w+\}`)
-	reKey   = regexp.MustCompile(`"([a-z][a-z0-9]*(?:\.[A-Za-z0-9]+)+)"`)
+	rePrefix = regexp.MustCompile(`"([a-z]+\.(?:[a-zA-Z]+\.)*)"`)
+	reParam  = regexp.MustCompile(`\{\w+\}`)
+	reKey    = regexp.MustCompile(`"([a-z][a-z0-9]*(?:\.[A-Za-z0-9]+)+)"`)
 )
 
 // All keys used in the code exist in every language with the same parameters, and none is left over.
@@ -48,11 +49,17 @@ func TestDictionariesAreComplete(t *testing.T) {
 		groups[strings.SplitN(key, ".", 2)[0]] = true
 	}
 	used := map[string]bool{}
+	var prefixes []string // of keys that are put together, like "alerts.starter."+name
 	require.NoError(t, filepath.WalkDir("..", func(path string, _ fs.DirEntry, err error) error {
 		if err != nil || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}
 		raw, err := os.ReadFile(path)
+		for _, m := range rePrefix.FindAllSubmatch(raw, -1) {
+			if prefix := string(m[1]); groups[strings.SplitN(prefix, ".", 2)[0]] {
+				prefixes = append(prefixes, prefix)
+			}
+		}
 		for _, m := range reKey.FindAllSubmatch(raw, -1) {
 			if key := string(m[1]); groups[strings.SplitN(key, ".", 2)[0]] {
 				used[key] = true
@@ -66,6 +73,7 @@ func TestDictionariesAreComplete(t *testing.T) {
 		}
 	}
 	for key := range base {
-		require.True(t, used[key], "%q is not used", key)
+		put := slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(key, p) })
+		require.True(t, used[key] || put, "%q is not used", key)
 	}
 }

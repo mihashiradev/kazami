@@ -338,6 +338,26 @@ func notNil(list []string) []string {
 	return list
 }
 
+// Rows evaluates a query over a period with the rights of the caller, for programs of the hub. With a
+// project only its data is read.
+func (s *Service) Rows(ctx context.Context, m *core.Membership, project, query string, from, to time.Time, step time.Duration) (rows []metrics.Row, unit string, err error) {
+	x, err := parse(s.engine, query)
+	if err != nil {
+		return nil, "", err
+	}
+	places, err := s.places(ctx, m)
+	if err != nil {
+		return nil, "", err
+	}
+	stores, err := s.open(ctx, needed(places, func(p string) bool { return x.Needs(p) && (project == "" || p == project) }))
+	if err != nil {
+		return nil, "", queryError(query, err)
+	}
+	defer stores.release()
+	res, err := s.engine.Range(ctx, stores.sources, x, from, to, step)
+	return res.Rows, x.Unit(), queryError(query, err)
+}
+
 // Value is a series at one moment.
 type Value struct {
 	Labels map[string]string

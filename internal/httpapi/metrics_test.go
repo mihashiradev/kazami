@@ -413,4 +413,8 @@ func TestBrokenStoreIsReported(t *testing.T) {
 	late := h.write(labKey, sample(h.now(), 1, "__name__", "up"))
 	require.Equal(t, 503, late.code, "the sender keeps its data")
 	require.NotEmpty(t, late.header.Get("Retry-After"))
+
+	h.evaluate()
+	alert := find(t, items(owner.ok("GET", "/orgs/acme/alerts", nil)), "rule", "hub-store")
+	require.Equal(t, lab, alert["project"])
 }

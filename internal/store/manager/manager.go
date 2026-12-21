@@ -128,6 +128,32 @@ func (m *Manager) Write(ctx context.Context, k Key) (*Ref, error) { return m.ref
 // Read opens the metrics for queries. ErrNoData means that there is nothing to read.
 func (m *Manager) Read(ctx context.Context, k Key) (*Ref, error) { return m.ref(ctx, k, reading) }
 
+// Open returns the metrics of a project only if the store is open already, nil otherwise.
+func (m *Manager) Open(k Key) *Ref {
+	s, l := m.metrics.peek(k)
+	if l == nil {
+		return nil
+	}
+	return &Ref{s, l}
+}
+
+// Broken is a store that could not be opened.
+type Broken struct {
+	Key
+	Kind string // metrics or logs
+}
+
+// Broken lists the stores that could not be opened.
+func (m *Manager) Broken() (out []Broken) {
+	for _, k := range m.metrics.broken() {
+		out = append(out, Broken{k, metricsDir})
+	}
+	for _, k := range m.logs.broken() {
+		out = append(out, Broken{k, logsDir})
+	}
+	return out
+}
+
 // WriteLogs is Write for logs.
 func (m *Manager) WriteLogs(ctx context.Context, k Key) (*LogRef, error) {
 	return m.logRef(ctx, k, writing)

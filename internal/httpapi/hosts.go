@@ -8,6 +8,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/presets"
+	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
 )
@@ -107,6 +108,19 @@ func eventText(e any) string {
 	return "data: " + string(raw) + "\n\n"
 }
 
+// mayHear reports whether the caller may know that something has changed.
+func (a *api) mayHear(m *core.Membership, e live.Event) bool {
+	switch {
+	case e.Topic == live.Notifications:
+		return m.Perms.Allow(authz.Notifications, authz.Read)
+	case e.Topic == live.Alerts:
+		return m.Perms.Allow(authz.Alerts, authz.Read) || len(m.Projects) > 0
+	case e.Project != "":
+		return m.InProject(e.Project).Allow(authz.Hosts, authz.Read)
+	}
+	return m.Perms.Allow(authz.Hosts, authz.Read)
+}
+
 // events tells a page what to read again. The first event of a stream has no project and topic:
 // something may have been missed before it.
 func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
@@ -135,11 +149,7 @@ func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
 			if !open {
 				return nil
 			}
-			perms := c.org.Perms
-			if e.Project != "" {
-				perms = c.org.InProject(e.Project)
-			}
-			if perms.Allow(authz.Hosts, authz.Read) {
+			if a.mayHear(c.org, e) {
 				ok = event(e)
 			}
 		}

@@ -139,6 +139,30 @@ func (p *pool[S]) acquire(ctx context.Context, k Key, why use) (store S, l *leas
 	}
 }
 
+// peek returns a store only if it is open now, and does not make it look busy.
+func (p *pool[S]) peek(k Key) (store S, l *lease) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	e := p.stores[k]
+	if e == nil || !e.open || e.closing {
+		return store, nil
+	}
+	e.refs++
+	return e.store, p.lease(e)
+}
+
+// broken lists the stores that could not be opened.
+func (p *pool[S]) broken() (out []Key) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for k, e := range p.stores {
+		if e.err != nil && errors.Is(e.err, ErrBroken) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 func (p *pool[S]) open(ctx context.Context, k Key, e *entry[S]) {
 	defer p.openers.Done()
 	p.opening <- struct{}{}

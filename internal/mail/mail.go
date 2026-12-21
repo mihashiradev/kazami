@@ -75,6 +75,7 @@ func (s *Server) Validate(f apperr.Fields) {
 // Letter is a message with one optional button.
 type Letter struct {
 	To      string
+	Also    []string // more recipients of the same letter
 	Lang    i18n.Lang
 	Subject apperr.Msg
 	Title   apperr.Msg
@@ -122,7 +123,7 @@ func (l Letter) render() (html, plain string, err error) {
 // Send delivers a letter. Reason explains the error to a person.
 func Send(ctx context.Context, n safenet.Net, s Server, l Letter) error {
 	msg := gomail.NewMsg()
-	if err := errors.Join(msg.FromFormat("Kazami", s.From), msg.To(l.To)); err != nil {
+	if err := errors.Join(msg.FromFormat("Kazami", s.From), msg.To(append([]string{l.To}, l.Also...)...)); err != nil {
 		return err
 	}
 	html, plain, err := l.render()

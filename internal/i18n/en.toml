@@ -1,6 +1,42 @@
 # Texts the hub sends to people. Keys that also exist in the UI have the same text there,
 # npm run i18n:check compares them.
 
+[alerts.builtin.channel]
+name = "A channel does not deliver"
+summary = "The last message to the channel “{{channel}}” was not delivered."
+
+[alerts.builtin.disk]
+name = "The hub is running out of disk space"
+summary = "The disk with the data of Kazami is {{value}} full. With less than 1 GB left the hub stops taking logs."
+
+[alerts.builtin.rule]
+name = "An alert rule does not work"
+summary = "The rule “{{rule}}” cannot be evaluated. Open it to see the error."
+
+[alerts.builtin.store]
+name = "The data of a project cannot be opened"
+summary = "The store {{store}} cannot be opened, new data is not written. The log of the hub has the reason."
+
+[alerts.starter.disk]
+name = "Disk is almost full"
+summary = "{{mount}} on {{host}} is {{value}} full"
+
+[alerts.starter.health]
+name = "Health check fails"
+summary = "{{container}} on {{host}} does not pass its health check"
+
+[alerts.starter.host]
+name = "Host is down"
+summary = "The agent on {{host}} is silent"
+
+[alerts.starter.memory]
+name = "Container is running out of memory"
+summary = "{{container}} on {{host}} uses {{value}} of its memory limit"
+
+[alerts.starter.restarts]
+name = "Container keeps restarting"
+summary = "{{container}} on {{host}}: {{value}} restarts in 15 minutes"
+
 [auth.err]
 disabled = "Access is disabled. Contact your organization admin."
 passwordDisabled = "Password sign-in is disabled — sign in with SSO."
@@ -53,6 +89,7 @@ logTerms = "The query is too long: 50 parts at most"
 logTimeout = "The search took more than 30 seconds. Choose a shorter period or a whole word without * before it"
 long = "No longer than {n} characters"
 mailOff = "Mail isn’t set up on this hub. An administrator can set a new password for you."
+matcher = "Check the conditions: the name of a label, the comparison and the regular expression"
 members = "Already in the organization: {list}"
 mfaOff = "The second factor is not on"
 mfaOn = "The second factor is already on"
@@ -72,7 +109,9 @@ queryHeavy = "The query reads too many points. Choose a shorter period or add a 
 queryTimeout = "The query took longer than 30 seconds. Choose a shorter period or add a filter."
 range = "From {min} to {max}"
 rateLimited = "Too many attempts. Wait {minutes} min."
+raw = "{text}"
 required = "Fill in this field"
+ruleLabels = "A label has Latin letters, digits and _, and is not alertname, severity or project; {n} at most"
 self = "You can’t do this to yourself: ask another admin"
 session = "Only a signed-in person can do this, not an API token"
 setupCode = "The code didn’t match. Use the latest one from the hub log."
@@ -99,6 +138,7 @@ status = "The provider answered with error {status}"
 [mail]
 footer = "Sent by Kazami at {hub}"
 linkHint = "If the button doesn’t work, copy this link into your browser:"
+raw = "{text}"
 
 [mail.invite]
 button = "Accept the invitation"
@@ -127,6 +167,45 @@ failed = "Couldn’t connect"
 refused = "The server refused the connection. Check the address and port."
 timeout = "The server didn’t answer in time"
 tls = "Couldn’t set up a secure connection. Check the port and encryption."
+
+[notify]
+day = "{n} days"
+hour = "{n} h {m} min"
+lasted = "Lasted {time}"
+linked = "Done: alerts from Kazami will come here. You can turn them off in your profile."
+min = "{n} min"
+more = "And {n} more"
+open = "Open in Kazami"
+
+[notify.err]
+bot = "The token looks different: 123456789:AAH…"
+chat = "Enter a channel name with @ or a chat number like -1001234567890"
+key = "The key does not look right"
+mailOff = "The mail of the organization is not set up"
+noBot = "The organization has no enabled Telegram channel, and personal messages are sent by its bot"
+source = "Enter the id of the source from its incident.io address"
+to = "Enter 1 to 20 addresses separated by commas"
+url = "Enter the full address, starting with https://"
+
+[notify.fired]
+many = "Alerts firing: {n}"
+one = "Firing · {name}"
+
+[notify.repeated]
+many = "Alerts still firing: {n}"
+one = "Still firing · {name}"
+
+[notify.resolved]
+many = "Alerts resolved: {n}"
+one = "Resolved · {name}"
+
+[notify.sample]
+name = "Channel check"
+summary = "If you can read this, Kazami notifications arrive here."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
 
 [orgs.err]
 nameTaken = "An organization with this name already exists"
