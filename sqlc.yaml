@@ -23,6 +23,8 @@ sql:
           - { column: "hosts.insecure_tls", go_type: bool }
           - { column: "hosts.online", go_type: bool }
           - { column: "hosts.project_chosen", go_type: bool }
+          - { column: "hosts.logs_containers", go_type: bool }
+          - { column: "hosts.logs_system", go_type: bool }
           - { column: "containers.oom_killed", go_type: bool }
           - { column: "containers.stopped", go_type: bool }
           # Sealed values. Add new ones here and to meta.sealedColumns, so a key rotation covers them.

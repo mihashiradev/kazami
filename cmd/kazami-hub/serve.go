@@ -27,6 +27,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/version"
@@ -97,9 +98,13 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	if err := setupSvc.Start(ctx); err != nil {
 		return err
 	}
-	telemetrySvc, bus := telemetry.New(c, memory), live.New()
+	if err := logs.Setup(log, memory); err != nil {
+		return err
+	}
+	logEngine := logs.NewEngine()
+	telemetrySvc, bus := telemetry.New(c, logEngine, memory), live.New()
 	hostsSvc := hosts.New(c, telemetrySvc, bus)
-	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc})
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine})
 	orgSvc := org.New(c, ingestSvc)
 
 	var stopping atomic.Bool
@@ -147,6 +152,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("stores", stores.Run)
 	sup.Go("sync-stores", stores.RunSync)
 	sup.Go("hosts", hostsSvc.Run)
+	sup.Go("count-log-lines", ingestSvc.RunCounts)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}
@@ -164,7 +170,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	}
 	log.Info("stopping")
 	stopping.Store(true)
-	bus.Close() // open pages would hold the hub until the end of the time limit
+	// Open pages would hold the hub until the end of the time limit.
+	bus.Close()
+	ingestSvc.Tail.Close()
 	drain()
 	return err
 }

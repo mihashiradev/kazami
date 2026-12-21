@@ -93,12 +93,19 @@ func newRegistry(stores *manager.Manager) *prometheus.Registry {
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	prometheus.WrapRegistererWith(prometheus.Labels{"version": version.Version, "commit": version.Commit}, reg).
 		MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_build_info", Help: "Version of the hub."}, func() float64 { return 1 }))
-	metricsKind := prometheus.Labels{"kind": "metrics"}
+	for name, of := range map[string]func(manager.Stats) manager.Kind{
+		"metrics": func(s manager.Stats) manager.Kind { return s.Metrics },
+		"logs":    func(s manager.Stats) manager.Kind { return s.Logs },
+	} {
+		kind := prometheus.Labels{"kind": name}
+		reg.MustRegister(
+			prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_store_open", Help: "Stores open now.", ConstLabels: kind},
+				func() float64 { return float64(of(stores.Stats()).Open) }),
+			prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "kazami_store_errors_total", Help: "Failed openings of stores.", ConstLabels: kind},
+				func() float64 { return float64(of(stores.Stats()).Errors) }),
+		)
+	}
 	reg.MustRegister(
-		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_store_open", Help: "Stores open now.", ConstLabels: metricsKind},
-			func() float64 { return float64(stores.Stats().Open) }),
-		prometheus.NewCounterFunc(prometheus.CounterOpts{Name: "kazami_store_errors_total", Help: "Failed openings of stores.", ConstLabels: metricsKind},
-			func() float64 { return float64(stores.Stats().Errors) }),
 		prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_head_series", Help: "Active series in open stores."},
 			func() float64 { return float64(stores.Stats().Series) }),
 	)

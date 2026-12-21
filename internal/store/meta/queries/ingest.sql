@@ -47,6 +47,8 @@ SET type = excluded.type, unit = excluded.unit, help = excluded.help, updated_at
 DELETE FROM metric_metadata WHERE org_id = ? AND store_id = ?;
 
 -- name: GetProjectRetention :one
-SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) FROM projects
+SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) AS metrics_days,
+       CAST(COALESCE(projects.retention_days, org_retention.logs_days) AS INTEGER) AS logs_days
+FROM projects
 JOIN org_retention ON org_retention.org_id = projects.org_id
 WHERE projects.org_id = ? AND projects.store_id = ?;

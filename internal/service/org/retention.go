@@ -18,8 +18,9 @@ const MaxRetentionDays = 3650
 type Retention struct {
 	Version      int64 `json:"version"`
 	Metrics      int64 `json:"metrics" description:"Days"`
-	Logs         int64 `json:"logs" description:"Days. Logs are not stored yet"`
+	Logs         int64 `json:"logs" description:"Days"`
 	MetricsBytes int64 `json:"metricsBytes" description:"Space that the metrics of the organization take now"`
+	LogsBytes    int64 `json:"logsBytes"`
 }
 
 // Retention reads the terms.
@@ -28,8 +29,8 @@ func (s *Service) Retention(ctx context.Context, m *core.Membership) (Retention,
 	if err != nil {
 		return Retention{}, err
 	}
-	size, err := s.Stores.Size(manager.Key{Org: m.Org.ID})
-	return Retention{r.Version, r.MetricsDays, r.LogsDays, size}, err
+	metrics, logs, err := s.Stores.Size(manager.Key{Org: m.Org.ID})
+	return Retention{r.Version, r.MetricsDays, r.LogsDays, metrics, logs}, err
 }
 
 // RetentionPatch changes the terms.

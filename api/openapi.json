@@ -1956,6 +1956,73 @@
         ]
       }
     },
+    "/orgs/{org}/hosts/{id}/logs": {
+      "put": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Choose which logs the agent of a host collects",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostLogsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Host"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/ingest-keys": {
       "get": {
         "tags": [
@@ -2430,6 +2497,367 @@
         "security": [
           {
             "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/context": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Neighbours of a line in its source",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "Of the line, empty if there is none",
+            "schema": {
+              "description": "Of the line, empty if there is none",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "query",
+            "description": "Lines on each side, 12 by default",
+            "schema": {
+              "description": "Lines on each side, 12 by default",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogLineList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/facets": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Count lines by the values of the filters",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogFacetsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogFacets"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/histogram": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Count lines over time by level",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogHistogramIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogHistogram"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/search": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Find lines of logs, new ones first",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchLogsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/tail": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "New lines of a source as they come",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TailEvent"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
           }
         ]
       }
@@ -5909,7 +6337,7 @@
             "type": "string"
           },
           "otlpHttp": {
-            "description": "Base address of OTLP/HTTP, programs add /v1/metrics to it",
+            "description": "Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it",
             "type": "string"
           },
           "remoteWrite": {
@@ -6093,6 +6521,41 @@
         ],
         "type": "object"
       },
+      "Facet": {
+        "properties": {
+          "total": {
+            "description": "How many values there are, the list may be shorter",
+            "type": "integer"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values",
+          "total"
+        ],
+        "type": "object"
+      },
+      "FacetValue": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "type": "object"
+      },
       "FirstSeen": {
         "properties": {
           "host": {
@@ -6237,6 +6700,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "logs": {
+            "$ref": "#/components/schemas/Logs"
+          },
           "memoryBytes": {
             "format": "int64",
             "type": "integer"
@@ -6307,7 +6773,8 @@
           "insecureTls",
           "containers",
           "problems",
-          "metrics"
+          "metrics",
+          "logs"
         ],
         "type": "object"
       },
@@ -6322,6 +6789,21 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "HostLogsIn": {
+        "properties": {
+          "containers": {
+            "type": "boolean"
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "containers",
+          "system"
         ],
         "type": "object"
       },
@@ -6627,6 +7109,326 @@
         ],
         "type": "object"
       },
+      "LogFacets": {
+        "properties": {
+          "host": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "lines": {
+            "description": "How many lines fit the whole query",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Facet"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Facet"
+          }
+        },
+        "required": [
+          "lines",
+          "level",
+          "type",
+          "project",
+          "host",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LogFacetsIn": {
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "host": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "error",
+                "warn",
+                "info",
+                "debug"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Names of containers and services, journald for the log of a system",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "LogHistogram": {
+        "properties": {
+          "counts": {
+            "description": "For every step: errors, warnings, info, debug",
+            "items": {
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "stepMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "stepMs",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "LogHistogramIn": {
+        "properties": {
+          "buckets": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "host": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "error",
+                "warn",
+                "info",
+                "debug"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Names of containers and services, journald for the log of a system",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "LogLine": {
+        "properties": {
+          "attrs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "host": {
+            "description": "Empty if a program does not name it",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "error",
+              "warn",
+              "info",
+              "debug"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "spanId": {
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "container",
+              "system",
+              "service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "time",
+          "level",
+          "message",
+          "type",
+          "host",
+          "name",
+          "project",
+          "traceId",
+          "spanId",
+          "attrs"
+        ],
+        "type": "object"
+      },
+      "LogLineList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "LogPage": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array"
+          },
+          "next": {
+            "description": "The value of \"to\" for the next page, null if this is the last one",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "terms": {
+            "description": "What to highlight",
+            "items": {
+              "$ref": "#/components/schemas/Term"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "next",
+          "terms",
+          "warnings"
+        ],
+        "type": "object"
+      },
       "Login": {
         "properties": {
           "challenge": {
@@ -6661,6 +7463,21 @@
         "required": [
           "email",
           "password"
+        ],
+        "type": "object"
+      },
+      "Logs": {
+        "properties": {
+          "containers": {
+            "type": "boolean"
+          },
+          "system": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "containers",
+          "system"
         ],
         "type": "object"
       },
@@ -7801,7 +8618,11 @@
       "Retention": {
         "properties": {
           "logs": {
-            "description": "Days. Logs are not stored yet",
+            "description": "Days",
+            "format": "int64",
+            "type": "integer"
+          },
+          "logsBytes": {
             "format": "int64",
             "type": "integer"
           },
@@ -7824,7 +8645,8 @@
           "version",
           "metrics",
           "logs",
-          "metricsBytes"
+          "metricsBytes",
+          "logsBytes"
         ],
         "type": "object"
       },
@@ -8188,6 +9010,77 @@
           "ok",
           "at",
           "by"
+        ],
+        "type": "object"
+      },
+      "SearchLogsIn": {
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "host": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "error",
+                "warn",
+                "info",
+                "debug"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "200 by default",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Names of containers and services, journald for the log of a system",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ],
         "type": "object"
       },
@@ -8895,6 +9788,51 @@
         ],
         "type": "object"
       },
+      "TailEvent": {
+        "properties": {
+          "dropped": {
+            "description": "Lines that are not shown because there are too many; the search finds them",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "dropped"
+        ],
+        "type": "object"
+      },
+      "Term": {
+        "properties": {
+          "any": {
+            "description": "Spellings, any of them fits; a part is found in any case",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "word",
+              "prefix",
+              "part",
+              "regexp"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "any"
+        ],
+        "type": "object"
+      },
       "Token": {
         "properties": {
           "createdAt": {
@@ -9216,6 +10154,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "logsBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logsRetentionDays": {
+            "description": "The same for logs",
+            "format": "int64",
+            "type": "integer"
+          },
           "metricsBytes": {
             "format": "int64",
             "type": "integer"
@@ -9232,10 +10179,12 @@
         },
         "required": [
           "metricsBytes",
+          "logsBytes",
           "series",
           "keys",
           "hosts",
-          "retentionDays"
+          "retentionDays",
+          "logsRetentionDays"
         ],
         "type": "object"
       },
@@ -9362,7 +10311,8 @@
             "enum": [
               "windowSmall",
               "noMatch",
-              "projectUnavailable"
+              "projectUnavailable",
+              "diskFull"
             ],
             "type": "string"
           },

@@ -179,7 +179,9 @@ func (q *Queries) GetIngestKey(ctx context.Context, arg GetIngestKeyParams) (Ing
 }
 
 const getProjectRetention = `-- name: GetProjectRetention :one
-SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) FROM projects
+SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) AS metrics_days,
+       CAST(COALESCE(projects.retention_days, org_retention.logs_days) AS INTEGER) AS logs_days
+FROM projects
 JOIN org_retention ON org_retention.org_id = projects.org_id
 WHERE projects.org_id = ? AND projects.store_id = ?
 `
@@ -189,11 +191,16 @@ type GetProjectRetentionParams struct {
 	StoreID string
 }
 
-func (q *Queries) GetProjectRetention(ctx context.Context, arg GetProjectRetentionParams) (int64, error) {
+type GetProjectRetentionRow struct {
+	MetricsDays int64
+	LogsDays    int64
+}
+
+func (q *Queries) GetProjectRetention(ctx context.Context, arg GetProjectRetentionParams) (GetProjectRetentionRow, error) {
 	row := q.db.QueryRowContext(ctx, getProjectRetention, arg.OrgID, arg.StoreID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+	var i GetProjectRetentionRow
+	err := row.Scan(&i.MetricsDays, &i.LogsDays)
+	return i, err
 }
 
 const listIngestKeys = `-- name: ListIngestKeys :many

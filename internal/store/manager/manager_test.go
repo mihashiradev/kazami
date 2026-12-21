@@ -13,6 +13,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/stretchr/testify/require"
 
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
 
@@ -37,13 +38,13 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) start(t *testing.T) {
 	f.Manager = New(Options{
 		Dir: f.dir, Log: slog.New(slog.DiscardHandler), Now: f.time, ProjectSeries: 100, OrgSeries: 1000,
-		Retention: func(_ context.Context, k Key) (time.Duration, error) {
+		Retention: func(_ context.Context, k Key) (Keep, error) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if d, ok := f.keep[k]; ok {
-				return d, nil
+				return Keep{Metrics: d, Logs: d}, nil
 			}
-			return 0, ErrUnknown
+			return Keep{}, ErrUnknown
 		},
 	})
 	m := f.Manager
@@ -103,8 +104,8 @@ func TestOpenOnDemand(t *testing.T) {
 
 	f.put(t, k, 1)
 	require.Equal(t, 1.0, f.get(t, k))
-	require.Equal(t, Stats{Open: 1, Series: 1}, f.Stats())
-	size, err := f.Size(k)
+	require.Equal(t, Stats{Metrics: Kind{Open: 1}, Series: 1}, f.Stats())
+	size, _, err := f.Size(k)
 	require.NoError(t, err)
 	require.Positive(t, size)
 }
@@ -116,7 +117,7 @@ func TestIdleStoresClose(t *testing.T) {
 	f.put(t, b, 2)
 	f.pass(59 * time.Minute)
 	f.CloseIdle(t.Context())
-	require.Equal(t, 2, f.Stats().Open)
+	require.Equal(t, 2, f.Stats().Metrics.Open)
 
 	f.pass(2 * time.Minute)
 	require.Equal(t, 2.0, f.get(t, b)) // somebody is looking at this one
@@ -124,11 +125,11 @@ func TestIdleStoresClose(t *testing.T) {
 	require.NoError(t, err)
 	f.pass(11 * time.Minute)
 	f.CloseIdle(t.Context())
-	require.Equal(t, 1, f.Stats().Open, "a store in use stays open")
+	require.Equal(t, 1, f.Stats().Metrics.Open, "a store in use stays open")
 	held.Release()
 	held.Release() // harmless
 	f.CloseIdle(t.Context())
-	require.Equal(t, 0, f.Stats().Open)
+	require.Equal(t, 0, f.Stats().Metrics.Open)
 	require.Equal(t, 1.0, f.get(t, a))
 }
 
@@ -180,7 +181,7 @@ func TestLeftoversAreRemoved(t *testing.T) {
 	require.NoError(t, f.Maintain(t.Context(), ""))
 	require.NoDirExists(t, filepath.Join(f.dir, "data", "gone"))
 	require.DirExists(t, f.path(b))
-	require.Zero(t, f.Stats().Open, "the round does not leave stores open")
+	require.Zero(t, f.Stats().Metrics.Open, "the round does not leave stores open")
 }
 
 func TestRetentionPerProject(t *testing.T) {
@@ -215,7 +216,7 @@ func TestBrokenStoreDoesNotHurtOthers(t *testing.T) {
 	require.ErrorIs(t, err, ErrBroken)
 	_, err = f.Read(t.Context(), bad)
 	require.ErrorIs(t, err, ErrBroken)
-	require.EqualValues(t, 1, f.Stats().Errors, "not opened again at once")
+	require.EqualValues(t, 1, f.Stats().Metrics.Errors, "not opened again at once")
 	f.put(t, good, 1)
 	require.Equal(t, 1.0, f.get(t, good))
 
@@ -261,7 +262,7 @@ func TestCloseUnderLoad(t *testing.T) {
 	for range 10 {
 		time.Sleep(20 * time.Millisecond)
 		for _, k := range keys {
-			require.NoError(t, f.shut(t.Context(), k, nil, nil))
+			require.NoError(t, f.metrics.shut(t.Context(), k, nil, nil))
 		}
 	}
 	close(stop)
@@ -278,4 +279,68 @@ func TestCloseUnderLoad(t *testing.T) {
 		ref.Release()
 		require.Equal(t, float64(wrote[i].Load()), res.Rows[0].Points[0].V)
 	}
+}
+
+func TestLogs(t *testing.T) {
+	require.NoError(t, logs.Setup(slog.New(slog.DiscardHandler), 0))
+	f := newFixture(t)
+	f.now.Store(time.Now().UnixMilli()) // the engine looks at the clock of the system
+	k := f.project("org", "a", 7*day)
+	_, err := f.ReadLogs(t.Context(), k)
+	require.ErrorIs(t, err, ErrNoData)
+	put := func(message string, ago time.Duration) {
+		t.Helper()
+		ref, err := f.WriteLogs(t.Context(), k)
+		require.NoError(t, err)
+		defer ref.Release()
+		require.NoError(t, ref.Write(message, []logs.Row{{Source: logs.Source{Type: logs.Container, Host: "h", Name: "c"}, Time: f.time().Add(-ago), Level: "info", Message: message}}))
+		ref.Flush()
+	}
+	get := func() (out []string) {
+		t.Helper()
+		ref, err := f.ReadLogs(t.Context(), k)
+		require.NoError(t, err)
+		defer ref.Release()
+		lines, _, err := logs.NewEngine().Search(t.Context(), ref.Store, logs.Filter{From: f.time().Add(-30 * day), To: f.time()}, 10)
+		require.NoError(t, err)
+		for _, l := range lines {
+			out = append(out, l.Message)
+		}
+		return out
+	}
+	put("old", 3*day)
+	put("new", time.Minute)
+	f.put(t, k, 1)
+	require.Equal(t, []string{"new", "old"}, get())
+	require.Equal(t, Kind{Open: 1}, f.Stats().Logs)
+
+	// A shorter term works at once for an open store and for a closed one.
+	f.project("org", "a", 4*day)
+	require.NoError(t, f.Maintain(t.Context(), "org"))
+	require.Equal(t, []string{"new", "old"}, get())
+	f.project("org", "a", 2*day)
+	require.NoError(t, f.Maintain(t.Context(), "org"))
+	require.Equal(t, []string{"new"}, get())
+	metricsSize, logsSize, err := f.Size(k)
+	require.NoError(t, err)
+	require.Positive(t, metricsSize)
+	require.Positive(t, logsSize)
+	_, same, err := f.Size(Key{Org: "org"})
+	require.NoError(t, err)
+	require.Equal(t, logsSize, same)
+
+	f.pass(2 * time.Hour)
+	f.CloseIdle(t.Context())
+	require.Zero(t, f.Stats().Logs.Open)
+	f.pass(4 * day)
+	require.NoError(t, f.Maintain(t.Context(), ""))
+	require.NoDirExists(t, f.path(k), "nothing is left of a silent project")
+
+	put("again", 0)
+	f.forget(k)
+	require.NoError(t, f.Drop(t.Context(), k))
+	require.NoDirExists(t, f.path(k))
+	trash, err := os.ReadDir(filepath.Join(f.dir, "trash"))
+	require.NoError(t, err)
+	require.Len(t, trash, 1)
 }

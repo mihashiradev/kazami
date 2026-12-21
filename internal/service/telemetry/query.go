@@ -31,11 +31,13 @@ const (
 	WindowSmall        = "windowSmall"
 	NoMatch            = "noMatch"
 	ProjectUnavailable = "projectUnavailable"
+	// DiskFull means that new lines of logs are not stored.
+	DiskFull = "diskFull"
 )
 
 // Warning tells what may be wrong with an answer that is not an error.
 type Warning struct {
-	Code   string `json:"code" enum:"windowSmall,noMatch,projectUnavailable"`
+	Code   string `json:"code" enum:"windowSmall,noMatch,projectUnavailable,diskFull"`
 	Detail string `json:"detail" description:"A selector without data or the name of a project whose data cannot be read"`
 }
 

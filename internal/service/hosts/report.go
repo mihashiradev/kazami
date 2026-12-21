@@ -55,6 +55,7 @@ type Place struct {
 	Project string // empty if there is none
 	Store   string // of the project, empty if there is none
 	Sampled bool   // metrics have come at least once
+	Logs    Logs
 }
 
 // Name turns what a machine calls itself into a name for labels and addresses, empty if nothing is left.
@@ -181,8 +182,9 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 			warnings = append(warnings, fmt.Sprintf("another host is already called %q, this one is shown as %q", name, row.Name))
 		}
 		place.Host, place.Sampled = row.Name, known && old.Host.LastSampleAt != nil
-		row.StatusSince = now
+		row.StatusSince, place.Logs = now, Logs{true, true}
 		if active {
+			place.Logs = logsOf(old.Host)
 			before = old.Host.ProjectID
 			if old.Host.Online {
 				row.StatusSince = old.Host.StatusSince
@@ -249,7 +251,7 @@ func (s *Service) Find(ctx context.Context, org, hostID string) (Place, error) {
 	if r.Host.RemovedAt != nil {
 		return Place{}, ErrRemoved
 	}
-	p := Place{Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil}
+	p := Place{Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil, Logs: logsOf(r.Host)}
 	if r.Host.ProjectID != nil && r.StoreID != nil {
 		p.Project, p.Store = *r.Host.ProjectID, *r.StoreID
 	}

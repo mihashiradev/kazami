@@ -14,7 +14,7 @@ import (
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
-// What agents are told to do. Logs are off until the hub can store them.
+// What agents are told to do.
 const (
 	metricsInterval = 15 * time.Second
 	logLinesPerSec  = 2000
@@ -121,7 +121,7 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 		Config: &agentproto.AgentConfig{
 			MetricsIntervalS: uint32(metricsInterval / time.Second),
 			ReportIntervalS:  uint32(hosts.Interval / time.Second),
-			Logs:             &agentproto.LogConfig{LinesPerSecond: logLinesPerSec},
+			Logs:             &agentproto.LogConfig{Containers: place.Logs.Containers, Journal: place.Logs.System, LinesPerSecond: logLinesPerSec},
 		},
 		Warnings: warnings,
 	})

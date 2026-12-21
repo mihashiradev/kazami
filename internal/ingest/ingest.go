@@ -1,4 +1,5 @@
-// Package ingest accepts metrics from agents and other programs: Prometheus remote write and OTLP.
+// Package ingest accepts metrics and logs from agents and other programs: Prometheus remote write
+// and OTLP.
 package ingest
 
 import (
@@ -22,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -112,19 +114,26 @@ type Service struct {
 	slots   chan struct{}
 	hosts   *hosts.Service
 	// boot is different after every start: agents repeat the last data if the hub was restarted.
-	boot string
+	boot   string
+	engine *logs.Engine
+	// Tail shows new lines to open pages.
+	Tail *logs.Tail
 
-	mu       sync.Mutex
-	keys     map[string]*key // by the text of the key
-	round    int             // grows when keys are forgotten
-	perKey   map[string]*rate.Limiter
-	perOrg   map[string]*rate.Limiter
-	rejected map[string]rejection
-	known    map[manager.Key]map[string]known
-	places   map[hostKey]*place
-	sweepAt  time.Time
+	mu         sync.Mutex
+	keys       map[string]*key // by the text of the key
+	round      int             // grows when keys are forgotten
+	perKey     map[string]*rate.Limiter
+	perOrg     map[string]*rate.Limiter
+	rejected   map[string]rejection
+	known      map[manager.Key]map[string]known
+	places     map[hostKey]*place
+	batches    map[batchKey]*batchState
+	counts     map[manager.Key]*lineCounts
+	batchSweep time.Time
+	sweepAt    time.Time
 
 	samples  *prometheus.CounterVec
+	lines    *prometheus.CounterVec
 	refusals *prometheus.CounterVec
 }
 
@@ -155,6 +164,7 @@ type Options struct {
 	TrustedProxies []netip.Prefix
 	Registry       prometheus.Registerer
 	Hosts          *hosts.Service
+	Logs           *logs.Engine
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
 }
@@ -166,17 +176,21 @@ func New(c *core.Core, o Options) *Service {
 		slots = min(slots, max(2, int(o.Memory/4/maxUnpacked)))
 	}
 	s := &Service{
+		engine: o.Logs, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
 		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
 		samples: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kazami_ingest_samples_total", Help: "Points written, by protocol.",
 		}, []string{"proto"}),
+		lines: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kazami_ingest_log_lines_total", Help: "Lines of logs written, by protocol.",
+		}, []string{"proto"}),
 		refusals: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "kazami_ingest_rejected_total", Help: "Points refused, by reason.",
+			Name: "kazami_ingest_rejected_total", Help: "Points and lines refused, by reason.",
 		}, []string{"reason"}),
 	}
-	o.Registry.MustRegister(s.samples, s.refusals)
+	o.Registry.MustRegister(s.samples, s.lines, s.refusals)
 	return s
 }
 
@@ -267,8 +281,25 @@ func (s *Service) LastRejection(keyID string) (at time.Time, points int, reason 
 	return r.at, r.points, r.reason
 }
 
+type bucket struct {
+	all          map[string]*rate.Limiter
+	name         string
+	speed, burst int
+}
+
 // allow takes points from the buckets of the key and of the organization.
 func (s *Service) allow(k *key, points int) error {
+	return s.take(points, "too many points per second", bucket{s.perKey, k.id, keyRate, keyBurst}, bucket{s.perOrg, k.org, orgRate, orgBurst})
+}
+
+// allowLines does the same with lines of logs, which also have a limit for the whole hub.
+func (s *Service) allowLines(k *key, lines int) error {
+	const prefix = "lines:"
+	return s.take(lines, "too many lines per second", bucket{s.perKey, prefix + k.id, keyLines, keyLinesBurst},
+		bucket{s.perOrg, prefix + k.org, orgLines, orgLinesBurst}, bucket{s.perOrg, prefix, hubLines, hubLinesBurst})
+}
+
+func (s *Service) take(n int, why string, buckets ...bucket) error {
 	now := s.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -281,21 +312,22 @@ func (s *Service) allow(k *key, points int) error {
 		maps.DeleteFunc(s.perKey, full)
 		maps.DeleteFunc(s.perOrg, full)
 	}
-	for _, b := range []struct {
-		all          map[string]*rate.Limiter
-		name         string
-		speed, burst int
-	}{{s.perKey, k.id, keyRate, keyBurst}, {s.perOrg, k.org, orgRate, orgBurst}} {
+	var taken []*rate.Reservation
+	for _, b := range buckets {
 		l := b.all[b.name]
 		if l == nil {
 			l = rate.NewLimiter(rate.Limit(b.speed), b.burst)
 			b.all[b.name] = l
 		}
-		r := l.ReserveN(now, min(points, b.burst))
+		r := l.ReserveN(now, min(n, b.burst))
 		if wait := r.DelayFrom(now); wait > 0 {
 			r.CancelAt(now)
-			return &BusyError{wait, errors.New("too many points per second")}
+			for _, r := range taken {
+				r.CancelAt(now)
+			}
+			return &BusyError{wait, errors.New(why)}
 		}
+		taken = append(taken, r)
 	}
 	return nil
 }
@@ -336,7 +368,12 @@ func (s *Service) write(ctx context.Context, proto string, k *key, b Batch) (map
 }
 
 func (s *Service) count(proto string, k *key, total int, rejected map[metrics.Reason]int) {
-	lost := 0
+	n := s.refused(k, rejected)
+	s.samples.WithLabelValues(proto).Add(float64(max(0, total-n)))
+}
+
+// refused counts what was not written and shows it next to the key.
+func (s *Service) refused(k *key, rejected map[metrics.Reason]int) (lost int) {
 	var reasons []string
 	for why, n := range rejected {
 		s.refusals.WithLabelValues(string(why)).Add(float64(n))
@@ -346,14 +383,14 @@ func (s *Service) count(proto string, k *key, total int, rejected map[metrics.Re
 		lost += n
 		reasons = append(reasons, string(why))
 	}
-	s.samples.WithLabelValues(proto).Add(float64(max(0, total-lost)))
 	if lost == 0 {
-		return
+		return 0
 	}
 	main := slices.MaxFunc(reasons, func(a, b string) int { return rejected[metrics.Reason(a)] - rejected[metrics.Reason(b)] })
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.rejected[k.id] = rejection{s.Now(), lost, main}
+	return lost
 }
 
 // prepare checks labels and times and adds the labels of the hub.

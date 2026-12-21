@@ -41,6 +41,15 @@ func (a *api) updateHost(ctx context.Context, c *call, in updateHostIn) (hosts.H
 	return h, err
 }
 
+type hostLogsIn struct {
+	orgItemPath
+	hosts.Logs
+}
+
+func (a *api) setHostLogs(ctx context.Context, c *call, in hostLogsIn) (hosts.Host, error) {
+	return a.Hosts.SetLogs(ctx, c.who, c.org, in.ID, in.Logs)
+}
+
 func (a *api) removeHost(ctx context.Context, c *call, in orgItemPath) (empty, error) {
 	err := a.Hosts.Remove(ctx, c.who, c.org, in.ID)
 	if err == nil {
@@ -77,25 +86,34 @@ func (a *api) presets(context.Context, *call, orgPath) (list[presets.Preset], er
 	return list[presets.Preset]{presets.All}, nil
 }
 
-// events tells a page what to read again. The first event of a stream has no project and topic:
-// something may have been missed before it.
-func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
-	sub, stop := a.Live.Subscribe(c.org.Org.ID)
-	defer stop()
+const eventAlive = ": still here\n\n"
+
+// openEvents begins a stream of server-sent events. send returns false when the page is closed.
+func openEvents(c *call) (send func(text string) bool) {
 	h := c.w.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // nginx would hold the events back
 	c.w.WriteHeader(http.StatusOK)
 	flush := http.NewResponseController(c.w)
-	send := func(text string) bool {
+	return func(text string) bool {
 		_, err := c.w.Write([]byte(text))
 		return err == nil && flush.Flush() == nil
 	}
-	event := func(e live.Event) bool {
-		raw, _ := json.Marshal(e) // plain fields always encode
-		return send("data: " + string(raw) + "\n\n")
-	}
+}
+
+func eventText(e any) string {
+	raw, _ := json.Marshal(e) // plain fields always encode
+	return "data: " + string(raw) + "\n\n"
+}
+
+// events tells a page what to read again. The first event of a stream has no project and topic:
+// something may have been missed before it.
+func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
+	sub, stop := a.Live.Subscribe(c.org.Org.ID)
+	defer stop()
+	send := openEvents(c)
+	event := func(e live.Event) bool { return send(eventText(e)) }
 	if !event(live.Event{}) {
 		return nil
 	}
@@ -110,7 +128,7 @@ func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
 		case <-life.C:
 			return nil
 		case <-ping.C:
-			ok = send(": still here\n\n")
+			ok = send(eventAlive)
 		case <-sub.Missed:
 			ok = event(live.Event{})
 		case e, open := <-sub.C:

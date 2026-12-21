@@ -102,6 +102,7 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/hosts", inOrg, "", 0, "hosts", "Hosts the caller may see", on(a.hosts)},
 		{"GET", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "A host by its name, an old name works too", on(a.host)},
 		{"PATCH", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Move a host to another project", on(a.updateHost)},
+		{"PUT", "/orgs/{org}/hosts/{id}/logs", inOrg, "", 0, "hosts", "Choose which logs the agent of a host collects", on(a.setHostLogs)},
 		{"DELETE", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Remove a host by its name, the data stays until the end of its term", on(a.removeHost)},
 		{"GET", "/orgs/{org}/containers", inOrg, "", 0, "hosts", "Containers of all hosts or of one", on(a.containers)},
 		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}", inOrg, "", 0, "hosts", "A container", on(a.container)},
@@ -118,6 +119,13 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/prom/api/v1/metadata", inOrg, "", 0, "metrics", "Types and descriptions of metrics", on(a.metadata)},
 		{"GET", "/orgs/{org}/prom/api/v1/format_query", inOrg, "", 0, "metrics", "Format a query", on(a.formatQuery)},
 		{"GET", "/orgs/{org}/prom/api/v1/parse_query", inOrg, "", 0, "metrics", "Check a query without running it", on(a.parseQuery)},
+
+		{"POST", "/orgs/{org}/logs/search", inOrg, "", 0, "logs", "Find lines of logs, new ones first", on(a.searchLogs)},
+		{"POST", "/orgs/{org}/logs/histogram", inOrg, "", 0, "logs", "Count lines over time by level", on(a.logHistogram)},
+		{"POST", "/orgs/{org}/logs/facets", inOrg, "", 0, "logs", "Count lines by the values of the filters", on(a.logFacets)},
+		{"GET", "/orgs/{org}/logs/context", inOrg, "", 0, "logs", "Neighbours of a line in its source", on(a.logContext)},
+		{"GET", "/orgs/{org}/logs/tail", inOrg, "", 0, "logs", "New lines of a source as they come", stream[logSourceIn, tailEvent](a.tailLogs)},
+
 		{"GET", "/query", tokenOrg, "", 0, "metrics", "Evaluate a query in the organization of the token", on(a.query)},
 		{"GET", "/query_range", tokenOrg, "", 0, "metrics", "Evaluate a query over a period in the organization of the token", on(a.queryRange)},
 
@@ -153,7 +161,7 @@ type instanceOut struct {
 
 type endpoints struct {
 	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
-	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics to it"`
+	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it"`
 	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
 	AgentImage  string `json:"agentImage" description:"Container image of the agent"`
 }

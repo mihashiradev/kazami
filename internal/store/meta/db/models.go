@@ -149,6 +149,8 @@ type Host struct {
 	Online            bool
 	StatusSince       int64
 	ProjectChosen     bool
+	LogsContainers    bool
+	LogsSystem        bool
 }
 
 type HostAlias struct {

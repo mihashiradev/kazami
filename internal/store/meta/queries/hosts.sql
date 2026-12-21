@@ -59,3 +59,6 @@ UPDATE hosts SET last_sample_at = ? WHERE org_id = ? AND id = ?;
 
 -- name: RemoveHost :exec
 UPDATE hosts SET removed_at = ?, project_id = NULL, project_chosen = 0 WHERE org_id = ? AND id = ?;
+
+-- name: SetHostLogs :exec
+UPDATE hosts SET logs_containers = ?, logs_system = ? WHERE org_id = ? AND id = ?;

@@ -74,7 +74,7 @@ func TestAgentLife(t *testing.T) {
 	require.Equal(t, "web-01", res.GetHost())
 	require.Equal(t, uint32(15), res.GetConfig().GetMetricsIntervalS())
 	require.Equal(t, uint32(30), res.GetConfig().GetReportIntervalS())
-	require.False(t, res.GetConfig().GetLogs().GetContainers(), "the hub cannot store logs yet")
+	require.True(t, res.GetConfig().GetLogs().GetContainers())
 	require.Len(t, res.GetWarnings(), 1) // KAZAMI_PROJECT is ignored
 
 	first := b.ok("GET", seen, nil)

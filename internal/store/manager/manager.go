@@ -11,12 +11,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
 
@@ -32,6 +32,7 @@ const (
 	trashFor      = 24 * time.Hour
 
 	metricsDir = "metrics"
+	logsDir    = "logs"
 )
 
 // Unbound is the store of an organization for data that belongs to no project.
@@ -52,48 +53,39 @@ var (
 // Key names a store. Org and Store are ids that are never used again.
 type Key struct{ Org, Store string }
 
+func (k Key) String() string { return k.Org + "/" + k.Store }
+
+// Keep is how long the data of a store lives.
+type Keep struct{ Metrics, Logs time.Duration }
+
 // Options configure a manager.
 type Options struct {
 	Dir string // the data directory
 	Log *slog.Logger
 	Now func() time.Time
-	// Retention tells how long the metrics of a store live, or ErrUnknown.
-	Retention func(ctx context.Context, k Key) (time.Duration, error)
+	// Retention tells how long the data of a store lives, or ErrUnknown.
+	Retention func(ctx context.Context, k Key) (Keep, error)
 	// Limits of active series.
 	ProjectSeries, OrgSeries int
 }
 
-// Manager owns all stores of the hub.
+// Manager owns all stores of the hub. The metrics and the logs of a project are two stores.
 type Manager struct {
 	o       Options
-	opening chan struct{}
+	metrics *pool[*metrics.Store]
+	logs    *pool[*logs.Store]
 
-	mu      sync.Mutex
-	closed  bool
-	stores  map[Key]*entry
-	orgs    map[string]*metrics.Counter
-	errors  uint64
-	openers sync.WaitGroup
-}
-
-// entry is a store that is open, is being opened, has failed to open or is being closed.
-type entry struct {
-	ready   chan struct{} // closed when the opening is over
-	store   *metrics.Store
-	err     error
-	retryAt time.Time
-
-	refs      int
-	closing   bool
-	drained   chan struct{} // closed when nobody uses a closing store
-	gone      chan struct{} // closed when the entry is out of the map
-	lastWrite time.Time
-	lastRead  time.Time
+	mu   sync.Mutex
+	orgs map[string]*metrics.Counter
 }
 
 // New makes a manager. Nothing is opened yet.
 func New(o Options) *Manager {
-	return &Manager{o: o, opening: make(chan struct{}, runtime.GOMAXPROCS(0)), stores: map[Key]*entry{}, orgs: map[string]*metrics.Counter{}}
+	m := &Manager{o: o, orgs: map[string]*metrics.Counter{}}
+	opening := make(chan struct{}, runtime.GOMAXPROCS(0))
+	m.metrics = &pool[*metrics.Store]{kind: metricsDir, log: o.Log, now: o.Now, path: m.path, engine: m.openMetrics, opening: opening, stores: map[Key]*entry[*metrics.Store]{}}
+	m.logs = &pool[*logs.Store]{kind: logsDir, log: o.Log, now: o.Now, path: m.path, engine: m.openLogs, opening: opening, stores: map[Key]*entry[*logs.Store]{}}
+	return m
 }
 
 func (m *Manager) root() string { return filepath.Join(m.o.Dir, "data") }
@@ -102,133 +94,55 @@ func (m *Manager) trash() string { return filepath.Join(m.o.Dir, "trash") }
 
 func (m *Manager) path(k Key) string { return filepath.Join(m.root(), k.Org, k.Store) }
 
-// Ref is a store in use. It cannot be closed before Release.
+// Ref is a store of metrics in use. It cannot be closed before Release.
 type Ref struct {
 	*metrics.Store
-	m    *Manager
-	e    *entry
-	once sync.Once
+	*lease
 }
 
-// Release lets the manager close the store again.
-func (r *Ref) Release() {
-	r.once.Do(func() {
-		r.m.mu.Lock()
-		defer r.m.mu.Unlock()
-		if r.e.refs--; r.e.refs == 0 && r.e.closing {
-			close(r.e.drained)
-		}
-	})
+// LogRef is a store of logs in use.
+type LogRef struct {
+	*logs.Store
+	*lease
 }
 
-type use int
-
-const (
-	reading use = iota
-	writing
-	keeping // the daily round, it does not make a store look busy
-)
-
-// Write opens a store for new data and creates it if needed.
-func (m *Manager) Write(ctx context.Context, k Key) (*Ref, error) { return m.acquire(ctx, k, writing) }
-
-// Read opens a store for queries. ErrNoData means that there is nothing to read.
-func (m *Manager) Read(ctx context.Context, k Key) (*Ref, error) { return m.acquire(ctx, k, reading) }
-
-func (m *Manager) acquire(ctx context.Context, k Key, why use) (*Ref, error) {
-	for {
-		m.mu.Lock()
-		if m.closed {
-			m.mu.Unlock()
-			return nil, ErrBusy
-		}
-		e := m.stores[k]
-		if e == nil {
-			if why != writing && !exists(filepath.Join(m.path(k), metricsDir)) {
-				m.mu.Unlock()
-				return nil, ErrNoData
-			}
-			e = &entry{ready: make(chan struct{}), drained: make(chan struct{}), gone: make(chan struct{})}
-			m.stores[k] = e
-			m.openers.Add(1)
-			// The next request needs the store even if this one gives up.
-			go m.open(context.WithoutCancel(ctx), k, e)
-		}
-		wait := e.ready
-		if e.closing {
-			wait = e.gone
-		}
-		m.mu.Unlock()
-
-		select {
-		case <-wait:
-		case <-ctx.Done():
-			return nil, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
-		}
-
-		m.mu.Lock()
-		switch now := m.o.Now(); {
-		case e.closing:
-			m.mu.Unlock()
-			continue
-		case e.err != nil:
-			err := e.err
-			if errors.Is(err, ErrUnknown) || !now.Before(e.retryAt) {
-				if m.stores[k] == e {
-					delete(m.stores, k)
-				}
-				if !errors.Is(err, ErrUnknown) {
-					m.mu.Unlock()
-					continue
-				}
-			}
-			m.mu.Unlock()
-			return nil, err
-		default:
-			e.refs++
-			switch why {
-			case writing:
-				e.lastWrite = now
-			case reading:
-				e.lastRead = now
-			}
-			m.mu.Unlock()
-			return &Ref{Store: e.store, m: m, e: e}, nil
-		}
+func (m *Manager) ref(ctx context.Context, k Key, why use) (*Ref, error) {
+	s, l, err := m.metrics.acquire(ctx, k, why)
+	if err != nil {
+		return nil, err
 	}
+	return &Ref{s, l}, nil
 }
 
-func (m *Manager) open(ctx context.Context, k Key, e *entry) {
-	defer m.openers.Done()
-	m.opening <- struct{}{}
-	defer func() { <-m.opening }()
-
-	store, err := m.openStore(ctx, k)
-	if err != nil && !errors.Is(err, ErrUnknown) {
-		m.o.Log.ErrorContext(ctx, "store cannot be opened", "org_id", k.Org, "store_id", k.Store, "error", err)
-		err = fmt.Errorf("%w: %w", ErrBroken, err)
+func (m *Manager) logRef(ctx context.Context, k Key, why use) (*LogRef, error) {
+	s, l, err := m.logs.acquire(ctx, k, why)
+	if err != nil {
+		return nil, err
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err != nil && !errors.Is(err, ErrUnknown) {
-		m.errors++
-	}
-	e.store, e.err, e.retryAt = store, err, m.o.Now().Add(retryAfter)
-	close(e.ready)
+	return &LogRef{s, l}, nil
 }
 
-// openStore turns a panic of the engine on broken files into an error: other projects must work.
-func (m *Manager) openStore(ctx context.Context, k Key) (s *metrics.Store, err error) {
-	defer func() {
-		if p := recover(); p != nil {
-			err = fmt.Errorf("panic: %v\n%s", p, debug.Stack())
-		}
-	}()
+// Write opens the metrics of a project for new data and creates the store if needed.
+func (m *Manager) Write(ctx context.Context, k Key) (*Ref, error) { return m.ref(ctx, k, writing) }
+
+// Read opens the metrics for queries. ErrNoData means that there is nothing to read.
+func (m *Manager) Read(ctx context.Context, k Key) (*Ref, error) { return m.ref(ctx, k, reading) }
+
+// WriteLogs is Write for logs.
+func (m *Manager) WriteLogs(ctx context.Context, k Key) (*LogRef, error) {
+	return m.logRef(ctx, k, writing)
+}
+
+// ReadLogs is Read for logs.
+func (m *Manager) ReadLogs(ctx context.Context, k Key) (*LogRef, error) {
+	return m.logRef(ctx, k, reading)
+}
+
+func (m *Manager) openMetrics(ctx context.Context, k Key, dir string) (*metrics.Store, error) {
 	keep, err := m.o.Retention(ctx, k)
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(m.path(k), metricsDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -240,72 +154,23 @@ func (m *Manager) openStore(ctx context.Context, k Key) (s *metrics.Store, err e
 	}
 	m.mu.Unlock()
 	return metrics.Open(dir, metrics.Options{
-		Log: m.o.Log.With("store_id", k.Store), Now: m.o.Now, Retention: keep, MaxSeries: m.o.ProjectSeries, Org: org,
+		Log: m.o.Log.With("store_id", k.Store), Now: m.o.Now, Retention: keep.Metrics, MaxSeries: m.o.ProjectSeries, Org: org,
 	})
 }
 
-// shut closes a store and then calls after, while nobody can open the store again.
-func (m *Manager) shut(ctx context.Context, k Key, only func(*entry) bool, after func() error) error {
-	m.mu.Lock()
-	e := m.stores[k]
-	for e != nil && e.closing {
-		m.mu.Unlock()
-		select {
-		case <-e.gone:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		m.mu.Lock()
-		e = m.stores[k]
+func (m *Manager) openLogs(ctx context.Context, k Key, dir string) (*logs.Store, error) {
+	keep, err := m.o.Retention(ctx, k)
+	if err != nil {
+		return nil, err
 	}
-	if e != nil {
-		// Wait for the opening: an entry has no store before that.
-		m.mu.Unlock()
-		select {
-		case <-e.ready:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		m.mu.Lock()
-		if m.stores[k] != e || e.closing {
-			m.mu.Unlock()
-			return m.shut(ctx, k, only, after)
-		}
-	}
-	if e == nil || only != nil && !only(e) {
-		if only != nil {
-			m.mu.Unlock()
-			return nil
-		}
-		ready := make(chan struct{})
-		close(ready)
-		e = &entry{ready: ready, drained: make(chan struct{}), gone: make(chan struct{})}
-		m.stores[k] = e
-	}
-	e.closing = true
-	if e.refs == 0 {
-		close(e.drained)
-	}
-	m.mu.Unlock()
-
-	<-e.drained // queries have a timeout, so this ends
-	var err error
-	if e.store != nil {
-		err = e.store.Close()
-	}
-	if after != nil {
-		err = errors.Join(err, after())
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	delete(m.stores, k)
-	close(e.gone)
-	return err
+	return logs.Open(dir, logs.Options{Now: m.o.Now, Retention: keep.Logs})
 }
 
 // Drop takes the data of a deleted project away. The files stay in the trash for a day.
 func (m *Manager) Drop(ctx context.Context, k Key) error {
-	return m.shut(ctx, k, nil, func() error { return m.discard(k) })
+	return m.metrics.shut(ctx, k, nil, func() error {
+		return m.logs.shut(ctx, k, nil, func() error { return m.discard(k) })
+	})
 }
 
 // DropOrg does the same with all data of a deleted organization.
@@ -378,42 +243,17 @@ func (m *Manager) RunSync(ctx context.Context) error {
 
 // Sync writes new points of all stores to the disk.
 func (m *Manager) Sync(ctx context.Context) {
-	m.mu.Lock()
-	var list []*Ref
-	for _, e := range m.stores {
-		if e.store != nil && !e.closing && e.store.Unsynced() {
-			e.refs++
-			list = append(list, &Ref{Store: e.store, m: m, e: e})
-		}
-	}
-	m.mu.Unlock()
-	for _, r := range list {
-		if err := r.Sync(); err != nil {
+	m.metrics.each((*metrics.Store).Unsynced, func(_ Key, s *metrics.Store) {
+		if err := s.Sync(); err != nil {
 			m.o.Log.ErrorContext(ctx, "new metrics are not on the disk yet", "error", err)
 		}
-		r.Release()
-	}
+	})
 }
 
 // CloseIdle closes the stores that nobody writes to or reads from.
 func (m *Manager) CloseIdle(ctx context.Context) {
-	now := m.o.Now()
-	idle := func(e *entry) bool {
-		return e.store != nil && e.refs == 0 && now.Sub(e.lastWrite) >= idleWrite && now.Sub(e.lastRead) >= idleRead
-	}
-	m.mu.Lock()
-	var list []Key
-	for k, e := range m.stores {
-		if !e.closing && idle(e) {
-			list = append(list, k)
-		}
-	}
-	m.mu.Unlock()
-	for _, k := range list {
-		if err := m.shut(ctx, k, idle, nil); err != nil {
-			m.o.Log.ErrorContext(ctx, "store did not close well", "store_id", k.Store, "error", err)
-		}
-	}
+	m.metrics.closeIdle(ctx)
+	m.logs.closeIdle(ctx)
 }
 
 // Maintain applies retention to every store of an organization, or to all if org is empty. Files
@@ -447,7 +287,15 @@ func (m *Manager) maintain(ctx context.Context, k Key) error {
 	if err != nil {
 		return err
 	}
-	ref, err := m.acquire(ctx, k, keeping)
+	err = errors.Join(m.maintainMetrics(ctx, k, keep.Metrics), m.maintainLogs(ctx, k, keep.Logs))
+	m.CloseIdle(ctx)         // some were opened only for this
+	_ = os.Remove(m.path(k)) // only if it is empty
+	_ = os.Remove(filepath.Join(m.root(), k.Org))
+	return err
+}
+
+func (m *Manager) maintainMetrics(ctx context.Context, k Key, keep time.Duration) error {
+	ref, err := m.ref(ctx, k, keeping)
 	if errors.Is(err, ErrNoData) {
 		return nil
 	}
@@ -461,21 +309,32 @@ func (m *Manager) maintain(ctx context.Context, k Key) error {
 		return err
 	}
 	// A project that has gone silent loses its last data here.
-	expired := func(e *entry) bool { return e.store != nil && e.refs == 0 && e.store.Expired() }
-	if err := m.shut(ctx, k, expired, func() error { return m.remove(k) }); err != nil {
-		return err
-	}
-	m.CloseIdle(ctx) // it was opened only for this
-	return nil
+	expired := func(e *entry[*metrics.Store]) bool { return e.open && e.refs == 0 && e.store.Expired() }
+	return m.metrics.shut(ctx, k, expired, func() error { return os.RemoveAll(m.metrics.dir(k)) })
 }
 
-func (m *Manager) remove(k Key) error {
-	if err := os.RemoveAll(filepath.Join(m.path(k), metricsDir)); err != nil {
-		return err
+// maintainLogs deletes old days. An open store does it by itself, but it has to be opened again
+// to learn another term.
+func (m *Manager) maintainLogs(ctx context.Context, k Key, keep time.Duration) error {
+	if !exists(m.logs.dir(k)) {
+		return nil
 	}
-	_ = os.Remove(m.path(k)) // only if it is empty
-	_ = os.Remove(filepath.Join(m.root(), k.Org))
-	return nil
+	same := false
+	m.logs.each(func(s *logs.Store) bool { return s.Retention() == keep }, func(one Key, _ *logs.Store) { same = same || one == k })
+	if same {
+		return nil
+	}
+	return m.logs.shut(ctx, k, nil, func() error {
+		dir := m.logs.dir(k)
+		if err := logs.DropOld(dir, m.o.Now(), keep); err != nil {
+			return err
+		}
+		days, err := logs.Days(dir)
+		if err == nil && len(days) == 0 {
+			err = os.RemoveAll(dir)
+		}
+		return err
+	})
 }
 
 func (m *Manager) onDisk() ([]Key, error) {
@@ -516,14 +375,22 @@ func (m *Manager) emptyTrash() error {
 }
 
 // Size is the space that a store takes on disk, or a whole organization if k has no store.
-func (m *Manager) Size(k Key) (int64, error) {
-	var total int64
-	err := filepath.WalkDir(m.path(k), func(path string, d fs.DirEntry, err error) error {
+func (m *Manager) Size(k Key) (metrics, logs int64, err error) {
+	total := map[string]int64{}
+	depth := 1 // of the name of the kind in the path
+	if k.Store == "" {
+		depth = 2
+	}
+	root := m.path(k)
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			var info fs.FileInfo
 			// d.Info() is out of date on Windows while the file is open.
 			if info, err = os.Stat(path); err == nil {
-				total += info.Size()
+				parts := strings.Split(strings.TrimPrefix(path, root), string(filepath.Separator))
+				if len(parts) > depth {
+					total[parts[depth]] += info.Size()
+				}
 			}
 		}
 		if errors.Is(err, fs.ErrNotExist) {
@@ -531,57 +398,42 @@ func (m *Manager) Size(k Key) (int64, error) {
 		}
 		return err
 	})
-	return total, err
+	return total[metricsDir], total[logsDir], err
+}
+
+// Kind describes stores of one kind.
+type Kind struct {
+	Open   int
+	Errors uint64 // failed openings since the start
 }
 
 // Stats describes the stores that are open now.
 type Stats struct {
-	Open   int
-	Series int
-	Errors uint64 // failed openings since the start
+	Metrics, Logs Kind
+	Series        int
 }
 
 // Stats counts open stores and their active series.
 func (m *Manager) Stats() Stats {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := Stats{Errors: m.errors}
-	for _, e := range m.stores {
-		if e.store != nil && !e.closing {
-			out.Open++
-			out.Series += e.store.Series()
-		}
-	}
+	out := Stats{Metrics: m.metrics.count(), Logs: m.logs.count()}
+	m.metrics.each(func(*metrics.Store) bool { return true }, func(_ Key, s *metrics.Store) { out.Series += s.Series() })
 	return out
 }
 
 // Close closes all stores. New requests get ErrBusy.
 func (m *Manager) Close(ctx context.Context) error {
-	m.mu.Lock()
-	m.closed = true
-	m.mu.Unlock()
-	m.openers.Wait()
-	m.mu.Lock()
-	keys := make([]Key, 0, len(m.stores))
-	for k := range m.stores {
-		keys = append(keys, k)
-	}
-	m.mu.Unlock()
-
-	errs := make([]error, len(keys))
-	var wg sync.WaitGroup
-	for i, k := range keys {
-		wg.Go(func() {
-			m.opening <- struct{}{} // not all at once: every store writes to the disk
-			defer func() { <-m.opening }()
-			errs[i] = m.shut(ctx, k, nil, nil)
-		})
-	}
-	done := make(chan struct{})
-	go func() { wg.Wait(); close(done) }()
+	done := make(chan error, 1)
+	go func() {
+		var logsErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { logsErr = m.logs.close(ctx) })
+		err := m.metrics.close(ctx)
+		wg.Wait()
+		done <- errors.Join(err, logsErr)
+	}()
 	select {
-	case <-done:
-		return errors.Join(errs...)
+	case err := <-done:
+		return err
 	case <-ctx.Done():
 		return fmt.Errorf("stores did not close in time: %w", ctx.Err())
 	}

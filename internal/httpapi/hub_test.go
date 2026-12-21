@@ -5,12 +5,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"flag"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -33,6 +35,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 )
@@ -86,6 +89,14 @@ func (h *hub) wait(d time.Duration) {
 
 func page(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ui") }
 
+func TestMain(m *testing.M) {
+	flag.Parse() // before the settings of the engine, which are flags too
+	if err := logs.Setup(slog.New(slog.DiscardHandler), 0); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
+
 // newHub starts an unconfigured hub.
 func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	t.Helper()
@@ -117,9 +128,10 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 		Dir: filepath.Dir(path), Log: c.Log, Now: h.now, Retention: core.RetentionOf(store), ProjectSeries: 1000, OrgSeries: 2000,
 	})
 	a := auth.New(c)
-	tel, bus := telemetry.New(c, 0), live.New()
+	engine := logs.NewEngine()
+	tel, bus := telemetry.New(c, engine, 0), live.New()
 	hs := hosts.New(c, tel, bus)
-	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs})
+	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),

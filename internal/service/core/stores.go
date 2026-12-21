@@ -11,22 +11,22 @@ import (
 
 const day = 24 * time.Hour
 
-// RetentionOf tells the store manager how long the metrics of a store live. A store that is not
+// RetentionOf tells the store manager how long the data of a store lives. A store that is not
 // in the database belongs to a deleted project.
-func RetentionOf(store *meta.Store) func(context.Context, manager.Key) (time.Duration, error) {
-	return func(ctx context.Context, k manager.Key) (time.Duration, error) {
-		var days int64
+func RetentionOf(store *meta.Store) func(context.Context, manager.Key) (manager.Keep, error) {
+	return func(ctx context.Context, k manager.Key) (manager.Keep, error) {
+		var days db.GetProjectRetentionRow
 		var err error
 		if k.Store == manager.Unbound {
 			var r db.OrgRetention
 			r, err = store.Read().GetRetention(ctx, k.Org)
-			days = r.MetricsDays
+			days = db.GetProjectRetentionRow{MetricsDays: r.MetricsDays, LogsDays: r.LogsDays}
 		} else {
 			days, err = store.Read().GetProjectRetention(ctx, db.GetProjectRetentionParams{OrgID: k.Org, StoreID: k.Store})
 		}
 		if meta.NotFound(err) {
-			return 0, manager.ErrUnknown
+			return manager.Keep{}, manager.ErrUnknown
 		}
-		return time.Duration(days) * day, err
+		return manager.Keep{Metrics: time.Duration(days.MetricsDays) * day, Logs: time.Duration(days.LogsDays) * day}, err
 	}
 }

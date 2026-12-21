@@ -81,6 +81,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST "+agentproto.PathMetrics, d.Ingest.RemoteWrite)
 	mux.HandleFunc("POST "+agentproto.PathReport, d.Ingest.Report)
 	mux.HandleFunc("POST /otlp/v1/metrics", d.Ingest.OTLPMetrics)
+	mux.HandleFunc("POST "+agentproto.PathLogs, d.Ingest.OTLPLogs)
 	mux.HandleFunc("/otlp/v1/traces", d.Ingest.Traces)
 	// Machine clients must never receive the UI page instead of an error.
 	for _, prefix := range []string{"/api/", "/agent/", "/otlp/"} {
