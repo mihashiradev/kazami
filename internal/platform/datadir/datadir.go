@@ -44,5 +44,8 @@ func Open(path string) (*Dir, error) {
 // MetaDB is the path of the metadata database.
 func (d *Dir) MetaDB() string { return filepath.Join(d.path, "meta.db") }
 
+// Path is the absolute path of the directory.
+func (d *Dir) Path() string { return d.path }
+
 // Close releases the lock. The OS also releases it if the process dies.
 func (d *Dir) Close() error { return d.lock.Close() }
