@@ -37,7 +37,7 @@ export default {
     slugHint: 'Used in the API and URLs — can’t be changed',
     publicUrl: 'Public hub URL',
     publicUrlHint: 'For links in notifications and the SSO callback URL',
-    urlError: 'The URL must start with https://',
+    publicUrlEnv: 'Set by {env} in the hub .env: the address for the API, sign-in, SSO callback and links in notifications.',
     email: 'Contact email',
     emailHint: 'Email sender and the address in notification footers',
     timeTitle: 'Time',
@@ -342,8 +342,6 @@ export default {
     metricsHint: 'Raw points at the scrape interval',
     logs: 'Logs',
     logsHint: 'Log lines from hosts, containers and OTLP',
-    traces: 'Traces',
-    tracesHint: 'OTLP spans; usually needed for a few days',
     tb: '{n} TB',
     after: 'after {n} d',
     step5m: '5 min step',
@@ -454,6 +452,8 @@ export default {
   // Audit log: “Anna invited user · email”
   audit: {
     inviteUser: 'invited user',
+    setupDone: 'completed the initial hub setup',
+    mailPassword: 'changed the mail server password',
     resendInvite: 'resent invitation',
     setRole: 'changed role to “{role}”',
     disableUser: 'disabled user',

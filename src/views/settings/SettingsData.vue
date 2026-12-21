@@ -15,14 +15,13 @@ import { num } from '@/lib/format'
 import { stamp } from '@/lib/time'
 import { PROVIDERS, urlOf } from '@/data/s3'
 
-// Data: how long to keep metrics, logs and traces, downsampling and backups of the hub
+// Data: how long to keep metrics and logs, downsampling and hub backups
 const st = useSettings()
 const data = st.state.data
 
 const SIGNALS = [
   { key: 'metrics', label: t('settings.data.metrics'), hint: t('settings.data.metricsHint'), options: [7, 14, 30, 90, 180, 365], gbPerDay: HUB.tsdbGb / 30 },
   { key: 'logs', label: t('settings.data.logs'), hint: t('settings.data.logsHint'), options: [3, 7, 14, 30, 90], gbPerDay: 0.9 },
-  { key: 'traces', label: t('settings.data.traces'), hint: t('settings.data.tracesHint'), options: [1, 3, 7, 14], gbPerDay: 0.35 },
 ]
 const optionsOf = (s) => s.options.map((d) => ({ value: d, label: t('settings.daysShort', { n: d }) }))
 
@@ -35,9 +34,9 @@ const estimate = computed(() => {
     if (!ds.enabled || r.metrics <= ds.afterDays) return g * r.metrics
     return g * ds.afterDays + (g * (r.metrics - ds.afterDays)) / (ds.step === '1h' ? 120 : 10)
   })()
-  return { metrics, logs: SIGNALS[1].gbPerDay * r.logs, traces: SIGNALS[2].gbPerDay * r.traces }
+  return { metrics, logs: SIGNALS[1].gbPerDay * r.logs }
 })
-const total = computed(() => estimate.value.metrics + estimate.value.logs + estimate.value.traces)
+const total = computed(() => estimate.value.metrics + estimate.value.logs)
 const gb = (v) => (v >= 1000 ? t('settings.data.tb', { n: num(v / 1000, 1) }) : t('format.gb', { n: num(v, v < 10 ? 1 : 0) }))
 
 const afterOptions = [3, 7, 14, 30].map((d) => ({ value: d, label: t('settings.data.after', { n: d }) }))

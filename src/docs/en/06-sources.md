@@ -11,7 +11,7 @@ The agent isn't the only way to send data to Kazami. Anything that sends telemet
 
 | Method | When to use it |
 | --- | --- |
-| **OTLP** | An OpenTelemetry Collector or SDK in your service sends metrics, logs and traces to the hub. |
+| **OTLP** | An OpenTelemetry Collector or SDK in your service sends metrics and logs to the hub. |
 | **Prometheus scrape** | The hub scrapes the exporter's `/metrics` itself. |
 | **remote_write** | Prometheus, VictoriaMetrics or Grafana Alloy forward metrics to Kazami. |
 | **Syslog** | Network gear and legacy systems send logs over UDP or TCP. |

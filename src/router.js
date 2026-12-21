@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import OverviewView from './views/OverviewView.vue'
 import PlaceholderView from './views/PlaceholderView.vue'
 import { useAuth } from './composables/useAuth'
+import { isConfigured } from './data/instance'
 import { t } from './i18n'
 
 const page = (path, title) => ({ path, component: PlaceholderView, meta: { title } })
@@ -65,6 +66,8 @@ export const router = createRouter({
     { path: '/profile', component: () => import('./views/ProfileView.vue'), meta: { title: t('nav.profile') } },
     // Sign-in: no menu and no session check
     { path: '/login', component: () => import('./views/LoginView.vue'), meta: { title: t('nav.page.login'), bare: true, public: true } },
+    // The first setup wizard: while the hub is not set up; in the demo, a test run from the sign-in page
+    { path: '/setup', component: () => import('./views/SetupView.vue'), meta: { title: t('setup.title'), bare: true, public: true } },
     {
       path: '/logout',
       component: PlaceholderView,
@@ -82,6 +85,11 @@ export const router = createRouter({
 
 // Without a session go to sign-in, remembering the destination; with a session the sign-in page is not needed
 router.beforeEach((to) => {
+  // Hub not set up yet: everything leads to the wizard; once set up, the wizard opens only in test mode
+  const configured = isConfigured()
+  if (!configured && to.path !== '/setup') return '/setup'
+  if (configured && to.path === '/setup' && to.query.test !== '1') return '/login'
+  if (to.path === '/setup') return
   const auth = useAuth()
   const signedIn = !!auth.user.value
   if (!signedIn && !to.meta.public) return { path: '/login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} }

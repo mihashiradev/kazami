@@ -255,15 +255,15 @@ const source = (id, name, protocol, addr, project, signals, lastMin, tags = []) 
 
 // Signal labels — only for display
 // Signals are identifiers; signalLabel from lib/sources gives the label in the current language
-const SIG = { metrics: 'metrics', traces: 'traces', logs: 'logs' }
+const SIG = { metrics: 'metrics', logs: 'logs' }
 
 export const SOURCES = [
-  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.traces, SIG.logs], 0, ['k8s', 'prod-cluster']),
+  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs], 0, ['k8s', 'prod-cluster']),
   source('prom-federate', 'prom-federate', 'prometheus', '10.0.1.31:9090', 'prod', [SIG.metrics], 1, ['federation']),
   source('blackbox', 'blackbox-exporter', 'prometheus', '10.0.1.32:9115', 'prod', [SIG.metrics], 1, ['uptime', 'http']),
-  source('otel-stage', 'otel-stage', 'otlp', '10.1.0.12', 'stage', [SIG.metrics, SIG.traces], 2, ['staging']),
+  source('otel-stage', 'otel-stage', 'otlp', '10.1.0.12', 'stage', [SIG.metrics], 2, ['staging']),
   source('edge-vector', 'vector', 'otlp', '172.16.0.5', 'edge', [SIG.logs], 26, ['edge', 'logs']),
-  source('otel-collector-10-0-3-14', 'otel-collector', 'otlp', '10.0.3.14', null, [SIG.metrics, SIG.traces], 1, [
+  source('otel-collector-10-0-3-14', 'otel-collector', 'otlp', '10.0.3.14', null, [SIG.metrics], 1, [
     'env:dev',
     'team:payments',
   ]),

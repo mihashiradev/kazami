@@ -124,8 +124,19 @@ function seeds() {
       ipAllowlist: [],
       auditDays: 365,
     },
+    // Mail server: invites, password reset, email notifications. The password is on the hub, only its tail is here
+    mail: {
+      enabled: true,
+      host: 'smtp.kazami.local',
+      port: 587,
+      security: 'starttls',
+      user: 'kazami',
+      password: { last4: 'q7Rk', setAt: now - 150 * DAY },
+      from: 'kazami@kazami.local',
+      lastTest: { ok: true, at: now - 12 * DAY, by: demoName('anna') },
+    },
     data: {
-      retention: { metrics: 30, logs: 14, traces: 7 },
+      retention: { metrics: 30, logs: 14 },
       downsample: { enabled: true, afterDays: 7, step: '5m' },
       backups: {
         enabled: true,
@@ -378,6 +389,19 @@ export function useSettings() {
     revokeToken(tok) {
       state.apiTokens.splice(state.apiTokens.indexOf(tok), 1)
       log('settings.audit.revokeToken', tok.name)
+    },
+
+    // ——— Mail ———
+    setMailPassword(password) {
+      state.mail.password = password ? { last4: password.slice(-4), setAt: Date.now() } : null
+      log('settings.audit.mailPassword')
+    },
+    /** Test email: in the demo, by whether the fields are filled in */
+    testMail(to) {
+      const m = state.mail
+      const error = !m.host ? 'smtp.hostErr' : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.from) ? 'smtp.fromErr' : m.user && !m.password ? 'smtp.passwordErr' : null
+      m.lastTest = { ok: !error, error, at: Date.now(), by: actor(), to }
+      return !error
     },
 
     // ——— Backups ———

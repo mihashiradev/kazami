@@ -27,7 +27,7 @@ const src = useSources()
 const STEPS = [t('sources.wizard.stepKind'), t('sources.wizard.stepSetup'), t('sources.wizard.stepCheck')]
 const signals = (...keys) => keys.map((k) => t(`sources.signal.${k}`)).join(', ')
 const CARDS = [
-  { kind: 'otlp', icon: Radio, title: 'OTLP', text: t('sources.wizard.cardOtlp'), signals: signals('metrics', 'logs', 'traces') },
+  { kind: 'otlp', icon: Radio, title: 'OTLP', text: t('sources.wizard.cardOtlp'), signals: signals('metrics', 'logs') },
   { kind: 'scrape', icon: Network, title: t('sources.wizard.scrapeTitle'), text: t('sources.wizard.cardScrape'), signals: signals('metrics') },
   { kind: 'remote_write', icon: Webhook, title: 'remote_write', text: t('sources.wizard.cardRemoteWrite'), signals: signals('metrics') },
   { kind: 'syslog', icon: FileText, title: 'Syslog', text: t('sources.wizard.cardSyslog'), signals: signals('logs') },
@@ -114,7 +114,6 @@ const snippets = computed(() => {
           '  pipelines:',
           '    metrics: { exporters: [' + exp + '] }',
           '    logs: { exporters: [' + exp + '] }',
-          '    traces: { exporters: [' + exp + '] }',
         ].join('\n'),
       },
       {
@@ -126,6 +125,8 @@ const snippets = computed(() => {
           `OTEL_EXPORTER_OTLP_ENDPOINT=${grpc.value ? `https://${HUB.otlpGrpc}` : HUB.otlpHttp}`,
           `OTEL_EXPORTER_OTLP_PROTOCOL=${grpc.value ? 'grpc' : 'http/protobuf'}`,
           `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${tokenPlain.value}`,
+          // The hub does not accept traces, but the SDK sends them by default
+          'OTEL_TRACES_EXPORTER=none',
           'OTEL_RESOURCE_ATTRIBUTES=service.name=my-service,deployment.environment=' + f.project,
         ].join('\n'),
       },

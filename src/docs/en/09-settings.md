@@ -41,7 +41,7 @@ Password length, required second factor, session length and IP access. This is a
 
 ## Data and backups
 
-- **Retention** — how many days to keep metrics, logs and traces.
+- **Retention** — how many days to keep metrics and logs.
 - **Backups** — the schedule and how many copies to keep. Copies are stored in S3: AWS, Cloudflare R2 or any S3-compatible storage (MinIO, Backblaze B2, Wasabi and others).
 
 The **Test connection** button checks storage access step by step: endpoint, keys, bucket, write, read and delete.

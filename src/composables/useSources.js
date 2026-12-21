@@ -142,7 +142,6 @@ function build(tel) {
           rawSeries,
           pointsPerSec: s.interval ? series / s.interval : 0,
           linesPerSec: s.logs?.linesPerSec ?? 0,
-          spansPerSec: s.spansPerSec ?? 0,
         }
       })
   })
@@ -173,10 +172,6 @@ function build(tel) {
           const k = shape(i, 0.35)
           return k == null || !s.linesPerSec ? (k == null ? null : 0) : s.linesPerSec * k
         }),
-        spans: Array.from({ length: p.points }, (_, i) => {
-          const k = shape(i, 0.35)
-          return k == null || !s.spansPerSec ? (k == null ? null : 0) : s.spansPerSec * k
-        }),
       }
     }
     return out
@@ -196,7 +191,6 @@ function build(tel) {
     return {
       points: live.reduce((a, s) => a + s.pointsPerSec, 0),
       lines: live.reduce((a, s) => a + s.linesPerSec, 0),
-      spans: live.reduce((a, s) => a + s.spansPerSec, 0),
       series: sources.value.filter((s) => s.status !== 'paused').reduce((a, s) => a + s.series, 0),
     }
   })

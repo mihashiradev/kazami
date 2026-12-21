@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, CircleAlert, LoaderCircle, LogIn, MailCheck } from 'lucide-vue-next'
+import { ArrowLeft, CircleAlert, LoaderCircle, LogIn, MailCheck, Wand2 } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import KazamiLogo from '@/components/brand/KazamiLogo.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
@@ -237,6 +237,13 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
         </Transition>
       </div>
 
+      <!-- Temporary, for testing: the first setup wizard -->
+      <RouterLink :to="{ path: '/setup', query: { test: '1' } }" class="login__setup">
+        <Wand2 :size="15" />
+        <span>{{ t('setup.loginButton') }}</span>
+        <small>{{ t('setup.loginHint') }}</small>
+      </RouterLink>
+
       <footer class="login__foot">
         <span>{{ t('auth.login.demo') }}</span>
         <span>{{ t('auth.login.demoUsers', { owner: 'danil@kazami.local', sso: 'igor@kazami.local' }) }}</span>
@@ -443,6 +450,40 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
 .form__err svg {
   flex: none;
   margin-top: 1px;
+}
+
+.login__setup {
+  display: flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  align-self: center;
+  margin-bottom: 14px;
+  padding: 9px 16px;
+  border-radius: 9999px;
+  font-size: 13px;
+  color: var(--color-ink-black);
+  outline: 1px dashed var(--color-smoke-gray);
+  outline-offset: -1px;
+  transition: background 0.2s, outline-color 0.2s;
+}
+
+.login__setup:hover {
+  outline-color: var(--color-ink-black);
+  background: var(--hover-bg);
+}
+
+.login__setup small {
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+@media (max-width: 420px) {
+  .login__setup small {
+    display: none;
+  }
 }
 
 .login__foot {

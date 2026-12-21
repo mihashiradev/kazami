@@ -32,7 +32,6 @@ export const SOURCE_DETAILS = {
     firstSeen: '2026-08-14',
     token: 'tk-prod',
     logs: { services: ['checkout', 'payments', 'auth'], linesPerSec: 48 },
-    spansPerSec: 310,
     resource: {
       'k8s.cluster.name': 'prod-cluster',
       'service.namespace': 'shop',
@@ -49,7 +48,6 @@ export const SOURCE_DETAILS = {
       f('http_server_active_requests', 'gauge', 96, t('sources.help.activeRequests'), ['service', 'method']),
       f('db_client_connections_usage', 'gauge', 64, t('sources.help.dbPool'), ['service', 'pool_name', 'state']),
       f('process_runtime_go_goroutines', 'gauge', 38, t('sources.help.goroutines'), ['service']),
-      f('traces_span_metrics_calls_total', 'counter', 286, t('sources.help.spanCalls'), ['service', 'span_name', 'status_code']),
     ],
   },
   'prom-federate': {
@@ -90,13 +88,11 @@ export const SOURCE_DETAILS = {
     version: 'otelcol-contrib 0.104.0',
     firstSeen: '2026-09-21',
     token: 'tk-stage',
-    spansPerSec: 42,
     resource: { 'deployment.environment': 'staging', 'host.name': 'stg-app-01', 'service.namespace': 'shop' },
     families: [
       f('http_server_request_duration_seconds', 'histogram', 620, t('sources.help.httpDuration'), ['service', 'method', 'route', 'status_code', 'le']),
       f('http_server_active_requests', 'gauge', 32, t('sources.help.activeRequests'), ['service', 'method']),
       f('db_client_connections_usage', 'gauge', 24, t('sources.help.dbPool'), ['service', 'pool_name', 'state']),
-      f('traces_span_metrics_calls_total', 'counter', 98, t('sources.help.spanCalls'), ['service', 'span_name', 'status_code']),
     ],
   },
   'edge-vector': {
@@ -117,7 +113,6 @@ export const SOURCE_DETAILS = {
     version: 'otelcol 0.102.1',
     firstSeen: '2026-12-18',
     token: 'tk-shared',
-    spansPerSec: 120,
     resource: {
       'deployment.environment': 'dev',
       'service.namespace': 'payments',

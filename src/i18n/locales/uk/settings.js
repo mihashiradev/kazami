@@ -37,7 +37,7 @@ export default {
     slugHint: 'Використовується в API та адресах — не змінюється',
     publicUrl: 'Публічна адреса хаба',
     publicUrlHint: 'Для посилань у сповіщеннях і зворотної адреси SSO',
-    urlError: 'Адреса має починатися з https://',
+    publicUrlEnv: 'Задається змінною {env} у .env хаба: адреса API, входу, повернення SSO і посилань у сповіщеннях.',
     email: 'Пошта для зв’язку',
     emailHint: 'Відправник листів і адреса в підписі сповіщень',
     timeTitle: 'Час',
@@ -342,8 +342,6 @@ export default {
     metricsHint: 'Сирі точки з кроком збору',
     logs: 'Логи',
     logsHint: 'Рядки журналів хостів, контейнерів і OTLP',
-    traces: 'Трейси',
-    tracesHint: 'Спани OTLP; зазвичай потрібні на кілька днів',
     tb: '{n} ТБ',
     after: 'через {n} дн',
     step5m: 'крок 5 хв',
@@ -454,6 +452,8 @@ export default {
   // Audit log: "Anna invited a user · email"
   audit: {
     inviteUser: 'запросив користувача',
+    setupDone: 'завершив первинне налаштування хаба',
+    mailPassword: 'змінив пароль поштового сервера',
     resendInvite: 'повторно надіслав запрошення',
     setRole: 'змінив роль на «{role}»',
     disableUser: 'вимкнув користувача',

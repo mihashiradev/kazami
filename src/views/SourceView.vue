@@ -62,7 +62,6 @@ const charts = computed(() => {
   const out = []
   if (s.value.pointsPerSec) out.push({ key: 'points', title: t('sources.signal.metricsTitle'), unit: t('sources.units.points'), values: rates.value.points, now: s.value.pointsPerSec })
   if (s.value.linesPerSec) out.push({ key: 'lines', title: t('sources.signal.logsTitle'), unit: t('sources.units.lines'), values: rates.value.lines, now: s.value.linesPerSec })
-  if (s.value.spansPerSec) out.push({ key: 'spans', title: t('sources.signal.tracesTitle'), unit: t('sources.units.spans'), values: rates.value.spans, now: s.value.spansPerSec })
   return out
 })
 
@@ -246,7 +245,6 @@ function drop() {
       <div v-for="c in charts" :key="c.key" class="sstat">
         <span>{{ c.title }}</span>
         <b class="tnum">{{ s.status === 'ok' || s.status === 'unknown' ? rate(c.now) : '0' }} <small>{{ c.unit }}</small></b>
-        <small v-if="c.key === 'spans'">{{ t('sources.view.spansNote') }}</small>
       </div>
       <div class="sstat">
         <span>{{ s.kind === 'scrape' ? t('sources.view.scrapeTitle') : t('sources.view.pushTitle') }}</span>

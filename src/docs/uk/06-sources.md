@@ -11,7 +11,7 @@ description: Як підключити OpenTelemetry, Prometheus і syslog бе�
 
 | Спосіб | Коли підходить |
 | --- | --- |
-| **OTLP** | OpenTelemetry Collector або SDK у вашому сервісі надсилає метрики, логи й трейси в хаб. |
+| **OTLP** | OpenTelemetry Collector або SDK у вашому сервісі надсилає метрики й логи в хаб. |
 | **Prometheus scrape** | Хаб сам опитує `/metrics` в експортера. |
 | **remote_write** | Prometheus, VictoriaMetrics або Grafana Alloy пересилають метрики в Kazami. |
 | **Syslog** | Мережеве обладнання й старі системи надсилають логи по UDP або TCP. |

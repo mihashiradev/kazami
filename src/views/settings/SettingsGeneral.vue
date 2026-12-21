@@ -14,6 +14,12 @@ import { MODES, useOverview } from '@/composables/useOverview'
 import { LOCALES, locale, setLocale, t } from '@/i18n'
 import { HUB } from '@/data/mock'
 import { tzOptions as tzOptions_ } from '@/lib/timezones'
+import { ENV, INSTANCE } from '@/data/instance'
+import SmtpFields from '@/components/settings/SmtpFields.vue'
+import SetupTest from '@/components/setup/SetupTest.vue'
+import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
+import UiSwitch from '@/components/ui/UiSwitch.vue'
+import { useAuth } from '@/composables/useAuth'
 
 // General: organization, time and interface language, hub information
 const st = useSettings()
@@ -38,7 +44,36 @@ const timeOptions = [
   { value: '24', label: '14:30' },
   { value: '12', label: '2:30 PM' },
 ]
-const urlError = computed(() => (/^https?:\/\/[^\s]+$/.test(org.publicUrl) ? '' : t('settings.general.urlError')))
+// ——— Mail server ———
+const mail = st.state.mail
+const auth = useAuth()
+const mailPassword = ref('')
+let pwTimer
+// The new password goes to the hub once the typing stops
+watch(mailPassword, (v) => {
+  clearTimeout(pwTimer)
+  if (v) pwTimer = setTimeout(() => st.setMailPassword(v), 700)
+})
+const mailErrors = computed(() => ({
+  host: /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(mail.host) ? '' : t('smtp.hostErr'),
+  port: Number.isInteger(Number(mail.port)) && mail.port > 0 && mail.port < 65536 ? '' : t('smtp.portErr'),
+  from: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.from) ? '' : t('smtp.fromErr'),
+}))
+const mailRunning = ref(false)
+const mailTo = computed(() => auth.user.value?.email ?? org.supportEmail)
+const mailResult = computed(() => {
+  if (mailRunning.value) return { state: 'running' }
+  const r = mail.lastTest
+  if (!r?.to) return null
+  return r.ok ? { state: 'ok' } : { state: 'fail', error: t(r.error) }
+})
+function testMail() {
+  mailRunning.value = true
+  setTimeout(() => {
+    st.testMail(mailTo.value)
+    mailRunning.value = false
+  }, 1400)
+}
 
 // ——— Overview view (personal setting, stored in the browser) ———
 const ov = useOverview()
@@ -67,16 +102,33 @@ function checkUpdates() {
         <SettingRow :label="t('settings.general.slug')" :hint="t('settings.general.slugHint')" wide>
           <span class="spage__inline"><code>{{ org.slug }}</code><UiCopyButton :text="org.slug" compact /></span>
         </SettingRow>
-        <SettingRow :label="t('settings.general.publicUrl')" :hint="t('settings.general.publicUrlHint')" wide>
-          <div class="spage__field">
-            <input v-model.trim="org.publicUrl" class="k-input is-mono" />
-            <small v-if="urlError" class="spage__err">{{ urlError }}</small>
-          </div>
+        <SettingRow :label="t('settings.general.publicUrl')" :hint="t('settings.general.publicUrlEnv', { env: ENV.url })" wide>
+          <span class="spage__inline"><code>{{ INSTANCE.publicUrl }}</code><UiCopyButton :text="INSTANCE.publicUrl" compact /></span>
         </SettingRow>
         <SettingRow :label="t('settings.general.email')" :hint="t('settings.general.emailHint')" wide>
           <input v-model.trim="org.supportEmail" class="k-input spage__field" type="email" />
         </SettingRow>
       </div>
+    </SettingsSection>
+
+    <SettingsSection :title="t('smtp.title')" :description="t('smtp.description')">
+      <template #actions>
+        <UiSwitch v-model="mail.enabled">{{ t('smtp.enabled') }}</UiSwitch>
+      </template>
+      <UiAutoHeight>
+        <div v-if="mail.enabled" class="mail">
+          <SmtpFields v-model:config="st.state.mail" v-model:password="mailPassword" :errors="mailErrors" :password-last4="mail.password?.last4 ?? null" />
+          <SetupTest
+            :result="mailResult"
+            :label="t('smtp.test')"
+            :running="t('smtp.testing')"
+            :ok="t('smtp.testOk', { email: mail.lastTest?.to ?? mailTo })"
+            :hint="t('smtp.testTo', { email: mailTo })"
+            @test="testMail"
+          />
+        </div>
+        <p v-else class="spage__muted">{{ t('smtp.off') }}</p>
+      </UiAutoHeight>
     </SettingsSection>
 
     <SettingsSection :title="t('lang.title')" :description="t('lang.description')">
@@ -220,6 +272,12 @@ function checkUpdates() {
 .mode.is-on .mode__check {
   background: var(--color-ink-black);
   box-shadow: none;
+}
+
+.mail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .hub__state {
