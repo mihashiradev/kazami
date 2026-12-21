@@ -494,6 +494,9 @@ func (s *Service) alertOf(w *working, i *alerting.Instance, silenced func(map[st
 		ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Summary: w.summary, Labels: all, State: i.State, Status: i.State, Since: i.Since.UTC(),
 		Value: finite(i.Value), Unit: cmp.Or(w.unit, "none"), Ack: w.acks[i.ID], Channels: way(all).Channels,
 	}
+	if w.id == hubChannel { // it does not get the news about itself
+		a.Channels = slices.DeleteFunc(a.Channels, func(c string) bool { return c == all[notify.LabelOfChannelID] })
+	}
 	if p := all[alerting.LabelProject]; p != "" {
 		a.Project = &p
 	}
@@ -725,17 +728,26 @@ type EventPage struct {
 	NextCursor string  `json:"nextCursor" description:"Empty on the last page"`
 }
 
+// EventFilter selects events. Empty fields select everything.
+type EventFilter struct {
+	Project string
+	Who     string // people or alerts
+	Cursor  string
+	Limit   int64
+}
+
 // Events reads the history of the last 90 days.
-func (s *Service) Events(ctx context.Context, m *core.Membership, cursor string, limit int64) (EventPage, error) {
+func (s *Service) Events(ctx context.Context, m *core.Membership, f EventFilter) (EventPage, error) {
 	if !anywhere(m, authz.Alerts, authz.Read) {
 		return EventPage{}, forbidden(authz.Alerts, authz.Read)
 	}
+	limit := f.Limit
 	if limit <= 0 || limit > eventsAtMax {
 		limit = eventsAtMax
 	}
-	out, before := EventPage{Items: []Event{}}, cmp.Or(cursor, id.Max)
+	out, before := EventPage{Items: []Event{}}, cmp.Or(f.Cursor, id.Max)
 	for int64(len(out.Items)) < limit { // events of other projects are left out
-		rows, err := s.Store.Read().ListAlertEvents(ctx, db.ListAlertEventsParams{OrgID: m.Org.ID, Before: before, Limit: eventsAtMax})
+		rows, err := s.Store.Read().ListAlertEvents(ctx, db.ListAlertEventsParams{OrgID: m.Org.ID, Before: before, Project: f.Project, Who: f.Who, Limit: eventsAtMax})
 		if err != nil {
 			return out, err
 		}
@@ -914,8 +926,10 @@ func (s *Service) EndSilence(ctx context.Context, who *core.Identity, m *core.Me
 			return err
 		}
 		now := s.Now().UnixMilli()
-		done := q.DeleteSilence(ctx, db.DeleteSilenceParams{OrgID: r.OrgID, ID: r.ID})
-		if r.EndsAt > now {
+		var done error
+		if r.EndsAt <= now {
+			done = q.DeleteSilence(ctx, db.DeleteSilenceParams{OrgID: r.OrgID, ID: r.ID})
+		} else {
 			done = errors.Join(
 				q.UpdateSilence(ctx, db.UpdateSilenceParams{OrgID: r.OrgID, ID: r.ID, Matchers: r.Matchers, StartsAt: min(r.StartsAt, now), EndsAt: now, Comment: r.Comment}),
 				s.silenceEvent(ctx, q, r, one.Matchers, EventUnsilenced, who.Actor().Name),

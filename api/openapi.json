@@ -1377,6 +1377,26 @@
             }
           },
           {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "who",
+            "in": "query",
+            "description": "What people did, or what happened by itself",
+            "schema": {
+              "description": "What people did, or what happened by itself",
+              "enum": [
+                "people",
+                "alerts"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "org",
             "in": "path",
             "description": "Short name of the organization",
@@ -2586,6 +2606,15 @@
                 "silenced",
                 "skipped"
               ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "alert",
+            "in": "query",
+            "description": "Id of an alert",
+            "schema": {
+              "description": "Id of an alert",
               "type": "string"
             }
           },
@@ -7596,6 +7625,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "silenced": {
+            "format": "int64",
+            "type": "integer"
+          },
           "type": {
             "enum": [
               "telegram",
@@ -7628,7 +7661,8 @@
           "lastAt",
           "lastError",
           "sent",
-          "failed"
+          "failed",
+          "silenced"
         ],
         "type": "object"
       },

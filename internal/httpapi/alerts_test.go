@@ -218,6 +218,10 @@ func TestAlertFromStartToEnd(t *testing.T) {
 	require.Equal(t, silence, own(b)[0]["silence"])
 	b.ok("DELETE", "/orgs/acme/silences/"+silence, nil)
 	require.Equal(t, "acked", own(b)[0]["status"])
+	require.Len(t, items(b.ok("GET", "/orgs/acme/silences", nil)), 1, "it stays in the list as an old one")
+	h.wait(time.Second)
+	b.ok("DELETE", "/orgs/acme/silences/"+silence, nil)
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/silences", nil)))
 
 	d := b.ok("GET", "/orgs/acme/alerts/"+id, nil)
 	require.Equal(t, "load", d.at("query"))
@@ -237,6 +241,10 @@ func TestAlertFromStartToEnd(t *testing.T) {
 	require.Equal(t, "resolved", items(page)[0]["kind"])
 	require.Equal(t, "unsilenced", items(b.ok("GET", "/orgs/acme/alert-events?limit=1&cursor="+page.at("nextCursor").(string), nil))[0]["kind"])
 	b.do("GET", "/orgs/acme/alerts/"+id, nil).fails(404, "not_found")
+	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-events?who=people", nil)), 3)
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/alert-events?project=shop", nil)))
+	require.Len(t, items(b.ok("GET", "/orgs/acme/deliveries?alert="+id, nil)), 3, "fired, repeated, resolved")
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/deliveries?alert=other", nil)))
 }
 
 func TestSilencedAlertIsNotSent(t *testing.T) {
@@ -465,7 +473,7 @@ func TestFailingChannelIsAnAlert(t *testing.T) {
 		h.evaluate()
 		h.wait(30 * time.Second)
 	}
-	find(t, items(b.ok("GET", "/orgs/acme/alerts", nil)), "rule", "hub-channel")
+	require.Equal(t, []any{other}, find(t, items(b.ok("GET", "/orgs/acme/alerts", nil)), "rule", "hub-channel")["channels"])
 	good.mu.Lock()
 	defer good.mu.Unlock()
 	found := false

@@ -89,8 +89,14 @@ func (in cursorIn) limit() int64 {
 	return min(in.Limit, logPageMax)
 }
 
-func (a *api) alertEvents(ctx context.Context, c *call, in cursorIn) (alerts.EventPage, error) {
-	return a.Alerts.Events(ctx, c.org, in.Cursor, in.limit())
+type eventsIn struct {
+	cursorIn
+	Project string `query:"project" json:"-"`
+	Who     string `query:"who" json:"-" enum:"people,alerts" description:"What people did, or what happened by itself"`
+}
+
+func (a *api) alertEvents(ctx context.Context, c *call, in eventsIn) (alerts.EventPage, error) {
+	return a.Alerts.Events(ctx, c.org, alerts.EventFilter{Project: in.Project, Who: in.Who, Cursor: in.Cursor, Limit: in.limit()})
 }
 
 // ——— Silences ———
@@ -221,10 +227,11 @@ type deliveriesIn struct {
 	cursorIn
 	Channel string `query:"channel" json:"-" description:"Id of a channel, all of them by default"`
 	Status  string `query:"status" json:"-" enum:"queued,ok,error,silenced,skipped"`
+	Alert   string `query:"alert" json:"-" description:"Id of an alert"`
 }
 
 func (a *api) deliveries(ctx context.Context, c *call, in deliveriesIn) (notify.DeliveryPage, error) {
-	return a.Notify.Deliveries(ctx, c.org, in.Channel, in.Status, in.Cursor, in.limit())
+	return a.Notify.Deliveries(ctx, c.org, notify.DeliveryFilter{Channel: in.Channel, Status: in.Status, Alert: in.Alert, Cursor: in.Cursor, Limit: in.limit()})
 }
 
 // ——— Personal messages ———

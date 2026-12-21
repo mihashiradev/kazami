@@ -55,6 +55,7 @@ type Channel struct {
 	LastError    string      `json:"lastError" description:"Empty if the last delivery was good"`
 	Sent         int64       `json:"sent" description:"Messages in the last 30 days"`
 	Failed       int64       `json:"failed"`
+	Silenced     int64       `json:"silenced"`
 }
 
 func chatText(chat int64) string { return strconv.FormatInt(chat, 10) }
@@ -107,6 +108,8 @@ func (s *Service) Channels(ctx context.Context, m *core.Membership) ([]Channel, 
 				c.Sent = n.N
 			case n.Status == statusError:
 				c.Failed = n.N
+			case n.Status == alerting.Silenced:
+				c.Silenced = n.N
 			}
 		}
 		out = append(out, c)
@@ -665,9 +668,18 @@ type DeliveryPage struct {
 	NextCursor string     `json:"nextCursor" description:"Empty on the last page"`
 }
 
+// DeliveryFilter selects messages. Empty fields select everything.
+type DeliveryFilter struct {
+	Channel, Status, Alert, Cursor string
+	Limit                          int64
+}
+
 // Deliveries reads the log of the last 30 days.
-func (s *Service) Deliveries(ctx context.Context, m *core.Membership, channel, status, cursor string, limit int64) (DeliveryPage, error) {
-	rows, err := s.Store.Read().ListDeliveries(ctx, db.ListDeliveriesParams{OrgID: m.Org.ID, Before: cmp.Or(cursor, id.Max), Target: channel, Status: status, Limit: limit + 1})
+func (s *Service) Deliveries(ctx context.Context, m *core.Membership, f DeliveryFilter) (DeliveryPage, error) {
+	limit := f.Limit
+	rows, err := s.Store.Read().ListDeliveries(ctx, db.ListDeliveriesParams{
+		OrgID: m.Org.ID, Before: cmp.Or(f.Cursor, id.Max), Target: f.Channel, Status: f.Status, Alert: f.Alert, Limit: limit + 1,
+	})
 	if err != nil {
 		return DeliveryPage{}, err
 	}

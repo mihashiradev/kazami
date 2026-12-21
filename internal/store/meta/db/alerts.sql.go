@@ -329,17 +329,27 @@ func (q *Queries) ListActiveSilences(ctx context.Context, arg ListActiveSilences
 }
 
 const listAlertEvents = `-- name: ListAlertEvents :many
-SELECT id, org_id, at, kind, alert_id, rule_id, project_id, labels, value, unit, by_name, note FROM alert_events WHERE org_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3
+SELECT id, org_id, at, kind, alert_id, rule_id, project_id, labels, value, unit, by_name, note FROM alert_events WHERE org_id = ?1 AND id < ?2 AND (?3 = '' OR project_id = ?3)
+    AND (?4 = '' OR (?4 = 'people') = (kind NOT IN ('fired', 'resolved')))
+ORDER BY id DESC LIMIT ?5
 `
 
 type ListAlertEventsParams struct {
-	OrgID  string
-	Before string
-	Limit  int64
+	OrgID   string
+	Before  string
+	Project interface{}
+	Who     interface{}
+	Limit   int64
 }
 
 func (q *Queries) ListAlertEvents(ctx context.Context, arg ListAlertEventsParams) ([]AlertEvent, error) {
-	rows, err := q.db.QueryContext(ctx, listAlertEvents, arg.OrgID, arg.Before, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, listAlertEvents,
+		arg.OrgID,
+		arg.Before,
+		arg.Project,
+		arg.Who,
+		arg.Limit,
+	)
 	if err != nil {
 		return nil, err
 	}

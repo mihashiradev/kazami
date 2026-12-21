@@ -59,6 +59,7 @@ UPDATE deliveries SET status = 'skipped' WHERE org_id = ? AND target = ? AND sta
 -- name: ListDeliveries :many
 SELECT * FROM deliveries WHERE org_id = sqlc.arg(org_id) AND target NOT LIKE 'user:%' AND id < sqlc.arg(before)
     AND (sqlc.arg(target) = '' OR target = sqlc.arg(target)) AND (sqlc.arg(status) = '' OR status = sqlc.arg(status))
+    AND (sqlc.arg(alert) = '' OR EXISTS (SELECT 1 FROM json_each(deliveries.alerts) WHERE json_each.value ->> 'id' = sqlc.arg(alert)))
 ORDER BY id DESC LIMIT sqlc.arg(limit);
 
 -- name: CountDeliveries :many

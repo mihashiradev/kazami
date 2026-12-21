@@ -1471,6 +1471,9 @@ export interface paths {
                     cursor?: string;
                     /** @description 300 at most */
                     limit?: number;
+                    project?: string;
+                    /** @description What people did, or what happened by itself */
+                    who?: "people" | "alerts";
                 };
                 header?: never;
                 path: {
@@ -2401,6 +2404,8 @@ export interface paths {
                     /** @description Id of a channel, all of them by default */
                     channel?: string;
                     status?: "queued" | "ok" | "error" | "silenced" | "skipped";
+                    /** @description Id of an alert */
+                    alert?: string;
                 };
                 header?: never;
                 path: {
@@ -6187,6 +6192,8 @@ export interface components {
              * @description Messages in the last 30 days
              */
             sent: number;
+            /** Format: int64 */
+            silenced: number;
             /** @enum {string} */
             type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
             /** Format: int64 */

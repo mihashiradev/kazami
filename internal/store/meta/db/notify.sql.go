@@ -304,7 +304,8 @@ func (q *Queries) ListChannels(ctx context.Context, orgID string) ([]Channel, er
 const listDeliveries = `-- name: ListDeliveries :many
 SELECT id, org_id, at, kind, target, route_id, alerts, status, error, latency_ms, attempts, next_at FROM deliveries WHERE org_id = ?1 AND target NOT LIKE 'user:%' AND id < ?2
     AND (?3 = '' OR target = ?3) AND (?4 = '' OR status = ?4)
-ORDER BY id DESC LIMIT ?5
+    AND (?5 = '' OR EXISTS (SELECT 1 FROM json_each(deliveries.alerts) WHERE json_each.value ->> 'id' = ?5))
+ORDER BY id DESC LIMIT ?6
 `
 
 type ListDeliveriesParams struct {
@@ -312,6 +313,7 @@ type ListDeliveriesParams struct {
 	Before string
 	Target interface{}
 	Status interface{}
+	Alert  interface{}
 	Limit  int64
 }
 
@@ -321,6 +323,7 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 		arg.Before,
 		arg.Target,
 		arg.Status,
+		arg.Alert,
 		arg.Limit,
 	)
 	if err != nil {

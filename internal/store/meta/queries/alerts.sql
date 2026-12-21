@@ -45,7 +45,9 @@ DELETE FROM alerts WHERE org_id = ? AND rule_id = ?;
 INSERT INTO alert_events (id, org_id, at, kind, alert_id, rule_id, project_id, labels, value, unit, by_name, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListAlertEvents :many
-SELECT * FROM alert_events WHERE org_id = sqlc.arg(org_id) AND id < sqlc.arg(before) ORDER BY id DESC LIMIT sqlc.arg(limit);
+SELECT * FROM alert_events WHERE org_id = sqlc.arg(org_id) AND id < sqlc.arg(before) AND (sqlc.arg(project) = '' OR project_id = sqlc.arg(project))
+    AND (sqlc.arg(who) = '' OR (sqlc.arg(who) = 'people') = (kind NOT IN ('fired', 'resolved')))
+ORDER BY id DESC LIMIT sqlc.arg(limit);
 
 -- name: ListEventsOfAlert :many
 SELECT * FROM alert_events WHERE org_id = ? AND alert_id = ? ORDER BY id DESC LIMIT ?;

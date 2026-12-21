@@ -89,7 +89,8 @@ func short(s string, n int) string {
 func labelsText(labels map[string]string) string {
 	var parts []string
 	for _, name := range slices.Sorted(maps.Keys(labels)) {
-		if name != alerting.LabelName && len(parts) < maxLabels {
+		// Ids of channels and rules in the alerts of the hub are for programs.
+		if name != alerting.LabelName && !strings.HasSuffix(name, "_id") && len(parts) < maxLabels {
 			parts = append(parts, name+"="+short(labels[name], 60))
 		}
 	}
