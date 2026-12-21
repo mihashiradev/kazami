@@ -16,7 +16,6 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/notify"
-	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	notifier "github.com/mihashiradev/kazami/internal/service/notify"
@@ -214,7 +213,7 @@ func (s *Service) EvaluateAll(ctx context.Context) error {
 }
 
 func (s *Service) diskUsed(ctx context.Context) float64 {
-	u, err := diskusage.Of(s.dir)
+	u, err := s.disk(s.dir)
 	if err != nil {
 		s.Log.WarnContext(ctx, "the space on the disk is not known", "error", err)
 		return 0

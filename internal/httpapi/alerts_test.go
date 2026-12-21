@@ -31,7 +31,7 @@ func (h *hub) restartAlerts() {
 	h.deps.Notify = notify.New(h.deps.Core, h.deps.Live)
 	h.deps.Notify.Sender = sender
 	h.deps.Alerts = alerts.New(h.deps.Core, alerts.Options{
-		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path),
+		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path), Disk: h.disk,
 	})
 	require.NoError(h.t, h.deps.Alerts.Load(context.Background()))
 	h.h = New(h.deps)
@@ -134,7 +134,7 @@ func noStarters(b *client) {
 	}
 }
 
-// own lists the alerts that are not about the hub itself: the disk of the test machine may be full.
+// own lists the alerts that are not about the hub itself.
 func own(b *client) []m {
 	b.h.t.Helper()
 	out := []m{}
@@ -687,4 +687,23 @@ func TestTooManyAlertsOfOneRule(t *testing.T) {
 	require.Contains(t, find(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), "id", id)["lastError"], "500")
 	h.evaluate()
 	require.Equal(t, first[0]["id"], own(b)[0]["id"])
+}
+
+func TestFullDiskOfHub(t *testing.T) {
+	h, b := ready(t)
+	noStarters(b)
+	h.evaluate()
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/alerts", nil)))
+	h.full = 90
+	h.evaluate()
+	alert := items(b.ok("GET", "/orgs/acme/alerts", nil))[0]
+	require.Equal(t, "hub-disk", alert["rule"])
+	require.Equal(t, "firing", alert["state"])
+	require.InDelta(t, 90, alert["value"], 0)
+	h.full = 50
+	for range 3 {
+		h.wait(30 * time.Second)
+		h.evaluate()
+	}
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/alerts", nil)))
 }

@@ -25,6 +25,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/mail/mailtest"
+	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
@@ -58,6 +59,11 @@ type hub struct {
 	jobs  sync.WaitGroup
 	mu    sync.Mutex
 	shift time.Duration
+	full  uint64 // percent of the disk that is used: tests do not depend on the disk of the machine
+}
+
+func (h *hub) disk(string) (diskusage.Usage, error) {
+	return diskusage.Usage{Total: 100, Free: 100 - h.full}, nil
 }
 
 type lockedBuffer struct {
@@ -135,7 +141,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	hs := hosts.New(c, tel, bus)
 	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine})
 	ns := notify.New(c, bus)
-	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path)})
+	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),

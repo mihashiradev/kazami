@@ -18,6 +18,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -59,6 +60,7 @@ type Service struct {
 	notify    *notify.Service
 	bus       *live.Bus
 	dir       string
+	disk      func(dir string) (diskusage.Usage, error)
 	started   time.Time
 
 	mu   sync.Mutex
@@ -76,6 +78,8 @@ type Options struct {
 	Registry  prometheus.Registerer
 	// Dir is the data directory, whose disk is watched.
 	Dir string
+	// Disk measures it, diskusage.Of by default.
+	Disk func(dir string) (diskusage.Usage, error)
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
 }
@@ -84,8 +88,11 @@ const queriesAtOnce = 4
 
 // New makes the service.
 func New(c *core.Core, o Options) *Service {
+	if o.Disk == nil {
+		o.Disk = diskusage.Of
+	}
 	s := &Service{
-		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir,
+		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk,
 		started: c.Now(), orgs: map[string]*orgState{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
