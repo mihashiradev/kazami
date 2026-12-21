@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Stage 5: hosts and containers
+
+- Hosts as cards, a table and a map; pages of a host and of a container with graphs; the Containers section; hosts and containers of a project.
+- A host is offline after 90 seconds of silence. The hub writes the metric `host_up`: 1 or 0 for every host.
+- States of containers: running, unhealthy, restart loop (three restarts in 10 minutes), failed, stopped, no connection. A failed container shows its exit code, a lack of memory and the last line of its output; `kazami.logs=false` keeps that line on the machine.
+- History of every container for 30 days. A container that failed and was removed stays in the lists for a day.
+- A host can be moved to another project; the choice wins over the key of its agent. Old links to a renamed host keep working.
+- Open pages update themselves over `GET /orgs/{org}/events`.
+- `GET /orgs/{org}/presets`: the PromQL expressions behind the graphs.
+- Agent: reports how a container was stopped and the last line of a failed one.
+
 ### Stage 4: agent
 
 - `kazami-agent`: metrics of a machine and of its containers, a report about its state every 30 seconds and after every change of a container. It only reads and opens no ports.

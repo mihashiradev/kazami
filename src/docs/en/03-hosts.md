@@ -11,6 +11,9 @@ description: How to add a server and where to find its charts, containers and lo
 
 - **Cards**, **Table** or **Map** — three views of the same list. On the map, each host is a tile colored by the selected metric.
 - Filters: by project, **Need attention**, **Offline**. Search matches name, OS, IP and tags.
+- A host needs attention if it is silent or if some of its containers are not fine.
+
+The list updates by itself: a failed container shows up in a couple of seconds. A host is **offline** when its agent has sent nothing for 90 seconds.
 
 ## Adding a host
 
@@ -59,6 +62,17 @@ Open a host from the list to see all of its metrics: CPU, memory, disk, network,
 
 Drag across any chart to select a time range — it's highlighted on every chart, and the **Logs for this window** button opens the host's logs for exactly that period.
 
+The **Zoom in** button shows only that range.
+
+### Moving or removing a host
+
+The **Manage** button at the top of the page is there for people who may change hosts.
+
+- **Project of the host.** New data goes to the chosen project, the old charts stay in the previous one. A choice made here wins over the agent's key: the key only decides at the first connection.
+- **Remove host.** The host leaves the lists and its agent stops sending data. Metrics already collected stay until their retention ends.
+
+If you change `KAZAMI_HOSTNAME`, it is still the same host, and old links to it keep working. On charts, data under the old name stays separate.
+
 ## Containers
 
 At the bottom of the host page are its containers with key metrics. For a list across all hosts, go to **Containers**.
@@ -71,6 +85,13 @@ Container states:
 | **Unhealthy** | The container is running, but its healthcheck is failing. |
 | **Restart loop** | The container keeps crashing and restarting. |
 | **Exited** | The container stopped with an error. |
+| **Stopped** | The container finished without an error or was stopped by hand. |
 | **Offline** | The agent on the host isn't responding, so the state is unknown. |
 
-Click a container to see its details, stats and logs.
+A restart loop means three or more restarts in 10 minutes. The **Restarts** column shows how many there were in the last hour.
+
+A failed container tells why it failed: the exit code, a lack of memory and the last line of its output. If that line must not be shown, give the container the label `kazami.logs=false`.
+
+A removed container leaves the lists at once. One that failed and was removed stays for another day, so that you don't miss it.
+
+Click a container to see its details, charts, logs and **Events**: starts, failures and restarts over 30 days.
