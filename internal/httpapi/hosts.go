@@ -1,0 +1,132 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/presets"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/live"
+)
+
+const (
+	// A proxy closes a connection where nothing happens.
+	eventsPing = 20 * time.Second
+	// eventsLife ends a stream, so that the browser comes again and its rights are checked anew.
+	eventsLife = 5 * time.Minute
+)
+
+func (a *api) hosts(ctx context.Context, c *call, _ orgPath) (list[hosts.Host], error) {
+	items, err := a.Hosts.List(ctx, c.org)
+	return list[hosts.Host]{items}, err
+}
+
+func (a *api) host(ctx context.Context, c *call, in orgItemPath) (hosts.Host, error) {
+	return a.Hosts.Get(ctx, c.org, in.ID)
+}
+
+type updateHostIn struct {
+	orgItemPath
+	hosts.Patch
+}
+
+func (a *api) updateHost(ctx context.Context, c *call, in updateHostIn) (hosts.Host, error) {
+	h, err := a.Hosts.Update(ctx, c.who, c.org, in.ID, in.Patch)
+	if err == nil {
+		a.Ingest.Forget(c.org.Org.ID)
+	}
+	return h, err
+}
+
+func (a *api) removeHost(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	err := a.Hosts.Remove(ctx, c.who, c.org, in.ID)
+	if err == nil {
+		a.Ingest.Forget(c.org.Org.ID)
+	}
+	return empty{}, err
+}
+
+type containersIn struct {
+	orgPath
+	Host string `query:"host" json:"-" description:"Name of a host; all hosts if it is empty"`
+}
+
+func (a *api) containers(ctx context.Context, c *call, in containersIn) (list[hosts.Container], error) {
+	items, err := a.Hosts.Containers(ctx, c.org, in.Host)
+	return list[hosts.Container]{items}, err
+}
+
+type containerPath struct {
+	orgItemPath
+	Name string `path:"name" json:"-" description:"Name of the container"`
+}
+
+func (a *api) container(ctx context.Context, c *call, in containerPath) (hosts.Container, error) {
+	return a.Hosts.Container(ctx, c.org, in.ID, in.Name)
+}
+
+func (a *api) containerEvents(ctx context.Context, c *call, in containerPath) (list[hosts.Event], error) {
+	items, err := a.Hosts.Events(ctx, c.org, in.ID, in.Name)
+	return list[hosts.Event]{items}, err
+}
+
+func (a *api) presets(context.Context, *call, orgPath) (list[presets.Preset], error) {
+	return list[presets.Preset]{presets.All}, nil
+}
+
+// events tells a page what to read again. The first event of a stream has no project and topic:
+// something may have been missed before it.
+func (a *api) events(ctx context.Context, c *call, _ orgPath) error {
+	sub, stop := a.Live.Subscribe(c.org.Org.ID)
+	defer stop()
+	h := c.w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Accel-Buffering", "no") // nginx would hold the events back
+	c.w.WriteHeader(http.StatusOK)
+	flush := http.NewResponseController(c.w)
+	send := func(text string) bool {
+		_, err := c.w.Write([]byte(text))
+		return err == nil && flush.Flush() == nil
+	}
+	event := func(e live.Event) bool {
+		raw, _ := json.Marshal(e) // plain fields always encode
+		return send("data: " + string(raw) + "\n\n")
+	}
+	if !event(live.Event{}) {
+		return nil
+	}
+	ping, life := time.NewTicker(eventsPing), time.NewTimer(eventsLife)
+	defer ping.Stop()
+	defer life.Stop()
+	for {
+		ok := true
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-life.C:
+			return nil
+		case <-ping.C:
+			ok = send(": still here\n\n")
+		case <-sub.Missed:
+			ok = event(live.Event{})
+		case e, open := <-sub.C:
+			if !open {
+				return nil
+			}
+			perms := c.org.Perms
+			if e.Project != "" {
+				perms = c.org.InProject(e.Project)
+			}
+			if perms.Allow(authz.Hosts, authz.Read) {
+				ok = event(e)
+			}
+		}
+		if !ok {
+			return nil // the page is closed
+		}
+	}
+}

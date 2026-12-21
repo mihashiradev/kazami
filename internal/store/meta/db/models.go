@@ -81,6 +81,44 @@ type BackupSetting struct {
 	Version     int64
 }
 
+type Container struct {
+	OrgID          string
+	HostID         string
+	Name           string
+	DockerID       string
+	Image          string
+	ImageID        string
+	ComposeProject string
+	ComposeService string
+	State          string
+	Health         string
+	ExitCode       int64
+	OomKilled      bool
+	Stopped        bool
+	LastLine       string
+	RestartCount   int64
+	RestartPolicy  string
+	Ports          string
+	Networks       string
+	MemoryLimit    int64
+	StartedAt      *int64
+	FinishedAt     *int64
+	FirstSeenAt    int64
+	RemovedAt      *int64
+}
+
+type ContainerEvent struct {
+	ID       int64
+	OrgID    string
+	HostID   string
+	Name     string
+	At       int64
+	Kind     string
+	Times    int64
+	ExitCode int64
+	Detail   string
+}
+
 type Host struct {
 	OrgID             string
 	ID                string
@@ -108,6 +146,16 @@ type Host struct {
 	LastReportAt      int64
 	LastSampleAt      *int64
 	RemovedAt         *int64
+	Online            bool
+	StatusSince       int64
+	ProjectChosen     bool
+}
+
+type HostAlias struct {
+	OrgID     string
+	Name      string
+	HostID    string
+	CreatedAt int64
 }
 
 type IngestKey struct {

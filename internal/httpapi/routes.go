@@ -12,6 +12,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/version"
@@ -99,7 +100,14 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/ingest-keys/{id}/first-seen", inOrg, "", 0, "sources", "Whether data has come with a key", on(a.firstSeen)},
 
 		{"GET", "/orgs/{org}/hosts", inOrg, "", 0, "hosts", "Hosts the caller may see", on(a.hosts)},
+		{"GET", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "A host by its name, an old name works too", on(a.host)},
+		{"PATCH", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Move a host to another project", on(a.updateHost)},
 		{"DELETE", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Remove a host by its name, the data stays until the end of its term", on(a.removeHost)},
+		{"GET", "/orgs/{org}/containers", inOrg, "", 0, "hosts", "Containers of all hosts or of one", on(a.containers)},
+		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}", inOrg, "", 0, "hosts", "A container", on(a.container)},
+		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}/events", inOrg, "", 0, "hosts", "What has happened to a container in the last 30 days", on(a.containerEvents)},
+		{"GET", "/orgs/{org}/presets", inOrg, "", 0, "metrics", "Queries behind the graphs of the UI", on(a.presets)},
+		{"GET", "/orgs/{org}/events", inOrg, "", 0, "org", "What to read again; the first event and events without a topic mean everything", stream[orgPath, live.Event](a.events)},
 
 		{"GET", "/orgs/{org}/metrics/catalog", inOrg, "", 0, "metrics", "Metrics that have data", on(a.catalog)},
 		{"GET", "/orgs/{org}/prom/api/v1/query", inOrg, "", 0, "metrics", "Evaluate a PromQL query at a moment", on(a.orgQuery)},

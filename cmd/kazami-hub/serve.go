@@ -22,6 +22,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -96,7 +97,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	if err := setupSvc.Start(ctx); err != nil {
 		return err
 	}
-	hostsSvc := hosts.New(c)
+	telemetrySvc, bus := telemetry.New(c, memory), live.New()
+	hostsSvc := hosts.New(c, telemetrySvc, bus)
 	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc})
 	orgSvc := org.New(c, ingestSvc)
 
@@ -112,7 +114,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Hosts:          hostsSvc,
 		Ingest:         ingestSvc,
 		Sources:        sources.New(c, ingestSvc),
-		Telemetry:      telemetry.New(c, memory),
+		Telemetry:      telemetrySvc,
+		Live:           bus,
 		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,
 		AgentImage:     agentImage(cfg.AgentImage),
 		Ready: func(ctx context.Context) error {
@@ -143,6 +146,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("housekeeping", authSvc.Housekeeping)
 	sup.Go("stores", stores.Run)
 	sup.Go("sync-stores", stores.RunSync)
+	sup.Go("hosts", hostsSvc.Run)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}
@@ -160,6 +164,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	}
 	log.Info("stopping")
 	stopping.Store(true)
+	bus.Close() // open pages would hold the hub until the end of the time limit
 	drain()
 	return err
 }

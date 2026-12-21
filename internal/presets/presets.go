@@ -1,0 +1,42 @@
+// Package presets holds the queries behind the graphs of the UI, so that pages, dashboards and
+// alert rules count things in the same way.
+package presets
+
+// Preset is a graph.
+type Preset struct {
+	ID string `json:"id"`
+	// Expr has places for values: $filter is a list of matchers such as host="web-01", and $window is
+	// a time that is long enough for the step of the graph.
+	Expr string `json:"expr" description:"PromQL. $filter stands for matchers like host=\"web-01\", $window for the window of rate"`
+	Unit string `json:"unit" enum:"none,percent,bytes,bytes_rate,seconds,celsius,per_sec"`
+	// Legend is the label that names a series, empty if there is one series.
+	Legend string `json:"legend" description:"The label that names series, empty if there is only one"`
+}
+
+// All lists the presets. Ids are used by the UI and by saved dashboards: do not change them.
+var All = []Preset{
+	{"host_up", `host_up{$filter}`, "none", "host"},
+	{"host_cpu", `host_cpu_usage_percent{$filter}`, "percent", "host"},
+	{"host_mem", `host_memory_usage_percent{$filter}`, "percent", "host"},
+	{"host_disk", `host_disk_usage_percent{$filter}`, "percent", "mount"},
+	{"host_load", `host_load1{$filter} / host_cpu_cores{$filter}`, "none", "host"},
+	{"host_net", `sum by (host) (rate(host_network_receive_bytes_total{$filter}[$window]))`, "bytes_rate", "host"},
+
+	{"host_cpu_modes", `sum by (mode) (rate(host_cpu_seconds_total{$filter,mode!="idle"}[$window])) / scalar(sum(rate(host_cpu_seconds_total{$filter}[$window]))) * 100`, "percent", "mode"},
+	{"host_load_avg", `label_replace(host_load1{$filter}, "minutes", "1", "", "") or label_replace(host_load5{$filter}, "minutes", "5", "", "") or label_replace(host_load15{$filter}, "minutes", "15", "", "")`, "none", "minutes"},
+	{"host_mem_kinds", `label_replace(host_memory_apps_bytes{$filter}, "kind", "apps", "", "") or label_replace(host_memory_cached_bytes{$filter}, "kind", "cache", "", "") or label_replace(host_memory_buffers_bytes{$filter}, "kind", "buffers", "", "")`, "bytes", "kind"},
+	{"host_swap", `host_swap_used_bytes{$filter}`, "bytes", ""},
+	{"host_disk_io", `label_replace(sum(rate(host_disk_read_bytes_total{$filter}[$window])), "way", "read", "", "") or label_replace(sum(rate(host_disk_written_bytes_total{$filter}[$window])), "way", "write", "", "")`, "bytes_rate", "way"},
+	{"host_traffic", `label_replace(sum(rate(host_network_receive_bytes_total{$filter}[$window])), "way", "in", "", "") or label_replace(sum(rate(host_network_transmit_bytes_total{$filter}[$window])), "way", "out", "", "")`, "bytes_rate", "way"},
+	{"host_tcp", `host_tcp_connections{$filter}`, "none", "state"},
+	{"host_temp", `host_temperature_celsius{$filter}`, "celsius", "sensor"},
+	{"host_procs", `host_processes{$filter}`, "none", "state"},
+
+	{"ctr_up", `container_up{$filter}`, "none", "container"},
+	{"ctr_cpu", `container_cpu_usage_percent{$filter}`, "percent", "container"},
+	{"ctr_mem", `container_memory_rss_bytes{$filter}`, "bytes", "container"},
+	{"ctr_mem_limit", `container_memory_rss_bytes{$filter} / container_memory_limit_bytes{$filter} * 100`, "percent", "container"},
+	{"ctr_restarts", `increase(container_restarts_total{$filter}[1h])`, "none", "container"},
+	{"ctr_traffic", `label_replace(sum(rate(container_network_receive_bytes_total{$filter}[$window])), "way", "in", "", "") or label_replace(sum(rate(container_network_transmit_bytes_total{$filter}[$window])), "way", "out", "", "")`, "bytes_rate", "way"},
+	{"ctr_disk_io", `label_replace(sum(rate(container_disk_read_bytes_total{$filter}[$window])), "way", "read", "", "") or label_replace(sum(rate(container_disk_written_bytes_total{$filter}[$window])), "way", "write", "", "")`, "bytes_rate", "way"},
+}

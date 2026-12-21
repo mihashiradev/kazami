@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
@@ -121,11 +122,14 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		return Place{}, nil, err
 	}
 	row.Problems = string(raw)
+	noDocker := slices.ContainsFunc(problems, func(p Problem) bool { return p.Code == agentproto.ProblemDocker })
 
 	var place Place
 	var warnings []string
+	var hostNews, boxNews bool
+	var before *string // project
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		place, warnings = Place{}, nil
+		place, warnings, hostNews, boxNews, before = Place{}, nil, false, false, nil
 		old, err := q.GetHost(ctx, db.GetHostParams{OrgID: from.Org, ID: row.ID})
 		known := err == nil
 		if err != nil && !meta.NotFound(err) {
@@ -144,10 +148,15 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				return ErrTooMany
 			}
 		}
-		// The key decides first, then the setting of the agent.
+		// A person decides first, then the key, then the setting of the agent. Another key means
+		// that the agent was set up anew.
 		want := from.Project
 		if want == "" {
 			want = row.ProjectHint
+		}
+		row.ProjectChosen = active && old.Host.ProjectChosen && textOf(old.Host.IngestKeyID) == from.KeyID
+		if row.ProjectChosen {
+			want = textOf(old.Host.ProjectID)
 		}
 		if want != "" {
 			p, err := q.GetProject(ctx, db.GetProjectParams{OrgID: from.Org, ID: want})
@@ -160,7 +169,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				warnings = append(warnings, fmt.Sprintf("there is no project %q, the data of this host belongs to no project", want))
 			}
 		}
-		if from.Project != "" && row.ProjectHint != "" && row.ProjectHint != from.Project {
+		if !row.ProjectChosen && from.Project != "" && row.ProjectHint != "" && row.ProjectHint != from.Project {
 			warnings = append(warnings, fmt.Sprintf("KAZAMI_PROJECT=%s is ignored: the key belongs to the project %q", row.ProjectHint, from.Project))
 		}
 		if active && old.Host.Hostname == name {
@@ -172,9 +181,42 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 			warnings = append(warnings, fmt.Sprintf("another host is already called %q, this one is shown as %q", name, row.Name))
 		}
 		place.Host, place.Sampled = row.Name, known && old.Host.LastSampleAt != nil
-		return q.PutHost(ctx, row)
+		row.StatusSince = now
+		if active {
+			before = old.Host.ProjectID
+			if old.Host.Online {
+				row.StatusSince = old.Host.StatusSince
+			}
+			if noDocker { // the containers are still there, only the agent does not see them
+				row.ContainersRunning, row.ContainersTotal = old.Host.ContainersRunning, old.Host.ContainersTotal
+			}
+			if old.Host.Name != row.Name {
+				if err := q.SetHostAlias(ctx, db.SetHostAliasParams{OrgID: from.Org, Name: old.Host.Name, HostID: row.ID, CreatedAt: now}); err != nil {
+					return err
+				}
+			}
+		}
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems
+		if err := q.PutHost(ctx, row); err != nil {
+			return err
+		}
+		if !noDocker {
+			// An agent finds Docker a moment after its first report.
+			boxNews, err = s.sync(ctx, q, from.Org, row.ID, active && old.Host.DockerVersion != "", r.GetContainers()[:min(len(r.GetContainers()), maxContainers)])
+		}
+		return err
 	})
-	return place, warnings, err
+	if err != nil {
+		return place, nil, err
+	}
+	if hostNews {
+		s.publish(live.Hosts, from.Org, before)
+		s.publish(live.Hosts, from.Org, row.ProjectID)
+	}
+	if hostNews || boxNews {
+		s.publish(live.Containers, from.Org, row.ProjectID)
+	}
+	return place, warnings, nil
 }
 
 // freeName finds a name that no other host has: web-01, web-01-2, web-01-3…

@@ -28,6 +28,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -116,12 +117,13 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 		Dir: filepath.Dir(path), Log: c.Log, Now: h.now, Retention: core.RetentionOf(store), ProjectSeries: 1000, OrgSeries: 2000,
 	})
 	a := auth.New(c)
-	hs := hosts.New(c)
+	tel, bus := telemetry.New(c, 0), live.New()
+	hs := hosts.New(c, tel, bus)
 	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs})
 	h.deps = Deps{
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),
-		Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in), Telemetry: telemetry.New(c, 0), OTLPGRPCAddr: ":4317",
+		Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317",
 	}
 	for _, fn := range change {
 		fn(&h.deps)

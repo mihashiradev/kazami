@@ -88,11 +88,13 @@ func TestAgentLife(t *testing.T) {
 	require.Equal(t, true, one["online"])
 	require.Equal(t, shop, one["project"])
 	require.Equal(t, []any{"nginx", "eu"}, one["tags"])
-	require.Equal(t, m{"running": 1.0, "total": 2.0}, one["containers"])
+	require.Equal(t, m{"running": 1.0, "total": 2.0, "failing": 0.0}, one["containers"])
 	require.Equal(t, []any{m{"code": "journal", "detail": "no journal"}}, one["problems"])
 	h.wait(89 * time.Second)
+	h.check()
 	require.Equal(t, true, hostList(b)["web-01"]["online"])
 	h.wait(2 * time.Second)
+	h.check()
 	require.Equal(t, false, hostList(b)["web-01"]["online"])
 
 	// A project with hosts cannot be deleted. A removed host does not count.

@@ -56,9 +56,10 @@ func (s *Service) fromHost(ctx context.Context, k *key, hostID string) (*key, er
 		}
 		p = s.remember(at, found)
 	}
-	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, project: k.project, store: k.store}
-	if k.project == "" && p.Project != "" {
-		one.project, one.store = p.Project, manager.Key{Org: k.org, Store: p.Store}
+	// The registry knows the project: a person may have moved the host away from the one of the key.
+	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, project: p.Project, store: manager.Key{Org: k.org, Store: manager.Unbound}}
+	if p.Project != "" {
+		one.store.Store = p.Store
 	}
 	return one, nil
 }

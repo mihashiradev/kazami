@@ -58,6 +58,7 @@ const (
 	RevokeIngestKey    = "revokeIngestKey"
 	RemoveIngestKey    = "removeIngestKey"
 	RemoveHost         = "removeHost"
+	MoveHost           = "moveHost"
 )
 
 // Kinds of actors.

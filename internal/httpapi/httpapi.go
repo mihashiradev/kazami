@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -42,6 +43,7 @@ type Deps struct {
 	Org     *org.Service
 
 	Hosts     *hosts.Service
+	Live      *live.Bus
 	Ingest    *ingest.Service
 	Sources   *sources.Service
 	Telemetry *telemetry.Service

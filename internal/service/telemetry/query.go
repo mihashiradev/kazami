@@ -2,8 +2,10 @@ package telemetry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -332,4 +334,38 @@ func notNil(list []string) []string {
 		return []string{}
 	}
 	return list
+}
+
+// Value is a series at one moment.
+type Value struct {
+	Labels map[string]string
+	V      float64
+}
+
+// Latest evaluates a query of the hub itself for now. Without the right to read metrics the
+// answer is empty: the caller shows what it can.
+func (s *Service) Latest(ctx context.Context, m *core.Membership, query string) ([]Value, error) {
+	x, err := parse(s.engine, query)
+	if err != nil {
+		return nil, err
+	}
+	now := s.Now().Truncate(keepAnswer) // pages that ask at about the same time share the answer
+	a, err := s.run(ctx, m, x, now, now, 0)
+	var known *apperr.Error
+	if errors.As(err, &known) && known.Status == http.StatusForbidden {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Value, 0, len(a.Data.Result))
+	for _, r := range a.Data.Result {
+		text, _ := r.Value[1].(string)
+		v, err := strconv.ParseFloat(text, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			continue
+		}
+		out = append(out, Value{r.Metric, v})
+	}
+	return out, nil
 }

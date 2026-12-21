@@ -1489,6 +1489,115 @@
         ]
       }
     },
+    "/orgs/{org}/containers": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Containers of all hosts or of one",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Name of a host; all hosts if it is empty",
+            "schema": {
+              "description": "Name of a host; all hosts if it is empty",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/events": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "What to read again; the first event and events without a topic mean everything",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/hosts": {
       "get": {
         "tags": [
@@ -1540,6 +1649,62 @@
       }
     },
     "/orgs/{org}/hosts/{id}": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "A host by its name, an old name works too",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Host"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
       "delete": {
         "tags": [
           "hosts"
@@ -1578,6 +1743,207 @@
           },
           "204": {
             "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Move a host to another project",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHostIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Host"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/hosts/{id}/containers/{name}": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "A container",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Name of the container",
+            "required": true,
+            "schema": {
+              "description": "Name of the container",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Container"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/hosts/{id}/containers/{name}/events": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "What has happened to a container in the last 30 days",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Name of the container",
+            "required": true,
+            "schema": {
+              "description": "Name of the container",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventList"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2140,6 +2506,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/presets": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Queries behind the graphs of the UI",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetList"
                 }
               }
             }
@@ -4926,8 +5342,206 @@
         ],
         "type": "object"
       },
+      "Container": {
+        "properties": {
+          "compose": {
+            "description": "Project of Docker Compose",
+            "type": "string"
+          },
+          "exitCode": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "health": {
+            "description": "Empty if there is no check",
+            "enum": [
+              "",
+              "starting",
+              "healthy",
+              "unhealthy"
+            ],
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "lastLine": {
+            "description": "What a failed container wrote last",
+            "type": "string"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ContainerMetrics"
+          },
+          "name": {
+            "type": "string"
+          },
+          "networks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "oomKilled": {
+            "type": "boolean"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/Port"
+            },
+            "type": "array"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removedAt": {
+            "description": "It is not on the host any more",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restartPolicy": {
+            "type": "string"
+          },
+          "restarts": {
+            "description": "In the last hour",
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "description": "silent means that the host or its Docker does not answer",
+            "enum": [
+              "ok",
+              "unhealthy",
+              "restarting",
+              "exited",
+              "stopped",
+              "silent"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "As Docker calls it",
+            "enum": [
+              "created",
+              "running",
+              "paused",
+              "restarting",
+              "removing",
+              "exited",
+              "dead"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "project",
+          "name",
+          "state",
+          "status",
+          "health",
+          "exitCode",
+          "oomKilled",
+          "lastLine",
+          "restarts",
+          "restartPolicy",
+          "id",
+          "image",
+          "imageId",
+          "compose",
+          "service",
+          "ports",
+          "networks",
+          "startedAt",
+          "finishedAt",
+          "removedAt",
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "ContainerList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Container"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ContainerMetrics": {
+        "properties": {
+          "cpu": {
+            "description": "Percent, 100 is one whole processor",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "memory": {
+            "description": "Bytes",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "memoryLimit": {
+            "description": "Bytes, the memory of the host if there is no limit",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "cpu",
+          "memory",
+          "memoryLimit"
+        ],
+        "type": "object"
+      },
       "Containers": {
         "properties": {
+          "failing": {
+            "description": "Unhealthy, failed or in a restart loop",
+            "format": "int64",
+            "type": "integer"
+          },
           "running": {
             "format": "int64",
             "type": "integer"
@@ -4939,7 +5553,8 @@
         },
         "required": [
           "running",
-          "total"
+          "total",
+          "failing"
         ],
         "type": "object"
       },
@@ -5371,6 +5986,84 @@
         ],
         "type": "object"
       },
+      "Event": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detail": {
+            "description": "The state of health, the image or the last line of a failed container",
+            "type": "string"
+          },
+          "exitCode": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "start",
+              "die",
+              "stop",
+              "restart",
+              "oom",
+              "health",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "times": {
+            "description": "How many times in a row",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "times",
+          "exitCode",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "EventList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "EventType2": {
+        "properties": {
+          "project": {
+            "description": "Empty if the thing belongs to no project",
+            "type": "string"
+          },
+          "topic": {
+            "description": "Empty means everything",
+            "enum": [
+              "",
+              "hosts",
+              "containers"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "project"
+        ],
+        "type": "object"
+      },
       "Extra": {
         "properties": {
           "unit": {
@@ -5548,6 +6241,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "metrics": {
+            "$ref": "#/components/schemas/Metrics"
+          },
           "name": {
             "description": "The label host of its metrics",
             "type": "string"
@@ -5570,6 +6266,11 @@
               "string"
             ]
           },
+          "statusSince": {
+            "description": "When it came online, or when it was seen last",
+            "format": "date-time",
+            "type": "string"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -5588,6 +6289,7 @@
           "project",
           "unknownProject",
           "online",
+          "statusSince",
           "lastSeenAt",
           "lastMetricsAt",
           "firstSeenAt",
@@ -5604,7 +6306,8 @@
           "dockerVersion",
           "insecureTls",
           "containers",
-          "problems"
+          "problems",
+          "metrics"
         ],
         "type": "object"
       },
@@ -6278,6 +6981,61 @@
         ],
         "type": "object"
       },
+      "Metrics": {
+        "properties": {
+          "celsius": {
+            "description": "Temperature of the processor",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "cpu": {
+            "description": "Percent",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "disk": {
+            "description": "Percent, of the root file system or of the fullest one if there is no root",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "load": {
+            "description": "In 1 minute",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "memory": {
+            "description": "Percent",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "network": {
+            "description": "Bytes per second, in both directions",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "cpu",
+          "memory",
+          "disk",
+          "load",
+          "network",
+          "celsius"
+        ],
+        "type": "object"
+      },
       "MfaIn": {
         "properties": {
           "challenge": {
@@ -6726,6 +7484,32 @@
         ],
         "type": "object"
       },
+      "Port": {
+        "properties": {
+          "container": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "host": {
+            "description": "0 if it is not published",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hostIp": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "container",
+          "host",
+          "hostIp",
+          "protocol"
+        ],
+        "type": "object"
+      },
       "PrefBody": {
         "properties": {
           "value": {
@@ -6734,6 +7518,54 @@
         },
         "required": [
           "value"
+        ],
+        "type": "object"
+      },
+      "Preset": {
+        "properties": {
+          "expr": {
+            "description": "PromQL. $filter stands for matchers like host=\"web-01\", $window for the window of rate",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "legend": {
+            "description": "The label that names series, empty if there is only one",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "none",
+              "percent",
+              "bytes",
+              "bytes_rate",
+              "seconds",
+              "celsius",
+              "per_sec"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expr",
+          "unit",
+          "legend"
+        ],
+        "type": "object"
+      },
+      "PresetList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Preset"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -8132,6 +8964,21 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "UpdateHostIn": {
+        "properties": {
+          "project": {
+            "description": "Short name of a project, null for none",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "project"
         ],
         "type": "object"
       },
