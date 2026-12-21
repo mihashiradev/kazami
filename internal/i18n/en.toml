@@ -1,0 +1,173 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[auth.err]
+disabled = "Access is disabled. Contact your organization admin."
+passwordDisabled = "Password sign-in is disabled — sign in with SSO."
+ssoAccount = "This account signs in with SSO."
+
+[auth.login]
+errEmail = "Enter your work email"
+
+[err]
+badRequest = "The request is malformed"
+challenge = "The time to enter the code is over. Sign in again."
+clock = "A time like 22:00"
+code = "The code didn’t match. Check the time on your phone."
+configured = "The hub is already set up"
+credentials = "Wrong email or password"
+csrf = "The request was refused: it didn’t come from a Kazami page. Reload the page."
+domains = "Enter domains like company.com"
+emails = "Check these addresses: {list}"
+forbidden = "You don’t have permission to do this"
+internal = "Something went wrong in the hub. See its log for details."
+inviteLogin = "There is already an account for {email}. Sign in to it and open the link again."
+ip = "The organization doesn’t accept connections from this address"
+ipSelf = "Your own address {ip} is not on the list, so you would lose access"
+link = "The link doesn’t work: it has expired or has been used"
+long = "No longer than {n} characters"
+mailOff = "Mail isn’t set up on this hub. An administrator can set a new password for you."
+members = "Already in the organization: {list}"
+mfaOff = "The second factor is not on"
+mfaOn = "The second factor is already on"
+mfaPolicy = "The organization requires a second factor, so it can’t be turned off"
+mfaSetup = "The organization requires a second factor. Set it up to continue."
+mfaStart = "Start over: the code for the app has expired"
+name = "The name must be 1 to {n} characters"
+notFound = "Not found"
+password = "Wrong password"
+passwordLong = "The password is longer than {n} characters"
+passwordSame = "The new password is the same as the old one"
+range = "From {min} to {max}"
+rateLimited = "Too many attempts. Wait {minutes} min."
+session = "Only a signed-in person can do this, not an API token"
+setupCode = "The code didn’t match. Use the latest one from the hub log."
+setupCodeOld = "The code has expired. Get a new one: kazami-hub setup-code"
+setupRequired = "The hub is not set up yet"
+setupToken = "Enter the setup code again"
+stale = "Someone else has changed this. Reload the page and try again."
+telegram = "Telegram is not linked yet"
+tooLarge = "The request is too large"
+tooMany = "No more than {n} allowed"
+unauthorized = "Sign in to continue"
+validation = "Check the form fields"
+value = "This value is not allowed"
+
+[llm.fail]
+api = "There is no OpenAI-compatible API at this address"
+key = "The provider didn’t accept the key"
+limit = "The provider is limiting requests. Try again later."
+model = "Model {model} is not available with this key"
+status = "The provider answered with error {status}"
+
+[mail]
+footer = "Sent by Kazami at {hub}"
+linkHint = "If the button doesn’t work, copy this link into your browser:"
+
+[mail.invite]
+button = "Accept the invitation"
+expires = "The link works for {days} days and only once."
+subject = "Invitation to {org}"
+text = "{name} invites you to the {org} organization in Kazami, where servers and applications are monitored."
+title = "You are invited to {org}"
+
+[mail.reset]
+button = "Set the password"
+ignore = "If it wasn’t you, there is nothing to do: the old password keeps working."
+subject = "New password for Kazami"
+text = "Someone asked to change the password for {email}. The link works for one hour and only once."
+title = "Set a new password"
+
+[mail.test]
+subject = "Kazami: mail works"
+text = "This is a test letter. Invitations and password links will come from this address."
+title = "Mail works"
+
+[net]
+blocked = "The hub may not connect to this address: it leads to the server itself or to a reserved network"
+cert = "The server certificate didn’t pass the check"
+dns = "Couldn’t find {host}. Check the name."
+failed = "Couldn’t connect"
+refused = "The server refused the connection. Check the address and port."
+timeout = "The server didn’t answer in time"
+tls = "Couldn’t set up a secure connection. Check the port and encryption."
+
+[profile.photo]
+broken = "Couldn’t open the image"
+notImage = "Must be an image: JPG, PNG or WebP"
+tooBig = "File is larger than 10 MB"
+
+[s3.errors]
+awsKeyId = "Access Key ID is 20 characters and starts with AKIA"
+awsSecret = "AWS Secret Access Key is 40 characters"
+bucketChars = "Lowercase letters, digits, dots and hyphens; must start and end with a letter or digit"
+bucketLength = "Bucket name must be 3 to 63 characters"
+bucketRequired = "Enter a bucket"
+doubleDot = "No consecutive dots"
+endpoint = "Address like https://s3.example.com or http://minio:9000, without a path"
+ipLike = "Name can’t look like an IP address"
+keyIdRequired = "Enter an Access Key ID"
+kmsKeyId = "Key ARN, key ID or alias/name"
+prefix = "No leading «/» and no «..»"
+r2AccountId = "Account ID is 32 characters (0–9, a–f), shown on the R2 overview page"
+r2BucketChars = "R2 allows lowercase letters, digits and hyphens"
+r2KeyId = "R2 token Access Key ID is 32 characters (0–9, a–f)"
+r2Secret = "R2 token secret is 64 characters (0–9, a–f)"
+region = "Enter a region; if the provider doesn’t care, use us-east-1"
+secretRequired = "Add a Secret Access Key"
+secretShort = "Secret is too short"
+
+[s3.fail]
+clock = "The clocks of the hub and the storage differ. Check the server time."
+content = "What was read differs from what was written"
+credentials = "The keys are not valid"
+denied = "The keys lack permissions: write, read and delete are needed"
+noBucket = "Bucket {bucket} was not found"
+region = "The bucket is in another region"
+status = "The storage answered with {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Paste the key"
+keyPrefix = "{provider} keys start with «{prefix}»"
+keyShort = "The key is too short — copied only partly?"
+keySpaces = "The key must not contain spaces"
+
+[settings.security]
+badIps = "Not an address or subnet: {list}"
+lockout = "SSO isn’t set up or tested — without password sign-in nobody can get into Kazami."
+
+[setup.ai]
+baseUrlErr = "The URL must start with http:// or https://"
+
+[setup.org]
+nameErr = "The name must be 2 to 60 characters"
+slugErr = "Latin letters, digits and hyphens, 2 to 40 characters"
+
+[setup.owner]
+emailErr = "Check the email address"
+nameErr = "Enter a name"
+passwordErr = "The password is shorter than {n} characters"
+
+[setup.signin]
+clientIdErr = "Enter the Client ID"
+issuerErr = "The URL must start with https://"
+secretErr = "The secret is shorter than 8 characters"
+
+[smtp]
+failAuth = "The server didn’t accept the username and password"
+failFrom = "The server doesn’t allow sending from this address"
+failNoAuth = "The server doesn’t support signing in with a password"
+failSend = "The server didn’t accept the letter"
+failStartTLS = "The server doesn’t support STARTTLS on this port"
+failTo = "The server didn’t accept the recipient"
+fromErr = "Check the sender address"
+hostErr = "Enter the server address, for example smtp.company.com"
+passwordErr = "Enter the password for this username"
+portErr = "The port must be between 1 and 65535"
+
+[sso.fail]
+client = "The provider didn’t accept the client ID or secret"
+discovery = "The provider didn’t return its OpenID Connect description (status {status}). Check the issuer."
+endpoints = "The provider description lacks the required addresses"
+issuer = "The provider calls itself differently: {issuer}"
+keys = "Couldn’t read the signing keys of the provider"
