@@ -38,7 +38,7 @@ func TestHealth(t *testing.T) {
 
 func TestUnknownAPIPathsReturnJSON(t *testing.T) {
 	h, _ := ready(t)
-	for _, target := range []string{"/api/v1/nope", "/agent/v1/report", "/otlp/v1/logs"} {
+	for _, target := range []string{"/api/v1/nope", "/agent/v1/other", "/otlp/v1/logs"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost} {
 			rec := do(h.h, method, target)
 			require.Equal(t, http.StatusNotFound, rec.Code, target)

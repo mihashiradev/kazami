@@ -344,7 +344,7 @@ func TestQueries(t *testing.T) {
 
 	instance := h.client().ok("GET", "/instance", nil)
 	require.Equal(t, m{
-		"remoteWrite": "https://hub.example.com/api/v1/write", "otlpHttp": "https://hub.example.com/otlp", "otlpGrpc": "hub.example.com:4317",
+		"remoteWrite": "https://hub.example.com/api/v1/write", "agentImage": "kazami-agent:dev", "otlpHttp": "https://hub.example.com/otlp", "otlpGrpc": "hub.example.com:4317",
 	}, instance.at("endpoints"))
 }
 

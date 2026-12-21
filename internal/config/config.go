@@ -52,6 +52,8 @@ type Config struct {
 	// Addresses for programs that send data and for a Prometheus that watches the hub. Empty means off.
 	OTLPGRPCAddr, OTLPHTTPAddr, MetricsAddr string
 	MemoryLimit                             memlimit.Limit
+	// AgentImage is the container image that the UI offers for agents, empty for the default one.
+	AgentImage string
 }
 
 // Networks is a comma-separated list of networks for a flag.
@@ -107,6 +109,7 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		fs.StringVar(&cfg.OTLPGRPCAddr, "otlp-grpc-addr", ":4317", "address of the OTLP/gRPC listener, empty to turn it off")
 		fs.StringVar(&cfg.OTLPHTTPAddr, "otlp-http-addr", ":4318", "address of the OTLP/HTTP listener, empty to turn it off")
 		fs.StringVar(&cfg.MetricsAddr, "metrics-addr", "", "address of /metrics about the hub itself, off by default; it has no authentication")
+		fs.StringVar(&cfg.AgentImage, "agent-image", "", "container image of the agent in the commands of the UI, by default the one of the same version")
 		cfg.MemoryLimit = memlimit.Limit{Percent: 80}
 		fs.Var(&cfg.MemoryLimit, "memory-limit", "memory the hub may use: a share like 80%, a size like 2GiB, or 0 for no limit")
 		fs.TextVar(&cfg.LogLevel, "log-level", slog.LevelInfo, "log level: debug, info, warn or error")

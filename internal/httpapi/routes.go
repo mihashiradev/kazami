@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/version"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -95,6 +96,11 @@ func (a *api) routes() []route {
 		{"POST", "/orgs/{org}/ingest-keys/{id}/revoke", inOrg, "", 0, "sources", "Revoke an ingest key", on(a.revokeIngestKey)},
 		{"DELETE", "/orgs/{org}/ingest-keys/{id}", inOrg, "", 0, "sources", "Delete a revoked ingest key", on(a.deleteIngestKey)},
 
+		{"GET", "/orgs/{org}/ingest-keys/{id}/first-seen", inOrg, "", 0, "sources", "Whether data has come with a key", on(a.firstSeen)},
+
+		{"GET", "/orgs/{org}/hosts", inOrg, "", 0, "hosts", "Hosts the caller may see", on(a.hosts)},
+		{"DELETE", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Remove a host by its name, the data stays until the end of its term", on(a.removeHost)},
+
 		{"GET", "/orgs/{org}/metrics/catalog", inOrg, "", 0, "metrics", "Metrics that have data", on(a.catalog)},
 		{"GET", "/orgs/{org}/prom/api/v1/query", inOrg, "", 0, "metrics", "Evaluate a PromQL query at a moment", on(a.orgQuery)},
 		{"GET", "/orgs/{org}/prom/api/v1/query_range", inOrg, "", 0, "metrics", "Evaluate a PromQL query over a period", on(a.orgQueryRange)},
@@ -141,10 +147,11 @@ type endpoints struct {
 	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
 	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics to it"`
 	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
+	AgentImage  string `json:"agentImage" description:"Container image of the agent"`
 }
 
 func (a *api) endpoints() endpoints {
-	out := endpoints{RemoteWrite: a.Link(pathWrite), OTLPHTTP: a.Link("/otlp")}
+	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage}
 	if _, port, err := net.SplitHostPort(a.OTLPGRPCAddr); err == nil {
 		out.OTLPGRPC = net.JoinHostPort(a.PublicURL.Hostname(), port)
 	}

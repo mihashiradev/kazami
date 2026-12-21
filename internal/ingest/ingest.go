@@ -1,4 +1,4 @@
-// Package ingest accepts metrics from other programs: Prometheus remote write and OTLP.
+// Package ingest accepts metrics from agents and other programs: Prometheus remote write and OTLP.
 package ingest
 
 import (
@@ -19,7 +19,9 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -108,6 +110,9 @@ type Service struct {
 	*core.Core
 	trusted []netip.Prefix
 	slots   chan struct{}
+	hosts   *hosts.Service
+	// boot is different after every start: agents repeat the last data if the hub was restarted.
+	boot string
 
 	mu       sync.Mutex
 	keys     map[string]*key // by the text of the key
@@ -116,6 +121,7 @@ type Service struct {
 	perOrg   map[string]*rate.Limiter
 	rejected map[string]rejection
 	known    map[manager.Key]map[string]known
+	places   map[hostKey]*place
 	sweepAt  time.Time
 
 	samples  *prometheus.CounterVec
@@ -125,9 +131,22 @@ type Service struct {
 // key is a cached key.
 type key struct {
 	id, org, project string
+	host             string // name, only for data of agents
+	agent            bool
+	created          int64
 	store            manager.Key
 	until            time.Time
 	touched          time.Time
+}
+
+// hostKey finds a host by the id that its agent sends.
+type hostKey struct{ org, id string }
+
+// place is a cached host.
+type place struct {
+	hosts.Place
+	until   time.Time
+	sampled time.Time // when the registry was told about metrics
 }
 
 // Options configure the service.
@@ -135,6 +154,7 @@ type Options struct {
 	// TrustedProxies are the networks whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix
 	Registry       prometheus.Registerer
+	Hosts          *hosts.Service
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
 }
@@ -146,7 +166,7 @@ func New(c *core.Core, o Options) *Service {
 		slots = min(slots, max(2, int(o.Memory/4/maxUnpacked)))
 	}
 	s := &Service{
-		Core: c, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
+		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
 		samples: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -192,7 +212,7 @@ func (s *Service) authenticate(ctx context.Context, text string, ip netip.Addr) 
 			return nil, err
 		}
 		found := row.IngestKey
-		k = &key{id: found.ID, org: found.OrgID, store: manager.Key{Org: found.OrgID, Store: manager.Unbound}, until: now.Add(keyCache)}
+		k = &key{id: found.ID, org: found.OrgID, agent: found.Kind == "agent", created: found.CreatedAt, store: manager.Key{Org: found.OrgID, Store: manager.Unbound}, until: now.Add(keyCache)}
 		if found.ProjectID != nil && row.StoreID != nil {
 			k.project, k.store.Store = *found.ProjectID, *row.StoreID
 		}
@@ -229,6 +249,7 @@ func (s *Service) Forget(org string) {
 	defer s.mu.Unlock()
 	s.round++
 	maps.DeleteFunc(s.keys, func(_ string, k *key) bool { return k.org == org })
+	maps.DeleteFunc(s.places, func(k hostKey, _ *place) bool { return k.org == org })
 }
 
 // ForgetStore drops what is remembered about the metrics of a deleted project.
@@ -255,6 +276,7 @@ func (s *Service) allow(k *key, points int) error {
 		// Nothing here is needed once a sender has been silent for an hour.
 		s.sweepAt = now.Add(time.Hour)
 		maps.DeleteFunc(s.keys, func(_ string, k *key) bool { return now.After(k.until) })
+		maps.DeleteFunc(s.places, func(_ hostKey, p *place) bool { return now.After(p.until) })
 		full := func(_ string, l *rate.Limiter) bool { return l.TokensAt(now) >= float64(l.Burst()) }
 		maps.DeleteFunc(s.perKey, full)
 		maps.DeleteFunc(s.perOrg, full)
@@ -340,7 +362,7 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 	oldest, newest := now.Add(-metrics.Window).UnixMilli(), now.Add(maxAhead).UnixMilli()
 	out := make([]metrics.Series, 0, len(b.Series))
 	for _, one := range b.Series {
-		ls, ok := stamp(one.Labels, k.project)
+		ls, ok := stamp(one.Labels, k.project, k.host)
 		if !ok {
 			b.reject(BadLabels, len(one.Points))
 			continue
@@ -364,9 +386,10 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 }
 
 // stamp makes the labels that are stored. The label "project" and labels that start with "kz_"
-// belong to the hub, a sender cannot set them.
-func stamp(in []labels.Label, project string) (labels.Labels, bool) {
-	out := make([]labels.Label, 0, len(in)+1)
+// belong to the hub, a sender cannot set them. The label "host" belongs to the hub if the data
+// comes from an agent.
+func stamp(in []labels.Label, project, host string) (labels.Labels, bool) {
+	out := make([]labels.Label, 0, len(in)+2)
 	named := false
 	has := func(name string) bool {
 		return slices.ContainsFunc(in, func(l labels.Label) bool { return l.Name == name })
@@ -375,7 +398,7 @@ func stamp(in []labels.Label, project string) (labels.Labels, bool) {
 		if l.Value == "" || strings.HasPrefix(l.Name, "kz_") {
 			continue
 		}
-		if l.Name == metrics.ProjectLabel {
+		if l.Name == metrics.ProjectLabel || l.Name == metrics.HostLabel && host != "" {
 			for l.Name = "exported_" + l.Name; has(l.Name); {
 				l.Name = "exported_" + l.Name
 			}
@@ -391,6 +414,9 @@ func stamp(in []labels.Label, project string) (labels.Labels, bool) {
 	}
 	if project != "" {
 		out = append(out, labels.Label{Name: metrics.ProjectLabel, Value: project})
+	}
+	if host != "" {
+		out = append(out, labels.Label{Name: metrics.HostLabel, Value: host})
 	}
 	ls := labels.New(out...)
 	_, twice := ls.HasDuplicateLabelNames()

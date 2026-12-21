@@ -20,6 +20,7 @@ sql:
           - { column: "sso_settings.enforce", go_type: bool }
           - { column: "sso_identities.confirmed", go_type: bool }
           - { column: "org_retention.downsample_enabled", go_type: bool }
+          - { column: "hosts.insecure_tls", go_type: bool }
           # Sealed values. Add new ones here and to meta.sealedColumns, so a key rotation covers them.
           - { column: "users.mfa_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "users.mfa_pending_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }

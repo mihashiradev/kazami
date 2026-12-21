@@ -1,11 +1,11 @@
 -- name: CreateIngestKey :exec
-INSERT INTO ingest_keys (id, org_id, project_id, name, prefix, token_hash, key_id, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO ingest_keys (id, org_id, project_id, kind, name, prefix, token_hash, key_id, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListIngestKeys :many
 SELECT sqlc.embed(ingest_keys), CAST(COALESCE(users.name, '') AS TEXT) AS creator_name FROM ingest_keys
 LEFT JOIN users ON users.id = ingest_keys.created_by
-WHERE ingest_keys.org_id = ? AND ingest_keys.kind = 'source'
+WHERE ingest_keys.org_id = ?
 ORDER BY ingest_keys.id DESC;
 
 -- name: GetIngestKey :one

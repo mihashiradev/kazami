@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
@@ -94,7 +96,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	if err := setupSvc.Start(ctx); err != nil {
 		return err
 	}
-	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory})
+	hostsSvc := hosts.New(c)
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc})
 	orgSvc := org.New(c, ingestSvc)
 
 	var stopping atomic.Bool
@@ -106,10 +109,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Auth:           authSvc,
 		Account:        account.New(c, authSvc),
 		Org:            orgSvc,
+		Hosts:          hostsSvc,
 		Ingest:         ingestSvc,
 		Sources:        sources.New(c, ingestSvc),
 		Telemetry:      telemetry.New(c, memory),
 		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,
+		AgentImage:     agentImage(cfg.AgentImage),
 		Ready: func(ctx context.Context) error {
 			if stopping.Load() {
 				return errStopping
@@ -137,6 +142,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	}
 	sup.Go("housekeeping", authSvc.Housekeeping)
 	sup.Go("stores", stores.Run)
+	sup.Go("sync-stores", stores.RunSync)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}
@@ -156,6 +162,18 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	stopping.Store(true)
 	drain()
 	return err
+}
+
+// agentImage picks the agent of the same version as the hub. A hub built from the sources offers
+// the image that "make agent-image" builds.
+func agentImage(set string) string {
+	if set != "" {
+		return set
+	}
+	if v, ok := strings.CutPrefix(version.Version, "v"); ok && !strings.Contains(v, "-") {
+		return "ghcr.io/mihashiradev/kazami-agent:" + v
+	}
+	return "kazami-agent:dev"
 }
 
 // setMemoryLimit tells the Go runtime how much memory it may use, so that it frees memory

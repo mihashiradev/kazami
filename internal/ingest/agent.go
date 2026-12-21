@@ -1,0 +1,163 @@
+package ingest
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+
+	"github.com/mihashiradev/kazami/internal/platform/realip"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/store/manager"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
+)
+
+// What agents are told to do. Logs are off until the hub can store them.
+const (
+	metricsInterval = 15 * time.Second
+	logLinesPerSec  = 2000
+)
+
+// ErrNotAgent means that the key was issued for another program.
+var ErrNotAgent = errors.New("this key is not for agents; get one in Hosts → Add host")
+
+// refusal returns the HTTP status of errors that a sender must not repeat as is, 0 for others.
+func refusal(err error) int {
+	switch {
+	case errors.Is(err, ErrKey):
+		return http.StatusUnauthorized
+	case errors.Is(err, ErrNotAgent), errors.Is(err, hosts.ErrTooMany):
+		return http.StatusForbidden
+	case errors.Is(err, hosts.ErrUnknown):
+		return http.StatusConflict
+	case errors.Is(err, hosts.ErrRemoved):
+		return http.StatusGone
+	case errors.Is(err, hosts.ErrReport):
+		return http.StatusBadRequest
+	}
+	return 0
+}
+
+// fromHost returns the key as it works for the data of a host.
+func (s *Service) fromHost(ctx context.Context, k *key, hostID string) (*key, error) {
+	if !k.agent {
+		return nil, ErrNotAgent
+	}
+	at := hostKey{k.org, hostID}
+	s.mu.Lock()
+	p := s.places[at]
+	s.mu.Unlock()
+	if p == nil || s.Now().After(p.until) {
+		found, err := s.hosts.Find(ctx, k.org, hostID)
+		if err != nil {
+			return nil, err
+		}
+		p = s.remember(at, found)
+	}
+	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, project: k.project, store: k.store}
+	if k.project == "" && p.Project != "" {
+		one.project, one.store = p.Project, manager.Key{Org: k.org, Store: p.Store}
+	}
+	return one, nil
+}
+
+func (s *Service) remember(at hostKey, found hosts.Place) *place {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p := &place{Place: found, until: s.Now().Add(keyCache)}
+	if old := s.places[at]; old != nil {
+		p.sampled = old.sampled
+	}
+	s.places[at] = p
+	return p
+}
+
+// sampled tells the registry that a host sends metrics.
+func (s *Service) sampled(ctx context.Context, org, hostID string) {
+	now := s.Now()
+	s.mu.Lock()
+	p := s.places[hostKey{org, hostID}]
+	due := p != nil && now.Sub(p.sampled) >= touchEvery
+	if due {
+		p.sampled = now
+	}
+	s.mu.Unlock()
+	if !due {
+		return
+	}
+	if err := s.hosts.Sampled(ctx, org, hostID); err != nil {
+		s.Log.ErrorContext(ctx, "the time of metrics is not saved", "error", err)
+	}
+}
+
+// Report accepts the report of an agent and answers with its configuration.
+func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	w.Header().Set(agentproto.HeaderBoot, s.boot)
+	place, warnings, err := s.report(w, r)
+	switch status := refusal(err); {
+	case status != 0:
+		http.Error(w, err.Error(), status)
+		return
+	case errors.Is(err, errTooLarge):
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+		return
+	case errors.Is(err, errUnreadable):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		if ctx.Err() == nil {
+			s.Log.ErrorContext(ctx, "report failed", "error", err)
+		}
+		retryAfter(w, busyRetry)
+		http.Error(w, "the hub could not save the report", http.StatusServiceUnavailable)
+		return
+	}
+	body, err := proto.Marshal(&agentproto.ReportResponse{
+		Host: place.Host,
+		Config: &agentproto.AgentConfig{
+			MetricsIntervalS: uint32(metricsInterval / time.Second),
+			ReportIntervalS:  uint32(hosts.Interval / time.Second),
+			Logs:             &agentproto.LogConfig{LinesPerSecond: logLinesPerSec},
+		},
+		Warnings: warnings,
+	})
+	if err != nil {
+		http.Error(w, "no answer", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", typeProto)
+	_, _ = w.Write(body) // an error means that the agent is gone
+}
+
+func (s *Service) report(w http.ResponseWriter, r *http.Request) (hosts.Place, []string, error) {
+	ctx := r.Context()
+	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
+	if err != nil {
+		return hosts.Place{}, nil, err
+	}
+	if !k.agent {
+		return hosts.Place{}, nil, ErrNotAgent
+	}
+	release, err := s.slot(ctx)
+	if err != nil {
+		return hosts.Place{}, nil, err
+	}
+	defer release()
+	raw, err := readBody(w, r)
+	if errors.Is(err, errTooLarge) {
+		return hosts.Place{}, nil, err
+	}
+	var in agentproto.Report
+	if err != nil || proto.Unmarshal(raw, &in) != nil {
+		return hosts.Place{}, nil, errUnreadable
+	}
+	place, warnings, err := s.hosts.Report(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, &in)
+	if err != nil {
+		return place, nil, err
+	}
+	s.remember(hostKey{k.org, in.GetHostId()}, place)
+	return place, warnings, nil
+}

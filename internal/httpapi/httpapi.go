@@ -12,17 +12,18 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
 	"github.com/mihashiradev/kazami/internal/sso"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
 	readyTimeout = 2 * time.Second
 	apiPrefix    = "/api/v1"
-	pathWrite    = apiPrefix + "/write" // Prometheus sends here
 )
 
 // Deps are the dependencies of the HTTP layer.
@@ -40,11 +41,14 @@ type Deps struct {
 	Account *account.Service
 	Org     *org.Service
 
+	Hosts     *hosts.Service
 	Ingest    *ingest.Service
 	Sources   *sources.Service
 	Telemetry *telemetry.Service
 	// OTLPGRPCAddr is the address of the listener, empty if it is off. Programs are shown its port.
 	OTLPGRPCAddr string
+	// AgentImage is the container image in the commands that install an agent.
+	AgentImage string
 }
 
 type api struct{ Deps }
@@ -72,7 +76,8 @@ func New(d Deps) http.Handler {
 		mux.Handle(rt.method+" "+apiPrefix+rt.path, a.handler(rt))
 	}
 	// Programs that send data have their own keys and formats of errors.
-	mux.HandleFunc("POST "+pathWrite, d.Ingest.RemoteWrite)
+	mux.HandleFunc("POST "+agentproto.PathMetrics, d.Ingest.RemoteWrite)
+	mux.HandleFunc("POST "+agentproto.PathReport, d.Ingest.Report)
 	mux.HandleFunc("POST /otlp/v1/metrics", d.Ingest.OTLPMetrics)
 	mux.HandleFunc("/otlp/v1/traces", d.Ingest.Traces)
 	// Machine clients must never receive the UI page instead of an error.

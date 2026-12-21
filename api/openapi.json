@@ -1489,6 +1489,107 @@
         ]
       }
     },
+    "/orgs/{org}/hosts": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Hosts the caller may see",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/hosts/{id}": {
+      "delete": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Remove a host by its name, the data stays until the end of its term",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/ingest-keys": {
       "get": {
         "tags": [
@@ -1635,6 +1736,64 @@
           },
           "204": {
             "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ingest-keys/{id}/first-seen": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Whether data has come with a key",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstSeen"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4767,8 +4926,34 @@
         ],
         "type": "object"
       },
+      "Containers": {
+        "properties": {
+          "running": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "running",
+          "total"
+        ],
+        "type": "object"
+      },
       "CreateIngestKeyIn": {
         "properties": {
+          "kind": {
+            "default": "source",
+            "description": "Agents need a key of their own kind",
+            "enum": [
+              "source",
+              "agent"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 60,
             "type": "string"
@@ -5100,6 +5285,10 @@
       },
       "Endpoints": {
         "properties": {
+          "agentImage": {
+            "description": "Container image of the agent",
+            "type": "string"
+          },
           "otlpGrpc": {
             "description": "Host and port of OTLP/gRPC without TLS, empty if it is off",
             "type": "string"
@@ -5116,7 +5305,8 @@
         "required": [
           "remoteWrite",
           "otlpHttp",
-          "otlpGrpc"
+          "otlpGrpc",
+          "agentImage"
         ],
         "type": "object"
       },
@@ -5210,6 +5400,39 @@
         ],
         "type": "object"
       },
+      "FirstSeen": {
+        "properties": {
+          "host": {
+            "description": "Name of the first host with this key, only for keys of agents",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "metricsAt": {
+            "description": "When the last metrics of this host came",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usedAt": {
+            "description": "null until the first data",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "usedAt",
+          "host",
+          "metricsAt"
+        ],
+        "type": "object"
+      },
       "ForgotIn": {
         "properties": {
           "email": {
@@ -5253,6 +5476,149 @@
         "required": [
           "group",
           "role"
+        ],
+        "type": "object"
+      },
+      "Host": {
+        "properties": {
+          "agentVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "bootAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "containers": {
+            "$ref": "#/components/schemas/Containers"
+          },
+          "cpuCores": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cpuModel": {
+            "type": "string"
+          },
+          "dockerVersion": {
+            "description": "Empty if the agent does not see Docker",
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hostname": {
+            "description": "What the agent calls itself; differs from the name if two hosts have the same one",
+            "type": "string"
+          },
+          "id": {
+            "description": "Never changes, unlike the name",
+            "type": "string"
+          },
+          "insecureTls": {
+            "description": "The agent does not check the certificate of the hub",
+            "type": "boolean"
+          },
+          "ips": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kernel": {
+            "type": "string"
+          },
+          "lastMetricsAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "memoryBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The label host of its metrics",
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "os": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unknownProject": {
+            "description": "KAZAMI_PROJECT of the agent if there is no such project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hostname",
+          "project",
+          "unknownProject",
+          "online",
+          "lastSeenAt",
+          "lastMetricsAt",
+          "firstSeenAt",
+          "bootAt",
+          "os",
+          "kernel",
+          "arch",
+          "cpuModel",
+          "cpuCores",
+          "memoryBytes",
+          "ips",
+          "tags",
+          "agentVersion",
+          "dockerVersion",
+          "insecureTls",
+          "containers",
+          "problems"
+        ],
+        "type": "object"
+      },
+      "HostList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Host"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -5460,6 +5826,13 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "source",
+              "agent"
+            ],
+            "type": "string"
+          },
           "lastUsedAt": {
             "format": "date-time",
             "type": [
@@ -5497,6 +5870,7 @@
         },
         "required": [
           "id",
+          "kind",
           "name",
           "project",
           "prefix",
@@ -5937,6 +6311,13 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "source",
+              "agent"
+            ],
+            "type": "string"
+          },
           "lastUsedAt": {
             "format": "date-time",
             "type": [
@@ -5977,6 +6358,7 @@
         },
         "required": [
           "id",
+          "kind",
           "name",
           "project",
           "prefix",
@@ -6352,6 +6734,29 @@
         },
         "required": [
           "value"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "enum": [
+              "docker_unavailable",
+              "metrics",
+              "logs",
+              "journal",
+              "rejected",
+              "buffer_full"
+            ],
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
         ],
         "type": "object"
       },
@@ -7955,6 +8360,10 @@
       },
       "Usage": {
         "properties": {
+          "hosts": {
+            "format": "int64",
+            "type": "integer"
+          },
           "keys": {
             "description": "Working ingest keys",
             "format": "int64",
@@ -7978,6 +8387,7 @@
           "metricsBytes",
           "series",
           "keys",
+          "hosts",
           "retentionDays"
         ],
         "type": "object"

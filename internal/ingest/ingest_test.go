@@ -28,17 +28,25 @@ func TestStamp(t *testing.T) {
 		}
 		return out
 	}
-	got, ok := stamp(l("__name__", "up", "job", "api", "empty", "", "kz_source", "forged"), "p1")
+	got, ok := stamp(l("__name__", "up", "job", "api", "empty", "", "kz_source", "forged"), "p1", "")
 	require.True(t, ok)
 	require.Equal(t, `{__name__="up", job="api", project="p1"}`, got.String())
 
 	// A sender cannot write into a foreign project, and nothing is lost.
-	got, ok = stamp(l("__name__", "up", "project", "p2", "exported_project", "x"), "p1")
+	got, ok = stamp(l("__name__", "up", "project", "p2", "exported_project", "x"), "p1", "")
 	require.True(t, ok)
 	require.Equal(t, `{__name__="up", exported_exported_project="p2", exported_project="x", project="p1"}`, got.String())
-	got, ok = stamp(l("__name__", "up", "project", "p2"), "")
+	got, ok = stamp(l("__name__", "up", "project", "p2"), "", "")
 	require.True(t, ok)
 	require.Equal(t, `{__name__="up", exported_project="p2"}`, got.String())
+
+	// Only the hub knows the name of a host with an agent. Other programs name their hosts themselves.
+	got, ok = stamp(l("__name__", "up", "host", "h2"), "p1", "h1")
+	require.True(t, ok)
+	require.Equal(t, `{__name__="up", exported_host="h2", host="h1", project="p1"}`, got.String())
+	got, ok = stamp(l("__name__", "up", "host", "h2"), "p1", "")
+	require.True(t, ok)
+	require.Equal(t, `{__name__="up", host="h2", project="p1"}`, got.String())
 
 	many := l("__name__", "up")
 	for i := range maxLabels {
@@ -48,7 +56,7 @@ func TestStamp(t *testing.T) {
 		"no name": l("job", "api"), "long value": l("__name__", "up", "a", strings.Repeat("x", maxLabelValue+1)),
 		"not text": l("__name__", "up", "a", "\xff"), "twice": l("__name__", "up", "a", "1", "a", "2"), "many": many,
 	} {
-		_, ok := stamp(bad, "p1")
+		_, ok := stamp(bad, "p1", "")
 		require.False(t, ok, name)
 	}
 }

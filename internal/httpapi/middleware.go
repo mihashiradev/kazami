@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
+
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const headerRequestID = "X-Request-Id"
@@ -50,7 +52,7 @@ func withLog(log *slog.Logger, next http.Handler) http.Handler {
 		level := slog.LevelDebug
 		if rec.status >= http.StatusInternalServerError {
 			level = slog.LevelWarn
-		} else if strings.HasPrefix(r.URL.Path, "/api/") && (r.URL.Path != pathWrite || rec.status >= http.StatusBadRequest) {
+		} else if strings.HasPrefix(r.URL.Path, "/api/") && (r.URL.Path != agentproto.PathMetrics || rec.status >= http.StatusBadRequest) {
 			level = slog.LevelInfo
 		}
 		log.LogAttrs(r.Context(), level, "http request",

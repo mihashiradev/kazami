@@ -40,14 +40,15 @@ func (q *Queries) CountProjectIngestKeys(ctx context.Context, arg CountProjectIn
 }
 
 const createIngestKey = `-- name: CreateIngestKey :exec
-INSERT INTO ingest_keys (id, org_id, project_id, name, prefix, token_hash, key_id, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO ingest_keys (id, org_id, project_id, kind, name, prefix, token_hash, key_id, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateIngestKeyParams struct {
 	ID        string
 	OrgID     string
 	ProjectID *string
+	Kind      string
 	Name      string
 	Prefix    string
 	TokenHash []byte
@@ -61,6 +62,7 @@ func (q *Queries) CreateIngestKey(ctx context.Context, arg CreateIngestKeyParams
 		arg.ID,
 		arg.OrgID,
 		arg.ProjectID,
+		arg.Kind,
 		arg.Name,
 		arg.Prefix,
 		arg.TokenHash,
@@ -197,7 +199,7 @@ func (q *Queries) GetProjectRetention(ctx context.Context, arg GetProjectRetenti
 const listIngestKeys = `-- name: ListIngestKeys :many
 SELECT ingest_keys.id, ingest_keys.org_id, ingest_keys.project_id, ingest_keys.kind, ingest_keys.name, ingest_keys.prefix, ingest_keys.token_hash, ingest_keys.key_id, ingest_keys.created_by, ingest_keys.created_at, ingest_keys.last_used_at, ingest_keys.last_used_ip, ingest_keys.revoked_at, CAST(COALESCE(users.name, '') AS TEXT) AS creator_name FROM ingest_keys
 LEFT JOIN users ON users.id = ingest_keys.created_by
-WHERE ingest_keys.org_id = ? AND ingest_keys.kind = 'source'
+WHERE ingest_keys.org_id = ?
 ORDER BY ingest_keys.id DESC
 `
 

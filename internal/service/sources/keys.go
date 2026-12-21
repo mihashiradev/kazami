@@ -1,4 +1,5 @@
-// Package sources manages programs that send data to the hub. For now these are only their keys.
+// Package sources manages programs that send data to the hub. For now these are only their keys
+// and the keys of agents.
 package sources
 
 import (
@@ -23,6 +24,12 @@ const (
 	nameMax = 60
 )
 
+// Kinds of keys.
+const (
+	kindSource = "source"
+	kindAgent  = "agent"
+)
+
 // Gate is the part of the hub that accepts data.
 type Gate interface {
 	// Forget makes it read the keys of an organization again.
@@ -43,6 +50,7 @@ func New(c *core.Core, gate Gate) *Service { return &Service{Core: c, gate: gate
 // Key is an ingest key without its value.
 type Key struct {
 	ID         string     `json:"id"`
+	Kind       string     `json:"kind" enum:"source,agent"`
 	Name       string     `json:"name"`
 	Project    *string    `json:"project" description:"null means that the data belongs to no project"`
 	Prefix     string     `json:"prefix"`
@@ -63,7 +71,7 @@ type Rejected struct {
 
 func (s *Service) keyOf(r db.IngestKey, creator string) Key {
 	k := Key{
-		ID: r.ID, Name: r.Name, Project: r.ProjectID, Prefix: r.Prefix, CreatedBy: creator, CreatedAt: core.Millis(r.CreatedAt),
+		ID: r.ID, Kind: r.Kind, Name: r.Name, Project: r.ProjectID, Prefix: r.Prefix, CreatedBy: creator, CreatedAt: core.Millis(r.CreatedAt),
 		LastUsedAt: core.MillisPtr(r.LastUsedAt), LastUsedIP: r.LastUsedIp, RevokedAt: core.MillisPtr(r.RevokedAt),
 	}
 	if at, points, reason := s.gate.LastRejection(r.ID); points > 0 {
@@ -72,16 +80,24 @@ func (s *Service) keyOf(r db.IngestKey, creator string) Key {
 	return k
 }
 
-// may reports whether the caller has a right on the keys of a project, or on those without one.
-func may(m *core.Membership, project *string, need authz.Level) bool {
-	if project == nil {
-		return m.Perms.Allow(authz.Sources, need)
+// areaOf returns the area of rights: those who manage hosts issue keys for agents.
+func areaOf(kind string) authz.Area {
+	if kind == kindAgent {
+		return authz.Hosts
 	}
-	return m.InProject(*project).Allow(authz.Sources, need)
+	return authz.Sources
 }
 
-func forbidden(need authz.Level) error {
-	return apperr.Forbidden(string(authz.Sources) + ":" + need.String())
+// may reports whether the caller has a right on the keys of a project, or on those without one.
+func may(m *core.Membership, kind string, project *string, need authz.Level) bool {
+	if project == nil {
+		return m.Perms.Allow(areaOf(kind), need)
+	}
+	return m.InProject(*project).Allow(areaOf(kind), need)
+}
+
+func forbidden(kind string, need authz.Level) error {
+	return apperr.Forbidden(string(areaOf(kind)) + ":" + need.String())
 }
 
 // Keys lists the keys that the caller may see, including revoked ones.
@@ -90,16 +106,19 @@ func (s *Service) Keys(ctx context.Context, m *core.Membership) ([]Key, error) {
 	if err != nil {
 		return nil, err
 	}
-	allowed := may(m, nil, authz.Read)
-	for project := range m.Projects {
-		allowed = allowed || may(m, &project, authz.Read)
+	allowed := false
+	for _, kind := range []string{kindSource, kindAgent} {
+		allowed = allowed || may(m, kind, nil, authz.Read)
+		for project := range m.Projects {
+			allowed = allowed || may(m, kind, &project, authz.Read)
+		}
 	}
 	if !allowed {
-		return nil, forbidden(authz.Read)
+		return nil, forbidden(kindSource, authz.Read)
 	}
 	out := []Key{}
 	for _, r := range rows {
-		if may(m, r.IngestKey.ProjectID, authz.Read) {
+		if may(m, r.IngestKey.Kind, r.IngestKey.ProjectID, authz.Read) {
 			out = append(out, s.keyOf(r.IngestKey, r.CreatorName))
 		}
 	}
@@ -108,6 +127,7 @@ func (s *Service) Keys(ctx context.Context, m *core.Membership) ([]Key, error) {
 
 // Input is the form of a new key.
 type Input struct {
+	Kind    string  `json:"kind,omitempty" enum:"source,agent" default:"source" description:"Agents need a key of their own kind"`
 	Name    string  `json:"name" maxLength:"60"`
 	Project *string `json:"project,omitempty" description:"null or no value means that the data belongs to no project"`
 }
@@ -124,13 +144,19 @@ func (s *Service) Create(ctx context.Context, who *core.Identity, m *core.Member
 	if !valid.Text(in.Name, 1, nameMax) {
 		return NewKey{}, apperr.Field("name", "err.name", "n", nameMax)
 	}
-	if !may(m, in.Project, authz.Write) {
-		return NewKey{}, forbidden(authz.Write)
+	if in.Kind == "" {
+		in.Kind = kindSource
+	}
+	if in.Kind != kindSource && in.Kind != kindAgent {
+		return NewKey{}, apperr.Field("kind", "err.value")
+	}
+	if !may(m, in.Kind, in.Project, authz.Write) {
+		return NewKey{}, forbidden(in.Kind, authz.Write)
 	}
 	now := s.Now()
 	value := crypto.NewToken(crypto.TokenIngest)
 	row := db.IngestKey{
-		ID: id.New(), OrgID: m.Org.ID, ProjectID: in.Project, Name: in.Name, Prefix: crypto.TokenPrefix(value),
+		ID: id.New(), OrgID: m.Org.ID, ProjectID: in.Project, Kind: in.Kind, Name: in.Name, Prefix: crypto.TokenPrefix(value),
 		CreatedBy: &who.User.ID, CreatedAt: now.UnixMilli(),
 	}
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
@@ -151,7 +177,7 @@ func (s *Service) Create(ctx context.Context, who *core.Identity, m *core.Member
 			return apperr.Field("name", "err.tooMany", "n", maxKeys)
 		}
 		if err := q.CreateIngestKey(ctx, db.CreateIngestKeyParams{
-			ID: row.ID, OrgID: row.OrgID, ProjectID: row.ProjectID, Name: row.Name, Prefix: row.Prefix,
+			ID: row.ID, OrgID: row.OrgID, ProjectID: row.ProjectID, Kind: row.Kind, Name: row.Name, Prefix: row.Prefix,
 			TokenHash: s.Core.Keys.HashToken(value), KeyID: s.Core.Keys.ID(), CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt,
 		}); err != nil {
 			return err
@@ -174,15 +200,22 @@ func (s *Service) record(ctx context.Context, q *db.Queries, who *core.Identity,
 	})
 }
 
-func (s *Service) find(ctx context.Context, q *db.Queries, m *core.Membership, keyID string) (db.IngestKey, error) {
+// see finds a key that the caller may look at.
+func see(ctx context.Context, q *db.Queries, m *core.Membership, keyID string) (db.IngestKey, error) {
 	k, err := q.GetIngestKey(ctx, db.GetIngestKeyParams{OrgID: m.Org.ID, ID: keyID})
-	switch {
-	case meta.NotFound(err), err == nil && !may(m, k.ProjectID, authz.Read):
+	if meta.NotFound(err) || err == nil && !may(m, k.Kind, k.ProjectID, authz.Read) {
 		return k, apperr.NotFound()
+	}
+	return k, err
+}
+
+func (s *Service) find(ctx context.Context, q *db.Queries, m *core.Membership, keyID string) (db.IngestKey, error) {
+	k, err := see(ctx, q, m, keyID)
+	switch {
 	case err != nil:
 		return k, err
-	case !may(m, k.ProjectID, authz.Write):
-		return k, forbidden(authz.Write)
+	case !may(m, k.Kind, k.ProjectID, authz.Write):
+		return k, forbidden(k.Kind, authz.Write)
 	}
 	return k, nil
 }
@@ -223,4 +256,28 @@ func (s *Service) Delete(ctx context.Context, who *core.Identity, m *core.Member
 		}
 		return s.record(ctx, q, who, k, audit.RemoveIngestKey)
 	})
+}
+
+// FirstSeen tells whether data has come with a key. The page that shows how to connect a program
+// asks for it.
+type FirstSeen struct {
+	UsedAt    *time.Time `json:"usedAt" description:"null until the first data"`
+	Host      *string    `json:"host" description:"Name of the first host with this key, only for keys of agents"`
+	MetricsAt *time.Time `json:"metricsAt" description:"When the last metrics of this host came"`
+}
+
+// FirstSeen looks for the first data of a key.
+func (s *Service) FirstSeen(ctx context.Context, m *core.Membership, keyID string) (FirstSeen, error) {
+	q := s.Store.Read()
+	k, err := see(ctx, q, m, keyID)
+	if err != nil {
+		return FirstSeen{}, err
+	}
+	out := FirstSeen{UsedAt: core.MillisPtr(k.LastUsedAt)}
+	h, err := q.FirstHostOfKey(ctx, db.FirstHostOfKeyParams{OrgID: m.Org.ID, IngestKeyID: &k.ID})
+	if meta.NotFound(err) {
+		return out, nil
+	}
+	out.Host, out.MetricsAt = &h.Name, core.MillisPtr(h.LastSampleAt)
+	return out, err
 }

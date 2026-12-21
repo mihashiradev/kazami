@@ -81,6 +81,35 @@ type BackupSetting struct {
 	Version     int64
 }
 
+type Host struct {
+	OrgID             string
+	ID                string
+	Name              string
+	Hostname          string
+	ProjectID         *string
+	ProjectHint       string
+	IngestKeyID       *string
+	Os                string
+	Kernel            string
+	Arch              string
+	CpuModel          string
+	CpuCores          int64
+	MemoryBytes       int64
+	Ips               string
+	Tags              string
+	AgentVersion      string
+	DockerVersion     string
+	InsecureTls       bool
+	Problems          string
+	ContainersRunning int64
+	ContainersTotal   int64
+	BootAt            *int64
+	FirstSeenAt       int64
+	LastReportAt      int64
+	LastSampleAt      *int64
+	RemovedAt         *int64
+}
+
 type IngestKey struct {
 	ID         string
 	OrgID      string

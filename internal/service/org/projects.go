@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -384,6 +385,13 @@ func (s *Service) DeleteProject(ctx context.Context, who *core.Identity, m *core
 		store = manager.Key{Org: p.OrgID, Store: p.StoreID}
 		if strings.TrimSpace(name) != p.Name {
 			return apperr.Field("name", "err.confirmName")
+		}
+		n, err := q.CountProjectHosts(ctx, db.CountProjectHostsParams{OrgID: p.OrgID, ProjectID: &p.ID})
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return apperr.New(http.StatusConflict, "project_has_hosts", "err.projectHosts")
 		}
 		invites, err := q.ListInvites(ctx, m.Org.ID)
 		if err != nil {

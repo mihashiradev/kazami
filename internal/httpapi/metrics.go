@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 
+	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
@@ -30,6 +31,25 @@ func (a *api) revokeIngestKey(ctx context.Context, c *call, in orgItemPath) (emp
 
 func (a *api) deleteIngestKey(ctx context.Context, c *call, in orgItemPath) (empty, error) {
 	return empty{}, a.Sources.Delete(ctx, c.who, c.org, in.ID)
+}
+
+func (a *api) firstSeen(ctx context.Context, c *call, in orgItemPath) (sources.FirstSeen, error) {
+	return a.Sources.FirstSeen(ctx, c.org, in.ID)
+}
+
+// ——— Hosts ———
+
+func (a *api) hosts(ctx context.Context, c *call, _ orgPath) (list[hosts.Host], error) {
+	items, err := a.Hosts.List(ctx, c.org)
+	return list[hosts.Host]{items}, err
+}
+
+func (a *api) removeHost(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	err := a.Hosts.Remove(ctx, c.who, c.org, in.ID)
+	if err == nil {
+		a.Ingest.Forget(c.org.Org.ID)
+	}
+	return empty{}, err
 }
 
 // ——— Queries ———

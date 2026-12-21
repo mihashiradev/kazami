@@ -139,6 +139,7 @@ type Usage struct {
 	MetricsBytes  int64 `json:"metricsBytes"`
 	Series        int   `json:"series" description:"Active series"`
 	Keys          int64 `json:"keys" description:"Working ingest keys"`
+	Hosts         int64 `json:"hosts"`
 	RetentionDays int64 `json:"retentionDays" description:"How long metrics live now, with the setting of the organization"`
 }
 
@@ -156,6 +157,9 @@ func (s *Service) Usage(ctx context.Context, m *core.Membership, projectID strin
 		return out, err
 	}
 	if out.Keys, err = q.CountProjectIngestKeys(ctx, db.CountProjectIngestKeysParams{OrgID: m.Org.ID, ProjectID: &p.ID}); err != nil {
+		return out, err
+	}
+	if out.Hosts, err = q.CountProjectHosts(ctx, db.CountProjectHostsParams{OrgID: m.Org.ID, ProjectID: &p.ID}); err != nil {
 		return out, err
 	}
 	key := manager.Key{Org: m.Org.ID, Store: p.StoreID}

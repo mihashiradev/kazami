@@ -18,6 +18,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/platform/realip"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const bodyTimeout = 30 * time.Second
@@ -105,10 +106,17 @@ func retryAfter(w http.ResponseWriter, after time.Duration) {
 func (s *Service) RemoteWrite(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, err error) { http.Error(w, err.Error(), status) }
 	ctx := r.Context()
+	w.Header().Set(agentproto.HeaderBoot, s.boot)
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
-	if errors.Is(err, ErrKey) {
-		w.Header().Set("WWW-Authenticate", `Basic realm="kazami"`)
-		fail(http.StatusUnauthorized, err)
+	hostID := r.Header.Get(agentproto.HeaderHost)
+	if err == nil && hostID != "" {
+		k, err = s.fromHost(ctx, k, hostID)
+	}
+	if status := refusal(err); status != 0 {
+		if status == http.StatusUnauthorized {
+			w.Header().Set("WWW-Authenticate", `Basic realm="kazami"`)
+		}
+		fail(status, err)
 		return
 	}
 	var b Batch
@@ -138,6 +146,9 @@ func (s *Service) RemoteWrite(w http.ResponseWriter, r *http.Request) {
 	var rejected map[metrics.Reason]int
 	if err == nil {
 		rejected, err = s.write(ctx, "remote_write", k, b)
+	}
+	if err == nil && hostID != "" {
+		s.sampled(ctx, k.org, hostID)
 	}
 	if err != nil {
 		// Prometheus repeats a request after any 5xx, but after a 429 it throws the data away.
