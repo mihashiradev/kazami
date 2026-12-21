@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Stage 7: alerts and notifications
+
+- Rules of alerts: a PromQL query with a condition, how long it has to hold, severity, text and labels; for the whole organization or for one project. The editor shows what a rule sees now and how often it would have fired in the last 6 hours.
+- Every organization gets five ready-made rules, also those that exist already: a silent host, a disk over 90 %, a container near its memory limit, frequent restarts, a failing health check. The setup wizard and the form of a new organization let you go without them.
+- Alerts can be acknowledged, which stops the reminders, and silenced for a while by labels. History for 90 days. Alerts are shown on hosts, projects and in the menu.
+- The hub watches itself: its disk, stores that do not open, channels that do not deliver, rules that fail.
+- Channels: Telegram, Slack, Discord, email, webhooks with a signature, PagerDuty and incident.io, each with a language of its own and a test message. Tokens are encrypted and never shown again.
+- Routes choose channels by labels, group alerts into one message, wait and remind. A simulator shows which way an alert would take.
+- Messages are tried again after 10 s, 30 s, 2, 10 and 30 minutes; the log keeps them for 30 days. A restart or a crash of the hub does not repeat messages and does not lose them.
+- Personal messages by email and Telegram with quiet hours, off by default. A chat with the bot is linked in the profile.
+- A copy of an organization gets its rules, channels and routes. Channels with secrets are off in the copy.
+- Metrics of the hub `kazami_rule_eval_duration_seconds` and `kazami_rule_eval_failures_total`.
+
 ### Stage 6: logs
 
 - Agents send logs of containers and of the system. Both are on by default, also for hosts that are already connected; Host → Manage turns them off. The label `kazami.logs=false` leaves out a container.
