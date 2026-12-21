@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Check, Container, FileCode2, Radio, Waypoints, X } from 'lucide-vue-next'
+import { useAddHost } from '@backend/hosts'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiStepper from '@/components/ui/UiStepper.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -9,12 +10,15 @@ import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import UiTag from '@/components/ui/UiTag.vue'
-import { HOSTS, HUB, PROJECTS } from '@/data/mock'
+import { useAction } from '@/composables/useAction'
 import { t } from '@/i18n'
 
 const open = defineModel('open', { type: Boolean, default: false })
 // project is the default project (the wizard was opened from a project page)
 const props = defineProps({ project: { type: String, default: null } })
+
+const api = useAddHost()
+const HUB = api.hub
 
 const STEPS = [t('hosts.wizard.stepMethod'), t('hosts.wizard.stepParams'), t('hosts.wizard.stepInstall'), t('hosts.wizard.stepCheck')]
 const METHODS = [
@@ -42,12 +46,16 @@ const step = ref(0)
 const dir = ref(1)
 const method = ref('run')
 const name = ref('')
-const project = ref(props.project ?? PROJECTS[0].id)
+const picked = ref() // the project the person chose; null means no project
 const tagsText = ref('')
 const protocol = ref('grpc')
 const otlpView = ref('env')
-const token = ref('')
-const check = ref('idle') // idle | waiting | ok
+const key = ref(null) // { id, token, for }; for: the parameters it was issued for
+const token = computed(() => key.value?.token ?? '')
+const issuing = useAction()
+const check = ref('idle') // idle | waiting | seen | ok
+const seenName = ref('') // the name under which the hub showed the host
+const slow = ref(false)
 
 const isOtlp = computed(() => method.value === 'otlp')
 const tags = computed(() =>
@@ -59,49 +67,80 @@ const nameError = computed(() => {
   const v = name.value.trim()
   if (!v) return ''
   if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(v)) return t('hosts.wizard.nameInvalid')
-  if (HOSTS.some((h) => h.id === v)) return t('hosts.wizard.nameTaken')
+  if (!isOtlp.value && api.taken(v)) return t('hosts.wizard.nameTaken')
   return ''
 })
 const nameValue = computed(() => name.value.trim() || (isOtlp.value ? 'my-service' : 'my-host'))
 
-function makeToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(18))
-  return `kz_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
-}
+const canNext = computed(() => !issuing.busy.value && (step.value === 1 ? !!name.value.trim() && !nameError.value && project.value !== undefined : true))
 
-const canNext = computed(() => (step.value === 1 ? !!name.value.trim() && !nameError.value : true))
+/** The key is issued before showing the command, and again if the parameters changed */
+async function issueKey() {
+  const params = { source: isOtlp.value, name: name.value.trim(), project: project.value }
+  const wanted = JSON.stringify(params)
+  if (key.value?.for === wanted) return true
+  const old = key.value
+  return issuing.run(async () => {
+    key.value = { ...(await api.createKey(params)), for: wanted }
+    if (old) api.discardKey(old.id).catch(() => {}) // an extra key is visible in "Sources"
+  })
+}
 
 function go(to) {
   dir.value = to > step.value ? 1 : -1
   step.value = to
 }
 
-function next() {
+async function next() {
   if (!canNext.value) return
+  if (step.value === 1 && !(await issueKey())) return
   if (step.value === 2) startCheck()
   go(step.value + 1)
 }
 
+const SLOW_MS = 60_000
+let waiting
 let timer
-function startCheck() {
-  check.value = 'waiting'
+function stopCheck() {
+  waiting?.abort()
   clearTimeout(timer)
-  timer = setTimeout(() => (check.value = 'ok'), 3200)
+}
+async function startCheck() {
+  stopCheck()
+  const { signal } = (waiting = new AbortController())
+  check.value = 'waiting'
+  seenName.value = ''
+  slow.value = false
+  timer = setTimeout(() => (slow.value = true), SLOW_MS)
+  const ok = await api.waitFor(key.value.id, {
+    source: isOtlp.value,
+    signal,
+    seen(host) {
+      seenName.value = host
+      check.value = 'seen'
+    },
+  })
+  if (!ok || signal.aborted) return
+  clearTimeout(timer)
+  check.value = 'ok'
 }
 
 function reset() {
+  stopCheck()
   step.value = 0
   method.value = 'run'
   name.value = ''
-  project.value = props.project ?? PROJECTS[0].id
+  picked.value = undefined
   tagsText.value = ''
-  protocol.value = 'grpc'
+  protocol.value = api.grpcTls ? 'grpc' : 'http'
   check.value = 'idle'
-  token.value = makeToken()
+  key.value = null
+  issuing.error.value = ''
+  api.load().catch(() => {}) // taken names
 }
 
-watch(open, (v) => v && reset(), { immediate: true })
-onBeforeUnmount(() => clearTimeout(timer))
+watch(open, (v) => (v ? reset() : stopCheck()), { immediate: true })
+onBeforeUnmount(stopCheck)
 
 // ─── Texts to copy ───
 const tagsEnv = computed(() => tags.value.join(','))
@@ -111,14 +150,15 @@ const runCmd = computed(() =>
     'docker run -d --name kazami-agent \\',
     '  --restart unless-stopped \\',
     '  --pid host --network host \\',
+    '  --read-only --cap-drop ALL --cap-add DAC_READ_SEARCH \\',
     '  -v /:/host:ro \\',
     '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
-    `  -e KAZAMI_HUB=${HUB.url} \\`,
+    '  -v kazami-agent:/var/lib/kazami-agent \\',
+    `  -e KAZAMI_HUB=${HUB.value.url} \\`,
     `  -e KAZAMI_TOKEN=${token.value} \\`,
     `  -e KAZAMI_HOSTNAME=${nameValue.value} \\`,
-    `  -e KAZAMI_PROJECT=${project.value} \\`,
     ...(tags.value.length ? [`  -e KAZAMI_TAGS=${tagsEnv.value} \\`] : []),
-    `  ${HUB.agentImage}`,
+    `  ${HUB.value.agentImage}`,
   ].join('\n'),
 )
 
@@ -126,27 +166,33 @@ const composeYaml = computed(() =>
   [
     'services:',
     '  kazami-agent:',
-    `    image: ${HUB.agentImage}`,
+    `    image: ${HUB.value.agentImage}`,
     '    container_name: kazami-agent',
     '    restart: unless-stopped',
     '    pid: host',
     '    network_mode: host',
+    '    read_only: true',
+    '    cap_drop: [ALL]',
+    '    cap_add: [DAC_READ_SEARCH]',
     '    volumes:',
     '      - /:/host:ro',
     '      - /var/run/docker.sock:/var/run/docker.sock:ro',
+    '      - kazami-agent:/var/lib/kazami-agent',
     '    environment:',
-    `      KAZAMI_HUB: ${HUB.url}`,
+    `      KAZAMI_HUB: ${HUB.value.url}`,
     `      KAZAMI_TOKEN: ${token.value}`,
     `      KAZAMI_HOSTNAME: ${nameValue.value}`,
-    `      KAZAMI_PROJECT: ${project.value}`,
     ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
+    '',
+    'volumes:',
+    '  kazami-agent:',
   ].join('\n'),
 )
 
-const endpoint = computed(() => (protocol.value === 'grpc' ? HUB.otlpGrpc : HUB.otlpHttp))
+const endpoint = computed(() => (protocol.value === 'grpc' ? HUB.value.otlpGrpc : HUB.value.otlpHttp))
 const resourceAttrs = computed(() =>
-  [`service.name=${nameValue.value}`, `kazami.project=${project.value}`, // in OTEL_RESOURCE_ATTRIBUTES a comma separates attributes, so tags are separated by semicolons
-    ...(tags.value.length ? [`kazami.tags=${tags.value.join(';')}`] : [])].join(','),
+  // in OTEL_RESOURCE_ATTRIBUTES a comma separates attributes, so tags are separated by semicolons
+  [`service.name=${nameValue.value}`, ...(tags.value.length ? [`kazami.tags=${tags.value.join(';')}`] : [])].join(','),
 )
 
 const otlpFields = computed(() => [
@@ -158,7 +204,7 @@ const otlpFields = computed(() => [
 
 const otlpEnv = computed(() =>
   [
-    `OTEL_EXPORTER_OTLP_ENDPOINT=${protocol.value === 'grpc' ? `https://${HUB.otlpGrpc}` : HUB.otlpHttp}`,
+    `OTEL_EXPORTER_OTLP_ENDPOINT=${protocol.value === 'grpc' ? `${api.grpcTls ? 'https' : 'http'}://${HUB.value.otlpGrpc}` : HUB.value.otlpHttp}`,
     `OTEL_EXPORTER_OTLP_PROTOCOL=${protocol.value === 'grpc' ? 'grpc' : 'http/protobuf'}`,
     `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${token.value}`,
     `OTEL_RESOURCE_ATTRIBUTES=${resourceAttrs.value}`,
@@ -170,37 +216,41 @@ const collectorYaml = computed(() =>
     t('hosts.wizard.collectorComment'),
     'exporters:',
     `  ${protocol.value === 'grpc' ? 'otlp' : 'otlphttp'}/kazami:`,
-    `    endpoint: ${protocol.value === 'grpc' ? HUB.otlpGrpc : HUB.otlpHttp}`,
+    `    endpoint: ${endpoint.value}`,
+    ...(protocol.value === 'grpc' && !api.grpcTls ? ['    tls:', '      insecure: true'] : []),
     '    headers:',
     `      Authorization: Bearer ${token.value}`,
-    '',
-    'processors:',
-    '  resource/kazami:',
-    '    attributes:',
-    '      - key: kazami.project',
-    `        value: ${project.value}`,
-    '        action: upsert',
     '',
     'service:',
     '  pipelines:',
     '    metrics:',
-    '      processors: [resource/kazami]',
     `      exporters: [${protocol.value === 'grpc' ? 'otlp' : 'otlphttp'}/kazami]`,
   ].join('\n'),
 )
 
-const projectOptions = PROJECTS.map((p) => ({ value: p.id, label: p.name }))
-const protocolOptions = [
-  { value: 'grpc', label: 'gRPC · 4317' },
-  { value: 'http', label: 'HTTP · 4318' },
-]
+const projectOptions = computed(() => [
+  ...api.projects(isOtlp.value).map((p) => ({ value: p.id, label: p.name })),
+  ...(api.everywhere(isOtlp.value) ? [{ value: null, label: t('hosts.wizard.noProject') }] : []),
+])
+// Until the person has chosen, the page's project or the first in the list
+const project = computed({
+  get() {
+    const find = (id) => projectOptions.value.find((o) => o.value === id)
+    return (find(picked.value) ?? find(props.project ?? undefined) ?? projectOptions.value[0])?.value
+  },
+  set: (id) => (picked.value = id),
+})
+const protocolOptions = computed(() => [
+  ...(HUB.value.otlpGrpc ? [{ value: 'grpc', label: api.grpcTls ? 'gRPC · 4317' : `gRPC · ${HUB.value.otlpGrpc.split(':').pop()}` }] : []),
+  { value: 'http', label: api.grpcTls ? 'HTTP · 4318' : 'HTTP' },
+])
 const otlpViewOptions = [
   { value: 'env', label: t('hosts.wizard.sdkEnv') },
   { value: 'collector', label: 'Collector' },
 ]
 
 const nextLabel = computed(() => (step.value === 2 ? t('hosts.wizard.ranCommand') : t('common.next')))
-const projectLabel = computed(() => projectOptions.find((p) => p.value === project.value).label)
+const projectLabel = computed(() => projectOptions.value.find((p) => p.value === project.value)?.label)
 const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).title)
 </script>
 
@@ -268,6 +318,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
               <div class="field">
                 <span class="field__label">{{ t('hosts.wizard.project') }}</span>
                 <UiSegmented v-model="project" :options="projectOptions" :label="t('hosts.wizard.project')" />
+                <span v-if="project === null" class="field__hint">{{ t('hosts.wizard.noProjectHint') }}</span>
               </div>
 
               <div v-if="isOtlp" class="field">
@@ -275,7 +326,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                 <UiSegmented v-model="protocol" :options="protocolOptions" :label="t('hosts.wizard.protocolAria')" />
               </div>
 
-              <label class="field">
+              <label v-if="!isOtlp || api.sourceTags" class="field">
                 <span class="field__label">{{ t('hosts.wizard.tags') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
                 <span class="field__box">
                   <input
@@ -290,6 +341,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   <UiTag v-for="tg in tags" :key="tg" :tag="tg" />
                 </TransitionGroup>
               </label>
+              <p v-if="issuing.error.value" class="field__hint is-error" role="alert">{{ issuing.error.value }}</p>
             </section>
 
             <!-- 3. Installation -->
@@ -332,7 +384,8 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 
               <p class="wizard__note">
                 <Radio :size="14" />
-                <i18n-t keypath="hosts.wizard.tokenNote" tag="span">
+                <span v-if="project === null">{{ t('hosts.wizard.tokenNoteNoProject') }}</span>
+                <i18n-t v-else keypath="hosts.wizard.tokenNote" tag="span">
                   <template #project><b>{{ projectLabel }}</b></template>
                 </i18n-t>
               </p>
@@ -343,15 +396,19 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
               <Transition name="check" mode="out-in">
                 <div v-if="check !== 'ok'" key="wait" class="check">
                   <span class="check__pulse" aria-hidden="true"><Radio :size="22" /></span>
-                  <h3>{{ t('hosts.wizard.waiting') }}</h3>
-                  <i18n-t keypath="hosts.wizard.waitingSub" tag="p">
+                  <h3>{{ check === 'seen' ? t('hosts.wizard.seen', { name: seenName }) : t('hosts.wizard.waiting') }}</h3>
+                  <p v-if="check === 'seen'">{{ t('hosts.wizard.seenSub') }}</p>
+                  <i18n-t v-else keypath="hosts.wizard.waitingSub" tag="p">
                     <template #method>{{ methodTitle }}</template>
                     <template #name><b>{{ nameValue }}</b></template>
+                  </i18n-t>
+                  <i18n-t v-if="slow && !isOtlp" keypath="hosts.wizard.slow" tag="p" class="check__slow">
+                    <template #cmd><code>docker logs kazami-agent</code></template>
                   </i18n-t>
                 </div>
                 <div v-else key="ok" class="check is-ok">
                   <span class="check__done" aria-hidden="true"><Check :size="24" :stroke-width="2.5" /></span>
-                  <h3>{{ t('hosts.wizard.connected', { name: nameValue }) }}</h3>
+                  <h3>{{ t('hosts.wizard.connected', { name: seenName || nameValue }) }}</h3>
                   <p>{{ isOtlp ? t('hosts.wizard.connectedOtlp') : t('hosts.wizard.connectedHost') }}</p>
                 </div>
               </Transition>
@@ -758,6 +815,13 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 .check b {
   font-weight: 500;
   color: var(--color-ink-black);
+}
+
+.check__slow {
+  padding: 10px 14px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--surface-card-mist);
 }
 
 .check__pulse,

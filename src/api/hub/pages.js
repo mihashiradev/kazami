@@ -1,5 +1,6 @@
 // Pages that already work with the hub. The router replaces the others with a placeholder.
 export const pages = {
+  hosts: () => import('@/views/HostListView.vue'),
   metrics: () => import('@/views/MetricsView.vue'),
   sources: () => import('@/views/IngestKeysView.vue'),
   projects: () => import('@/views/ProjectsView.vue'),

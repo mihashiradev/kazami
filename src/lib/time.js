@@ -50,3 +50,5 @@ export function stamp(ms, { sec = false, now = Date.now() } = {}) {
   const time = sec ? clockSec(ms) : clock(ms)
   return sameDay ? time : `${dayShort(ms)} ${time}`
 }
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms))

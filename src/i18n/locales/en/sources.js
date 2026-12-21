@@ -125,6 +125,7 @@ export default {
       native_histogram: 'native histograms are not supported',
       delta: 'delta metrics are not supported, use cumulative ones',
     },
+    agent: 'agent',
   },
 
   view: {

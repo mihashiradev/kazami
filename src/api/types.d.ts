@@ -1534,6 +1534,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hosts the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HostList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/hosts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a host by its name, the data stays until the end of its term */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/ingest-keys": {
         parameters: {
             query?: never;
@@ -1657,6 +1750,54 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ingest-keys/{id}/first-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether data has come with a key */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirstSeen"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4054,7 +4195,19 @@ export interface components {
             /** @description Shown only once */
             recoveryCodes: string[];
         };
+        Containers: {
+            /** Format: int64 */
+            running: number;
+            /** Format: int64 */
+            total: number;
+        };
         CreateIngestKeyIn: {
+            /**
+             * @description Agents need a key of their own kind
+             * @default source
+             * @enum {string}
+             */
+            kind: "source" | "agent";
             name: string;
             /** @description null or no value means that the data belongs to no project */
             project?: null | string;
@@ -4153,6 +4306,8 @@ export interface components {
             email: string;
         };
         Endpoints: {
+            /** @description Container image of the agent */
+            agentImage: string;
             /** @description Host and port of OTLP/gRPC without TLS, empty if it is off */
             otlpGrpc: string;
             /** @description Base address of OTLP/HTTP, programs add /v1/metrics to it */
@@ -4184,6 +4339,20 @@ export interface components {
             unit: "none" | "percent" | "bytes" | "bytes_counter" | "bytes_rate" | "seconds" | "celsius" | "counter" | "per_sec";
             warnings: components["schemas"]["Warning"][];
         };
+        FirstSeen: {
+            /** @description Name of the first host with this key, only for keys of agents */
+            host: null | string;
+            /**
+             * Format: date-time
+             * @description When the last metrics of this host came
+             */
+            metricsAt: null | string;
+            /**
+             * Format: date-time
+             * @description null until the first data
+             */
+            usedAt: null | string;
+        };
         ForgotIn: {
             email: string;
         };
@@ -4195,6 +4364,46 @@ export interface components {
         GroupMapping: {
             group: string;
             role: string;
+        };
+        Host: {
+            agentVersion: string;
+            arch: string;
+            /** Format: date-time */
+            bootAt: null | string;
+            containers: components["schemas"]["Containers"];
+            /** Format: int64 */
+            cpuCores: number;
+            cpuModel: string;
+            /** @description Empty if the agent does not see Docker */
+            dockerVersion: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** @description What the agent calls itself; differs from the name if two hosts have the same one */
+            hostname: string;
+            /** @description Never changes, unlike the name */
+            id: string;
+            /** @description The agent does not check the certificate of the hub */
+            insecureTls: boolean;
+            ips: string[];
+            kernel: string;
+            /** Format: date-time */
+            lastMetricsAt: null | string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: int64 */
+            memoryBytes: number;
+            /** @description The label host of its metrics */
+            name: string;
+            online: boolean;
+            os: string;
+            problems: components["schemas"]["Problem"][];
+            project: null | string;
+            tags: string[];
+            /** @description KAZAMI_PROJECT of the agent if there is no such project */
+            unknownProject: string;
+        };
+        HostList: {
+            items: components["schemas"]["Host"][];
         };
         Input: {
             ai: components["schemas"]["AIInput"];
@@ -4258,6 +4467,8 @@ export interface components {
             /** @description Name of the person, empty if the account is deleted */
             createdBy: string;
             id: string;
+            /** @enum {string} */
+            kind: "source" | "agent";
             /** Format: date-time */
             lastUsedAt: null | string;
             lastUsedIp: string;
@@ -4393,6 +4604,8 @@ export interface components {
             /** @description Name of the person, empty if the account is deleted */
             createdBy: string;
             id: string;
+            /** @enum {string} */
+            kind: "source" | "agent";
             /** Format: date-time */
             lastUsedAt: null | string;
             lastUsedIp: string;
@@ -4505,6 +4718,11 @@ export interface components {
         PrefBody: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
+        };
+        Problem: {
+            /** @enum {string} */
+            code: "docker_unavailable" | "metrics" | "logs" | "journal" | "rejected" | "buffer_full";
+            detail: string;
         };
         Project: {
             /** Format: date-time */
@@ -4955,6 +5173,8 @@ export interface components {
             status?: "active" | "disabled" | null;
         };
         Usage: {
+            /** Format: int64 */
+            hosts: number;
             /**
              * Format: int64
              * @description Working ingest keys

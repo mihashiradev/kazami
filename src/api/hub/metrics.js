@@ -3,7 +3,7 @@ import { reactive, ref, watch } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { selector } from '@/lib/promql/format'
-import { t } from '@/i18n'
+import { t, te } from '@/i18n'
 
 // Hub metrics: catalog, labels and PromQL queries
 const auth = useAuth()
@@ -23,7 +23,7 @@ const groupOf = (name) => {
 async function load() {
   try {
     const { items, truncated } = await api('get', '/orgs/{org}/metrics/catalog', { params: { org: org() } })
-    catalog.value = items.map((m) => ({ ...m, group: groupOf(m.name) }))
+    catalog.value = items.map((m) => ({ ...m, group: groupOf(m.name), help: te(`metrics.catalog.${m.name}`) ? t(`metrics.catalog.${m.name}`) : m.help }))
     Object.assign(status, { ready: true, failed: '', truncated })
   } catch (e) {
     status.failed = e.text ?? String(e)

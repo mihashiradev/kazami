@@ -1,5 +1,5 @@
 // @ts-check
-import { computed, ref, watch, watchEffect } from 'vue'
+import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { can } from '@/lib/rbac'
@@ -15,6 +15,8 @@ const memberOf = (m) => {
   return { ...m, name: m.name || m.email.split('@')[0], lastMin: seen == null ? null : Math.floor((Date.now() - seen) / 60000) }
 }
 const projectOf = (p) => ({ ...p, createdAt: ms(p.createdAt), members: p.members.map(memberOf) })
+
+const hostsIn = reactive(/** @type {Record<string, number>} */ ({})) // how many hosts are in the projects that were opened
 
 const list = ref(/** @type {ReturnType<typeof projectOf>[]} */ ([]))
 const ready = ref(false)
@@ -71,8 +73,8 @@ export function useProjects() {
       })
       edited(p.id, (x) => Object.assign(x, projectOf(fresh)))
     },
-    /** The hub has no hosts yet, and nothing can hold the project */
-    canRemove: () => true,
+    /** A project with hosts cannot be deleted */
+    canRemove: (p) => !hostsIn[p.id],
     async remove(p, name) {
       await api('delete', '/orgs/{org}/projects/{id}', { params: { org: org(), id: p.id }, body: { name } })
       list.value = list.value.filter((x) => x.id !== p.id)
@@ -110,7 +112,8 @@ export function useProjectUsage(id) {
     async ([project]) => {
       const u = await api('get', '/orgs/{org}/projects/{id}/usage', { params: { org: org(), id: project } }).catch(() => null)
       if (project !== id()) return
-      usage.value = u && { series: u.series, bytes: u.metricsBytes, days: u.retentionDays, keys: u.keys, keysTo: '/sources' }
+      if (u) hostsIn[project] = u.hosts
+      usage.value = u && { series: u.series, bytes: u.metricsBytes, days: u.retentionDays, hosts: u.hosts, keys: u.keys, keysTo: '/sources' }
     },
     { immediate: true },
   )

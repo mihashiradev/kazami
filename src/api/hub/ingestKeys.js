@@ -37,7 +37,10 @@ export function useIngestKeys() {
     /** Whether a key without a project can be issued */
     everywhere,
     projectOf: (key) => projects.value.find((p) => p.id === key.project) ?? null,
-    canEdit: (key) => (key.project ? can({ perms: projects.value.find((p) => p.id === key.project)?.permissions }, 'sources', 'write') : everywhere.value),
+    canEdit(key) {
+      const area = key.kind === 'agent' ? 'hosts' : 'sources'
+      return key.project ? can({ perms: projects.value.find((p) => p.id === key.project)?.permissions }, area, 'write') : auth.allowed(area, 'write')
+    },
     hint: t('sources.tokens.hintNow'),
     noProjectHint: t('sources.tokenModal.noProjectHintNow'),
 

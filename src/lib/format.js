@@ -43,6 +43,9 @@ export function timeAgo(minutes) {
   return t('format.dAgo', { n: Math.floor(h / 24) })
 }
 
+/** "5 min ago" from the event time in milliseconds */
+export const agoText = (ms) => timeAgo(Math.max(0, Math.floor((Date.now() - ms) / 60000)))
+
 export function mean(values) {
   const v = values.filter((x) => x != null)
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null

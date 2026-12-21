@@ -307,7 +307,7 @@ async function remove() {
         <h2>{{ t('projects.settings.deleteTitle') }}</h2>
         <p v-if="canRemove">{{ t('projects.settings.deleteEmpty') }}</p>
         <p v-else>
-          {{ t('projects.settings.deleteBlocked', summary?.hosts ?? 0) }}
+          {{ t('projects.settings.deleteBlocked', usage?.hosts ?? summary?.hosts ?? 0) }}
         </p>
       </header>
       <div v-if="canRemove" class="danger">

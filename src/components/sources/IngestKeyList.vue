@@ -4,7 +4,7 @@ import { KeyRound, Trash2, TriangleAlert } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import { useAction } from '@/composables/useAction'
-import { num, timeAgo } from '@/lib/format'
+import { num, agoText } from '@/lib/format'
 import { richText } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
 
@@ -17,14 +17,13 @@ async function revoke(key) {
   if (await act.run(() => props.api.revoke(key))) confirming.value = null
 }
 
-const ago = (ms) => timeAgo(Math.max(0, Math.floor((Date.now() - ms) / 60000)))
 const date = (ms) => new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 const used = (key) => {
   if (key.revoked) return t('sources.tokens.revoked')
-  return key.lastUsedAt == null ? t('sources.tokens.neverUsed') : t('sources.tokens.lastUsed', { when: ago(key.lastUsedAt) })
+  return key.lastUsedAt == null ? t('sources.tokens.neverUsed') : t('sources.tokens.lastUsed', { when: agoText(key.lastUsedAt) })
 }
 const rejectedText = ({ points, reason, at }) =>
-  t('sources.tokens.rejected', { n: num(points, 0), reason: t(`sources.tokens.reasons.${reason}`), when: ago(at) }, points)
+  t('sources.tokens.rejected', { n: num(points, 0), reason: t(`sources.tokens.reasons.${reason}`), when: agoText(at) }, points)
 </script>
 
 <template>
@@ -40,7 +39,7 @@ const rejectedText = ({ points, reason, at }) =>
         <div class="key__main">
           <b>{{ k.name }}</b>
           <small class="tnum">
-            <code>{{ k.prefix }}…</code> · {{ t('sources.tokens.created', { date: date(k.createdAt) }) }} · {{ used(k) }}
+            <template v-if="k.kind === 'agent'">{{ t('sources.tokens.agent') }} · </template><code>{{ k.prefix }}…</code> · {{ t('sources.tokens.created', { date: date(k.createdAt) }) }} · {{ used(k) }}
           </small>
           <small v-if="k.rejected && !k.revoked" class="key__rejected"><TriangleAlert :size="12" />{{ rejectedText(k.rejected) }}</small>
         </div>
