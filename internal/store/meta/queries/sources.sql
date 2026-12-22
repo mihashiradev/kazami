@@ -20,6 +20,10 @@ WHERE sources.org_id = ? AND sources.id = ?;
 -- name: CountSources :one
 SELECT count(*) FROM sources WHERE org_id = ?;
 
+-- name: CountManualSources :one
+-- Sources that people have added, not those that have appeared by themselves.
+SELECT count(*) FROM sources WHERE org_id = ? AND substr(identity, 1, 3) = 'id:';
+
 -- name: CountUnknownSyslog :one
 SELECT count(*) FROM sources WHERE org_id = ? AND kind = 'syslog' AND project_id IS NULL;
 
@@ -52,6 +56,10 @@ UPDATE sources SET project_id = NULL, version_n = version_n + 1 WHERE org_id = ?
 -- name: ListSyslogSources :many
 SELECT sources.org_id, sources.id, sources.senders FROM sources JOIN orgs ON orgs.id = sources.org_id AND orgs.state = 'active'
 WHERE sources.kind = 'syslog' AND sources.senders <> '[]';
+
+-- name: ListSyslogSenders :many
+SELECT sources.org_id, sources.id, sources.project_id, sources.identity, sources.senders FROM sources JOIN orgs ON orgs.id = sources.org_id AND orgs.state = 'active'
+WHERE sources.kind = 'syslog';
 
 -- name: SyslogOrg :one
 SELECT id, syslog_unknown FROM orgs WHERE state = 'active' ORDER BY created_at, id LIMIT 1;

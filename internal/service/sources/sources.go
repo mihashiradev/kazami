@@ -33,6 +33,7 @@ const (
 	maxTags     = 8
 	maxRules    = 50
 	maxSenders  = 20
+	maxManual   = 500
 	maxFamilies = 200_000 // series that the page of a source looks through
 	sourceName  = 80
 )
@@ -564,6 +565,11 @@ func (s *Service) UpdateSource(ctx context.Context, who *core.Identity, m *core.
 			}
 			diff["scrape"] = audit.Change{To: in.Scrape.URL}
 		}
+		if r.Kind == ingest.KindSyslog && set.Senders != r.Senders {
+			if err := s.maySend(ctx, q, who, m, r.ID, set.Senders); err != nil {
+				return err
+			}
+		}
 		if err := q.UpdateSource(ctx, set); err != nil {
 			return err
 		}
@@ -604,24 +610,84 @@ func (s *Service) putTarget(ctx context.Context, q *db.Queries, org, sourceID st
 		set.Username = ""
 	case in.Secret != "":
 		set.Secret, set.SecretLast4 = s.Core.Keys.Seal(ingest.TargetAAD(sourceID), in.Secret), crypto.Last4(in.Secret)
+	case !old.Secret.IsZero() && !sameServer(old.Url, in.URL):
+		// Somebody who may change the source but does not know the secret must not be able to have
+		// it sent to a server of their own.
+		return apperr.Field("scrape.secret", "sources.err.secretAgain")
 	default:
 		set.Secret, set.SecretLast4 = old.Secret, old.SecretLast4
 	}
 	return q.PutScrapeTarget(ctx, set)
 }
 
+func sameServer(a, b string) bool {
+	x, err1 := url.Parse(a)
+	y, err2 := url.Parse(b)
+	return err1 == nil && err2 == nil && x.Scheme == y.Scheme && strings.EqualFold(x.Host, y.Host)
+}
+
+// networks reads a stored list of senders.
+func networks(raw string) (out []netip.Prefix, err error) {
+	return out, json.Unmarshal([]byte(raw), &out)
+}
+
+// Networks wider than these belong to the whole organization, not to one project.
+const wide4, wide6 = 24, 64
+
+// maySend checks that the caller may have the lines of these senders. All organizations share one
+// port, and syslog knows nothing but the address of the sender, so a new source could take the
+// lines of others away.
+func (s *Service) maySend(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, keep, senders string) error {
+	nets, err := networks(senders)
+	if err != nil {
+		return err
+	}
+	hub, err := s.HubOwner(ctx, who)
+	if err != nil {
+		return err
+	}
+	first, err := q.FirstOrg(ctx)
+	if err != nil {
+		return err
+	}
+	if first != m.Org.ID && hub == nil {
+		return apperr.Field("senders", "sources.err.sendersHub")
+	}
+	if !mayIn(m, nil, authz.Write) && slices.ContainsFunc(nets, func(p netip.Prefix) bool {
+		return p.Addr().Is4() && p.Bits() < wide4 || p.Addr().Is6() && p.Bits() < wide6
+	}) {
+		return apperr.Field("senders", "sources.err.sendersWide")
+	}
+	rows, err := q.ListSyslogSenders(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if r.ID == keep || r.OrgID == m.Org.ID && mayIn(m, r.ProjectID, authz.Write) || r.OrgID != m.Org.ID && hub != nil {
+			continue
+		}
+		theirs, err := networks(r.Senders)
+		if err != nil {
+			return err
+		}
+		if ip, err := netip.ParseAddr(strings.TrimPrefix(r.Identity, "ip:")); err == nil {
+			theirs = append(theirs, netip.PrefixFrom(ip, ip.BitLen()))
+		}
+		for _, p := range theirs {
+			if slices.ContainsFunc(nets, p.Overlaps) {
+				return apperr.Field("senders", "sources.err.sendersTaken", "net", p.String())
+			}
+		}
+	}
+	return nil
+}
+
 // dropCovered deletes unknown syslog sources whose address now belongs to a source: their
 // earlier lines stay where they are.
 func (s *Service) dropCovered(ctx context.Context, q *db.Queries, org, keep, senders string) error {
-	var nets []netip.Prefix
-	var list []string
-	if err := json.Unmarshal([]byte(senders), &list); err != nil {
+	nets, err := networks(senders)
+	if err != nil {
 		return err
-	}
-	for _, one := range list {
-		if p, err := netip.ParsePrefix(one); err == nil {
-			nets = append(nets, p)
-		}
 	}
 	rows, err := q.ListSources(ctx, org)
 	if err != nil {
@@ -684,6 +750,16 @@ func (s *Service) AddSource(ctx context.Context, who *core.Identity, m *core.Mem
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
 			return err
+		}
+		if n, err := q.CountManualSources(ctx, m.Org.ID); err != nil {
+			return err
+		} else if n >= maxManual {
+			return apperr.Field("name", "err.tooMany", "n", maxManual)
+		}
+		if in.Kind == ingest.KindSyslog {
+			if err := s.maySend(ctx, q, who, m, sourceID, encode(senders)); err != nil {
+				return err
+			}
 		}
 		row := db.CreateSourceParams{
 			OrgID: m.Org.ID, ID: sourceID, ProjectID: &in.Project, Kind: in.Kind, Identity: "id:" + sourceID, Name: in.Name, Tags: encode(tags), Resource: "{}",

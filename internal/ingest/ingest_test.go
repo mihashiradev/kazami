@@ -175,7 +175,8 @@ func TestTranslate(t *testing.T) {
 	d.SetAggregationTemporality(pmetric.AggregationTemporalityDelta)
 	d.DataPoints().AppendEmpty().SetTimestamp(at)
 
-	b := fromOTLP(md)
+	b, err := fromOTLP(md, maxParts)
+	require.NoError(t, err)
 	series := func(name string, more ...string) string {
 		return labels.FromStrings(append([]string{"__name__", name, "job", "shop/api", "instance", "i1", "host", "web-01"}, more...)...).String()
 	}
@@ -194,6 +195,13 @@ func TestTranslate(t *testing.T) {
 	require.EqualValues(t, 1_700_000_000_000, b.Series[0].Points[0].T)
 }
 
+func translated(t *testing.T, md pmetric.Metrics) map[string]float64 {
+	t.Helper()
+	b, err := fromOTLP(md, maxParts)
+	require.NoError(t, err)
+	return lines(b)
+}
+
 func TestTranslateExponential(t *testing.T) {
 	md := pmetric.NewMetrics()
 	m := md.ResourceMetrics().AppendEmpty().ScopeMetrics().AppendEmpty().Metrics().AppendEmpty()
@@ -206,7 +214,7 @@ func TestTranslateExponential(t *testing.T) {
 	p.Positive().SetOffset(0) // (1, 1.41], (1.41, 2], (2, 2.83]
 	p.Positive().BucketCounts().FromRaw([]uint64{1, 2, 4})
 	p.SetCount(8)
-	got := lines(fromOTLP(md))
+	got := translated(t, md)
 	require.EqualValues(t, 1, got[`{__name__="size_bucket", le="1"}`])
 	require.EqualValues(t, 4, got[`{__name__="size_bucket", le="2"}`])
 	require.EqualValues(t, 8, got[`{__name__="size_bucket", le="4"}`])
@@ -215,6 +223,6 @@ func TestTranslateExponential(t *testing.T) {
 	require.NotContains(t, got, `{__name__="size_sum"}`)
 
 	p.SetFlags(pmetric.DefaultDataPointFlags.WithNoRecordedValue(true))
-	require.True(t, value.IsStaleNaN(lines(fromOTLP(md))[`{__name__="size_count"}`]))
+	require.True(t, value.IsStaleNaN(translated(t, md)[`{__name__="size_count"}`]))
 	require.True(t, math.IsNaN(stale))
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/meter"
 	send "github.com/mihashiradev/kazami/internal/notify"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/platform/limiter"
@@ -531,6 +532,7 @@ func (s *Service) deliver(ctx context.Context, r db.Delivery) error {
 	started := time.Now()
 	if err == nil {
 		err = s.sendTo(ctx, c, r)
+		meter.Delivery(c.Type, err == nil)
 	}
 	set.LatencyMs = time.Since(started).Milliseconds()
 	now := s.Now()

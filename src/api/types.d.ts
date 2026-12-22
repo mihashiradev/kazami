@@ -9872,7 +9872,7 @@ export interface components {
             at: string;
             points: number;
             /** @enum {string} */
-            reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
+            reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "too_many_buckets" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
         };
         Release: {
             /** Format: date-time */
@@ -10560,6 +10560,8 @@ export interface components {
             /** @description Name of the role; for built-in roles it is the id */
             roleName: string;
             slug: string;
+            /** @description True when the organization lets the person in only through its own identity provider, and this session was started in another way */
+            ssoRequired: boolean;
             /** @enum {string} */
             timeFormat: "24" | "12";
             timezone: string;

@@ -8,14 +8,18 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/pprof" // served by the listener of metrics only, to this machine
+	"net/netip"
 	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"golang.org/x/net/netutil"
 	"google.golang.org/grpc"
 
+	"github.com/mihashiradev/kazami/internal/meter"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/version"
 )
@@ -73,8 +77,12 @@ func (l *listeners) https(ctx context.Context, name, addr string, h http.Handler
 	})
 }
 
+// maxGRPC is how many programs may be connected at once. Every connection has its own buffers.
+const maxGRPC = 4000
+
 func (l *listeners) grpc(ctx context.Context, name, addr string, srv *grpc.Server) error {
-	return l.start(ctx, name, addr, srv.Serve, func(ctx context.Context) error {
+	serve := func(ln net.Listener) error { return srv.Serve(netutil.LimitListener(ln, maxGRPC)) }
+	return l.start(ctx, name, addr, serve, func(ctx context.Context) error {
 		done := make(chan struct{})
 		go func() { srv.GracefulStop(); close(done) }()
 		select {
@@ -125,6 +133,7 @@ func (l *listeners) stop(ctx context.Context) error {
 func newRegistry(stores *manager.Manager) *prometheus.Registry {
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	meter.Register(reg)
 	prometheus.WrapRegistererWith(prometheus.Labels{"version": version.Version, "commit": version.Commit}, reg).
 		MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "kazami_build_info", Help: "Version of the hub."}, func() float64 { return 1 }))
 	for name, of := range map[string]func(manager.Stats) manager.Kind{
@@ -149,5 +158,18 @@ func newRegistry(stores *manager.Manager) *prometheus.Registry {
 func metricsHandler(reg *prometheus.Registry) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+	mux.Handle("GET /debug/pprof/", onlyHere(http.HandlerFunc(pprof.Index)))
+	mux.Handle("GET /debug/pprof/profile", onlyHere(http.HandlerFunc(pprof.Profile)))
 	return mux
+}
+
+// onlyHere hides profiles from other machines: they show what the hub does and cost processor time.
+func onlyHere(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if from, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !from.Addr().Unmap().IsLoopback() {
+			http.NotFound(w, r)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 }

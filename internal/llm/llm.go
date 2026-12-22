@@ -163,7 +163,7 @@ func (a Access) Ask(ctx context.Context, n safenet.Net) (r check.Result, models 
 			return check.Fail("setup.ai.baseUrlErr")
 		}
 		req.Header = header
-		resp, err := n.Client().Do(req)
+		resp, err := n.Direct().Do(req)
 		if err != nil {
 			return check.Network(err)
 		}

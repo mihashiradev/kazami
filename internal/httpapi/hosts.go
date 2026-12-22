@@ -92,7 +92,7 @@ const eventAlive = ": still here\n\n"
 // openEvents begins a stream of server-sent events. send returns false when the page is closed.
 func openEvents(c *call) (send func(text string) bool) {
 	h := c.w.Header()
-	h.Set("Content-Type", "text/event-stream")
+	h.Set("Content-Type", typeEvents)
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Accel-Buffering", "no") // nginx would hold the events back
 	c.w.WriteHeader(http.StatusOK)

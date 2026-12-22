@@ -57,10 +57,23 @@ type Membership struct {
 	Scope string
 	// IPAllowed is false when the address of the caller is not in the allowlist.
 	IPAllowed bool
+	// SSORequired means that the caller has signed in in a way that this organization does not trust.
+	SSORequired bool
 	// PasswordBlocked means that the organization lets this person in only through SSO.
 	PasswordBlocked bool
 	// AI is false when Kazami AI is turned off.
 	AI bool
+}
+
+// Closed explains why the caller may not enter the organization now, nil if they may.
+func (m *Membership) Closed() error {
+	switch {
+	case !m.IPAllowed:
+		return ErrIP()
+	case m.SSORequired:
+		return apperr.New(403, "sso_required", "err.ssoRequired")
+	}
+	return nil
 }
 
 // IsOwner reports whether the caller owns the organization.
@@ -147,8 +160,8 @@ func (i *Identity) Org(slug string, area authz.Area, need authz.Level) (*Members
 		if m.Org.Slug != slug {
 			continue
 		}
-		if !m.IPAllowed {
-			return nil, ErrIP()
+		if err := m.Closed(); err != nil {
+			return nil, err
 		}
 		if !m.Perms.Allow(area, need) {
 			return nil, apperr.Forbidden(string(area) + ":" + need.String())
@@ -180,7 +193,7 @@ func (i *Identity) Current() *Membership {
 	var first *Membership
 	for n := range i.Orgs {
 		m := &i.Orgs[n]
-		if !m.IPAllowed {
+		if m.Closed() != nil {
 			continue
 		}
 		if i.User.CurrentOrgID != nil && m.Org.ID == *i.User.CurrentOrgID {
@@ -239,7 +252,7 @@ func (c *Core) HubOwner(ctx context.Context, who *Identity) (*Membership, error)
 		return nil, err
 	}
 	for n := range who.Orgs {
-		if m := &who.Orgs[n]; m.Org.ID == first && m.IsOwner() && m.IPAllowed {
+		if m := &who.Orgs[n]; m.Org.ID == first && m.IsOwner() && m.Closed() == nil {
 			return m, nil
 		}
 	}

@@ -234,15 +234,19 @@ func errorInfoOf(e *apperr.Error, lang i18n.Lang) errorInfo {
 	return info
 }
 
+// statusClientGone is the status that nginx uses when the client did not wait for the answer.
+const statusClientGone = 499
+
 // expected turns an error into one for the client; anything unknown becomes a 500 and goes to the log.
 func (a *api) expected(r *http.Request, w http.ResponseWriter, err error) *apperr.Error {
 	var e *apperr.Error
 	if errors.As(err, &e) {
 		return e
 	}
-	if r.Context().Err() == nil {
-		a.Log.ErrorContext(r.Context(), "request failed", "error", err, "request_id", w.Header().Get(headerRequestID))
+	if r.Context().Err() != nil {
+		return apperr.New(statusClientGone, "canceled", "err.internal") // nobody reads the answer, the status is for the log
 	}
+	a.Log.ErrorContext(r.Context(), "request failed", "error", err, "request_id", w.Header().Get(headerRequestID))
 	return apperr.New(http.StatusInternalServerError, "internal", "err.internal")
 }
 

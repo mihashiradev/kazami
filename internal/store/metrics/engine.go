@@ -60,11 +60,11 @@ type Engine struct {
 }
 
 // NewEngine makes an engine. memory is the limit of the hub in bytes, 0 if there is none:
-// one query may take at most half of it.
+// all queries together may take about half of it.
 func NewEngine(log *slog.Logger, concurrent int, memory int64) *Engine {
 	samples := int64(defaultSamples)
 	if memory > 0 {
-		samples = min(samples, memory/2/sampleBytes)
+		samples = min(samples, memory/2/sampleBytes/int64(concurrent))
 	}
 	p := parser.NewParser(parser.Options{})
 	return &Engine{

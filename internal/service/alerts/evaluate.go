@@ -47,7 +47,11 @@ const (
 	hubChannel = notifier.RuleChannel
 	hubRule    = notify.BuiltIn + "rule"
 	hubBackup  = notify.BuiltIn + "backup"
+	hubIngest  = notify.BuiltIn + "ingest"
 )
+
+// Senders send every 15-60 seconds, so a problem that goes on is seen within this time.
+const refusedLately = 3 * time.Minute
 
 // builtIn describes the rules of the hub. The names are for matchers of routes and silences, people
 // see translated ones.
@@ -57,6 +61,7 @@ var builtIn = map[string]working{
 	hubChannel: {name: "HubChannelFailing", severity: alerting.Warning, unit: "none", hold: time.Minute},
 	hubRule:    {name: "HubRuleFailing", severity: alerting.Warning, unit: "none", hold: 5 * time.Minute},
 	hubBackup:  {name: "HubBackupFailing", severity: alerting.Critical, unit: "none", hold: 2 * time.Minute}, // a hub that has just started makes the missed one
+	hubIngest:  {name: "HubRefusesData", severity: alerting.Warning, unit: "none", hold: 5 * time.Minute},
 }
 
 // working is a rule with its alerts.
@@ -449,6 +454,24 @@ func (s *Service) hubSamples(ctx context.Context, q *db.Queries, org string, dis
 			return nil, err
 		} else if late {
 			out[hubBackup] = []alerting.Sample{{Labels: map[string]string{}}}
+		}
+	}
+	if refused := s.refusals(org, s.Now().Add(-refusedLately)); len(refused) > 0 {
+		keys, err := q.ListIngestKeys(ctx, org)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refused {
+			i := slices.IndexFunc(keys, func(k db.ListIngestKeysRow) bool { return k.IngestKey.ID == r.Key })
+			if i < 0 {
+				continue
+			}
+			// The reason may change from request to request, so it is not a label.
+			l := map[string]string{"key": keys[i].IngestKey.Name, "key_id": r.Key}
+			if r.Project != "" {
+				l[alerting.LabelProject] = r.Project
+			}
+			out[hubIngest] = append(out[hubIngest], alerting.Sample{Labels: l})
 		}
 	}
 	channels, err := q.ListChannels(ctx, org)

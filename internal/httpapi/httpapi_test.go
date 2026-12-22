@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -62,6 +63,9 @@ func TestHeadersAndLog(t *testing.T) {
 	require.NotContains(t, h.log.String(), "secret")
 	require.Contains(t, rec.Header().Get("Content-Security-Policy"), "img-src 'self' data: blob:;")
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
+	require.Equal(t, "max-age=31536000", rec.Header().Get("Strict-Transport-Security"))
+	h.deps.PublicURL = &url.URL{Scheme: "http", Host: "10.0.0.5:8080"}
+	require.Empty(t, do(New(h.deps), http.MethodGet, "/").Header().Get("Strict-Transport-Security"), "there is no https to insist on")
 
 	do(h.h, http.MethodGet, "/invite/kz_inv_abcDEF123")
 	require.Contains(t, h.log.String(), "/invite/kz_inv_***")

@@ -77,6 +77,9 @@ async function send(method, path, { params, query, body, version, signal } = {})
   }
   if (res.ok) return res
   const info = (await res.json().catch(() => null))?.error
+  // The request is found in the hub log by this number
+  const id = res.headers.get('X-Request-Id')
+  if (info && res.status === 500 && id) info.message += ` ${t('hub.requestId', { id })}`
   const error = info ? new ApiError(res.status, info) : badAnswer(res.status)
   if (error.code === 'unauthorized') onUnauthorized()
   if (error.code === 'mfa_setup_required') onMfaRequired()

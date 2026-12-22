@@ -11,6 +11,18 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 )
 
+const countManualSources = `-- name: CountManualSources :one
+SELECT count(*) FROM sources WHERE org_id = ? AND substr(identity, 1, 3) = 'id:'
+`
+
+// Sources that people have added, not those that have appeared by themselves.
+func (q *Queries) CountManualSources(ctx context.Context, orgID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countManualSources, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countSources = `-- name: CountSources :one
 SELECT count(*) FROM sources WHERE org_id = ?
 `
@@ -369,6 +381,48 @@ func (q *Queries) ListSources(ctx context.Context, orgID string) ([]ListSourcesR
 			&i.KeyName,
 			&i.KeyPrefix,
 			&i.KeyRevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSyslogSenders = `-- name: ListSyslogSenders :many
+SELECT sources.org_id, sources.id, sources.project_id, sources.identity, sources.senders FROM sources JOIN orgs ON orgs.id = sources.org_id AND orgs.state = 'active'
+WHERE sources.kind = 'syslog'
+`
+
+type ListSyslogSendersRow struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Identity  string
+	Senders   string
+}
+
+func (q *Queries) ListSyslogSenders(ctx context.Context) ([]ListSyslogSendersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSyslogSenders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSyslogSendersRow{}
+	for rows.Next() {
+		var i ListSyslogSendersRow
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ID,
+			&i.ProjectID,
+			&i.Identity,
+			&i.Senders,
 		); err != nil {
 			return nil, err
 		}

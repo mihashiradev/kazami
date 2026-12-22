@@ -90,6 +90,8 @@ type Row struct {
 	TraceID string
 	SpanID  string
 	Attrs   []Attr
+	// Shared are more attributes, the same for many rows. They have other names than Attrs.
+	Shared []Attr
 }
 
 // Reserved reports whether an attribute would hide a field of the hub.
@@ -229,8 +231,10 @@ func (s *Store) Write(batch string, rows []Row) error {
 			logstorage.Field{Name: fieldTrace, Value: r.TraceID}, logstorage.Field{Name: fieldSpan, Value: r.SpanID},
 			logstorage.Field{Name: fieldBatch, Value: batch}, logstorage.Field{Name: fieldNumber, Value: strconv.Itoa(r.Number)},
 		)
-		for _, a := range r.Attrs {
-			fields = append(fields, logstorage.Field{Name: a.Name, Value: a.Value})
+		for _, list := range [][]Attr{r.Shared, r.Attrs} {
+			for _, a := range list {
+				fields = append(fields, logstorage.Field{Name: a.Name, Value: a.Value})
+			}
 		}
 		lr.MustAdd(logstorage.TenantID{}, r.Time.UnixNano(), fields, -1)
 		if lr.NeedFlush() {

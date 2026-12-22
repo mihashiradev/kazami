@@ -102,6 +102,12 @@ func (s *Service) fetch(ctx context.Context, t Target, lang i18n.Lang) (ScrapeRe
 	if resp.StatusCode/100 != 2 {
 		return fail(fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode)))
 	}
+	select {
+	case s.reads <- struct{}{}:
+		defer func() { <-s.reads }()
+	case <-ctx.Done():
+		return fail("the hub is busy")
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxScrape+1))
 	if err != nil {
 		return fail(i18n.T(lang, *check.Network(err)))

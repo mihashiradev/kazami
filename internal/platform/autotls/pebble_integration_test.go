@@ -70,7 +70,7 @@ func TestPebble(t *testing.T) {
 	}}
 	resp, err := client.Get("https://" + host + "/")
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	require.NoError(t, resp.TLS.PeerCertificates[0].VerifyHostname(host))
 	require.Contains(t, resp.TLS.PeerCertificates[0].Issuer.CommonName, "Pebble")
 

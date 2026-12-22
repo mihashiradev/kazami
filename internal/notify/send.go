@@ -290,7 +290,7 @@ func slackBody(c card) any {
 }
 
 // discordText escapes the markup of Discord. Mentions are turned off by allowed_mentions.
-var discordText = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "`", "\\`", "~", `\~`, "|", `\|`, ">", `\>`)
+var discordText = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "`", "\\`", "~", `\~`, "|", `\|`, ">", `\>`, "[", `\[`, "]", `\]`)
 
 func discordBody(c card) any {
 	var b strings.Builder

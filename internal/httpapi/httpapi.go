@@ -118,7 +118,7 @@ func New(d Deps) http.Handler {
 		a.fail(w, r, apperr.New(http.StatusForbidden, "cross_origin", "err.csrf"))
 	}))
 
-	return withRequestID(withLog(d.Log, a.withRecover(withSecurityHeaders(origin.Handler(mux)))))
+	return withRequestID(withLog(d.Log, a.withRecover(withSecurityHeaders(d.PublicURL.Scheme == "https", origin.Handler(mux)))))
 }
 
 func (a *api) handler(rt route) http.Handler {

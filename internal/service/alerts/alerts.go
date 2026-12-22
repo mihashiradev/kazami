@@ -18,6 +18,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
@@ -61,6 +62,7 @@ type Service struct {
 	bus       *live.Bus
 	dir       string
 	disk      func(dir string) (diskusage.Usage, error)
+	refusals  func(org string, since time.Time) []ingest.Refusal
 	started   time.Time
 
 	mu   sync.Mutex
@@ -82,6 +84,8 @@ type Options struct {
 	Disk func(dir string) (diskusage.Usage, error)
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
+	// Refusals tells whose data the hub does not take.
+	Refusals func(org string, since time.Time) []ingest.Refusal
 }
 
 const queriesAtOnce = 4
@@ -91,8 +95,11 @@ func New(c *core.Core, o Options) *Service {
 	if o.Disk == nil {
 		o.Disk = diskusage.Of
 	}
+	if o.Refusals == nil {
+		o.Refusals = func(string, time.Time) []ingest.Refusal { return nil }
+	}
 	s := &Service{
-		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk,
+		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals,
 		started: c.Now(), orgs: map[string]*orgState{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
@@ -238,7 +245,7 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 		out = append(out, one)
 	}
 	if may(m, "", authz.Alerts, authz.Read) {
-		for _, id := range []string{hubDisk, hubStore, hubChannel, hubRule, hubBackup} {
+		for _, id := range []string{hubDisk, hubStore, hubIngest, hubChannel, hubRule, hubBackup} {
 			if id == hubBackup && m.Org.ID != first {
 				continue // not their business
 			}

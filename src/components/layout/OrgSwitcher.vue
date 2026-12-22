@@ -9,6 +9,7 @@ import CreateOrgForm from '@/components/orgs/CreateOrgForm.vue'
 import { useAction } from '@/composables/useAction'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { normalize } from '@/lib/format'
+import { closed } from '@/lib/orgs'
 import { t } from '@/i18n'
 
 const { orgs, current, canCreate, select } = useOrganizations()
@@ -40,7 +41,7 @@ watch(open, async (v) => {
 })
 
 async function choose(org) {
-  if (org.ipAllowed === false) return
+  if (closed(org)) return
   if (await run(() => select(org))) open.value = false
 }
 
@@ -123,14 +124,14 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
               class="org-item"
               :class="{ 'is-active': i === active }"
               :aria-selected="o.id === current.id"
-              :disabled="o.ipAllowed === false"
+              :disabled="!!closed(o)"
               @click="choose(o)"
               @mouseenter="active = i"
             >
               <UiLetterBadge :name="o.name" :tint="o.tint" size="md" />
               <span class="org-item__text">
                 <span class="org-item__name">{{ o.name }}</span>
-                <small v-if="o.ipAllowed === false">{{ t('settings.orgs.ipClosed') }}</small>
+                <small v-if="closed(o)">{{ closed(o) }}</small>
                 <small v-else-if="o.hosts != null">{{ hostsLabel(o.hosts) }}</small>
               </span>
               <Check v-if="o.id === current.id" class="org-item__check" />

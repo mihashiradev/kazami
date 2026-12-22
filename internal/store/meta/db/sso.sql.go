@@ -270,6 +270,16 @@ func (q *Queries) TouchIdentity(ctx context.Context, arg TouchIdentityParams) er
 	return err
 }
 
+const unconfirmIdentities = `-- name: UnconfirmIdentities :exec
+UPDATE sso_identities SET confirmed = 0 WHERE user_id = ?
+`
+
+// After a change of the password only its new owner can say which accounts are theirs.
+func (q *Queries) UnconfirmIdentities(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, unconfirmIdentities, userID)
+	return err
+}
+
 const updateSSOSettings = `-- name: UpdateSSOSettings :execrows
 UPDATE sso_settings
 SET enabled = ?, protocol = ?, provider = ?, issuer = ?, client_id = ?, secret = ?, secret_last4 = ?, secret_set_at = ?,

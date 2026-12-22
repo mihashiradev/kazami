@@ -34,6 +34,8 @@ const update = computed(() => {
   if (!u.enabled) return t('settings.general.updOff')
   if (u.failed) return t('settings.general.updFailed')
   if (!u.checkedAt) return t('settings.general.updNever')
+  // A build from source has no version number, there is nothing to compare with
+  if (u.latest && !/^\d+\.\d+\.\d+/.test(hub.version.value)) return t('settings.general.updSources', { version: u.latest.version, when: stamp(Date.parse(u.latest.publishedAt)) })
   if (u.available) return t('settings.general.updNew', { version: u.latest.version, when: stamp(Date.parse(u.latest.publishedAt)) })
   return t(u.latest ? 'settings.general.updFresh' : 'settings.general.updNone', { when: stamp(Date.parse(u.checkedAt)) })
 })

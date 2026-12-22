@@ -21,8 +21,9 @@ const (
 	maxAnswer  = 2 << 20
 )
 
-// Only pages of the hub itself; "//host" and "/\host" lead to other sites.
-var reNext = regexp.MustCompile(`^/($|[^/\\])`)
+// Only pages of the hub itself; "//host" and "/\host" lead to other sites, and browsers drop tabs
+// and line breaks before they look at the address.
+var reNext = regexp.MustCompile(`^/($|[^/\\\x00-\x20][^\\\x00-\x1f]*$)`)
 
 // ssoPages are the pages that browsers and identity providers open. They answer with redirects,
 // not with JSON.

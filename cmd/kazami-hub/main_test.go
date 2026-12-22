@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
 	"github.com/mihashiradev/kazami/internal/config"
@@ -75,7 +77,7 @@ func TestServeLifecycle(t *testing.T) {
 		require.Contains(t, addrs, "otlp-grpc")
 		for path, want := range map[string]int{
 			"http /healthz": 200, "http /readyz": 200, "http /api/v1/instance": 200, "http /api/v1/nope": 409,
-			"otlp-http /v1/metrics": 405, "metrics /metrics": 200,
+			"otlp-http /v1/metrics": 405, "metrics /metrics": 200, "metrics /debug/pprof/heap": 200,
 		} {
 			name, path, _ := strings.Cut(path, " ")
 			resp, err := http.Get("http://" + addrs[name].String() + path) //nolint:noctx // a local test request
@@ -104,4 +106,17 @@ func TestServeFailsOnBusyAddress(t *testing.T) {
 	code := run([]string{"--data-dir", t.TempDir(), "--http-addr", ln.Addr().String()}, testEnv, &out, &out)
 	require.Equal(t, exitError, code)
 	require.Contains(t, out.String(), "listen")
+}
+
+func TestProfilesAreOnlyForThisMachine(t *testing.T) {
+	h := metricsHandler(prometheus.NewRegistry())
+	for from, code := range map[string]int{"127.0.0.1:5000": 200, "[::1]:5000": 200, "10.0.0.7:5000": 404, "203.0.113.5:5000": 404} {
+		for _, path := range []string{"/debug/pprof/", "/debug/pprof/goroutine"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.RemoteAddr = from
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			require.Equal(t, code, rec.Code, from+path)
+		}
+	}
 }

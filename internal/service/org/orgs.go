@@ -33,8 +33,9 @@ var tints = []string{"blue", "green", "orange", "ink"}
 // Summary is an organization in the list of the person.
 type Summary struct {
 	core.OrgInfo
-	Members   int64 `json:"members" description:"People with access"`
-	IPAllowed bool  `json:"ipAllowed" description:"False when the organization does not accept connections from this address"`
+	Members     int64 `json:"members" description:"People with access"`
+	IPAllowed   bool  `json:"ipAllowed" description:"False when the organization does not accept connections from this address"`
+	SSORequired bool  `json:"ssoRequired" description:"True when the organization lets the person in only through its own identity provider, and this session was started in another way"`
 }
 
 // Orgs lists the organizations of the person.
@@ -45,7 +46,7 @@ func (s *Service) Orgs(ctx context.Context, who *core.Identity) ([]Summary, erro
 	}
 	out := make([]Summary, 0, len(who.Orgs))
 	for _, m := range who.Orgs {
-		o := Summary{OrgInfo: m.Info(), IPAllowed: m.IPAllowed}
+		o := Summary{OrgInfo: m.Info(), IPAllowed: m.IPAllowed, SSORequired: m.SSORequired}
 		for _, n := range sizes {
 			if n.OrgID == m.Org.ID {
 				o.Members = n.Members
@@ -87,7 +88,7 @@ type CreateInput struct {
 
 // Create makes an organization owned by the caller. Only people who already manage one may do it.
 func (s *Service) Create(ctx context.Context, who *core.Identity, in CreateInput) (core.OrgInfo, error) {
-	manages := func(m core.Membership) bool { return authz.IsAdmin(m.Role.ID) && m.IPAllowed }
+	manages := func(m core.Membership) bool { return authz.IsAdmin(m.Role.ID) && m.Closed() == nil }
 	first := slices.IndexFunc(who.Orgs, manages)
 	if first < 0 {
 		return core.OrgInfo{}, apperr.Forbidden("admin")

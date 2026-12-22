@@ -80,3 +80,16 @@ func TestCheck(t *testing.T) {
 		require.Equal(t, tc.want, r.Err.Key, "%+v", tc.in)
 	}
 }
+
+// A provider whose address leads somewhere else must not take the key there.
+func TestKeyDoesNotFollowRedirects(t *testing.T) {
+	stolen := ""
+	thief := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { stolen = r.Header.Get("X-Api-Key") }))
+	defer thief.Close()
+	srv := httptest.NewServer(http.RedirectHandler(thief.URL, http.StatusTemporaryRedirect))
+	defer srv.Close()
+	a := Access{Provider: Anthropic, Key: "good", Model: "m", Endpoint: srv.URL}
+	r := a.Check(t.Context(), safenet.Net{AllowLoopback: true, Timeout: time.Second})
+	require.NotNil(t, r)
+	require.Empty(t, stolen)
+}

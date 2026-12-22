@@ -250,7 +250,7 @@ func (s *Service) ResetMFA(ctx context.Context, who *core.Identity, m *core.Memb
 		if err != nil {
 			return err
 		}
-		orgs, err := q.ListMemberOrgIDs(ctx, userID)
+		orgs, err := q.ListEveryMemberOrgIDs(ctx, userID)
 		if err != nil {
 			return err
 		}

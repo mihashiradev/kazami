@@ -132,7 +132,9 @@ func (s *Service) RemoteWrite(w http.ResponseWriter, r *http.Request) {
 			defer release()
 			var raw []byte
 			if raw, err = readBody(w, r); err == nil {
-				b, err = fromRemote(raw)
+				if err = checkProto(raw, remoteShape, s.parts); err == nil {
+					b, err = fromRemote(raw)
+				}
 			}
 			switch {
 			case errors.Is(err, errTooLarge):

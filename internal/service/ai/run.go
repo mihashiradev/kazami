@@ -12,6 +12,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/llm"
+	"github.com/mihashiradev/kazami/internal/meter"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -270,6 +271,9 @@ func (s *Service) turn(ctx context.Context, r *run, p llm.Provider, req llm.Requ
 			}
 		case llm.End:
 			r.tokens.Add(e.Tokens)
+			for kind, n := range map[string]int64{"input": e.Tokens.Input, "cached": e.Tokens.Cached, "write": e.Tokens.Write, "output": e.Tokens.Output} {
+				meter.Tokens(r.setup.main.Provider, kind, n)
+			}
 			r.usd += e.USD
 			if err := s.spend(context.WithoutCancel(ctx), r, e.USD); err != nil {
 				return nil, err

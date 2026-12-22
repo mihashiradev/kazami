@@ -10,7 +10,7 @@ import UiModal from '@/components/ui/UiModal.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
-import { ORG_TINTS } from '@/lib/orgs'
+import { ORG_TINTS, closed } from '@/lib/orgs'
 import { useAction } from '@/composables/useAction'
 import { systemRole } from '@/lib/rbac'
 import { normalize } from '@/lib/format'
@@ -145,7 +145,7 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
             </small>
           </div>
 
-          <UiButton v-if="o.id !== org.current.value.id" variant="ghost" size="sm" class="orow__switch" :disabled="busy || o.ipAllowed === false" :title="o.ipAllowed === false ? t('settings.orgs.ipClosed') : ''" @click="switchTo(o)">
+          <UiButton v-if="o.id !== org.current.value.id" variant="ghost" size="sm" class="orow__switch" :disabled="busy || !!closed(o)" :title="closed(o)" @click="switchTo(o)">
             <ArrowLeftRight />{{ t('settings.orgs.switch') }}
           </UiButton>
           <span v-else class="orow__switch" />
@@ -156,7 +156,7 @@ watch(deleteOpen, (v) => !v && (toDelete.value = null))
             </template>
             <template #default="{ close }">
               <div class="omenu">
-                <button v-if="o.id !== org.current.value.id" type="button" class="only-narrow" :disabled="o.ipAllowed === false" @click="(switchTo(o), close())">
+                <button v-if="o.id !== org.current.value.id" type="button" class="only-narrow" :disabled="!!closed(o)" @click="(switchTo(o), close())">
                   <ArrowLeftRight :size="15" />{{ t('settings.orgs.switch') }}
                 </button>
                 <template v-if="org.canEdit(o)">

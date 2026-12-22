@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -80,6 +81,34 @@ func values(b *client, query, label string) map[string]string {
 		out[name] = row.(m)["value"].([]any)[1].(string)
 	}
 	return out
+}
+
+func TestRefusedDataRaisesAlert(t *testing.T) {
+	h, owner := ready(t)
+	shop := newProject(owner, "Shop")
+	_, key := newKey(owner, "Prometheus", shop)
+	found := func() []m {
+		return slices.DeleteFunc(items(owner.ok("GET", "/orgs/acme/alerts", nil)), func(a m) bool { return a["rule"] != "hub-ingest" })
+	}
+	bad := func() {
+		require.Equal(t, 400, h.write(key, sample(h.now().Add(-48*time.Hour), 1, "__name__", "up")).code)
+	}
+	bad()
+	h.evaluate()
+	h.wait(4 * time.Minute)
+	h.evaluate()
+	h.wait(4 * time.Minute)
+	h.evaluate()
+	require.Empty(t, found(), "it was refused only once")
+	for range 5 {
+		bad()
+		h.evaluate()
+		h.wait(90 * time.Second)
+	}
+	list := found()
+	require.Len(t, list, 1)
+	require.Equal(t, "Prometheus", list[0]["labels"].(m)["key"], list[0])
+	require.Equal(t, shop, list[0]["project"])
 }
 
 func TestIngestKeys(t *testing.T) {
@@ -328,6 +357,7 @@ func TestQueries(t *testing.T) {
 	bad := ask("sum(x_bytes_total").fails(400, "bad_query")
 	require.NotNil(t, bad.at("error", "position"))
 	require.EqualValues(t, 12, ask(`{job="й😀"} by`).fails(400, "bad_query").at("error", "position"), "in UTF-16 units")
+	ask("up", "step", "0.5").fails(422, "validation_failed")
 	ask("").fails(422, "validation_failed")
 	ask("up", "step", "0").fails(422, "validation_failed")
 	ask("up", "step", "0.01").fails(422, "validation_failed")

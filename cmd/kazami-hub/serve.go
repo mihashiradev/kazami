@@ -114,7 +114,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus})
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
-	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
+	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc)

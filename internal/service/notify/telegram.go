@@ -89,7 +89,7 @@ type StartedLink struct {
 
 // StartTelegram makes a link to the bot. A bot cannot write first, so the person has to press Start.
 func (s *Service) StartTelegram(ctx context.Context, who *core.Identity, org string) (StartedLink, error) {
-	i := slices.IndexFunc(who.Orgs, func(m core.Membership) bool { return m.Org.Slug == org && m.IPAllowed })
+	i := slices.IndexFunc(who.Orgs, func(m core.Membership) bool { return m.Org.Slug == org && m.Closed() == nil })
 	if i < 0 {
 		return StartedLink{}, apperr.NotFound()
 	}

@@ -277,6 +277,14 @@ func (s *Service) SetSSO(ctx context.Context, who *core.Identity, m *core.Member
 			row.Secret, row.SecretLast4 = s.Keys.Seal(crypto.AAD("sso_settings", "secret", row.OrgID), *in.Secret), crypto.Last4(*in.Secret)
 			row.SecretSetAt = core.Ptr(s.Now().UnixMilli())
 		}
+		// The secret goes to the address of the issuer, so somebody who does not know it must not be
+		// able to have it sent to a server of their own.
+		if before.Issuer != row.Issuer && !before.Secret.IsZero() && in.Secret == nil {
+			if row.Enabled {
+				return apperr.Field("secret", "settings.sso.secretAgain")
+			}
+			row.Secret, row.SecretLast4, row.SecretSetAt = crypto.Secret{}, "", nil
+		}
 		if len(diff) == 0 && in.Secret == nil {
 			out, err = s.ssoOf(ctx, q, row)
 			return err

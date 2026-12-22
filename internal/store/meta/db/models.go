@@ -552,6 +552,7 @@ type Session struct {
 	UserAgent  string
 	Device     string
 	Place      string
+	SsoOrg     *string
 }
 
 type SetupToken struct {

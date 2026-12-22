@@ -530,6 +530,10 @@ func (s *Service) addMember(ctx context.Context, q *db.Queries, who *core.Identi
 	if err != nil && !meta.NotFound(err) {
 		return out, "", err
 	}
+	// An invited person sees the whole organization as a viewer, so the caller must be able to give that.
+	if !m.Perms.Covers(authz.SystemRole(authz.Viewer)) {
+		return out, "", apperr.New(403, "forbidden", "err.inviteViewer")
+	}
 	raw, err := json.Marshal([]core.ProjectGrant{{ID: p.ID, Role: in.Role}})
 	if err != nil {
 		return out, "", err

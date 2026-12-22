@@ -34,10 +34,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 SELECT * FROM mail_settings WHERE org_id = ?;
 
 -- name: GetInstanceMailSettings :one
--- The first organization with a mail server: used for people who are not signed in.
-SELECT mail_settings.* FROM mail_settings JOIN orgs ON orgs.id = mail_settings.org_id
-WHERE mail_settings.enabled = 1 AND orgs.state = 'active'
-ORDER BY orgs.created_at LIMIT 1;
+-- For people who are not signed in. Links to set a new password open any account of the hub,
+-- so only the server of the organization that takes care of the hub may carry them.
+SELECT * FROM mail_settings WHERE org_id = (SELECT orgs.id FROM orgs WHERE orgs.state = 'active' ORDER BY orgs.created_at, orgs.id LIMIT 1);
 
 -- name: GetRetention :one
 SELECT * FROM org_retention WHERE org_id = ?;

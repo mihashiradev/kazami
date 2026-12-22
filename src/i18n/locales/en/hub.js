@@ -2,6 +2,7 @@
 export default {
   offline: 'The hub isn’t responding. Check your connection and try again.',
   badAnswer: 'The hub gave an unexpected answer (code {status}). See its log for details.',
+  requestId: 'Request number: {id}.',
   down: {
     title: 'The hub isn’t responding',
     text: 'The interface opened, but no data came from the hub. Check that it’s running and reachable at this address.',

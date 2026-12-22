@@ -15447,6 +15447,7 @@
               "series_limit",
               "org_series_limit",
               "labels",
+              "too_many_buckets",
               "invalid",
               "native_histogram",
               "delta",
@@ -17783,6 +17784,10 @@
           "slug": {
             "type": "string"
           },
+          "ssoRequired": {
+            "description": "True when the organization lets the person in only through its own identity provider, and this session was started in another way",
+            "type": "boolean"
+          },
           "timeFormat": {
             "enum": [
               "24",
@@ -17826,7 +17831,8 @@
           "permissions",
           "ai",
           "members",
-          "ipAllowed"
+          "ipAllowed",
+          "ssoRequired"
         ],
         "type": "object"
       },

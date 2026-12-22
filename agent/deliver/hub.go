@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protowire"
+
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
@@ -135,6 +137,9 @@ func (h *Hub) Post(ctx context.Context, path, encoding string, body []byte, head
 	if res.StatusCode/100 == 2 {
 		return answer, err
 	}
+	if res.Header.Get("Content-Type") == "application/x-protobuf" {
+		answer = statusText(answer)
+	}
 	e := &StatusError{Status: res.StatusCode, Text: strings.TrimSpace(string(answer[:min(len(answer), 300)]))}
 	if to := res.Header.Get("Location"); res.StatusCode/100 == 3 {
 		e.Text = "it sends to " + to + ", check KAZAMI_HUB"
@@ -143,6 +148,25 @@ func (h *Hub) Post(ctx context.Context, path, encoding string, body []byte, head
 		e.After = min(time.Duration(n)*time.Second, 10*maxPause)
 	}
 	return nil, e
+}
+
+// statusText takes the message out of google.rpc.Status, the errors of OTLP.
+func statusText(raw []byte) []byte {
+	for len(raw) > 0 {
+		field, kind, n := protowire.ConsumeTag(raw)
+		if n < 0 {
+			break
+		}
+		if raw = raw[n:]; field == 2 && kind == protowire.BytesType {
+			text, _ := protowire.ConsumeBytes(raw)
+			return text
+		}
+		if n = protowire.ConsumeFieldValue(field, kind, raw); n < 0 {
+			break
+		}
+		raw = raw[n:]
+	}
+	return nil
 }
 
 // Pause counts how long to wait before the next attempt.

@@ -12,6 +12,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/platform/limiter"
+	"github.com/mihashiradev/kazami/internal/platform/realip"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta"
@@ -81,7 +82,7 @@ func errCode() error { return apperr.Field("code", "err.code") }
 // pending is the value of SSOResult.Link when the password connects an account of a provider.
 func (s *Service) Login(ctx context.Context, c core.Client, email, password string, remember bool, pending string) (LoginResult, error) {
 	email = valid.NormEmail(email)
-	ipKey := c.IP.String()
+	ipKey := realip.Who(c.IP)
 	accountKey := email + " " + ipKey
 	if wait, ok := s.byIP.Take(ipKey); !ok {
 		return LoginResult{}, apperr.TooMany(wait)
@@ -303,7 +304,9 @@ func (s *Service) begin(ctx context.Context, q *db.Queries, c core.Client, user 
 		}
 	}
 	sess, params := s.Prepare(c, user.ID, remember, time.Duration(core.PolicyOf(orgs).SessionHours)*time.Hour)
-	params.Method = method
+	if params.Method = method; method == methodSSO {
+		params.SsoOrg = &orgID
+	}
 	if err := q.CreateSession(ctx, params); err != nil {
 		return nil, err
 	}
@@ -348,6 +351,16 @@ func (s *Service) Session(ctx context.Context, c core.Client, token string) (*co
 		return nil, err
 	}
 	policy := core.PolicyOf(who.Orgs)
+	// The second factor of a sign-in through SSO is a matter of the identity provider, but only
+	// for the organization that has chosen this provider.
+	others := who.Orgs
+	if row.SsoOrg != nil {
+		others = slices.DeleteFunc(slices.Clone(who.Orgs), func(m core.Membership) bool { return m.Org.ID == *row.SsoOrg })
+		for i := range who.Orgs {
+			m := &who.Orgs[i]
+			m.SSORequired = m.PasswordBlocked && m.Org.ID != *row.SsoOrg
+		}
+	}
 	now := s.Now().UnixMilli()
 	idle := policy.IdleMinutes > 0 && now-row.LastSeenAt > policy.IdleMinutes*time.Minute.Milliseconds()
 	if now >= row.ExpiresAt || idle || user.Status != "active" {
@@ -362,8 +375,7 @@ func (s *Service) Session(ctx context.Context, c core.Client, token string) (*co
 	if err := s.mayEnter(ctx, user, who.Orgs); err != nil {
 		return nil, err
 	}
-	// With SSO the second factor is a matter of the identity provider.
-	who.MFASetupRequired = policy.MFA && !user.MfaEnabled && user.PasswordHash != nil && row.Method != methodSSO
+	who.MFASetupRequired = core.PolicyOf(others).MFA && !user.MfaEnabled && user.PasswordHash != nil
 	if ip := c.IP.String(); now-row.LastSeenAt >= touchEvery.Milliseconds() || ip != row.Ip {
 		if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 			if err := q.TouchSession(ctx, db.TouchSessionParams{LastSeenAt: now, Ip: ip, ID: row.ID}); err != nil {

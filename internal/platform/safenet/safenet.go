@@ -33,12 +33,26 @@ type Net struct {
 	// AllowLoopback is for a hub that itself runs on localhost for testing.
 	AllowLoopback bool
 	Timeout       time.Duration
+	// Deny are more networks that must not be reached.
+	Deny []netip.Prefix
 	// RootCAs are trusted instead of the ones of the system. For tests.
 	RootCAs *x509.CertPool
 }
 
+// nat64 leads to addresses of IPv4: the last four bytes are such an address.
+var nat64 = netip.MustParsePrefix("64:ff9b::/96")
+
 func (n Net) check(addr netip.Addr) error {
 	addr = addr.Unmap()
+	if nat64.Contains(addr) {
+		b := addr.As16()
+		addr = netip.AddrFrom4([4]byte(b[12:]))
+	}
+	for _, p := range n.Deny {
+		if p.Contains(addr) {
+			return fmt.Errorf("%w: %s", ErrBlocked, addr)
+		}
+	}
 	if addr.IsLoopback() && n.AllowLoopback {
 		return nil
 	}
@@ -92,11 +106,21 @@ func (n Net) Client() *http.Client {
 	}
 }
 
+// Direct returns the usual client that does not follow redirects. It is for requests with a key: a
+// redirect could take the key to somebody else.
+func (n Net) Direct() *http.Client {
+	c := n.Client()
+	c.CheckRedirect = stay
+	return c
+}
+
+func stay(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 // Streaming returns an HTTP client for answers that come for minutes: only the connection has a
 // time limit, the rest is up to the context. It does not follow redirects, because they could take
 // a key in a header to somebody else.
 func (n Net) Streaming() *http.Client {
 	t := n.Transport()
 	t.ResponseHeaderTimeout = 0
-	return &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{Transport: t, CheckRedirect: stay}
 }

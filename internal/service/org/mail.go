@@ -71,6 +71,18 @@ func (s *Service) Mail(ctx context.Context, m *core.Membership) (MailSettings, e
 	return mailOf(row)
 }
 
+// mayChangeMail reports whether the caller may choose the mail server. The server of the first
+// organization also carries the links to set a new password for everybody on the hub: whoever
+// chooses it can get into any account.
+func (s *Service) mayChangeMail(ctx context.Context, who *core.Identity, m *core.Membership) (bool, error) {
+	first, err := s.Store.Read().FirstOrg(ctx)
+	if err != nil || first != m.Org.ID {
+		return err == nil, err
+	}
+	hub, err := s.HubOwner(ctx, who)
+	return hub != nil, err
+}
+
 // MailPatch changes the mail server; nil keeps the old value.
 type MailPatch struct {
 	Enabled  *bool   `json:"enabled,omitempty"`
@@ -88,6 +100,11 @@ func (s *Service) SetMail(ctx context.Context, who *core.Identity, m *core.Membe
 		if v != nil {
 			*v = strings.TrimSpace(*v)
 		}
+	}
+	if own, err := s.mayChangeMail(ctx, who, m); err != nil {
+		return out, err
+	} else if !own {
+		return out, apperr.New(403, "forbidden", "smtp.hubOwner")
 	}
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		row, err := q.GetMailSettings(ctx, m.Org.ID)

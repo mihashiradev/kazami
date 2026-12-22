@@ -246,6 +246,9 @@ func (s *Service) ChangePassword(ctx context.Context, who *core.Identity, curren
 		if err := q.DeleteUserMFAChallenges(ctx, who.User.ID); err != nil {
 			return err
 		}
+		if err := q.UnconfirmIdentities(ctx, who.User.ID); err != nil {
+			return err
+		}
 		return s.Audit(ctx, q, who.Orgs, audit.Entry{Actor: who.Actor(), Action: audit.ChangePassword})
 	})
 }

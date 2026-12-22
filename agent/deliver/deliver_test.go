@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
@@ -364,4 +365,12 @@ func TestHubOverTLS(t *testing.T) {
 
 func pemOf(srv *httptest.Server) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+}
+
+func TestStatusText(t *testing.T) {
+	raw := protowire.AppendVarint(protowire.AppendTag(nil, 1, protowire.VarintType), 3)
+	raw = protowire.AppendString(protowire.AppendTag(raw, 2, protowire.BytesType), "the key is wrong")
+	require.Equal(t, "the key is wrong", string(statusText(raw)))
+	require.Empty(t, statusText(raw[:5]))
+	require.Empty(t, statusText(nil))
 }

@@ -147,7 +147,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	hs := hosts.New(c, tel, bus)
 	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine, Bus: bus})
 	ns := notify.New(c, bus)
-	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk})
+	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk, Refusals: in.Refusals})
 	ds := dashboards.New(c, tel, bus)
 	find := search.New(c, al, ds)
 	h.deps = Deps{

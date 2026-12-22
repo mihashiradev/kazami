@@ -10,11 +10,14 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
-
+	"github.com/mihashiradev/kazami/internal/meter"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
-const headerRequestID = "X-Request-Id"
+const (
+	headerRequestID = "X-Request-Id"
+	typeEvents      = "text/event-stream"
+)
 
 // blob: images are needed to resize an avatar in the browser before upload.
 const contentSecurityPolicy = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; " +
@@ -29,12 +32,19 @@ func withRequestID(next http.Handler) http.Handler {
 	})
 }
 
-func withSecurityHeaders(next http.Handler) http.Handler {
+// withSecurityHeaders tells browsers what the pages of the hub may do. secure means that people
+// open the hub over https: then a browser must never try plain http again.
+func withSecurityHeaders(secure bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", contentSecurityPolicy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=(), usb=()")
+		if secure {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -48,6 +58,10 @@ func withLog(log *slog.Logger, next http.Handler) http.Handler {
 		started := time.Now()
 		rec := &recorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
+		took := time.Since(started)
+		if w.Header().Get("Content-Type") != typeEvents {
+			meter.Request(r.Pattern, rec.status, took)
+		}
 
 		level := slog.LevelDebug
 		if rec.status >= http.StatusInternalServerError {
@@ -61,7 +75,7 @@ func withLog(log *slog.Logger, next http.Handler) http.Handler {
 			slog.String("path", reToken.ReplaceAllString(r.URL.Path, "$1***")),
 			slog.Int("status", rec.status),
 			slog.Int64("bytes", rec.bytes),
-			slog.Duration("duration", time.Since(started)),
+			slog.Duration("duration", took),
 		)
 	})
 }

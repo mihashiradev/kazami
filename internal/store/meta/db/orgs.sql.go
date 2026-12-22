@@ -529,6 +529,35 @@ func (q *Queries) ListDeletingOrgs(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listEveryMemberOrgIDs = `-- name: ListEveryMemberOrgIDs :many
+SELECT org_members.org_id FROM org_members JOIN orgs ON orgs.id = org_members.org_id
+WHERE org_members.user_id = ? AND orgs.state = 'active'
+`
+
+// Also those that have disabled the person: they may let them in again.
+func (q *Queries) ListEveryMemberOrgIDs(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listEveryMemberOrgIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var org_id string
+		if err := rows.Scan(&org_id); err != nil {
+			return nil, err
+		}
+		items = append(items, org_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInvites = `-- name: ListInvites :many
 SELECT invites.id, invites.org_id, invites.email, invites.role_id, invites.projects, invites.token_hash, invites.expires_at, invites.invited_by, invites.accepted_at, invites.created_at, invites.updated_at, coalesce(users.name, '') AS inviter_name FROM invites
 LEFT JOIN users ON users.id = invites.invited_by

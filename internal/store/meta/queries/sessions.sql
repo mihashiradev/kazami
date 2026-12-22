@@ -1,6 +1,6 @@
 -- name: CreateSession :exec
-INSERT INTO sessions (id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO sessions (id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, sso_org)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetSessionByHash :one
 SELECT * FROM sessions WHERE token_hash = ?;

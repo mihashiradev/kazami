@@ -28,7 +28,7 @@ func refusal(err error) int {
 	switch {
 	case errors.Is(err, ErrKey):
 		return http.StatusUnauthorized
-	case errors.Is(err, ErrNotAgent), errors.Is(err, hosts.ErrTooMany):
+	case errors.Is(err, ErrNotAgent), errors.Is(err, hosts.ErrTooMany), errors.Is(err, hosts.ErrTaken):
 		return http.StatusForbidden
 	case errors.Is(err, hosts.ErrUnknown):
 		return http.StatusConflict
@@ -55,6 +55,9 @@ func (s *Service) fromHost(ctx context.Context, k *key, hostID string) (*key, er
 			return nil, err
 		}
 		p = s.remember(at, found)
+	}
+	if k.id != p.Key && k.project != "" && k.project != p.Project {
+		return nil, hosts.ErrUnknown // the report decides whether this key may have the host
 	}
 	// The registry knows the project: a person may have moved the host away from the one of the key.
 	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, project: p.Project, store: manager.Key{Org: k.org, Store: manager.Unbound}}
@@ -152,6 +155,9 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) (hosts.Place, [
 		return hosts.Place{}, nil, err
 	}
 	var in agentproto.Report
+	if len(raw) > maxReport || errors.Is(checkProto(raw, reportShape, minParts), errTooLarge) {
+		return hosts.Place{}, nil, errTooLarge
+	}
 	if err != nil || proto.Unmarshal(raw, &in) != nil {
 		return hosts.Place{}, nil, errUnreadable
 	}

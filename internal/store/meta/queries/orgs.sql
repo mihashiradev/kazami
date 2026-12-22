@@ -68,6 +68,11 @@ WHERE org_members.org_id = ? AND org_members.user_id = ?;
 SELECT org_members.org_id FROM org_members JOIN orgs ON orgs.id = org_members.org_id
 WHERE org_members.user_id = ? AND org_members.status = 'active' AND orgs.state = 'active';
 
+-- name: ListEveryMemberOrgIDs :many
+-- Also those that have disabled the person: they may let them in again.
+SELECT org_members.org_id FROM org_members JOIN orgs ON orgs.id = org_members.org_id
+WHERE org_members.user_id = ? AND orgs.state = 'active';
+
 -- name: IsShutOut :one
 -- Every organization of the person has disabled them, and nobody invites them to a new one.
 SELECT CAST(

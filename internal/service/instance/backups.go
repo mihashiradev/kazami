@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/backup"
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/mail"
+	"github.com/mihashiradev/kazami/internal/meter"
 	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
@@ -164,6 +165,9 @@ func (s *Service) Run(ctx context.Context) error {
 	}); err != nil {
 		return err
 	}
+	if last, err := s.Store.Read().LastBackup(ctx, stateOK); err == nil && last.FinishedAt != nil {
+		meter.Backup(time.UnixMilli(*last.FinishedAt))
+	}
 	for {
 		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
 			s.Log.ErrorContext(ctx, "the schedule of backups does not work", "error", err)
@@ -280,6 +284,7 @@ func (s *Service) make(ctx context.Context, b db.AddBackupParams, row db.BackupS
 		log.ErrorContext(ctx, "backup has failed", "error", err)
 		done.State, done.Error = stateFailed, text(*problem)
 	} else {
+		meter.Backup(s.Now())
 		log.InfoContext(ctx, "backup is ready", "name", res.Name, "bytes", res.Bytes, "uploaded", res.Uploaded, "took", time.Since(started).Round(time.Millisecond).String())
 	}
 	// The hub may be stopping, the result must be written anyway.

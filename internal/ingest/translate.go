@@ -34,7 +34,8 @@ type translator struct {
 	metrics otlptranslator.MetricNamer
 	labels  otlptranslator.LabelNamer
 	units   otlptranslator.UnitNamer
-	index   map[string]int // series of this request by labels
+	index   map[uint64]int // series of this request by the hash of labels
+	left    int            // how many points may still come out
 }
 
 // part is the data of one resource: the hub tells sources apart by them.
@@ -45,15 +46,20 @@ type part struct {
 }
 
 // fromOTLPParts translates a request resource by resource.
-func fromOTLPParts(md pmetric.Metrics) []part {
+func fromOTLPParts(md pmetric.Metrics, limit int) ([]part, error) {
 	out := make([]part, 0, md.ResourceMetrics().Len())
 	for _, rm := range md.ResourceMetrics().All() {
 		one := pmetric.NewMetrics()
-		rm.CopyTo(one.ResourceMetrics().AppendEmpty())
-		attrs := rm.Resource().Attributes()
-		out = append(out, part{attribute(attrs, attrNamespace), attribute(attrs, attrService), resourceOf(attrs), fromOTLP(one)})
+		rm.MoveTo(one.ResourceMetrics().AppendEmpty())
+		attrs := one.ResourceMetrics().At(0).Resource().Attributes()
+		batch, err := fromOTLP(one, limit)
+		if err != nil {
+			return nil, err
+		}
+		limit -= points(batch)
+		out = append(out, part{attribute(attrs, attrNamespace), attribute(attrs, attrService), resourceOf(attrs), batch})
 	}
-	return out
+	return out, nil
 }
 
 // resourceOf keeps the attributes of a resource for the page of its source.
@@ -67,17 +73,20 @@ func resourceOf(attrs pcommon.Map) map[string]string {
 	return out
 }
 
-func fromOTLP(md pmetric.Metrics) Batch {
-	t := &translator{metrics: otlptranslator.MetricNamer{WithMetricSuffixes: true}, index: map[string]int{}}
+// fromOTLP translates metrics. One point of a histogram gives many, so there is a limit for them.
+func fromOTLP(md pmetric.Metrics, limit int) (Batch, error) {
+	t := &translator{metrics: otlptranslator.MetricNamer{WithMetricSuffixes: true}, index: map[uint64]int{}, left: limit}
 	for _, rm := range md.ResourceMetrics().All() {
 		common := t.resource(rm)
 		for _, sm := range rm.ScopeMetrics().All() {
 			for _, m := range sm.Metrics().All() {
-				t.metric(m, common)
+				if t.metric(m, common); t.left < 0 {
+					return Batch{}, errTooManyParts
+				}
 			}
 		}
 	}
-	return t.out
+	return t.out, nil
 }
 
 // resource returns the labels of every series of a resource. The rest of its attributes goes
@@ -97,6 +106,7 @@ func (t *translator) resource(rm pmetric.ResourceMetrics) []labels.Label {
 	var common []labels.Label
 	for _, l := range []labels.Label{{Name: "job", Value: job}, {Name: "instance", Value: get(attrInstance)}, {Name: "host", Value: get(attrHost)}} {
 		if l.Value != "" {
+			l.Value = long(l.Value)
 			common = append(common, l)
 		}
 	}
@@ -157,30 +167,38 @@ func millis(ts pcommon.Timestamp) int64 { return int64(ts / 1e6) } //nolint:gose
 // attributes makes labels. Different attributes may get the same name, then their values are
 // joined, as the specification says.
 func (t *translator) attributes(attrs pcommon.Map) []labels.Label {
-	names := make([]string, 0, attrs.Len())
-	for name := range attrs.All() {
-		names = append(names, name)
+	if attrs.Len() > 2*maxLabels {
+		return make([]labels.Label, 2*maxLabels+1) // stamp refuses it
 	}
-	slices.Sort(names)
-	out := make([]labels.Label, 0, len(names)+3)
-	for _, from := range names {
-		v, _ := attrs.Get(from)
-		text := v.AsString()
-		name, err := t.labels.Build(from)
-		if err != nil || text == "" || strings.HasPrefix(name, "__") {
+	from := make([]labels.Label, 0, attrs.Len())
+	for name, v := range attrs.All() {
+		from = append(from, labels.Label{Name: name, Value: long(v.AsString())})
+	}
+	slices.SortStableFunc(from, func(a, b labels.Label) int { return strings.Compare(a.Name, b.Name) })
+	out := make([]labels.Label, 0, len(from)+3)
+	for _, l := range from {
+		name, err := t.labels.Build(long(l.Name))
+		if err != nil || l.Value == "" || strings.HasPrefix(name, "__") {
 			continue // the name has no letters, or it is a name that Prometheus keeps for itself
 		}
 		if i := slices.IndexFunc(out, func(l labels.Label) bool { return l.Name == name }); i >= 0 {
-			out[i].Value += ";" + text
+			out[i].Value = long(out[i].Value + ";" + l.Value)
 			continue
 		}
-		out = append(out, labels.Label{Name: name, Value: text})
+		out = append(out, labels.Label{Name: name, Value: l.Value})
 	}
 	return out
 }
 
+// long cuts a text that is too long for a label. The rest is still too long, so stamp refuses it,
+// but it does not take the memory of the hub in every bucket of a histogram.
+func long(s string) string { return s[:min(len(s), maxLabelValue+1)] }
+
 // add writes one point. Labels of the resource are stronger than those of the point.
 func (t *translator) add(name string, ts int64, v float64, noValue bool, common, attrs []labels.Label, extra ...labels.Label) {
+	if t.left--; t.left < 0 {
+		return
+	}
 	ls := make([]labels.Label, 0, len(common)+len(attrs)+len(extra)+1)
 	ls = append(append(append(ls, labels.Label{Name: model.MetricNameLabel, Value: name}), extra...), common...)
 	own := len(ls)
@@ -192,7 +210,7 @@ func (t *translator) add(name string, ts int64, v float64, noValue bool, common,
 	if noValue {
 		v = stale
 	}
-	id := labels.New(ls...).String()
+	id := labels.New(ls...).Hash()
 	i, ok := t.index[id]
 	if !ok {
 		i = len(t.out.Series)
@@ -258,6 +276,10 @@ func (t *translator) metric(m pmetric.Metric, common []labels.Label) {
 		}
 	case pmetric.MetricTypeSummary:
 		for _, p := range m.Summary().DataPoints().All() {
+			if p.QuantileValues().Len() > maxBuckets {
+				t.out.reject(TooManyBuckets, 1)
+				continue
+			}
 			ts, attrs, none := millis(p.Timestamp()), t.attributes(p.Attributes()), p.Flags().NoRecordedValue()
 			for _, q := range p.QuantileValues().All() {
 				t.add(name, ts, q.Value(), none, common, attrs, labels.Label{Name: "quantile", Value: number(q.Quantile())})
@@ -281,6 +303,10 @@ func (t *translator) numbers(name string, points pmetric.NumberDataPointSlice, c
 func number(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
 
 func (t *translator) histogram(name string, p pmetric.HistogramDataPoint, common []labels.Label) {
+	if p.ExplicitBounds().Len() > maxBuckets {
+		t.out.reject(TooManyBuckets, 1)
+		return
+	}
 	ts, attrs, none := millis(p.Timestamp()), t.attributes(p.Attributes()), p.Flags().NoRecordedValue()
 	bucket := func(le string, n uint64) {
 		t.add(name+"_bucket", ts, float64(n), none, common, attrs, labels.Label{Name: "le", Value: le})

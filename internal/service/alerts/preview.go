@@ -62,7 +62,7 @@ func (s *Service) Preview(ctx context.Context, m *core.Membership, in PreviewInp
 	if !slices.Contains(alerting.Ops, in.Op) {
 		return Preview{}, apperr.Field("op", "err.value")
 	}
-	to := s.Now().Truncate(previewStep)
+	to := s.Now().Truncate(time.Second) // the last point must be of now, not of the last full minute
 	from := to.Add(-previewSpan)
 	project := textOf(in.Project)
 	rows, unit, err := s.telemetry.Rows(ctx, m, project, in.Query, from, to, previewStep)

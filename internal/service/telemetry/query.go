@@ -21,7 +21,10 @@ import (
 const (
 	maxQuery  = 10_000 // characters
 	maxPoints = 11_000 // per series
-	maxSeries = 1000   // in lists
+	// maxAnswer limits the points of all series together: every one takes about a hundred bytes of an
+	// answer, and no chart can show so many.
+	maxAnswer = 2_000_000
+	maxSeries = 1000 // in lists
 	maxMatch  = 20
 	lookback  = 5 * time.Minute
 )
@@ -136,7 +139,7 @@ func (s *Service) Range(ctx context.Context, m *core.Membership, query, start, e
 		f.Add("start", "err.value")
 	}
 	every := ParseStep(step)
-	if every < time.Millisecond {
+	if every < time.Second {
 		f.Add("step", "err.value")
 	} else if to.Sub(from)/every > maxPoints {
 		f.Add("step", "err.stepSmall", "n", maxPoints)
@@ -192,6 +195,13 @@ func (s *Service) evaluate(ctx context.Context, places []place, x *metrics.Expr,
 	}
 	if err != nil {
 		return Answer{}, err
+	}
+	total := 0
+	for _, r := range res.Rows {
+		total += len(r.Points)
+	}
+	if total > maxAnswer {
+		return Answer{}, metrics.ErrTooManySamples
 	}
 	out := Answer{Status: "success", Warnings: res.Notes, Data: Data{ResultType: "matrix", Result: make([]Row, len(res.Rows))}}
 	if step == 0 {

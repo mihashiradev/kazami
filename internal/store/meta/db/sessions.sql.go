@@ -48,8 +48,8 @@ func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordRes
 }
 
 const createSession = `-- name: CreateSession :exec
-INSERT INTO sessions (id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO sessions (id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, sso_org)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateSessionParams struct {
@@ -65,6 +65,7 @@ type CreateSessionParams struct {
 	Ip         string
 	UserAgent  string
 	Device     string
+	SsoOrg     *string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
@@ -81,6 +82,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.Ip,
 		arg.UserAgent,
 		arg.Device,
+		arg.SsoOrg,
 	)
 	return err
 }
@@ -214,7 +216,7 @@ func (q *Queries) GetPasswordReset(ctx context.Context, arg GetPasswordResetPara
 }
 
 const getSessionByHash = `-- name: GetSessionByHash :one
-SELECT id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, place FROM sessions WHERE token_hash = ?
+SELECT id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, place, sso_org FROM sessions WHERE token_hash = ?
 `
 
 func (q *Queries) GetSessionByHash(ctx context.Context, tokenHash []byte) (Session, error) {
@@ -234,12 +236,13 @@ func (q *Queries) GetSessionByHash(ctx context.Context, tokenHash []byte) (Sessi
 		&i.UserAgent,
 		&i.Device,
 		&i.Place,
+		&i.SsoOrg,
 	)
 	return i, err
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, place FROM sessions WHERE user_id = ? AND expires_at > ?2 ORDER BY last_seen_at DESC
+SELECT id, user_id, token_hash, key_id, method, remember, created_at, last_seen_at, expires_at, ip, user_agent, device, place, sso_org FROM sessions WHERE user_id = ? AND expires_at > ?2 ORDER BY last_seen_at DESC
 `
 
 type ListSessionsParams struct {
@@ -270,6 +273,7 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]S
 			&i.UserAgent,
 			&i.Device,
 			&i.Place,
+			&i.SsoOrg,
 		); err != nil {
 			return nil, err
 		}

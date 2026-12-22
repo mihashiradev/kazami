@@ -31,7 +31,7 @@ func (h *hub) restartAlerts() {
 	h.deps.Notify = notify.New(h.deps.Core, h.deps.Live)
 	h.deps.Notify.Sender = sender
 	h.deps.Alerts = alerts.New(h.deps.Core, alerts.Options{
-		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path), Disk: h.disk,
+		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path), Disk: h.disk, Refusals: h.deps.Ingest.Refusals,
 	})
 	require.NoError(h.t, h.deps.Alerts.Load(context.Background()))
 	h.h = New(h.deps)
@@ -323,7 +323,7 @@ func TestRules(t *testing.T) {
 		}
 	}
 	require.Equal(t, 5, starters)
-	require.Len(t, list, 10)
+	require.Len(t, list, 11)
 
 	bad := func(change m, field string) {
 		t.Helper()
@@ -636,11 +636,11 @@ func TestOldOrganizationsGetStarterRulesOnce(t *testing.T) {
 	h, b := ready(t)
 	noStarters(b)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
-	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 5, "deleted rules do not come back")
+	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 6, "deleted rules do not come back")
 	_, err := sqlExec(h, "UPDATE orgs SET alerts_ready = 0")
 	require.NoError(t, err)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
-	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 10)
+	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 11)
 }
 
 // A rule that stops to work keeps its alerts and becomes an alert itself.

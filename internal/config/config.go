@@ -50,6 +50,8 @@ type Config struct {
 	LogLevel *slog.LevelVar
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
 	TrustedProxies Networks
+	// DenyNetworks are the networks that the hub never connects to, whatever people write in settings.
+	DenyNetworks Networks
 	// Addresses for programs that send data and for a Prometheus that watches the hub. Empty means off.
 	OTLPGRPCAddr, OTLPHTTPAddr, MetricsAddr, SyslogAddr string
 	MemoryLimit                                         memlimit.Limit
@@ -74,7 +76,7 @@ func (n Networks) String() string {
 	return strings.Join(parts, ",")
 }
 
-// Set implements flag.Value. An empty text means that there are no trusted proxies.
+// Set implements flag.Value. An empty text means that there are none.
 func (n *Networks) Set(s string) error {
 	*n = nil
 	for part := range strings.SplitSeq(s, ",") {
@@ -124,7 +126,8 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		fs.Var(&cfg.MemoryLimit, "memory-limit", "memory the hub may use: a share like 80%, a size like 2GiB, or 0 for no limit")
 		fs.TextVar(cfg.LogLevel, "log-level", new(slog.LevelVar), "log level: debug, info, warn or error")
 		fs.BoolVar(&cfg.NoUpdateCheck, "no-update-check", false, "never ask GitHub about new versions of Kazami")
-		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed")
+		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed; none with --tls-autocert")
+		fs.Var(&cfg.DenyNetworks, "deny-networks", "networks that the hub must not connect to for webhooks, targets, mail and so on, in addition to link-local addresses")
 	}
 	if extra != nil {
 		extra(fs)
@@ -146,6 +149,12 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		return Config{}, err
 	}
 	if cfg.Autocert {
+		// There is no proxy, so everybody who writes this header lies.
+		chosen := false
+		fs.Visit(func(f *flag.Flag) { chosen = chosen || f.Name == "trusted-proxies" })
+		if !chosen {
+			cfg.TrustedProxies = nil
+		}
 		if err := cfg.checkAutocert(); err != nil {
 			return Config{}, err
 		}

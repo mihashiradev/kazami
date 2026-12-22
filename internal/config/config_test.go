@@ -55,6 +55,11 @@ func TestAutocert(t *testing.T) {
 	cfg, err := Load(Serve, []string{"--tls-autocert"}, env(key, "https://hub.example.com"), io.Discard, nil)
 	require.NoError(t, err)
 	require.Equal(t, ":443", cfg.HTTPSAddr)
+	require.Empty(t, cfg.TrustedProxies, "nobody stands in front of the hub")
+	cfg, err = Load(Serve, []string{"--tls-autocert", "--trusted-proxies=10.0.0.0/8", "--deny-networks=192.168.0.0/16,fd00::/8"}, env(key, "https://hub.example.com"), io.Discard, nil)
+	require.NoError(t, err)
+	require.Equal(t, "10.0.0.0/8", cfg.TrustedProxies.String())
+	require.Equal(t, "192.168.0.0/16,fd00::/8", cfg.DenyNetworks.String())
 	for _, url := range []string{"https://hub.example.com:8443", "https://10.0.0.5", "https://hub", "http://localhost", "http://hub.local"} {
 		_, err := Load(Serve, []string{"--tls-autocert"}, env(key, url), io.Discard, nil)
 		require.ErrorContains(t, err, "--tls-autocert", url)

@@ -52,11 +52,13 @@ const (
 
 // Reasons to refuse a point, in addition to those of the store.
 const (
-	TooNew       metrics.Reason = "too_new"
-	BadLabels    metrics.Reason = "labels"
-	NativeHist   metrics.Reason = "native_histogram"
-	Delta        metrics.Reason = "delta"
-	NoTracesHere metrics.Reason = "traces_unsupported"
+	TooNew    metrics.Reason = "too_new"
+	BadLabels metrics.Reason = "labels"
+	// TooManyBuckets means a histogram or a summary with more than maxBuckets of them.
+	TooManyBuckets metrics.Reason = "too_many_buckets"
+	NativeHist     metrics.Reason = "native_histogram"
+	Delta          metrics.Reason = "delta"
+	NoTracesHere   metrics.Reason = "traces_unsupported"
 )
 
 // ErrKey means that the ingest key is wrong or has been revoked.
@@ -103,9 +105,10 @@ func (b *Batch) reject(why metrics.Reason, n int) {
 
 // rejection is the last refusal of a key, shown next to it in the UI.
 type rejection struct {
-	at     time.Time
-	points int
-	reason string
+	at           time.Time
+	points       int
+	reason       string
+	org, project string
 }
 
 // Service checks keys and writes batches.
@@ -113,6 +116,8 @@ type Service struct {
 	*core.Core
 	trusted []netip.Prefix
 	slots   chan struct{}
+	reads   chan struct{} // answers of scraped targets that are read at once
+	parts   int           // how many parts a request may have
 	hosts   *hosts.Service
 	// boot is different after every start: agents repeat the last data if the hub was restarted.
 	boot    string
@@ -180,13 +185,10 @@ type Options struct {
 
 // New makes the service.
 func New(c *core.Core, o Options) *Service {
-	slots := 16
-	if o.Memory > 0 {
-		slots = min(slots, max(2, int(o.Memory/4/maxUnpacked)))
-	}
+	slots, parts := budget(o.Memory)
 	s := &Service{
-		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}}, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
-		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), keys: map[string]*key{},
+		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
+		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
 		samples: prometheus.NewCounterVec(prometheus.CounterOpts{
@@ -288,6 +290,21 @@ func (s *Service) LastRejection(keyID string) (at time.Time, points int, reason 
 	defer s.mu.Unlock()
 	r := s.rejected[keyID]
 	return r.at, r.points, r.reason
+}
+
+// Refusal is a key whose data the hub does not take.
+type Refusal struct{ Key, Project, Reason string }
+
+// Refusals returns the keys of an organization whose data was refused not long ago.
+func (s *Service) Refusals(org string, since time.Time) (out []Refusal) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, r := range s.rejected {
+		if r.org == org && r.at.After(since) {
+			out = append(out, Refusal{id, r.project, r.reason})
+		}
+	}
+	return out
 }
 
 type bucket struct {
@@ -398,7 +415,7 @@ func (s *Service) refused(k *key, rejected map[metrics.Reason]int) (lost int) {
 	main := slices.MaxFunc(reasons, func(a, b string) int { return rejected[metrics.Reason(a)] - rejected[metrics.Reason(b)] })
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.rejected[k.id] = rejection{s.Now(), lost, main}
+	s.rejected[k.id] = rejection{s.Now(), lost, main, k.org, k.project}
 	return lost
 }
 
@@ -435,6 +452,9 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 // belong to the hub, a sender cannot set them. The label "host" belongs to the hub if the data
 // comes from an agent.
 func stamp(in []labels.Label, project, host, source string) (labels.Labels, bool) {
+	if len(in) > 2*maxLabels { // some may be empty
+		return labels.EmptyLabels(), false
+	}
 	out := make([]labels.Label, 0, len(in)+3)
 	named := false
 	has := func(name string) bool {

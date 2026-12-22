@@ -36,6 +36,8 @@ var (
 	ErrUnknown = errors.New("unknown host, send a report first")
 	// ErrRemoved means that people have removed the host.
 	ErrRemoved = errors.New("the host was removed from Kazami; to bring it back, restart the agent with a new key")
+	// ErrTaken means that a key of one project sends data of a host of another one.
+	ErrTaken = errors.New("this host sends data to another project now; use the key of that project, or turn off the old agent and wait until the host is offline")
 	// ErrReport means that a report makes no sense.
 	ErrReport = errors.New("the report has no host id or no host name")
 	// ErrTooMany means that the organization has too many hosts.
@@ -55,6 +57,7 @@ type Place struct {
 	Project string // empty if there is none
 	Store   string // of the project, empty if there is none
 	Sampled bool   // metrics have come at least once
+	Key     string // the key of the last report
 	Logs    Logs
 }
 
@@ -149,6 +152,11 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				return ErrTooMany
 			}
 		}
+		if active {
+			if err := s.mayTake(ctx, q, from, old.Host); err != nil {
+				return err
+			}
+		}
 		// A person decides first, then the key, then the setting of the agent. Another key means
 		// that the agent was set up anew.
 		want := from.Project
@@ -181,6 +189,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		if row.Name != name {
 			warnings = append(warnings, fmt.Sprintf("another host is already called %q, this one is shown as %q", name, row.Name))
 		}
+		place.Key = from.KeyID
 		place.Host, place.Sampled = row.Name, known && old.Host.LastSampleAt != nil
 		row.StatusSince, place.Logs = now, Logs{true, true}
 		if active {
@@ -221,6 +230,23 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 	return place, warnings, nil
 }
 
+// mayTake lets another key speak for a host. People change keys, but whoever knows only the key of
+// one project must not take a working host away from another one.
+func (s *Service) mayTake(ctx context.Context, q *db.Queries, from Sender, h db.Host) error {
+	old := textOf(h.IngestKeyID)
+	if old == "" || old == from.KeyID || from.Project == "" || from.Project == textOf(h.ProjectID) || !h.Online {
+		return nil
+	}
+	k, err := q.GetIngestKey(ctx, db.GetIngestKeyParams{OrgID: from.Org, ID: old})
+	if meta.NotFound(err) || err == nil && (k.RevokedAt != nil || textOf(k.ProjectID) == from.Project) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return ErrTaken
+}
+
 // freeName finds a name that no other host has: web-01, web-01-2, web-01-3…
 func freeName(ctx context.Context, q *db.Queries, org, hostID, name string) (string, error) {
 	for n := 1; ; n++ {
@@ -251,7 +277,7 @@ func (s *Service) Find(ctx context.Context, org, hostID string) (Place, error) {
 	if r.Host.RemovedAt != nil {
 		return Place{}, ErrRemoved
 	}
-	p := Place{Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil, Logs: logsOf(r.Host)}
+	p := Place{Key: textOf(r.Host.IngestKeyID), Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil, Logs: logsOf(r.Host)}
 	if r.Host.ProjectID != nil && r.StoreID != nil {
 		p.Project, p.Store = *r.Host.ProjectID, *r.StoreID
 	}

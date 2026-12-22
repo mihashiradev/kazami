@@ -7,6 +7,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/mail"
+	"github.com/mihashiradev/kazami/internal/platform/realip"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta"
@@ -21,7 +22,7 @@ func (s *Service) Forgot(ctx context.Context, c core.Client, email string) error
 	if !valid.Email(email) {
 		return apperr.Field("email", "auth.login.errEmail")
 	}
-	if wait, ok := s.resetIP.Take(c.IP.String()); !ok {
+	if wait, ok := s.resetIP.Take(realip.Who(c.IP)); !ok {
 		return apperr.TooMany(wait)
 	}
 	server, on, err := s.MailServer(ctx, "")
@@ -129,6 +130,10 @@ func (s *Service) Reset(ctx context.Context, c core.Client, token, password stri
 			return err
 		}
 		if err := q.DeleteUserMFAChallenges(ctx, user.ID); err != nil {
+			return err
+		}
+		// Whoever knew the old password could have connected an account of their own.
+		if err := q.UnconfirmIdentities(ctx, user.ID); err != nil {
 			return err
 		}
 		return s.Audit(ctx, q, orgs, audit.Entry{Actor: core.UserActor(user, c), Action: audit.ResetPassword})

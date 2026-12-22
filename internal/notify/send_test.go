@@ -153,6 +153,8 @@ func TestSlackAndDiscord(t *testing.T) {
 	require.Contains(t, embed["description"], `web\_1`)
 	require.Equal(t, map[string]any{"parse": []any{}}, r.body["allowed_mentions"])
 
+	require.Equal(t, `\[Reset your password\](https://evil.example)`, discordText.Replace("[Reset your password](https://evil.example)"))
+
 	s.code, s.text, s.head["Retry-After"] = 429, `{"message":"You are being rate limited.","retry_after":2.5}`, "2.5"
 	var e *Error
 	require.ErrorAs(t, to.Send(t.Context(), c, message(alerting.KindFired, alert("a1")), nil), &e)

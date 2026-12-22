@@ -118,29 +118,34 @@ func attribute(m pcommon.Map, names ...string) string {
 // attrList turns attributes into fields of a line.
 type attrList []logs.Attr
 
-func (l *attrList) add(name, value string) {
-	if value == "" || name == "" || len(*l) >= maxAttrs {
+func (l *attrList) add(name, value string) { l.addBut(nil, name, value) }
+
+// addBut adds a field if it is not among those that all lines of a resource share.
+func (l *attrList) addBut(shared attrList, name, value string) {
+	if value == "" || name == "" || len(*l)+len(shared) >= maxAttrs {
 		return
 	}
 	if name = clip(name, maxAttrName); logs.Reserved(name) {
 		name = "attr." + name
 	}
-	for _, a := range *l {
-		if a.Name == name {
-			return
+	for _, list := range []attrList{shared, *l} {
+		for _, a := range list {
+			if a.Name == name {
+				return
+			}
 		}
 	}
 	*l = append(*l, logs.Attr{Name: name, Value: clip(value, maxAttrValue)})
 }
 
-func (l *attrList) all(m pcommon.Map, skip ...string) {
+func (l *attrList) all(shared attrList, m pcommon.Map, skip ...string) {
 	for name, v := range m.All() {
 		known := false
 		for _, s := range skip {
 			known = known || s == name
 		}
-		if !known {
-			l.add(name, v.AsString())
+		if !known && len(*l)+len(shared) < maxAttrs {
+			l.addBut(shared, name, v.AsString())
 		}
 	}
 }
@@ -167,7 +172,7 @@ func sourceOf(res pcommon.Map, host string) (logs.Source, attrList, bool) {
 	if name == "" {
 		name = unknownService
 	}
-	common.all(res, attrService, attrHost, "telemetry.sdk.name", "telemetry.sdk.language", "telemetry.sdk.version")
+	common.all(nil, res, attrService, attrHost, "telemetry.sdk.name", "telemetry.sdk.language", "telemetry.sdk.version")
 	return logs.Source{Type: logs.Program, Host: clip(attribute(res, attrHost), maxSource), Name: name}, common, true
 }
 
@@ -202,16 +207,16 @@ func fromOTLPLogs(ld plog.Logs, host string, now time.Time) (rows []logs.Row, re
 				if !r.SpanID().IsEmpty() {
 					row.SpanID = r.SpanID().String()
 				}
-				own := append(attrList(nil), common...)
+				var own attrList
 				if v := attribute(r.Attributes(), "log.iostream"); v != "" {
-					own.add("stream", v)
+					own.addBut(common, "stream", v)
 				}
-				own.all(r.Attributes(), "log.iostream")
+				own.all(common, r.Attributes(), "log.iostream")
 				if host == "" {
-					own.add("scope", sl.Scope().Name())
+					own.addBut(common, "scope", sl.Scope().Name())
 				}
-				row.Attrs = own
-				if row.Message == "" && len(row.Attrs) == len(common) {
+				row.Attrs, row.Shared = own, common
+				if row.Message == "" && len(own) == 0 {
 					continue // nothing to show
 				}
 				rows = append(rows, row)

@@ -87,6 +87,6 @@ func (t *TLS) Redirect(hub http.Handler) http.Handler {
 			return
 		}
 		// The host of the request is not used: it may be anything.
-		http.Redirect(w, r, "https://"+t.host+r.URL.RequestURI(), http.StatusMovedPermanently)
+		http.Redirect(w, r, "https://"+t.host+r.URL.RequestURI(), http.StatusMovedPermanently) //nolint:gosec // the host is ours
 	}))
 }

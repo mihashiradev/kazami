@@ -208,12 +208,11 @@ func (q *Queries) CreateSecuritySettings(ctx context.Context, arg CreateSecurity
 }
 
 const getInstanceMailSettings = `-- name: GetInstanceMailSettings :one
-SELECT mail_settings.org_id, mail_settings.enabled, mail_settings.host, mail_settings.port, mail_settings.security, mail_settings.username, mail_settings.password, mail_settings.password_last4, mail_settings.password_set_at, mail_settings.from_address, mail_settings.last_test, mail_settings.updated_at, mail_settings.version FROM mail_settings JOIN orgs ON orgs.id = mail_settings.org_id
-WHERE mail_settings.enabled = 1 AND orgs.state = 'active'
-ORDER BY orgs.created_at LIMIT 1
+SELECT org_id, enabled, host, port, security, username, password, password_last4, password_set_at, from_address, last_test, updated_at, version FROM mail_settings WHERE org_id = (SELECT orgs.id FROM orgs WHERE orgs.state = 'active' ORDER BY orgs.created_at, orgs.id LIMIT 1)
 `
 
-// The first organization with a mail server: used for people who are not signed in.
+// For people who are not signed in. Links to set a new password open any account of the hub,
+// so only the server of the organization that takes care of the hub may carry them.
 func (q *Queries) GetInstanceMailSettings(ctx context.Context) (MailSetting, error) {
 	row := q.db.QueryRowContext(ctx, getInstanceMailSettings)
 	var i MailSetting

@@ -355,7 +355,9 @@ func TestProjects(t *testing.T) {
 	owner.do("PATCH", annIn, m{"role": "king"}).fails(422, "validation_failed")
 
 	// Someone new is invited to the organization together with the project.
-	res = ann.ok("POST", at+"/members", m{"email": "new@example.com", "role": "editor"})
+	// That gives a look at all projects, which only those who have it may give.
+	ann.do("POST", at+"/members", m{"email": "new@example.com", "role": "editor"}).fails(403, "forbidden")
+	res = owner.ok("POST", at+"/members", m{"email": "new@example.com", "role": "editor"})
 	require.Equal(t, true, res.at("member", "invited"))
 	require.Equal(t, "viewer", res.at("invite", "role"))
 	require.Equal(t, true, res.at("invite", "sent"))

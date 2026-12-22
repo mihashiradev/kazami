@@ -28,6 +28,10 @@ summary = "The last message to the channel “{{channel}}” was not delivered."
 name = "The hub is running out of disk space"
 summary = "The disk with the data of Kazami is {{value}} full. With less than 1 GB left the hub stops taking logs."
 
+[alerts.builtin.ingest]
+name = "The hub refuses some data"
+summary = "The hub does not take all data with the key “{{key}}”. Sources has the reason next to this key."
+
 [alerts.builtin.rule]
 name = "An alert rule does not work"
 summary = "The rule “{{rule}}” cannot be evaluated. Open it to see the error."
@@ -141,6 +145,8 @@ internal = "Something went wrong in the hub. See its log for details."
 inviteLogin = "There is already an account for {email}. Sign in to it and open the link again."
 ip = "The organization doesn’t accept connections from this address"
 ipSelf = "Your own address {ip} is not on the list, so you would lose access"
+ssoRequired = "This organization lets people in only through its own SSO. Sign in with it"
+inviteViewer = "The invited person would become a viewer of the whole organization, and you don’t have that access yourself. Ask an administrator of the organization"
 keyActive = "Revoke the key first"
 lastOwner = "The only owner can’t be demoted, disabled or removed"
 link = "The link doesn’t work: it has expired or has been used"
@@ -358,6 +364,7 @@ incomplete = "Fill in the connection before checking it"
 needsTest = "Check the connection first, or only owners will be able to sign in"
 noOwner = "The owner role can’t be given through SSO"
 onlyWay = "Passwords are turned off in Security, so SSO is the only way in. Turn passwords on first."
+secretAgain = "The provider address has changed, enter the secret again"
 samlHttps = "SAML works only with a public address on https://"
 
 [setup.ai]
@@ -378,6 +385,7 @@ issuerErr = "The URL must start with https://"
 secretErr = "The secret is shorter than 8 characters"
 
 [smtp]
+hubOwner = "This server also sends password reset links to everyone on the hub, so only owners of the first organization can change it"
 failAuth = "The server didn’t accept the username and password"
 failFrom = "The server doesn’t allow sending from this address"
 failNoAuth = "The server doesn’t support signing in with a password"
@@ -392,6 +400,10 @@ portErr = "The port must be between 1 and 65535"
 testOff = "Turn mail on first"
 
 [sources.err]
+secretAgain = "The server address has changed, enter the password or token again"
+sendersHub = "All organizations share the syslog port, so only owners of the first organization assign device addresses here"
+sendersWide = "Only someone who manages the sources of the whole organization can enter a network wider than /24 (/64 for IPv6)"
+sendersTaken = "Addresses in {net} already belong to a source you have no access to"
 senders = "Give IP addresses or networks of the senders, like 10.0.4.12 or 10.0.4.0/24"
 url = "An address like http://10.0.2.15:9100/metrics is needed"
 

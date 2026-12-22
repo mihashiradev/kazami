@@ -14,6 +14,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/platform/realip"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/sso"
@@ -138,7 +139,7 @@ func (s *Service) SSOInfo(ctx context.Context, slug string) (SSOInfo, error) {
 // FindSSO finds the provider for an address by its domain. When several organizations have the
 // same domain, the one the person belongs to wins.
 func (s *Service) FindSSO(ctx context.Context, c core.Client, email string) (*SSOOption, error) {
-	if wait, ok := s.ssoIP.Take(c.IP.String()); !ok {
+	if wait, ok := s.ssoIP.Take(realip.Who(c.IP)); !ok {
 		return nil, apperr.TooMany(wait)
 	}
 	email = valid.NormEmail(email)
@@ -216,7 +217,7 @@ type SSOBegun struct {
 
 // StartSSO sends a person to the identity provider.
 func (s *Service) StartSSO(ctx context.Context, c core.Client, in SSOStart) (SSOBegun, error) {
-	if wait, ok := s.ssoIP.Take(c.IP.String()); !ok {
+	if wait, ok := s.ssoIP.Take(realip.Who(c.IP)); !ok {
 		return SSOBegun{}, apperr.TooMany(wait)
 	}
 	row, err := s.startWith(ctx, in)
@@ -466,7 +467,7 @@ func (s *Service) enterSSO(ctx context.Context, c core.Client, row db.SsoSetting
 				return err
 			}
 		} else {
-			risky, err := s.risky(ctx, q, c, user, l.Org)
+			risky, err := s.risky(ctx, q, user, l.Org)
 			if err != nil {
 				return err
 			}
@@ -495,22 +496,22 @@ func (s *Service) enterSSO(ctx context.Context, c core.Client, row db.SsoSetting
 
 // risky tells that whoever controls the provider of one organization would get more than this
 // organization already lets them control: an owner or a member of other organizations.
-func (s *Service) risky(ctx context.Context, q *db.Queries, c core.Client, user db.User, orgID string) (bool, error) {
+func (s *Service) risky(ctx context.Context, q *db.Queries, user db.User, orgID string) (bool, error) {
 	if user.Status != "active" {
 		return false, refuse(codeDisabled)
 	}
-	orgs, err := core.Memberships(ctx, q, user, c.IP)
+	orgs, err := q.ListEveryMemberOrgIDs(ctx, user.ID)
 	if err != nil {
 		return false, err
 	}
-	member := false
-	for _, m := range orgs {
-		if m.Org.ID != orgID || m.IsOwner() {
-			return true, nil
-		}
-		member = true
+	if slices.ContainsFunc(orgs, func(other string) bool { return other != orgID }) {
+		return true, nil
 	}
-	return !member && user.PasswordHash != nil, nil
+	mem, err := q.GetMember(ctx, db.GetMemberParams{OrgID: orgID, UserID: user.ID})
+	if meta.NotFound(err) {
+		return user.PasswordHash != nil, nil
+	}
+	return err == nil && mem.Role.ID == authz.Owner, err
 }
 
 // newSSOUser creates an account without a password.

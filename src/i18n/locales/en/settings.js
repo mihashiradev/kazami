@@ -69,6 +69,7 @@ export default {
     updNever: 'Not checked yet. The hub checks by itself once a day',
     updNew: 'Version {version} is out, {when}. To update, replace the image of the hub',
     updFresh: 'You have the latest version. Checked {when}',
+    updSources: 'This hub is built from the sources. The latest release is {version}, {when}',
     updNone: 'No versions are published yet. Checked {when}',
     updNotes: 'What is new',
     updCheck: 'Check now',
@@ -112,6 +113,7 @@ export default {
     typeToConfirm: 'Type the organization name to confirm',
     deleteForever: 'Delete permanently',
     ipClosed: 'Closed for your IP address',
+    ssoClosed: 'Requires sign-in with this organization’s SSO',
   },
 
   users: {

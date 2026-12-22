@@ -26,6 +26,7 @@ import (
 const (
 	maxSyslogLine   = 64 << 10
 	maxSyslogConns  = 256
+	maxSyslogPerIP  = 64 // devices behind one address translation look the same
 	syslogIdle      = 5 * time.Minute
 	syslogFlush     = time.Second
 	syslogBatch     = 1000
@@ -47,7 +48,8 @@ type syslogState struct {
 	senders []sender
 	loaded  time.Time
 	pending map[string]*pendingLines // by source
-	conns   int
+	conns   map[netip.Addr]int
+	open    int // all of them
 	// closed means that unknown senders are not accepted until the senders are read again.
 	closed bool
 }
@@ -192,7 +194,7 @@ func (s *Service) readUDP(ctx context.Context, conn net.PacketConn) {
 		if a, ok := from.(*net.UDPAddr); ok {
 			ip, _ = netip.AddrFromSlice(a.IP)
 		}
-		s.takeSyslog(ctx, parser, ip.Unmap(), "UDP", buf[:n])
+		_ = s.takeSyslog(ctx, parser, ip.Unmap(), "UDP", buf[:n])
 	}
 }
 
@@ -205,10 +207,16 @@ func (s *Service) acceptTCP(ctx context.Context, ln net.Listener, wg *sync.WaitG
 			}
 			return
 		}
+		ip := netip.Addr{}
+		if a, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
+			ip, _ = netip.AddrFromSlice(a.IP)
+			ip = ip.Unmap()
+		}
 		s.syslog.mu.Lock()
-		full := s.syslog.conns >= maxSyslogConns
+		full := s.syslog.open >= maxSyslogConns || s.syslog.conns[ip] >= maxSyslogPerIP
 		if !full {
-			s.syslog.conns++
+			s.syslog.open++
+			s.syslog.conns[ip]++
 		}
 		s.syslog.mu.Unlock()
 		if full {
@@ -219,20 +227,19 @@ func (s *Service) acceptTCP(ctx context.Context, ln net.Listener, wg *sync.WaitG
 			defer func() {
 				_ = conn.Close()
 				s.syslog.mu.Lock()
-				s.syslog.conns--
+				s.syslog.open--
+				if s.syslog.conns[ip]--; s.syslog.conns[ip] <= 0 {
+					delete(s.syslog.conns, ip)
+				}
 				s.syslog.mu.Unlock()
 			}()
-			s.readTCP(ctx, conn)
+			s.readTCP(ctx, conn, ip)
 		})
 	}
 }
 
 // readTCP reads frames with octet counting ("12 <34>…") or lines that end with a new line.
-func (s *Service) readTCP(ctx context.Context, conn net.Conn) {
-	ip := netip.Addr{}
-	if a, ok := conn.RemoteAddr().(*net.TCPAddr); ok {
-		ip, _ = netip.AddrFromSlice(a.IP)
-	}
+func (s *Service) readTCP(ctx context.Context, conn net.Conn, ip netip.Addr) {
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	r, parser := bufio.NewReaderSize(conn, 32<<10), newSyslogParser()
@@ -269,26 +276,29 @@ func (s *Service) readTCP(ctx context.Context, conn net.Conn) {
 			}
 			frame = append([]byte(nil), line...)
 		}
-		s.takeSyslog(ctx, parser, ip.Unmap(), "TCP", frame)
+		if !s.takeSyslog(ctx, parser, ip, "TCP", frame) {
+			return // nobody waits for this sender, and its connection takes the place of another one
+		}
 	}
 }
 
-// takeSyslog finds the source of a line and keeps the line until the next write.
-func (s *Service) takeSyslog(ctx context.Context, parser *syslogParser, ip netip.Addr, transport string, raw []byte) {
+// takeSyslog finds the source of a line and keeps the line until the next write. It reports false
+// if the sender belongs to nobody.
+func (s *Service) takeSyslog(ctx context.Context, parser *syslogParser, ip netip.Addr, transport string, raw []byte) bool {
 	line, ok := parser.parse(raw, s.Now())
 	if !ok || !ip.IsValid() {
-		return
+		return true
 	}
 	org, sourceID, err := s.syslogSource(ctx, ip, line.host)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.Log.WarnContext(ctx, "syslog is not accepted", "error", err)
 		}
-		return
+		return true
 	}
 	if sourceID == "" {
 		s.refusals.WithLabelValues("syslog_unknown").Inc()
-		return
+		return false
 	}
 	if line.row.Host == "" {
 		line.row.Host = ip.String()
@@ -305,6 +315,7 @@ func (s *Service) takeSyslog(ctx context.Context, parser *syslogParser, ip netip
 		line.row.Number = len(p.rows)
 		p.rows = append(p.rows, line.row)
 	}
+	return true
 }
 
 // syslogSource finds the source of a sender: a source whose network has the address, or a new

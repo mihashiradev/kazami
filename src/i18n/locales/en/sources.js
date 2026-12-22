@@ -122,6 +122,7 @@ export default {
       series_limit: 'too many series in the project',
       org_series_limit: 'too many series in the organization',
       labels: 'too many labels, or they are too long',
+      too_many_buckets: 'too many buckets in a histogram: up to 500',
       invalid: 'invalid label names or duplicates',
       native_histogram: 'native histograms are not supported',
       delta: 'delta metrics are not supported, use cumulative ones',

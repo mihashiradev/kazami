@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"runtime/debug"
@@ -75,9 +76,15 @@ func (s *Service) exportMetrics(ctx context.Context, proto string, k *key, req p
 	var rejected map[metrics.Reason]int
 	var err error
 	if k.host != "" {
-		rejected, err = s.write(ctx, proto, k, fromOTLP(req.Metrics()))
+		var b Batch
+		if b, err = fromOTLP(req.Metrics(), s.parts); err == nil {
+			rejected, err = s.write(ctx, proto, k, b)
+		}
 	} else {
-		rejected, err = s.writeParts(ctx, proto, k, fromOTLPParts(req.Metrics()), from)
+		var parts []part
+		if parts, err = fromOTLPParts(req.Metrics(), s.parts); err == nil {
+			rejected, err = s.writeParts(ctx, proto, k, parts, from)
+		}
 	}
 	if err != nil {
 		return res, err
@@ -113,7 +120,7 @@ func (s *Service) exportLogs(ctx context.Context, proto string, k *key, req plog
 // OTLPMetrics accepts metrics over OTLP/HTTP.
 func (s *Service) OTLPMetrics(w http.ResponseWriter, r *http.Request) {
 	req := pmetricotlp.NewExportRequest()
-	s.otlpHTTP(w, r, req, func(ctx context.Context, k *key) (answer, error) {
+	s.otlpHTTP(w, r, req, metricsShape, func(ctx context.Context, k *key) (answer, error) {
 		return s.exportMetrics(ctx, "otlp_http", k, req, seenHTTP(r, s.trusted))
 	})
 }
@@ -121,7 +128,7 @@ func (s *Service) OTLPMetrics(w http.ResponseWriter, r *http.Request) {
 // OTLPLogs accepts logs over OTLP/HTTP. Agents send theirs here too.
 func (s *Service) OTLPLogs(w http.ResponseWriter, r *http.Request) {
 	req := plogotlp.NewExportRequest()
-	s.otlpHTTP(w, r, req, func(ctx context.Context, k *key) (answer, error) {
+	s.otlpHTTP(w, r, req, logsShape, func(ctx context.Context, k *key) (answer, error) {
 		if k.host == "" {
 			return s.exportLogs(ctx, "otlp_http", k, req, LogBatch{}, seenHTTP(r, s.trusted))
 		}
@@ -129,14 +136,14 @@ func (s *Service) OTLPLogs(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Service) otlpHTTP(w http.ResponseWriter, r *http.Request, req message, run func(ctx context.Context, k *key) (answer, error)) {
+func (s *Service) otlpHTTP(w http.ResponseWriter, r *http.Request, req message, of *shape, run func(ctx context.Context, k *key) (answer, error)) {
 	w.Header().Set(agentproto.HeaderBoot, s.boot)
 	kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if kind != typeProto && kind != typeJSON {
 		http.Error(w, "Content-Type must be "+typeProto+" or "+typeJSON, http.StatusUnsupportedMediaType)
 		return
 	}
-	res, err := s.otlpRead(w, r, kind, req, run)
+	res, err := s.otlpRead(w, r, kind, req, of, run)
 	if hostID := r.Header.Get(agentproto.HeaderHost); hostID != "" {
 		if status := refusal(err); status != 0 { // agents know what these codes mean
 			http.Error(w, err.Error(), status)
@@ -161,7 +168,7 @@ func (s *Service) otlpHTTP(w http.ResponseWriter, r *http.Request, req message, 
 	_, _ = w.Write(body) //nolint:gosec // protobuf or JSON, never HTML; an error means that the client is gone
 }
 
-func (s *Service) otlpRead(w http.ResponseWriter, r *http.Request, kind string, req message, run func(ctx context.Context, k *key) (answer, error)) (answer, error) {
+func (s *Service) otlpRead(w http.ResponseWriter, r *http.Request, kind string, req message, of *shape, run func(ctx context.Context, k *key) (answer, error)) (answer, error) {
 	ctx := r.Context()
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
 	if hostID := r.Header.Get(agentproto.HeaderHost); err == nil && hostID != "" {
@@ -176,20 +183,30 @@ func (s *Service) otlpRead(w http.ResponseWriter, r *http.Request, kind string, 
 	}
 	defer release()
 	raw, err := readBody(w, r)
+	if err == nil {
+		err = s.decode(raw, kind, req, of)
+	}
 	if errors.Is(err, errTooLarge) {
 		return nil, err
-	}
-	if err == nil {
-		if kind == typeJSON {
-			err = req.UnmarshalJSON(raw)
-		} else {
-			err = req.UnmarshalProto(raw)
-		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
 	return run(ctx, k)
+}
+
+// decode reads a request after a look at how much memory it is going to take.
+func (s *Service) decode(raw []byte, kind string, req message, of *shape) error {
+	if kind == typeJSON {
+		if err := checkJSON(raw, s.parts); err != nil {
+			return err
+		}
+		return req.UnmarshalJSON(raw)
+	}
+	if err := checkProto(raw, of, s.parts); err != nil {
+		return err
+	}
+	return req.UnmarshalProto(raw)
 }
 
 func answerStatus(w http.ResponseWriter, kind string, st *status.Status, err error) {
@@ -234,35 +251,32 @@ func (s *Service) Handler() http.Handler {
 	return mux
 }
 
-type grpcMetrics struct {
-	pmetricotlp.UnimplementedGRPCServer
-	s *Service
+// rawCodec leaves messages as they are: the hub decodes them itself, after its checks.
+type rawCodec struct{}
+
+func (rawCodec) Name() string { return "proto" }
+
+func (rawCodec) Marshal(v any) ([]byte, error) {
+	raw, ok := v.(*[]byte)
+	if !ok {
+		return nil, fmt.Errorf("unexpected type of an answer: %T", v)
+	}
+	return *raw, nil
 }
 
-type grpcLogs struct {
-	plogotlp.UnimplementedGRPCServer
-	s *Service
+func (rawCodec) Unmarshal(raw []byte, v any) error {
+	to, ok := v.(*[]byte)
+	if !ok {
+		return fmt.Errorf("unexpected type of a request: %T", v)
+	}
+	*to = raw
+	return nil
 }
 
-func (g *grpcMetrics) Export(ctx context.Context, req pmetricotlp.ExportRequest) (res pmetricotlp.ExportResponse, err error) {
-	res = pmetricotlp.NewExportResponse()
-	err = g.s.otlpGRPC(ctx, func(k *key, from Seen) (err error) {
-		res, err = g.s.exportMetrics(ctx, "otlp_grpc", k, req, from)
-		return err
-	})
-	return res, err
-}
-
-func (g *grpcLogs) Export(ctx context.Context, req plogotlp.ExportRequest) (res plogotlp.ExportResponse, err error) {
-	res = plogotlp.NewExportResponse()
-	err = g.s.otlpGRPC(ctx, func(k *key, from Seen) (err error) {
-		res, err = g.s.exportLogs(ctx, "otlp_grpc", k, req, LogBatch{}, from)
-		return err
-	})
-	return res, err
-}
-
-func (s *Service) otlpGRPC(ctx context.Context, run func(k *key, from Seen) error) (err error) {
+// otlpGRPC answers one call. The call is served as a stream of one message, because for usual
+// calls the library reads and unpacks the message before anybody can ask for the key.
+func (s *Service) otlpGRPC(stream grpc.ServerStream, req message, of *shape, run func(ctx context.Context, k *key, from Seen) (answer, error)) (err error) {
+	ctx := stream.Context()
 	defer func() {
 		if p := recover(); p != nil {
 			s.Log.ErrorContext(ctx, "otlp panic", "panic", p, "stack", string(debug.Stack()))
@@ -284,16 +298,71 @@ func (s *Service) otlpGRPC(ctx context.Context, run func(k *key, from Seen) erro
 		return s.statusOf(ctx, err).Err()
 	}
 	defer release()
-	if err := run(k, Seen{Transport: "gRPC", Addr: ip.String(), Version: product(strings.Join(md.Get("user-agent"), " "))}); err != nil {
+	raw, err := receive(stream)
+	if err != nil {
+		return err // it already has a status
+	}
+	if err := s.decode(raw, typeProto, req, of); errors.Is(err, errTooLarge) {
+		return s.statusOf(ctx, err).Err()
+	} else if err != nil {
+		return s.statusOf(ctx, fmt.Errorf("%w: %w", errUnreadable, err)).Err()
+	}
+	res, err := run(ctx, k, Seen{Transport: "gRPC", Addr: ip.String(), Version: product(strings.Join(md.Get("user-agent"), " "))})
+	if err != nil {
 		return s.statusOf(ctx, err).Err()
 	}
-	return nil
+	body, err := res.MarshalProto()
+	if err != nil {
+		return status.Error(codes.Internal, "no answer")
+	}
+	return stream.SendMsg(&body)
+}
+
+// receive reads the only message of a call. A sender that is too slow must not hold a slot.
+func receive(stream grpc.ServerStream) ([]byte, error) {
+	type message struct {
+		raw []byte
+		err error
+	}
+	got := make(chan message, 1)
+	go func() {
+		var m message
+		m.err = stream.RecvMsg(&m.raw) // it ends together with the call at the latest
+		got <- m
+	}()
+	late := time.NewTimer(bodyTimeout)
+	defer late.Stop()
+	select {
+	case m := <-got:
+		if errors.Is(m.err, io.EOF) {
+			return nil, status.Error(codes.InvalidArgument, "the request is empty")
+		}
+		return m.raw, m.err
+	case <-late.C:
+		return nil, status.Error(codes.DeadlineExceeded, "the request came too slowly")
+	}
+}
+
+func (s *Service) grpcMetrics(_ any, stream grpc.ServerStream) error {
+	req := pmetricotlp.NewExportRequest()
+	return s.otlpGRPC(stream, req, metricsShape, func(ctx context.Context, k *key, from Seen) (answer, error) {
+		return s.exportMetrics(ctx, "otlp_grpc", k, req, from)
+	})
+}
+
+func (s *Service) grpcLogs(_ any, stream grpc.ServerStream) error {
+	req := plogotlp.NewExportRequest()
+	return s.otlpGRPC(stream, req, logsShape, func(ctx context.Context, k *key, from Seen) (answer, error) {
+		return s.exportLogs(ctx, "otlp_grpc", k, req, LogBatch{}, from)
+	})
 }
 
 // GRPC makes the OTLP/gRPC server.
 func (s *Service) GRPC() *grpc.Server {
 	srv := grpc.NewServer(
+		grpc.ForceServerCodec(rawCodec{}),
 		grpc.MaxRecvMsgSize(maxCompressed),
+		grpc.MaxHeaderListSize(32<<10),
 		grpc.MaxConcurrentStreams(100),
 		grpc.ConnectionTimeout(20*time.Second),
 		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionIdle: 15 * time.Minute}),
@@ -305,7 +374,11 @@ func (s *Service) GRPC() *grpc.Server {
 			return status.Error(codes.Unimplemented, "the hub does not accept "+method)
 		}),
 	)
-	pmetricotlp.RegisterGRPCServer(srv, &grpcMetrics{s: s})
-	plogotlp.RegisterGRPCServer(srv, &grpcLogs{s: s})
+	for name, serve := range map[string]grpc.StreamHandler{
+		"opentelemetry.proto.collector.metrics.v1.MetricsService": s.grpcMetrics,
+		"opentelemetry.proto.collector.logs.v1.LogsService":       s.grpcLogs,
+	} {
+		srv.RegisterService(&grpc.ServiceDesc{ServiceName: name, HandlerType: (*any)(nil), Streams: []grpc.StreamDesc{{StreamName: "Export", Handler: serve, ClientStreams: true}}}, nil)
+	}
 	return srv
 }

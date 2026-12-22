@@ -41,6 +41,10 @@ DELETE FROM sso_identities WHERE org_id = ? AND protocol = ?;
 -- name: DeleteUserIdentities :exec
 DELETE FROM sso_identities WHERE org_id = ? AND user_id = ?;
 
+-- name: UnconfirmIdentities :exec
+-- After a change of the password only its new owner can say which accounts are theirs.
+UPDATE sso_identities SET confirmed = 0 WHERE user_id = ?;
+
 -- name: UseOnce :execrows
 INSERT INTO sso_used (id_hash, expires_at) VALUES (?, ?) ON CONFLICT (id_hash) DO NOTHING;
 

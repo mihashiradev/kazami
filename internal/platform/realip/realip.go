@@ -7,6 +7,17 @@ import (
 	"strings"
 )
 
+// Who returns the address for limits. A home or a server gets a whole /64 of IPv6 at once, so its
+// addresses count as one.
+func Who(ip netip.Addr) string {
+	if ip.Is6() && !ip.Is4In6() {
+		if p, err := ip.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return ip.String()
+}
+
 // Of returns the address of the client of an HTTP request.
 func Of(r *http.Request, trusted []netip.Prefix) netip.Addr {
 	return Find(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), trusted)

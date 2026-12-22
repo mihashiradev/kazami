@@ -232,6 +232,10 @@ export default {
       name: 'The data of a project cannot be opened',
       summary: "The store {'{{store}}'} cannot be opened, new data is not written. The log of the hub has the reason.",
     },
+    ingest: {
+      name: 'The hub refuses some data',
+      summary: "The hub does not take all data with the key “{'{{key}}'}”. Sources has the reason next to this key.",
+    },
     channel: {
       name: 'A channel does not deliver',
       summary: "The last message to the channel “{'{{channel}}'}” was not delivered.",

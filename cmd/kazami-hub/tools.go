@@ -37,7 +37,7 @@ func newCore(cfg config.Config, store *meta.Store, keys *crypto.Keys, log *slog.
 	return &core.Core{
 		Store: store, Keys: keys, Log: log, PublicURL: cfg.PublicURL, Now: time.Now,
 		// A hub on localhost is a trial on one machine: its mail server and storage are there too.
-		Net: safenet.Net{AllowLoopback: host == "localhost" || ip.IsLoopback(), Timeout: netTimeout},
+		Net: safenet.Net{AllowLoopback: host == "localhost" || ip.IsLoopback(), Timeout: netTimeout, Deny: cfg.DenyNetworks},
 	}
 }
 
