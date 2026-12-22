@@ -117,6 +117,6 @@ const toggle = (key) => (state.value = state.value === key ? 'all' : key)
 .is-restarting,
 .is-exited { background: var(--status-crit); }
 .is-exited { opacity: 0.7; }
-.is-stopped { background: #c9cad0; }
-.is-silent { background: repeating-linear-gradient(135deg, #c9cad0 0 3px, #e4e4e7 3px 6px); }
+.is-stopped { background: var(--neutral); }
+.is-silent { background: repeating-linear-gradient(135deg, var(--neutral) 0 3px, var(--line) 3px 6px); }
 </style>

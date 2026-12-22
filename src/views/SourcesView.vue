@@ -411,7 +411,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 }
 
 .sstat__note.is-warn {
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .sstat--link {
@@ -460,7 +460,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   gap: 12px;
   align-items: center;
   padding: 10px 0;
-  border-top: 1px solid rgb(0 0 0 / 0.06);
+  border-top: 1px solid rgb(var(--tone) / 0.06);
 }
 
 .unbound__name {
@@ -651,7 +651,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   padding: 0 9px;
   border-radius: 9999px;
   font-size: 12px;
-  color: #8a5a12;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 16%, transparent);
 }
 

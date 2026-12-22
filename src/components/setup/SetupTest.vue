@@ -87,7 +87,7 @@ watch(
 }
 
 .stest__res.is-ok {
-  color: #1d5a36;
+  color: var(--green-ink);
   background: color-mix(in srgb, var(--status-ok) 12%, transparent);
 }
 
@@ -96,7 +96,7 @@ watch(
 }
 
 .stest__res.is-fail {
-  color: #7d2c1f;
+  color: var(--crit-deep);
   background: color-mix(in srgb, var(--status-crit) 10%, transparent);
   animation: stest-shake 0.4s var(--ease-out);
 }

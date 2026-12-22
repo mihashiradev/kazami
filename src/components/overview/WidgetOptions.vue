@@ -143,7 +143,7 @@ function toggleIn(key, value, max) {
 }
 
 .wchip.is-on {
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
 }
 

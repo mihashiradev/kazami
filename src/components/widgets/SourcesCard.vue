@@ -144,7 +144,7 @@ const moreText = computed(() =>
 }
 
 .sources__item + .sources__item {
-  border-top: 1px solid var(--t-line, #e3e3e6);
+  border-top: 1px solid var(--t-line, var(--line));
 }
 
 .sources__dot {
@@ -174,7 +174,7 @@ const moreText = computed(() =>
   font-weight: 450;
   line-height: 16px;
   color: var(--color-slate-gray);
-  background: rgb(0 0 0 / 0.06);
+  background: rgb(var(--tone) / 0.06);
 }
 
 .sources__meta {

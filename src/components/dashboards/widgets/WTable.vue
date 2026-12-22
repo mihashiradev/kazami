@@ -98,7 +98,7 @@ th button {
 
 td {
   height: 30px;
-  border-top: 1px solid #efeff1;
+  border-top: 1px solid var(--line-soft);
 }
 
 .wtable__name {

@@ -227,7 +227,7 @@ const enforceRisk = computed(() => form.enforce && !lastTest.value?.ok)
 }
 
 .sso__status.is-err {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .sso__status.is-wait > svg {
@@ -265,7 +265,7 @@ const enforceRisk = computed(() => form.enforce && !lastTest.value?.ok)
   align-items: center;
   gap: 7px;
   font-size: 13px;
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .map {

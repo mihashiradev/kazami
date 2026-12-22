@@ -291,7 +291,7 @@ function add() {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
   opacity: 0;
   transform: scale(0.8);
@@ -324,7 +324,7 @@ function add() {
   overflow: hidden;
   border-radius: 10px;
   background: var(--color-paper-white);
-  --pv-ink: #d7d7dc;
+  --pv-ink: var(--line-strong);
 }
 
 .pv svg {
@@ -340,7 +340,7 @@ function add() {
 }
 
 .pv path.is-2 {
-  stroke: #9aa4b6;
+  stroke: var(--blue-muted);
 }
 
 .pv--stat b {
@@ -392,11 +392,11 @@ function add() {
 }
 
 .pv--tiles span.is-warn {
-  background: #f4d9bd;
+  background: var(--warn-soft);
 }
 
 .pv--tiles span.is-crit {
-  background: #f1c4bb;
+  background: var(--crit-soft);
 }
 
 .pv--list span {
@@ -452,7 +452,7 @@ function add() {
 .pv--meters span {
   height: 6px;
   border-radius: 3px;
-  background: #eceef1;
+  background: var(--line-soft);
 }
 
 .pv--meters i {
@@ -476,7 +476,7 @@ function add() {
 
 .pv--log span.is-crit {
   border-left-color: var(--status-crit);
-  background: #f1c4bb;
+  background: var(--crit-soft);
   opacity: 1;
 }
 
@@ -491,12 +491,12 @@ function add() {
   height: 22px;
   border-radius: 6px;
   background: var(--surface-card-mist);
-  box-shadow: inset 0 0 0 1px #e4e4e8;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .pv--text {
   background: var(--orange-bg);
-  --pv-ink: #ecc8a8;
+  --pv-ink: var(--warn-soft);
 }
 
 .pv--text span {

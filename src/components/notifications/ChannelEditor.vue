@@ -353,7 +353,7 @@ const sample = {
   border-radius: 4px 12px 12px 4px;
   font-size: 12.5px;
   background: var(--color-paper-white);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  box-shadow: 0 1px 2px rgb(var(--tone) / 0.06);
 }
 
 .msg__card.is-resolved {

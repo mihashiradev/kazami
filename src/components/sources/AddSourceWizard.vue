@@ -694,7 +694,7 @@ function openSource() {
 
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 12px rgb(0 0 0 / 0.04);
+    box-shadow: 0 0 0 12px rgb(var(--tone) / 0.04);
   }
 }
 

@@ -65,7 +65,7 @@ function toggle() {
 
 .sort-h button:hover {
   color: var(--color-ink-black);
-  background: rgb(0 0 0 / 0.04);
+  background: rgb(var(--tone) / 0.04);
 }
 
 .sort-h.is-active button {

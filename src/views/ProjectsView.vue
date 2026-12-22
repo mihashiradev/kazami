@@ -136,7 +136,7 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.
 }
 
 .projs__head .is-warn {
-  color: #94601c;
+  color: var(--warn-text);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 3px;
@@ -188,7 +188,7 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.
   border-radius: 9999px;
   font-size: 12px;
   color: var(--color-ink-black);
-  background: rgb(255 255 255 / 0.7);
+  background: rgb(var(--lift) / 0.7);
 }
 
 .pcard__title h2 {
@@ -239,7 +239,7 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.
   gap: 8px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: rgb(255 255 255 / 0.6);
+  background: rgb(var(--lift) / 0.6);
 }
 
 /* Narrow card: stats 2×2, otherwise the labels run together */
@@ -270,7 +270,7 @@ const firstAttention = computed(() => [...cards.value].sort((a, b) => RANK[a.s?.
 }
 
 .pcard__stats dd.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .pcard__stats dd.is-crit {

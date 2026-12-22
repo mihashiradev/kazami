@@ -337,13 +337,13 @@ textarea::selection {
   background: rgb(47 95 158 / 0.2);
 }
 
-.t-metric { color: #1f4b85; }
-.t-fn { color: #8a3fb0; }
-.t-kw { color: #8a3fb0; font-style: italic; }
-.t-label { color: #2c6a3e; }
-.t-string { color: #a4562a; }
+.t-metric { color: var(--blue-accent); }
+.t-fn { color: var(--syntax-fn); }
+.t-kw { color: var(--syntax-fn); font-style: italic; }
+.t-label { color: var(--green-accent); }
+.t-string { color: var(--orange-accent); }
 .t-number,
-.t-duration { color: #b2451f; }
+.t-duration { color: var(--orange-accent); }
 .t-op { color: var(--color-slate-gray); }
 
 .pq__err {

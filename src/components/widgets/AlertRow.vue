@@ -40,7 +40,7 @@ const tone = computed(() => {
 }
 
 .alert-row:hover {
-  background: rgb(255 255 255 / 0.45);
+  background: rgb(var(--lift) / 0.45);
 }
 
 .is-warn { --sev: var(--sev-warn, var(--status-warn)); }

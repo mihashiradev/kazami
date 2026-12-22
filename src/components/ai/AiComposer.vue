@@ -218,13 +218,13 @@ defineExpose({ focus: () => area.value?.focus() })
   padding: 14px 12px 10px 16px;
   border-radius: 18px;
   background: var(--surface-card-mist);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.03);
+  box-shadow: inset 0 0 0 1px rgb(var(--tone) / 0.03);
   cursor: text;
   transition: box-shadow 0.2s, background 0.2s;
 }
 
 .ai-composer:focus-within {
-  background: #efeff1;
+  background: var(--line-soft);
 }
 
 textarea {
@@ -264,7 +264,7 @@ textarea::placeholder {
 .ai-composer__tool:hover,
 .ai-composer__tool.is-on {
   color: var(--color-ink-black);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .ai-composer__chip {

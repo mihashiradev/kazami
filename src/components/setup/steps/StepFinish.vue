@@ -97,7 +97,7 @@ function leave(path) {
   height: 4px;
   overflow: hidden;
   border-radius: 9999px;
-  background: #e6e6e9;
+  background: var(--line);
 }
 
 .bar i {
@@ -142,7 +142,7 @@ function leave(path) {
   font-size: 11.5px;
   color: var(--color-slate-gray);
   background: var(--color-paper-white);
-  box-shadow: inset 0 0 0 1.5px #dcdce0;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   transition: background 0.3s, color 0.3s, box-shadow 0.3s;
 }
 
@@ -152,7 +152,7 @@ function leave(path) {
 }
 
 .task.is-done .task__dot {
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
   box-shadow: none;
   animation: task-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);

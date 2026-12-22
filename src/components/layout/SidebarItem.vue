@@ -72,7 +72,7 @@ const active = computed(() =>
   height: 16px;
   flex: none;
   stroke-width: 1.6;
-  color: #5d6068;
+  color: var(--color-ink-mid);
 }
 
 .nav-item__icon.is-filled {

@@ -4,7 +4,25 @@
   /* Greeting headings (Kazami AI): the only place with a serif */
   --font-display: 'Source Serif 4 Variable', 'Iowan Old Style', Georgia, serif;
   --color-ink-soft: #2b2d31;
+  --color-ink-mid: #5d6068;
+  --ink-hover: #2c2f34;
   --border-hairline: #ececec;
+  --line: #e4e4e7;
+  --line-soft: #efeff1;
+  --line-strong: #d6d7db;
+  --neutral: #c4c6cc;
+  --surface-stripe: #f5f5f6;
+  --code-bg: #17191c;
+  --mark-bg: #ffe28a;
+  --knob: #fff;
+  --seg-thumb: var(--color-paper-white);
+
+  /* Components of translucent layers: rgb(var(--tone) / 0.06) */
+  --tone: 0 0 0;
+  --lift: 255 255 255;
+  --on-ink: 255 255 255;
+  --scrim: 23 25 28 / 0.2;
+
   --sidebar-bg: var(--color-fog-white);
   --sidebar-w: 224px;
   --hover-bg: #f0f0f1;
@@ -19,12 +37,31 @@
   --status-crit: #cc4a36;
   --status-off: var(--color-smoke-gray);
 
+  /* Text and background of messages: error and warning */
+  --crit-text: #a63a29;
+  --crit-deep: #7d2c1f;
+  --crit-bg: #fbe6e2;
+  --crit-soft: #f3cac2;
+  --warn-mid: #a8691a;
+  --warn-text: #94601c;
+  --warn-deep: #7a4c12;
+  --warn-bg: #fbf3e4;
+  --warn-soft: #f1d2b4;
+
   /* Series on charts with several lines, in the application palette */
   --series-1: #2f5f9e;
   --series-2: #e0905f;
   --series-3: #5a9a6b;
   --series-4: #8cb4ef;
   --series-5: #9a8f86;
+  --chart-violet: #8a63c9;
+  --chart-gold: #c9a227;
+  --chart-teal: #3a9fb5;
+  --chart-rose: #d0607a;
+  --chart-olive: #7a8a3a;
+  --chart-sky: #4f8fe6;
+  --blue-muted: #8b98af;
+  --syntax-fn: #8a3fb0;
 
   /* Tinted project surfaces */
   --blue-bg: #e9f0fb;
@@ -58,6 +95,7 @@
   --peach-bg: #fbe8dc;
   --peach-ink: var(--color-sienna-brown);
   --peach-mid: #8f6656;
+  --peach-accent: #b9724a;
   --peach-line: rgb(93 42 26 / 0.12);
 }
 
@@ -245,7 +283,7 @@ textarea.k-input {
   width: 32px;
   height: 18px;
   border-radius: 9999px;
-  background: #d6d7db;
+  background: var(--line-strong);
   transition: background 0.2s;
 }
 
@@ -257,7 +295,7 @@ textarea.k-input {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--knob);
   transition: transform 0.2s var(--ease-out);
 }
 
@@ -266,6 +304,7 @@ textarea.k-input {
 }
 
 .k-switch[aria-pressed='true'] i {
+  --knob: var(--color-paper-white);
   background: var(--color-ink-black);
 }
 
@@ -284,7 +323,7 @@ textarea.k-input {
   font-size: 11px;
   white-space: nowrap;
   color: var(--color-ink-soft);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .k-chip b {

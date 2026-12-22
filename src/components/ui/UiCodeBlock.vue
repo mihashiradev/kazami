@@ -30,7 +30,7 @@ const html = computed(() => highlight(props.code, props.lang))
   overflow: hidden;
   border-radius: 14px;
   color: #e9eaee;
-  background: var(--color-ink-black);
+  background: var(--code-bg);
 }
 
 .ui-code__bar {

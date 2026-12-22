@@ -91,11 +91,11 @@ const rows = computed(() => {
 }
 
 .row__val.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .row__val.is-crit {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .row__bar {
@@ -103,7 +103,7 @@ const rows = computed(() => {
   grid-column: 1 / -1;
   height: 6px;
   border-radius: 3px;
-  background: #e6e6e9;
+  background: var(--line);
 }
 
 .row__fill {

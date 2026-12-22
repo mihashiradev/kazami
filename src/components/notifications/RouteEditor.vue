@@ -219,7 +219,7 @@ small.rtedit__hint {
 }
 
 .rtedit__keys .k-chip.is-on {
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
 }
 

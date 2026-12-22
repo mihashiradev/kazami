@@ -112,18 +112,18 @@ const shown = (r, x) => (r.key === 'load' ? t('overview.simple.res.loadOnCores',
 }
 
 .res__top b.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .res__top b.is-crit {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .res__bar {
   position: relative;
   height: 8px;
   border-radius: 4px;
-  background: #e4e4e8;
+  background: var(--line);
 }
 
 .res__fill {

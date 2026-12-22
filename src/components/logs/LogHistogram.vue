@@ -173,13 +173,13 @@ const tip = computed(() => {
 }
 
 .log-hist__base {
-  stroke: #d9d9de;
+  stroke: var(--line-strong);
 }
 
 rect.is-error { fill: var(--status-crit); }
 rect.is-warn { fill: var(--status-warn); }
-rect.is-info { fill: #c2c4cb; }
-rect.is-debug { fill: #d3d4d9; }
+rect.is-info { fill: var(--neutral); }
+rect.is-debug { fill: var(--line-strong); }
 
 g.is-dim rect {
   opacity: 0.3;
@@ -198,7 +198,7 @@ g.is-hover rect {
 }
 
 .log-hist__hatch {
-  stroke: #dcdde1;
+  stroke: var(--line-strong);
   stroke-width: 2;
 }
 
@@ -270,8 +270,8 @@ g.is-hover rect {
 
 i.is-error { background: var(--status-crit); }
 i.is-warn { background: var(--status-warn); }
-i.is-info { background: #c2c4cb; }
-i.is-debug { background: #d3d4d9; }
+i.is-info { background: var(--neutral); }
+i.is-debug { background: var(--line-strong); }
 
 .log-hist__x {
   position: relative;

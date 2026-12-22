@@ -36,7 +36,7 @@ const meters = [
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: rgb(255 255 255 / 0.6);
+  background: rgb(var(--lift) / 0.6);
   transition: background 0.15s, transform 0.2s var(--ease-out);
 }
 

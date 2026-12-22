@@ -528,7 +528,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   padding: 1px 5px;
   border-radius: 5px;
   font-size: 12.5px;
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .wizard__lead b {
@@ -559,7 +559,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   align-items: center;
   gap: 8px;
   padding: 14px 22px 18px;
-  border-top: 1px solid #ececef;
+  border-top: 1px solid var(--line);
 }
 
 .wizard__spacer {
@@ -613,7 +613,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 }
 
 .method:hover {
-  background: #efeff1;
+  background: var(--line-soft);
 }
 
 .method:active {
@@ -700,7 +700,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   height: 42px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid var(--border-hairline, #e3e3e6);
+  border: 1px solid var(--border-hairline, var(--line));
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -761,7 +761,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 }
 
 .otlp__row + .otlp__row {
-  border-top: 1px solid #e6e6e9;
+  border-top: 1px solid var(--line);
 }
 
 .otlp__row dt {
@@ -784,7 +784,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 
 .otlp__copy:hover {
   color: var(--color-ink-black);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .otlp__copy.is-done {
@@ -836,7 +836,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
 }
 
 .check__pulse {
-  color: var(--blue-ink, #2f5f9e);
+  color: var(--blue-ink, var(--series-1));
   background: var(--blue-bg, #e9f1fc);
 }
 

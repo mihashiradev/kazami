@@ -331,12 +331,12 @@ function remove(role) {
 }
 
 .cell.is-read {
-  color: #2f5f9e;
-  background: color-mix(in srgb, #2f5f9e 10%, transparent);
+  color: var(--series-1);
+  background: color-mix(in srgb, var(--series-1) 10%, transparent);
 }
 
 .cell.is-write {
-  color: #2c6a3e;
+  color: var(--green-accent);
   background: color-mix(in srgb, var(--status-ok) 16%, transparent);
 }
 

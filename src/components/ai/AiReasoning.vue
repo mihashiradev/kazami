@@ -183,7 +183,7 @@ const step = computed(() => props.msg.steps.at(-1))
 
 .ai-reason__steps a {
   text-decoration: underline;
-  text-decoration-color: #d3d4d9;
+  text-decoration-color: var(--line-strong);
   text-underline-offset: 2px;
   transition: color 0.15s, text-decoration-color 0.15s;
 }

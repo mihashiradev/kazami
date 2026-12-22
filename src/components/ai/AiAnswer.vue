@@ -266,7 +266,7 @@ const plain = computed(() =>
   padding: 10px 14px;
   border-radius: 12px;
   font-size: 13px;
-  color: #7d2c1f;
+  color: var(--crit-deep);
   background: color-mix(in srgb, var(--status-crit) 10%, transparent);
 }
 

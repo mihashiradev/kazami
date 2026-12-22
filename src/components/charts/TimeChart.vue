@@ -269,13 +269,13 @@ const xLabels = computed(() => thinLabels(props.labels, { innerW: innerW.value, 
 }
 
 .time-chart__grid line {
-  stroke: #e6e6e9;
+  stroke: var(--line);
   stroke-width: 1;
   stroke-dasharray: 2 4;
 }
 
 .time-chart__grid line.is-base {
-  stroke: #d9d9de;
+  stroke: var(--line-strong);
   stroke-dasharray: none;
 }
 

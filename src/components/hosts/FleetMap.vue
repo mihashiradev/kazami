@@ -164,7 +164,7 @@ const readout = computed(() => hovered.value ?? worst.value)
   height: 20px;
   border-radius: 5px;
   /* Normal: from light gray to dark gray by the metric value */
-  background: color-mix(in oklab, var(--color-slate-gray) calc(var(--v, 0) * 0.9%), #e2e2e5);
+  background: color-mix(in oklab, var(--color-slate-gray) calc(var(--v, 0) * 0.9%), var(--line));
   transition: transform 0.15s var(--ease-out), box-shadow 0.15s;
 }
 
@@ -185,7 +185,7 @@ a.fleet-map__tile:focus-visible {
 }
 
 .fleet-map__tile.is-off {
-  background: repeating-linear-gradient(135deg, #d9d9dc 0 3px, #ececee 3px 6px);
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 3px, var(--line) 3px 6px);
 }
 
 /* An alert is a dot in the corner, so as not to compete with the metric color */

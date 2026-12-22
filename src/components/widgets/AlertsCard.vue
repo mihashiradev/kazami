@@ -56,8 +56,8 @@ const last = computed(() => (firing.value.length ? Math.min(...firing.value.map(
 <style scoped>
 .alerts-card {
   --sev-crit: var(--peach-ink);
-  --sev-warn: #b9724a;
-  --sev-pending: #b9724a;
+  --sev-warn: var(--peach-accent);
+  --sev-pending: var(--peach-accent);
   gap: 14px;
 }
 

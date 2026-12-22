@@ -566,7 +566,7 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #1f4b85;
+  color: var(--blue-accent);
 }
 
 .rrow__meta {

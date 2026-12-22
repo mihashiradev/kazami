@@ -449,7 +449,7 @@ const tipLabels = computed(() => data.value.times.map((ms) => stamp(ms)))
 }
 
 .hw__row:hover {
-  background: rgb(255 255 255 / 0.5);
+  background: rgb(var(--lift) / 0.5);
 }
 
 .hw__row.is-active {

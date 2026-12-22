@@ -314,7 +314,7 @@ const shareLink = () => copy(window.location.href, 'link')
 }
 
 .mquery.is-active {
-  box-shadow: inset 0 0 0 1px #d9d9de;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .mquery.is-hidden {

@@ -45,21 +45,21 @@ const tiles = computed(() =>
   padding: 6px 10px;
   border-radius: 10px;
   background: rgb(63 154 98 / 0.12);
-  color: #1f4a2b;
+  color: var(--green-ink);
 }
 
 .wgrid__tile.is-warn {
   background: rgb(212 137 42 / 0.18);
-  color: #7a4c12;
+  color: var(--warn-deep);
 }
 
 .wgrid__tile.is-crit {
   background: rgb(204 74 54 / 0.16);
-  color: #8f2f21;
+  color: var(--crit-deep);
 }
 
 .wgrid__tile.is-off {
-  background: repeating-linear-gradient(135deg, #ececee 0 4px, #f5f5f6 4px 8px);
+  background: repeating-linear-gradient(135deg, var(--line) 0 4px, var(--surface-stripe) 4px 8px);
   color: var(--color-slate-gray);
 }
 

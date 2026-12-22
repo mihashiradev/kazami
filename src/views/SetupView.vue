@@ -176,7 +176,7 @@ const locked = computed(() => phase.value !== 'review')
   left: 20px;
   width: 2px;
   border-radius: 2px;
-  background: #e6e6e9;
+  background: var(--line);
 }
 
 .rail__track i {
@@ -235,7 +235,7 @@ const locked = computed(() => phase.value !== 'review')
   font-weight: 400;
   color: var(--color-slate-gray);
   background: var(--color-paper-white);
-  box-shadow: inset 0 0 0 1.5px #dcdce0;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   transition: background 0.3s, color 0.3s, box-shadow 0.3s, transform 0.3s;
 }
 
@@ -246,7 +246,7 @@ const locked = computed(() => phase.value !== 'review')
 }
 
 .rail__step.is-done .rail__dot {
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
   box-shadow: none;
 }
@@ -346,7 +346,7 @@ const locked = computed(() => phase.value !== 'review')
   width: 100%;
   max-width: 760px;
   padding: 14px clamp(20px, 4vw, 56px) 20px;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0), var(--color-paper-white) 30%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper-white) 0%, transparent), var(--color-paper-white) 30%);
 }
 
 .setup__spacer {
@@ -458,7 +458,7 @@ const locked = computed(() => phase.value !== 'review')
     grid-column: 1 / -1;
     height: 3px;
     margin: 8px -20px 0;
-    background: #ececef;
+    background: var(--line);
   }
 
   .setup__top-bar i {
@@ -629,7 +629,7 @@ const locked = computed(() => phase.value !== 'review')
 }
 
 .su-warn {
-  color: #6b4a00;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 14%, transparent);
 }
 

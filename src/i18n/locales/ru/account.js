@@ -5,6 +5,12 @@ export default {
     search: 'Поиск по разделам',
     signOut: 'Выйти',
   },
+  theme: {
+    label: 'Тема',
+    light: 'Светлая',
+    dark: 'Тёмная',
+    system: 'Система',
+  },
   mfa: {
     enterCode: 'Введите 6 цифр из приложения',
     qrLabel: 'QR-код для приложения-аутентификатора',

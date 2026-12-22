@@ -213,7 +213,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   margin: 0 0 16px;
   font-size: 13px;
   list-style: none;
-  background: #fbf3e4;
+  background: var(--warn-bg);
   border-radius: 14px;
 }
 
@@ -226,7 +226,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 
 .host-notes svg {
   flex: none;
-  color: #b7791f;
+  color: var(--warn-mid);
   transform: translateY(2px);
 }
 
@@ -316,7 +316,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   padding: 12px 16px;
   border-radius: 14px;
   font-size: 13.5px;
-  color: #a63a29;
+  color: var(--crit-text);
   background: rgb(204 74 54 / 0.08);
 }
 

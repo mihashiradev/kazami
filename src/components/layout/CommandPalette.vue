@@ -183,7 +183,7 @@ function onKey(e) {
   border-radius: 9px;
   background: var(--color-fog-white);
   box-shadow: inset 0 0 0 1px var(--border-hairline);
-  color: #5d6068;
+  color: var(--color-ink-mid);
 }
 
 .palette__icon svg {

@@ -362,11 +362,11 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
 }
 
 .ptile.is-warn .ptile__note {
-  color: #94601c;
+  color: var(--warn-text);
 }
 
 .ptile.is-crit .ptile__note {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .ptile.is-crit .ptile__value {

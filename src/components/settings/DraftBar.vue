@@ -41,7 +41,7 @@ defineEmits(['save', 'cancel'])
 }
 
 .draft .is-err {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .draft-enter-active,

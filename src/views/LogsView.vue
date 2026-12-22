@@ -241,13 +241,13 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
   align-items: baseline;
   padding: 10px 14px;
   font-size: 13px;
-  background: #fbf3e4;
+  background: var(--warn-bg);
   border-radius: 14px;
 }
 
 .logs-note svg {
   flex: none;
-  color: #b7791f;
+  color: var(--warn-mid);
   transform: translateY(2px);
 }
 
@@ -321,7 +321,7 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
 }
 
 .logs-chip.is-time svg {
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(var(--on-ink) / 0.6);
 }
 
 .logs-chips__reset {

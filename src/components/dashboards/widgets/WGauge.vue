@@ -113,7 +113,7 @@ const items = computed(() => {
 }
 
 .wgauge__track {
-  stroke: #ececef;
+  stroke: var(--line);
 }
 
 .wgauge__fill {

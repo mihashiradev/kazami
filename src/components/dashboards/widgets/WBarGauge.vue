@@ -70,7 +70,7 @@ const rows = computed(() => {
   height: 10px;
   overflow: hidden;
   border-radius: 9999px;
-  background: #efeff1;
+  background: var(--line-soft);
 }
 
 .wbar__track span {

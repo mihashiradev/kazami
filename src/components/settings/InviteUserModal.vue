@@ -162,7 +162,7 @@ async function send() {
 }
 
 .inv__warn {
-  color: #a8691a !important;
+  color: var(--warn-mid) !important;
 }
 
 .inv__roles {

@@ -111,8 +111,9 @@ async function verify() {
   flex: none;
   width: 148px;
   height: 148px;
-  fill: var(--color-ink-black);
+  fill: #17191c;
   border-radius: 10px;
+  background: #fff; /* not all scanners read an inverted code */
   box-shadow: inset 0 0 0 1px var(--border-hairline);
 }
 

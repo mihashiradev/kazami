@@ -18,6 +18,7 @@
 
 **New**
 
+- A dark theme. It is turned on in the menu with your name, and may follow the theme of the computer.
 - The hub gets a certificate from Let's Encrypt itself with `--tls-autocert`, no reverse proxy is needed.
 - Once a day the hub asks GitHub whether there is a new version and shows it to its owners. It says nothing about itself. `--no-update-check` turns this off.
 - The owners of the hub change how detailed its log is without a restart.

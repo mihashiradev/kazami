@@ -92,7 +92,7 @@ const counts = computed(() => ({
 
 .cell:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  box-shadow: 0 2px 8px rgb(var(--tone) / 0.08);
 }
 
 .cell__name {
@@ -119,13 +119,13 @@ const counts = computed(() => ({
 }
 
 .is-crit {
-  color: #6e2116;
-  background: #f6d5cf;
+  color: var(--crit-deep);
+  background: var(--crit-soft);
 }
 
 .is-off {
   color: var(--color-slate-gray);
-  background: #e9e9ec;
+  background: var(--line);
 }
 
 .cell.has-alert {

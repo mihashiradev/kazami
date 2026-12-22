@@ -95,7 +95,7 @@ a.ht__row:hover {
 }
 
 a.ht__row + a.ht__row {
-  box-shadow: 0 -1px 0 #e3e3e6;
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 a.ht__row:hover,
@@ -133,12 +133,12 @@ a.ht__row:hover + a.ht__row {
 }
 
 .c-num.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .c-num.is-crit {
   font-weight: 500;
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .c-ctr em {

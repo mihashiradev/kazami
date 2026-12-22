@@ -103,12 +103,12 @@ function endResize() {
 }
 
 .wframe:hover {
-  border-color: #e2e2e5;
+  border-color: var(--line);
 }
 
 .wframe.is-editing {
   border-style: dashed;
-  border-color: #d3d4d9;
+  border-color: var(--line-strong);
 }
 
 .wframe.is-editing .wframe__head {
@@ -181,8 +181,8 @@ function endResize() {
   bottom: 3px;
   width: 16px;
   height: 16px;
-  border-right: 2px solid #b9bac1;
-  border-bottom: 2px solid #b9bac1;
+  border-right: 2px solid var(--neutral);
+  border-bottom: 2px solid var(--neutral);
   border-bottom-right-radius: 6px;
   cursor: nwse-resize;
   touch-action: none;

@@ -363,7 +363,7 @@ const sessionNote = (s) =>
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.45;
-  color: #7d2c1f;
+  color: var(--crit-deep);
   background: color-mix(in srgb, var(--status-crit) 10%, transparent);
 }
 
@@ -520,7 +520,7 @@ a.acc__name:hover {
   width: 36px;
   height: 4px;
   border-radius: 9999px;
-  background: rgb(0 0 0 / 0.08);
+  background: rgb(var(--tone) / 0.08);
   transition: background 0.2s;
 }
 
@@ -552,11 +552,11 @@ a.acc__name:hover {
   align-items: center;
   gap: 8px;
   font-size: 13.5px;
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .mfa-state.is-on {
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 /* ——— Sessions ——— */

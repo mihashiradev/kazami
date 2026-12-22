@@ -95,7 +95,7 @@ const note = computed(() => (issueCount.value ? t('widgets.containers.needAttent
   --cc-ok: var(--status-ok);
   --cc-warn: var(--status-warn);
   --cc-crit: var(--status-crit);
-  --cc-off: #c9c9cf;
+  --cc-off: var(--neutral);
   gap: 14px;
 }
 
@@ -165,7 +165,7 @@ const note = computed(() => (issueCount.value ? t('widgets.containers.needAttent
 
 /* ——— Problems ——— */
 .cc__issues li + li .cc__issue {
-  border-top: 1px solid var(--t-line, #e3e3e6);
+  border-top: 1px solid var(--t-line, var(--line));
 }
 
 .cc__issue {
@@ -234,16 +234,16 @@ const note = computed(() => (issueCount.value ? t('widgets.containers.needAttent
 .cc__badge.is-restarting,
 .cc__badge.is-exited {
   background: rgb(204 74 54 / 0.12);
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .cc__badge.is-unhealthy {
   background: rgb(212 137 42 / 0.15);
-  color: #94601c;
+  color: var(--warn-text);
 }
 
 .cc__badge.is-silent {
-  background: rgb(0 0 0 / 0.06);
+  background: rgb(var(--tone) / 0.06);
   color: var(--color-slate-gray);
 }
 

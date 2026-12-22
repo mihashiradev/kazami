@@ -1,0 +1,114 @@
+/* Dark theme: the same tokens with other values. lib/theme.js turns it on with an attribute on <html>.
+   Color names follow their role in the light theme: "ink" is light here, "paper" is dark. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-ink-black: #ececef;
+  --color-paper-white: #141517;
+  --color-mist-gray: #1f2124;
+  --color-fog-white: #191a1d;
+  --color-slate-gray: #9da1aa;
+  --color-ash-gray: #8a8d95;
+  --color-smoke-gray: #6f737b;
+  --color-blush-peach: #3d2820;
+  --color-sienna-brown: #f0c8b6;
+  --surface-canvas: #141517;
+  --surface-card-mist: #1f2124;
+  --surface-section-fog: #191a1d;
+  --surface-accent-blush: #3d2820;
+  --surface-elevated-white: #1c1e21;
+
+  --color-ink-soft: #d0d2d7;
+  --color-ink-mid: #b1b4bc;
+  --ink-hover: #cfd1d6;
+  --border-hairline: #2a2c31;
+  --line: #313439;
+  --line-soft: #292b30;
+  --line-strong: #41454c;
+  --neutral: #6a6e77;
+  --surface-stripe: #24262a;
+  --code-bg: #0d0e10;
+  --mark-bg: #6b5417;
+  --knob: #c6c9d0;
+  --seg-thumb: #383b42;
+  --hover-bg: #26282c;
+  --active-bg: #2d3035;
+
+  --tone: 255 255 255;
+  --lift: 66 70 78;
+  --on-ink: 20 21 23;
+  --scrim: 0 0 0 / 0.55;
+
+  --shadow-subtle: rgb(255 255 255 / 0.07) 0 0 0 1px, rgb(0 0 0 / 0.35) 0 4px 24px 0;
+  --shadow-subtle-2: rgb(255 255 255 / 0.1) 0 0 0 1px, rgb(0 0 0 / 0.5) 0 8px 40px 0;
+  --shadow-subtle-3: rgb(255 255 255 / 0.1) 0 0 0 1px, rgb(0 0 0 / 0.45) 0 20px 25px -5px, rgb(0 0 0 / 0.4) 0 8px 10px -6px;
+
+  --status-ok: #55b57a;
+  --status-warn: #e0a046;
+  --status-crit: #e8705b;
+  --crit-text: #f0907e;
+  --crit-deep: #f5b0a3;
+  --crit-bg: #35201c;
+  --crit-soft: #5a2e26;
+  --warn-mid: #dda04e;
+  --warn-text: #e2ab60;
+  --warn-deep: #ecc088;
+  --warn-bg: #302718;
+  --warn-soft: #5a4226;
+
+  --series-1: #6a9fe3;
+  --series-2: #e69c6d;
+  --series-3: #6db582;
+  --series-4: #b5d1f7;
+  --series-5: #ada298;
+  --chart-violet: #a98be0;
+  --chart-gold: #d6b244;
+  --chart-teal: #52b4c9;
+  --chart-rose: #e07f96;
+  --chart-olive: #a3b35c;
+  --chart-sky: #86b4f3;
+  --blue-muted: #8f9cb6;
+  --syntax-fn: #c896e6;
+
+  --blue-bg: #182231;
+  --blue-ink: #d3e3f9;
+  --blue-mid: #8fa9cb;
+  --blue-line: #2a3a51;
+  --blue-accent: #8fb9f1;
+  --blue-badge: #4a78c0;
+
+  --green-bg: #18251c;
+  --green-ink: #cfe8d6;
+  --green-mid: #8fb39a;
+  --green-line: #2a402f;
+  --green-accent: #86c89b;
+  --green-badge: #46855a;
+
+  --orange-bg: #2b2019;
+  --orange-ink: #f5dccb;
+  --orange-mid: #c39f89;
+  --orange-line: #46342a;
+  --orange-accent: #eb9f71;
+  --orange-badge: #b56a3d;
+
+  --ink-bg: #232529;
+  --ink-ink: #e4e5e9;
+  --ink-mid: #9da0a9;
+  --ink-line: #373a40;
+  --ink-accent: #c6c9d0;
+  --ink-badge: #5c616b;
+
+  --peach-bg: #2e201a;
+  --peach-mid: #c09a8a;
+  --peach-accent: #d98f64;
+  --peach-line: rgb(240 200 182 / 0.14);
+}
+
+/* Popovers are lighter than the page: shadows are hardly visible on dark */
+:root[data-theme='dark'] :is(.ui-popover__panel, .ui-modal__panel) {
+  --color-paper-white: #1b1d20;
+  --color-fog-white: #202226;
+  --surface-card-mist: #272a2f;
+  --hover-bg: #2a2d32;
+  --active-bg: #33363c;
+}

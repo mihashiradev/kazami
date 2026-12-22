@@ -396,7 +396,7 @@ async function submit() {
 }
 
 .dform__fav[aria-pressed='true'] {
-  color: #94601c;
+  color: var(--warn-text);
   background: rgb(212 137 42 / 0.12);
   box-shadow: none;
 }

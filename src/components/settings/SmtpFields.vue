@@ -94,7 +94,7 @@ watch(() => props.errors.password, (e) => e && (editing.value = true))
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.45;
-  color: #6b4a00;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 14%, transparent);
 }
 

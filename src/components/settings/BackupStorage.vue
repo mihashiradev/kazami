@@ -417,15 +417,17 @@ const helpOpen = ref(false)
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.2px;
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
 }
 
 .prov.is-aws .prov__mark {
+  color: #fff;
   background: #c46d3b;
 }
 
 .prov.is-r2 .prov__mark {
+  color: #fff;
   background: #d9822b;
 }
 
@@ -533,7 +535,7 @@ const helpOpen = ref(false)
 .sto__warn {
   display: flex;
   gap: 6px;
-  color: #a8691a !important;
+  color: var(--warn-mid) !important;
 }
 
 .sto__warn svg {
@@ -674,7 +676,7 @@ const helpOpen = ref(false)
 }
 
 .steps li.is-ok {
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 .steps li.is-fail {
@@ -696,15 +698,15 @@ const helpOpen = ref(false)
 }
 
 .sto__status.is-ok {
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 .sto__status.is-err {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .sto__status.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .is-spin {

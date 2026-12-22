@@ -207,7 +207,7 @@ async function resend(u, close) {
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  color: #94601c;
+  color: var(--warn-text);
 }
 
 .users__hint a {

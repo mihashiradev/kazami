@@ -45,7 +45,7 @@ defineProps({
   right: calc(100% / var(--n, 4) / 2);
   height: 2px;
   border-radius: 2px;
-  background: #e6e6e9;
+  background: var(--line);
 }
 
 .ui-stepper__fill {
@@ -75,7 +75,7 @@ defineProps({
   font-size: 12px;
   color: var(--color-slate-gray);
   background: var(--color-paper-white);
-  box-shadow: inset 0 0 0 1.5px #dcdce0;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   transition: background 0.3s, color 0.3s, box-shadow 0.3s;
 }
 

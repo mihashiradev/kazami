@@ -57,7 +57,7 @@ function back() {
   gap: 12px;
   height: 56px;
   padding: 0 24px 0 16px;
-  background: rgb(255 255 255 / 0.86);
+  background: color-mix(in srgb, var(--color-paper-white) 86%, transparent);
   backdrop-filter: blur(12px);
 }
 

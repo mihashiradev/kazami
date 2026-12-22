@@ -376,7 +376,7 @@ const mayTune = computed(() => auth.allowed('org'))
   max-width: calc(var(--ai-w) + 24px);
   margin: auto auto 0;
   padding: 12px 12px 18px;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0), var(--color-paper-white) 28%);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-paper-white) 0%, transparent), var(--color-paper-white) 28%);
 }
 
 @container (max-width: 640px) {

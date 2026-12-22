@@ -49,7 +49,7 @@ const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
 }
 
 .walerts li + li {
-  border-top: 1px solid #efeff1;
+  border-top: 1px solid var(--line-soft);
 }
 
 .walerts__row {

@@ -23,7 +23,7 @@ const items = computed(() => (props.limit ? props.alerts.slice(0, props.limit) :
 
 <style scoped>
 .alert-list li + li {
-  border-top: 1px solid var(--t-line, #e3e3e6);
+  border-top: 1px solid var(--t-line, var(--line));
 }
 
 .alert-list-enter-active {

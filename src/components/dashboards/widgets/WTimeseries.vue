@@ -150,7 +150,7 @@ const legend = computed(() =>
 }
 
 .wts__grid {
-  stroke: #e6e6e9;
+  stroke: var(--line);
   stroke-dasharray: 2 4;
 }
 

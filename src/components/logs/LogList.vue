@@ -125,7 +125,7 @@ const source = ({ src }) => (src.host ? [src.host, src.name] : [src.name, src.vi
 }
 
 .log-list:focus-visible {
-  box-shadow: inset 0 0 0 2px rgb(23 25 28 / 0.15);
+  box-shadow: inset 0 0 0 2px rgb(var(--tone) / 0.15);
 }
 
 .log-list__space {
@@ -152,7 +152,7 @@ const source = ({ src }) => (src.host ? [src.host, src.name] : [src.name, src.vi
 }
 
 .log-row:hover {
-  background: rgb(255 255 255 / 0.7);
+  background: rgb(var(--lift) / 0.7);
 }
 
 .log-row.is-selected {
@@ -193,7 +193,7 @@ const source = ({ src }) => (src.host ? [src.host, src.name] : [src.name, src.vi
 }
 
 .is-error .log-row__msg {
-  color: #8f2f21;
+  color: var(--crit-deep);
 }
 
 .is-debug .log-row__msg {
@@ -204,7 +204,7 @@ mark {
   padding: 0 1px;
   border-radius: 3px;
   color: inherit;
-  background: #ffe28a;
+  background: var(--mark-bg);
 }
 
 @container (max-width: 620px) {

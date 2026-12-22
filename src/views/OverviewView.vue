@@ -121,7 +121,7 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
 }
 
 .greeting__icon.is-sun { color: #e9a23b; }
-.greeting__icon.is-moon { color: #7d8aa8; }
+.greeting__icon.is-moon { color: var(--blue-muted); }
 
 .mode-enter-active,
 .mode-leave-active {

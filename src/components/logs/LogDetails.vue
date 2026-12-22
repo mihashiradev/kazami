@@ -207,7 +207,7 @@ watch(
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 10px;
   padding: 5px 0;
-  border-top: 1px solid #efeff1;
+  border-top: 1px solid var(--line-soft);
 }
 
 .log-details__fields dt {
@@ -233,7 +233,7 @@ watch(
 
 .log-details__fields dd a {
   text-decoration: underline;
-  text-decoration-color: #c9cad0;
+  text-decoration-color: var(--neutral);
   text-underline-offset: 2px;
 }
 
@@ -283,11 +283,11 @@ watch(
 }
 
 .log-details__ctx button:hover {
-  background: rgb(255 255 255 / 0.7);
+  background: rgb(var(--lift) / 0.7);
 }
 
-.log-details__ctx .is-error span:last-child { color: #8f2f21; }
-.log-details__ctx .is-warn span:last-child { color: #94601c; }
+.log-details__ctx .is-error span:last-child { color: var(--crit-deep); }
+.log-details__ctx .is-warn span:last-child { color: var(--warn-text); }
 
 .log-details__ctx .is-current {
   border-left-color: var(--color-ink-black);

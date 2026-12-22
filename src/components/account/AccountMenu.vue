@@ -1,20 +1,26 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { BookOpen, ChevronsUpDown, Keyboard, LogOut, ShieldCheck, UserRound } from 'lucide-vue-next'
+import { BookOpen, ChevronsUpDown, Keyboard, LogOut, Monitor, Moon, ShieldCheck, Sun, UserRound } from 'lucide-vue-next'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import UserAvatar from './UserAvatar.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useLayout } from '@/composables/useLayout'
 import { useOrganizations } from '@/composables/useOrganizations'
+import { setTheme, theme } from '@/lib/theme'
 import { t } from '@/i18n'
 
-// Account at the bottom of the menu: who is signed in, with what role; profile, documentation and sign-out
+// Account at the bottom of the menu: who is signed in, with what role; profile, documentation, theme and sign-out
 const auth = useAuth()
 const router = useRouter()
 const { openPalette } = useLayout()
 const { current: org } = useOrganizations()
 const open = ref(false)
+const THEMES = [
+  { value: 'light', icon: Sun, label: t('account.theme.light') },
+  { value: 'dark', icon: Moon, label: t('account.theme.dark') },
+  { value: 'system', icon: Monitor, label: t('account.theme.system') },
+]
 
 function go(to, close) {
   close()
@@ -49,6 +55,12 @@ function go(to, close) {
         <button type="button" @click="go('/profile', close)"><UserRound :size="16" />{{ t('nav.profile') }}</button>
         <button type="button" @click="(close(), openPalette())"><Keyboard :size="16" />{{ t('account.menu.search') }}<kbd>Ctrl K</kbd></button>
         <button type="button" @click="go('/help', close)"><BookOpen :size="16" />{{ t('nav.help') }}</button>
+        <div class="amenu__sep" />
+        <div class="amenu__theme" role="radiogroup" :aria-label="t('account.theme.label')">
+          <button v-for="o in THEMES" :key="o.value" type="button" role="radio" :aria-checked="theme === o.value" :class="{ 'is-on': theme === o.value }" @click="setTheme(o.value)">
+            <component :is="o.icon" :size="14" />{{ o.label }}
+          </button>
+        </div>
         <div class="amenu__sep" />
         <button type="button" class="is-danger" @click="go('/logout', close)"><LogOut :size="16" />{{ t('account.menu.signOut') }}</button>
       </div>
@@ -185,6 +197,40 @@ function go(to, close) {
 
 .amenu button:hover {
   background: var(--hover-bg);
+}
+
+.amenu .amenu__theme {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 2px;
+  margin: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--surface-card-mist);
+}
+
+.amenu .amenu__theme button {
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--color-slate-gray);
+}
+
+.amenu .amenu__theme button:hover {
+  color: var(--color-ink-black);
+}
+
+.amenu .amenu__theme button.is-on {
+  color: var(--color-ink-black);
+  background: var(--seg-thumb);
+  box-shadow: var(--shadow-subtle);
+}
+
+.amenu .amenu__theme button.is-on svg {
+  color: inherit;
 }
 
 .amenu kbd {

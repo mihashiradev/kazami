@@ -21,21 +21,21 @@ defineProps({ tone: { type: String, default: 'muted' } })
 
 .is-ok {
   background: rgb(63 154 98 / 0.12);
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 .is-warn {
   background: rgb(212 137 42 / 0.15);
-  color: #94601c;
+  color: var(--warn-text);
 }
 
 .is-crit {
   background: rgb(204 74 54 / 0.12);
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .is-muted {
-  background: rgb(0 0 0 / 0.06);
+  background: rgb(var(--tone) / 0.06);
   color: var(--color-slate-gray);
 }
 </style>

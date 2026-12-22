@@ -85,11 +85,11 @@ const domain = computed(() => (metric.value.max ? [0, metric.value.max] : null))
 }
 
 .mstat__value.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .mstat__value.is-crit {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .mstat__chart {

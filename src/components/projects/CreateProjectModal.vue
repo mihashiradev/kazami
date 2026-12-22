@@ -136,7 +136,7 @@ async function create() {
 
 .cpm__x:hover {
   color: var(--color-ink-black);
-  background: rgb(255 255 255 / 0.6);
+  background: rgb(var(--lift) / 0.6);
 }
 
 .cpm__body {

@@ -35,6 +35,10 @@ As long as set in **Settings → Data and backups → Retention**. A project can
 
 **Settings → General → Language**. The page reloads in the selected language.
 
+### How do I turn on the dark theme?
+
+Click your name at the bottom left and choose **Dark**. **System** follows the theme of your computer. The choice is kept in this browser; in another one you make it separately.
+
 ### Where do I change my password or turn on the second factor?
 
 In **Profile**: the account menu at the bottom left → **Profile**.

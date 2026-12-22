@@ -95,7 +95,7 @@ const link = computed(() =>
 
 .sel-bar__range small {
   font-size: 11.5px;
-  color: rgb(255 255 255 / 0.55);
+  color: rgb(var(--on-ink) / 0.55);
 }
 
 .sel-bar__go {
@@ -120,13 +120,13 @@ const link = computed(() =>
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(var(--on-ink) / 0.7);
   transition: background 0.15s, color 0.15s;
 }
 
 .sel-bar__x:hover {
-  color: #fff;
-  background: rgb(255 255 255 / 0.12);
+  color: var(--color-paper-white);
+  background: rgb(var(--on-ink) / 0.12);
 }
 
 .sel-bar__hint {

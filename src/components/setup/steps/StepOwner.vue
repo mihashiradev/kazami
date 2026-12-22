@@ -74,7 +74,7 @@ onMounted(() => nameInput.value?.focus())
   height: 5px;
   overflow: hidden;
   border-radius: 9999px;
-  background: #e6e6e9;
+  background: var(--line);
 }
 
 .meter__bars i::after {

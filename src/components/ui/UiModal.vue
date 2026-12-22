@@ -37,7 +37,7 @@ onBeforeUnmount(() => document.documentElement.classList.remove('is-scroll-locke
   justify-content: center;
   align-items: flex-start;
   padding: min(14vh, 120px) 16px 16px;
-  background: rgb(23 25 28 / 0.18);
+  background: rgb(var(--scrim));
   backdrop-filter: blur(3px);
 }
 

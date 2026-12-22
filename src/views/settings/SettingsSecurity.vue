@@ -105,7 +105,7 @@ const badIps = computed(() => sec.ipAllowlist.filter((ip) => !isNetwork(ip)))
   align-items: center;
   gap: 7px;
   font-size: 13px;
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .sec__note {

@@ -84,7 +84,7 @@ li.is-error {
 }
 
 li.is-error .wlogs__msg {
-  color: #8f2f21;
+  color: var(--crit-deep);
 }
 
 li.is-warn {

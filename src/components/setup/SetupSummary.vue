@@ -99,7 +99,7 @@ const rows = computed(() => {
   grid-template-columns: minmax(84px, 0.6fr) minmax(0, 1.4fr);
   gap: 12px;
   padding: 11px 0;
-  border-top: 1px solid rgb(0 0 0 / 0.06);
+  border-top: 1px solid rgb(var(--tone) / 0.06);
   animation: sum-in 0.5s var(--ease-out) both;
   animation-delay: calc(var(--i) * 0.04s + 0.15s);
 }

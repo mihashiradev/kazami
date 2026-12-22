@@ -24,19 +24,19 @@ const info = computed(() => KINDS[props.kind] ?? KINDS.otlp)
   font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
-  color: #2f5fa6;
+  color: var(--blue-accent);
   background: rgb(47 95 166 / 0.09);
 }
 
 .kind.is-scrape,
 .kind.is-remote_write {
-  color: #b04a1f;
+  color: var(--orange-accent);
   background: rgb(230 82 44 / 0.1);
 }
 
 .kind.is-syslog {
-  color: #59606b;
-  background: rgb(0 0 0 / 0.06);
+  color: var(--color-ink-mid);
+  background: rgb(var(--tone) / 0.06);
 }
 
 .kind__t {

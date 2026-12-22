@@ -68,7 +68,7 @@ useHotkey((e) => e.key === 'Escape' && sidebarOpen.value, closeSidebar)
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(23 25 28 / 0.22);
+  background: rgb(var(--scrim));
 }
 
 .scrim-enter-active,

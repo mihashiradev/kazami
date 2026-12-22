@@ -114,7 +114,7 @@ const rest = computed(() => props.hosts.length - rows.value.length)
 
 .is-warn .hload__value,
 .is-warn .hload__spark {
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .is-crit .hload__value,

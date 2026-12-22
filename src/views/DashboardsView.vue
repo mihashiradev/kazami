@@ -297,7 +297,7 @@ async function save(fields) {
   border-radius: 6px;
   font-size: 11.5px;
   color: var(--color-ink-soft);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .dcard__foot {
@@ -307,7 +307,7 @@ async function save(fields) {
   gap: 8px;
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--color-slate-gray);
 }

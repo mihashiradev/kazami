@@ -261,8 +261,8 @@ const projects = computed(() =>
 }
 
 .status.is-crit {
-  --t-bg: #fbe6e2;
-  --t-ink: #6e2116;
+  --t-bg: var(--crit-bg);
+  --t-ink: var(--crit-deep);
 }
 
 .status__icon {
@@ -305,12 +305,12 @@ const projects = computed(() =>
   font-size: 12.5px;
   line-height: 34px;
   white-space: nowrap;
-  background: rgb(255 255 255 / 0.55);
+  background: rgb(var(--lift) / 0.55);
   transition: background 0.15s;
 }
 
 .status__kpis a:hover {
-  background: rgb(255 255 255 / 0.9);
+  background: rgb(var(--lift) / 0.9);
 }
 
 .status__kpis b {
@@ -360,7 +360,7 @@ const projects = computed(() =>
 }
 
 .issues li + li {
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--line);
 }
 
 .issue {
@@ -413,7 +413,7 @@ const projects = computed(() =>
   align-items: center;
   gap: 8px;
   font-size: 13.5px;
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 .watching__icon {
@@ -469,7 +469,7 @@ const projects = computed(() =>
   flex-direction: column;
   gap: 2px;
   padding-top: 10px;
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--line);
 }
 
 .cissues a {
@@ -519,11 +519,11 @@ const projects = computed(() =>
 }
 
 .big small.is-up {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .big small.is-down {
-  color: #2c6a3e;
+  color: var(--green-accent);
 }
 
 .lsrc {
@@ -573,7 +573,7 @@ const projects = computed(() =>
 }
 
 .projects li + li {
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--line);
 }
 
 .project {
@@ -605,11 +605,11 @@ const projects = computed(() =>
 }
 
 .project__meta .is-crit {
-  color: #a63a29;
+  color: var(--crit-text);
 }
 
 .project__meta .is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 /* ——— Responsiveness by content width ——— */

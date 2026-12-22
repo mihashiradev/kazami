@@ -254,7 +254,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
   gap: 14px;
   padding: 18px 22px;
   border-radius: var(--radius-card);
-  color: #6b4513;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 14%, var(--color-paper-white));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--status-warn) 35%, transparent);
 }
@@ -268,7 +268,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
 .ai-warn h2 {
   font-size: 15px;
   font-weight: 500;
-  color: #4d300a;
+  color: var(--warn-deep);
 }
 
 .ai-warn p {
@@ -288,7 +288,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
 .usage__bar {
   height: 6px;
   border-radius: 9999px;
-  background: rgb(0 0 0 / 0.06);
+  background: rgb(var(--tone) / 0.06);
   overflow: hidden;
 }
 
@@ -507,17 +507,17 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
 }
 
 .verdict.is-high {
-  color: #24553a;
+  color: var(--green-ink);
   background: color-mix(in srgb, var(--status-ok) 12%, transparent);
 }
 
 .verdict.is-mid {
-  color: #6b4513;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 14%, transparent);
 }
 
 .verdict.is-low {
-  color: #7d2c1f;
+  color: var(--crit-deep);
   background: color-mix(in srgb, var(--status-crit) 12%, transparent);
 }
 

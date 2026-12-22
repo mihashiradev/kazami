@@ -18,8 +18,8 @@ const [key, value] = props.tag.includes(':') ? props.tag.split(/:(.*)/) : [null,
   font-size: 11px;
   white-space: nowrap;
   color: var(--color-ink-soft, #3a3c42);
-  background: rgb(0 0 0 / 0.05);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  background: rgb(var(--tone) / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(var(--tone) / 0.04);
 }
 
 .ui-tag__key {

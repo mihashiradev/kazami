@@ -170,7 +170,7 @@ async function create() {
   padding: 12px 12px 12px 14px;
   border-radius: 12px;
   color: #e9eaee;
-  background: var(--color-ink-black);
+  background: var(--code-bg);
 }
 
 .tkm__secret code {

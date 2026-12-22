@@ -191,7 +191,7 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
 }
 
 .snav__note {
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .snav__dot {

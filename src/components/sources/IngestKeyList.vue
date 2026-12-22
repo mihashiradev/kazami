@@ -151,7 +151,7 @@ code {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .key__rejected svg {
@@ -167,7 +167,7 @@ code {
 
 .key__none {
   font-size: 12px;
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .key__users {

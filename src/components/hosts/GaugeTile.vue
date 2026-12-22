@@ -68,7 +68,7 @@ const target = computed(() => Math.min(1, Math.max(0, props.ratio ?? 0)))
 }
 
 .gauge__track {
-  stroke: #e3e3e6;
+  stroke: var(--line);
 }
 
 .gauge__fill {

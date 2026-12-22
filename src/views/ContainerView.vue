@@ -244,12 +244,12 @@ const crumbs = computed(() => [
 }
 
 .ctr-issue.is-crit {
-  color: #a63a29;
+  color: var(--crit-text);
   background: rgb(204 74 54 / 0.08);
 }
 
 .ctr-issue.is-warn {
-  color: #94601c;
+  color: var(--warn-text);
   background: rgb(212 137 42 / 0.1);
 }
 
@@ -306,7 +306,7 @@ const crumbs = computed(() => [
 }
 
 .ctr-details__row + .ctr-details__row {
-  border-top: 1px solid #e6e6e9;
+  border-top: 1px solid var(--line);
 }
 
 .ctr-details__row dt {
@@ -335,7 +335,7 @@ const crumbs = computed(() => [
 
 .ctr-details__copy:hover {
   color: var(--color-ink-black);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .ctr-details__copy.is-done {
@@ -374,7 +374,7 @@ const crumbs = computed(() => [
   }
 
   .ctr-details__row:nth-child(2) {
-    border-top: 1px solid #e6e6e9;
+    border-top: 1px solid var(--line);
   }
 }
 

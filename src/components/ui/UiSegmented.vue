@@ -97,7 +97,7 @@ function select(value) {
   left: 0;
   height: 28px;
   border-radius: 9999px;
-  background: var(--color-paper-white);
+  background: var(--seg-thumb);
   pointer-events: none;
 }
 
@@ -147,7 +147,7 @@ function select(value) {
 }
 
 .ui-seg--plain button:not(.is-active):hover {
-  background: rgb(255 255 255 / 0.55);
+  background: rgb(var(--lift) / 0.55);
 }
 
 .ui-seg--plain button.is-active {

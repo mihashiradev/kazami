@@ -32,7 +32,7 @@ defineProps({
 
 .ui-card--mist {
   background: var(--surface-card-mist);
-  --t-line: #e3e3e6;
+  --t-line: var(--line);
 }
 
 .ui-card--float {

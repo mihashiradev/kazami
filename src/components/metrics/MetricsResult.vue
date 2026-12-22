@@ -18,7 +18,7 @@ const props = defineProps({
   stepMs: { type: Number, required: true },
 })
 
-const PALETTE = ['#2f5f9e', '#e0905f', '#5a9a6b', '#8a63c9', '#c9a227', '#3a9fb5', '#d0607a', '#7a8a3a', '#9a8f86', '#4f8fe6']
+const PALETTE = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--chart-violet)', 'var(--chart-gold)', 'var(--chart-teal)', 'var(--chart-rose)', 'var(--chart-olive)', 'var(--series-5)', 'var(--chart-sky)']
 const MAX_SERIES = 20
 const MAX_ROWS = 200
 
@@ -252,7 +252,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
 .mres__legend td,
 .mres__table td {
   height: 28px;
-  border-top: 1px solid #e6e6e9;
+  border-top: 1px solid var(--line);
   white-space: nowrap;
 }
 
@@ -262,7 +262,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
 }
 
 .mres__legend tbody tr:hover td {
-  background: rgb(255 255 255 / 0.6);
+  background: rgb(var(--lift) / 0.6);
 }
 
 .mres__legend tbody tr.is-off {

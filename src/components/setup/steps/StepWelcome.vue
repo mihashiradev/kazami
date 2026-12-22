@@ -182,12 +182,12 @@ const envFile = `${ENV.key}=•••••••••••••••••�
 }
 
 .env__row.is-warn .env__state {
-  color: var(--status-warn-ink, #8a5a00);
+  color: var(--status-warn-ink, var(--warn-deep));
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 .env__row.is-warn .env__note {
-  color: #8a5a00;
+  color: var(--warn-deep);
 }
 
 @keyframes env-pop {
@@ -218,7 +218,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
 }
 
 .env__row.is-ok .env__note {
-  color: #1d5a36;
+  color: var(--green-ink);
 }
 
 .env__spin {
@@ -277,7 +277,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
   gap: 8px;
   height: 40px;
   font-size: 13px;
-  color: #1d5a36;
+  color: var(--green-ink);
 }
 
 .code__tick {

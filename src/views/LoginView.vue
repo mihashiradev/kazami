@@ -495,7 +495,7 @@ const cells = Array.from({ length: COLS * ROWS }, (_, i) => {
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.45;
-  color: #7d2c1f;
+  color: var(--crit-deep);
   background: color-mix(in srgb, var(--status-crit) 10%, transparent);
 }
 

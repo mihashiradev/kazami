@@ -275,7 +275,7 @@ const hostsLabel = (n) => (n ? t('orgs.hosts', n) : t('orgs.noHosts'))
   place-items: center;
   flex: none;
   border-radius: 7px;
-  border: 1px dashed #c9cacf;
+  border: 1px dashed var(--neutral);
   color: var(--color-slate-gray);
 }
 

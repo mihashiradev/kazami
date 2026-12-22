@@ -4,6 +4,12 @@ export default {
     search: 'Пошук по розділах',
     signOut: 'Вийти',
   },
+  theme: {
+    label: 'Тема',
+    light: 'Світла',
+    dark: 'Темна',
+    system: 'Система',
+  },
   mfa: {
     enterCode: 'Введіть 6 цифр із застосунку',
     qrLabel: 'QR-код для застосунку-автентифікатора',

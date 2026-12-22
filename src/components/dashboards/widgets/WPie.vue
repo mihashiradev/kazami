@@ -18,7 +18,7 @@ const parts = computed(() => {
   const limit = Number(props.options.limit) || 8
   const head = list.slice(0, limit)
   const rest = list.slice(limit).reduce((n, p) => n + p.v, 0)
-  if (rest > 0) head.push({ id: 'rest', name: t('dashboards.w.other'), color: '#c9cad0', v: rest })
+  if (rest > 0) head.push({ id: 'rest', name: t('dashboards.w.other'), color: 'var(--neutral)', v: rest })
   const total = head.reduce((n, p) => n + p.v, 0) || 1
   let acc = 0
   return head.map((p) => {
@@ -83,7 +83,7 @@ const C = 2 * Math.PI * R
 
 .wpie__track {
   fill: none;
-  stroke: #efeff1;
+  stroke: var(--line-soft);
   stroke-width: 14;
 }
 

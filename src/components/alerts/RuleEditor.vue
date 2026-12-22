@@ -359,7 +359,7 @@ async function save() {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 11.5px;
   word-break: break-all;
-  color: #1f4b85;
+  color: var(--blue-accent);
   background: var(--color-paper-white);
   box-shadow: inset 0 0 0 1px var(--border-hairline);
 }

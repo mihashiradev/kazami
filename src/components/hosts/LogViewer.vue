@@ -164,7 +164,7 @@ onMounted(() => toBottom())
 
 <style scoped>
 .logs {
-  --log-bg: #17191c;
+  --log-bg: var(--code-bg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -419,8 +419,8 @@ onMounted(() => toBottom())
   padding: 0 14px;
   border-radius: 9999px;
   font-size: 12.5px;
-  color: var(--color-ink-black);
-  background: var(--color-paper-white);
+  color: #17191c;
+  background: #fff;
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
   transform: translateX(-50%);
 }

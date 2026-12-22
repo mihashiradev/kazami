@@ -55,14 +55,14 @@ export const DASH_ICONS = {
 
 // Colors from the app palette: chart series, statuses, project tones
 export const DASH_COLORS = [
-  { key: 'ink', value: '#17191c', label: t('dashboards.color.ink') },
-  { key: 'navy', value: '#2f5f9e', label: t('dashboards.color.navy') },
+  { key: 'ink', value: 'var(--ink-badge)', label: t('dashboards.color.ink') },
+  { key: 'navy', value: 'var(--series-1)', label: t('dashboards.color.navy') },
   { key: 'blue', value: '#4f8fe6', label: t('dashboards.color.blue') },
   { key: 'teal', value: '#3a9fb5', label: t('dashboards.color.teal') },
   { key: 'green', value: '#5a9a6b', label: t('dashboards.color.green') },
   { key: 'mint', value: '#5cb87a', label: t('dashboards.color.mint') },
   { key: 'purple', value: '#a596ee', label: t('dashboards.color.purple') },
-  { key: 'violet', value: '#8a63c9', label: t('dashboards.color.violet') },
+  { key: 'violet', value: 'var(--chart-violet)', label: t('dashboards.color.violet') },
   { key: 'orange', value: '#e0905f', label: t('dashboards.color.orange') },
   { key: 'amber', value: '#d4892a', label: t('dashboards.color.amber') },
   { key: 'red', value: '#cc4a36', label: t('dashboards.color.red') },

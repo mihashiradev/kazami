@@ -216,7 +216,7 @@ const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/
   align-items: center;
   gap: 7px;
   font-size: 13px;
-  color: #6b4513;
+  color: var(--warn-deep);
 }
 
 .fresh__secret {
@@ -285,7 +285,7 @@ const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/
 }
 
 .tok__exp.is-warn {
-  color: #a8691a;
+  color: var(--warn-mid);
 }
 
 .tok__exp.is-crit {

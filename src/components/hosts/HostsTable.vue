@@ -182,7 +182,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
   margin-top: 6px;
   border-radius: 10px;
   font-size: 12.5px;
-  background: rgb(255 255 255 / 0.55);
+  background: rgb(var(--lift) / 0.55);
   transition: background 0.15s;
 }
 
@@ -222,7 +222,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
 }
 
 .ht-host + .ht-host {
-  box-shadow: 0 -1px 0 #e6e6e9;
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .ht-host:hover {
@@ -277,7 +277,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: #e3e3e6;
+  background: var(--line);
 }
 
 .ht-bar span {

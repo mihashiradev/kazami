@@ -512,7 +512,7 @@ async function drop() {
   padding: 12px 14px 12px 16px;
   border-radius: 14px;
   font-size: 13px;
-  color: #8a5a12;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 10%, transparent);
 }
 
@@ -597,7 +597,7 @@ async function drop() {
   margin-bottom: 12px;
   padding: 12px 14px 12px 16px;
   border-radius: 14px;
-  color: #8a5a12;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 10%, transparent);
 }
 
@@ -675,7 +675,7 @@ async function drop() {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #1f4b85;
+  color: var(--blue-accent);
   text-decoration: none;
 }
 
@@ -700,7 +700,7 @@ async function drop() {
 }
 
 .mrow__labels .is-heavy {
-  color: #8a5a12;
+  color: var(--warn-deep);
   background: color-mix(in srgb, var(--status-warn) 18%, transparent);
 }
 

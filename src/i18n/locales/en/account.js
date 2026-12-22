@@ -4,6 +4,12 @@ export default {
     search: 'Search pages',
     signOut: 'Sign out',
   },
+  theme: {
+    label: 'Theme',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
+  },
   mfa: {
     enterCode: 'Enter the 6-digit code from the app',
     qrLabel: 'QR code for the authenticator app',

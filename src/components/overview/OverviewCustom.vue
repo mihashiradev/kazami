@@ -310,7 +310,7 @@ const indexOf = (w) => layout.value.findIndex((x) => x.id === w.id)
 .is-editing .cell {
   padding: 6px;
   border-radius: calc(var(--radius-card) + 6px);
-  box-shadow: inset 0 0 0 1.5px #dcdce1;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
   background: var(--color-paper-white);
   transition: box-shadow 0.15s, opacity 0.15s;
 }
@@ -393,7 +393,7 @@ const indexOf = (w) => layout.value.findIndex((x) => x.id === w.id)
 .chrome__sizes button.is-on {
   color: var(--color-ink-black);
   background: var(--color-paper-white);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: 0 1px 2px rgb(var(--tone) / 0.08);
 }
 
 .chrome__move button:disabled {
@@ -527,7 +527,7 @@ const indexOf = (w) => layout.value.findIndex((x) => x.id === w.id)
   padding: 10px 10px 10px 18px;
   border-radius: 14px;
   font-size: 13.5px;
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
@@ -541,12 +541,12 @@ const indexOf = (w) => layout.value.findIndex((x) => x.id === w.id)
   height: 30px;
   padding: 0 12px;
   border-radius: 9px;
-  color: #fff;
-  background: rgb(255 255 255 / 0.14);
+  color: var(--color-paper-white);
+  background: rgb(var(--on-ink) / 0.14);
 }
 
 .toast button:hover {
-  background: rgb(255 255 255 / 0.22);
+  background: rgb(var(--on-ink) / 0.22);
 }
 
 .toast-enter-active,

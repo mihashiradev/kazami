@@ -146,7 +146,7 @@ const legend = computed(() =>
 
 .chart-panel__legend td {
   height: 24px;
-  border-top: 1px solid #e6e6e9;
+  border-top: 1px solid var(--line);
   text-align: right;
   color: var(--color-slate-gray);
   white-space: nowrap;

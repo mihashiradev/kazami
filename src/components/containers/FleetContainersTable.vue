@@ -163,7 +163,7 @@ const groupCount = (g) =>
   padding: 4px 12px;
   border-radius: 10px;
   font-size: 12.5px;
-  background: rgb(255 255 255 / 0.55);
+  background: rgb(var(--lift) / 0.55);
 }
 
 .fct-group__toggle {
@@ -222,7 +222,7 @@ const groupCount = (g) =>
 }
 
 .fct-item + .fct-item {
-  box-shadow: 0 -1px 0 #e6e6e9;
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .fct-item:hover,
@@ -304,7 +304,7 @@ const groupCount = (g) =>
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: #e3e3e6;
+  background: var(--line);
 }
 
 .fct-bar span {

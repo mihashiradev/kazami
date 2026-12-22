@@ -117,7 +117,7 @@ const open = reactive({})
   width: 13px;
   height: 13px;
   border-radius: 4px;
-  box-shadow: inset 0 0 0 1.25px #c5c6cc;
+  box-shadow: inset 0 0 0 1.25px var(--neutral);
   transition: background 0.15s, box-shadow 0.15s;
 }
 
@@ -137,8 +137,8 @@ const open = reactive({})
 
 .is-error { background: var(--status-crit); }
 .is-warn { background: var(--status-warn); }
-.is-info { background: #c2c4cb; }
-.is-debug { background: #d3d4d9; }
+.is-info { background: var(--neutral); }
+.is-debug { background: var(--line-strong); }
 
 .facet__label {
   flex: 1;

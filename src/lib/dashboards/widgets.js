@@ -138,7 +138,7 @@ export function levelOf(value, thr) {
 }
 
 export const LEVEL_COLOR = { ok: 'var(--status-ok)', warn: 'var(--status-warn)', crit: 'var(--status-crit)' }
-export const PALETTE = ['#2f5f9e', '#e0905f', '#5a9a6b', '#8a63c9', '#c9a227', '#3a9fb5', '#d0607a', '#7a8a3a', '#9a8f86', '#4f8fe6']
+export const PALETTE = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--chart-violet)', 'var(--chart-gold)', 'var(--chart-teal)', 'var(--chart-rose)', 'var(--chart-olive)', 'var(--series-5)', 'var(--chart-sky)']
 
 // A host or source was moved to another project: the old series ended where the new one began.
 // On a dashboard it is one line. The overlap is how long PromQL still remembers the last point.

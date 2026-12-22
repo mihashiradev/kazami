@@ -160,7 +160,7 @@ function del(c) {
 
 .chat__act:hover {
   color: var(--color-ink-black);
-  background: rgb(0 0 0 / 0.06);
+  background: rgb(var(--tone) / 0.06);
 }
 
 .chat__act.is-sure {

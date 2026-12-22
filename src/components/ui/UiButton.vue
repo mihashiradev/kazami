@@ -54,7 +54,7 @@ defineProps({
 }
 
 .ui-btn--primary:hover {
-  background: #2c2f34;
+  background: var(--ink-hover);
 }
 
 .ui-btn--ghost {

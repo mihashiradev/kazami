@@ -142,7 +142,7 @@ const level = (r, warn = 0.75, crit = 0.9) => (r == null ? '' : r >= crit ? 'is-
 }
 
 .ctr-table__list li + li .ctr-row {
-  box-shadow: 0 -1px 0 #e6e6e9;
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .ctr-row:hover {
@@ -205,7 +205,7 @@ const level = (r, warn = 0.75, crit = 0.9) => (r == null ? '' : r >= crit ? 'is-
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: #e3e3e6;
+  background: var(--line);
 }
 
 .ctr-row__bar span {

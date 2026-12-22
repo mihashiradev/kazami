@@ -387,7 +387,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   border-radius: 6px;
   font-size: 11.5px;
   color: var(--color-ink-soft);
-  background: rgb(0 0 0 / 0.05);
+  background: rgb(var(--tone) / 0.05);
 }
 
 .dview__star {
@@ -489,7 +489,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   justify-content: center;
   gap: 8px;
   min-height: 120px;
-  border: 1.5px dashed #d3d4d9;
+  border: 1.5px dashed var(--line-strong);
   border-radius: var(--radius-card);
   font-size: 13px;
   color: var(--color-slate-gray);
@@ -508,7 +508,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   align-items: center;
   gap: 12px;
   padding: 64px 24px;
-  border: 1.5px dashed #dcdde1;
+  border: 1.5px dashed var(--line-strong);
   border-radius: var(--radius-card);
   text-align: center;
 }
@@ -556,7 +556,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   padding: 8px 8px 8px 16px;
   border-radius: 9999px;
   font-size: 13px;
-  color: #fff;
+  color: var(--color-paper-white);
   background: var(--color-ink-black);
   box-shadow: var(--shadow-float);
   transform: translateX(-50%);
@@ -569,13 +569,13 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   padding: 0 12px;
   border-radius: 9999px;
   color: var(--color-ink-black);
-  background: #fff;
+  background: var(--color-paper-white);
 }
 
 .dview__undo button:last-child {
   width: 28px;
   padding: 0;
-  color: rgb(255 255 255 / 0.7);
+  color: rgb(var(--on-ink) / 0.7);
   background: none;
 }
 

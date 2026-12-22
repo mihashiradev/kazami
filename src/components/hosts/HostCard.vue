@@ -94,7 +94,7 @@ const meters = [
 
 .host-card__note {
   flex: none;
-  color: #b7791f;
+  color: var(--warn-mid);
 }
 
 .host-card__name {
@@ -132,7 +132,7 @@ const meters = [
   padding: 10px 12px;
   border-radius: 10px;
   font-size: 12.5px;
-  color: #a63a29;
+  color: var(--crit-text);
   background: rgb(204 74 54 / 0.08);
 }
 
@@ -145,7 +145,7 @@ const meters = [
   align-items: center;
   gap: 14px;
   padding-top: 10px;
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   color: var(--color-slate-gray);
 }

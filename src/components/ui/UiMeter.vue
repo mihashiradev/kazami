@@ -49,7 +49,7 @@ const level = computed(() => {
 .ui-meter__track {
   height: 4px;
   border-radius: 9999px;
-  background: var(--t-line, #e3e3e6);
+  background: var(--t-line, var(--line));
   overflow: hidden;
 }
 

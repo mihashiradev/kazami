@@ -814,7 +814,7 @@ function save() {
   min-width: 0;
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   word-break: break-all;
-  color: #1f4b85;
+  color: var(--blue-accent);
 }
 
 .wiz__code button {
@@ -937,12 +937,12 @@ function save() {
 }
 
 .wiz__chips button.is-on.is-error {
-  color: #a63a29;
+  color: var(--crit-text);
   background: rgb(204 74 54 / 0.12);
 }
 
 .wiz__chips button.is-on.is-warn {
-  color: #94601c;
+  color: var(--warn-text);
   background: rgb(212 137 42 / 0.15);
 }
 
@@ -961,7 +961,7 @@ function save() {
   width: 32px;
   height: 18px;
   border-radius: 9999px;
-  background: #d6d7db;
+  background: var(--line-strong);
   transition: background 0.2s;
 }
 
@@ -973,7 +973,7 @@ function save() {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--knob);
   transition: transform 0.2s var(--ease-out);
 }
 
@@ -982,6 +982,7 @@ function save() {
 }
 
 .switch[aria-pressed='true'] i {
+  --knob: var(--color-paper-white);
   background: var(--color-ink-black);
 }
 

@@ -214,7 +214,7 @@ const xLabels = computed(() => {
 }
 
 .area-chart__grid line {
-  stroke: var(--t-line, #e3e3e6);
+  stroke: var(--t-line, var(--line));
   stroke-width: 1;
 }
 

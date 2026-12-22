@@ -57,7 +57,7 @@ const shown = computed(() => (all.value ? props.events : props.events.slice(0, P
 }
 
 .cevents li + li {
-  border-top: 1px solid #e6e6e9;
+  border-top: 1px solid var(--line);
 }
 
 .cevents time {
