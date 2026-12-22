@@ -11,6 +11,7 @@ import LogHistogram from '@/components/logs/LogHistogram.vue'
 import LogFacets from '@/components/logs/LogFacets.vue'
 import LogList from '@/components/logs/LogList.vue'
 import LogDetails from '@/components/logs/LogDetails.vue'
+import { useOrganizations } from '@/composables/useOrganizations'
 import { useHotkey, isTypingTarget } from '@/composables/useHotkey'
 import { duration, num } from '@/lib/format'
 import { t } from '@/i18n'
@@ -107,6 +108,21 @@ watch(selected, async (line) => {
   const found = await logs.context(line).catch(() => [line])
   if (selected.value?.id === line.id) context.value = found
 })
+
+// Link from a notification: ?org=…&line=…&at=…. The line opens with its neighbors,
+// even if it is not visible in the list
+useOrganizations()
+  .follow(route.query.org)
+  .then(async (leaving) => {
+    if (leaving) return
+    const { line: id, at, type, host, name, project } = route.query
+    if (route.query.org) setQuery({ org: null })
+    if (!id) return
+    const near = await logs.context({ id, at, src: { type, host: host ?? null, name, projectId: project ?? '' } })
+    const line = near.find((l) => l.id === id)
+    if (line) [context.value, selected.value] = [near, line]
+  })
+  .catch(() => {}) // the line is gone: the logs around that time remain
 
 function onlySource() {
   const s = selected.value.src

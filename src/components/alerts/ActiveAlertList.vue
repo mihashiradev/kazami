@@ -49,11 +49,12 @@ const sevColor = (a) => (a.status === 'firing' || a.status === 'pending' ? sever
             <UiBadge :tone="STATUS_TONE[a.status]">{{ STATUS_TEXT[a.status] }}</UiBadge>
             <UiBadge v-if="a.rule.severity === 'critical'" tone="crit">{{ t('alerts.severity.criticalBadge') }}</UiBadge>
           </div>
-          <p class="arow__summary">{{ summary(a) }}</p>
+          <p v-if="!a.line || a.rule.summary" class="arow__summary">{{ summary(a) }}</p>
+          <code v-if="a.line" class="arow__line" :title="a.line.text">{{ a.line.text }}</code>
           <AlertLabels :labels="a.labels" :limit="labelLimit" />
         </div>
         <div class="arow__meta">
-          <b class="tnum">{{ a.valueText }}</b>
+          <b class="tnum">{{ a.line ? t('alerts.log.lines', { n: a.value }, a.value) : a.valueText }}</b>
           <span class="tnum">
             <template v-if="a.status === 'pending'">{{ a.rule.for == null ? duration(minutes(a.since)) : t('alerts.list.pendingOf', { elapsed: duration(minutes(a.since)), total: forLabel(a.rule.for) }) }}</template>
             <template v-else-if="a.status === 'acked'">{{ a.ack.by }} · {{ clock(a.ack.at) }}</template>
@@ -155,6 +156,17 @@ const sevColor = (a) => (a.status === 'firing' || a.status === 'pending' ? sever
 .arow__summary {
   overflow: hidden;
   font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-ink-soft);
+}
+
+.arow__line {
+  display: block;
+  overflow: hidden;
+  margin: 2px 0;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--color-ink-soft);

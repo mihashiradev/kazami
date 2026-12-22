@@ -40,7 +40,8 @@ function termPattern({ kind, any }) {
     if (kind === 'part') return new RegExp(escape(any[0]).replace(/[её]/gi, '[её]'), 'giu')
     if (kind === 'regexp') {
       const quiet = any[0].startsWith('(?i)')
-      return new RegExp(quiet ? any[0].slice(4) : any[0], quiet ? 'giu' : 'gu')
+      const source = any[0].replace(/^\(\?i\)/, '').replace(/\\p([LN])/g, '\\p{$1}') // \pL in Go is \p{L} here
+      return new RegExp(source, quiet ? 'giu' : 'gu')
     }
     const one = (s) => (isLetter(s[0]) ? `(?<!${LETTER})` : '') + escape(s) + (kind === 'word' && isLetter(s.at(-1)) ? `(?!${LETTER})` : '')
     return new RegExp(any.map(one).join('|'), 'gu')

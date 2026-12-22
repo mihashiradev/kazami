@@ -356,11 +356,29 @@ function sliceLines(M, src, s) {
   return lines.sort((a, b) => a.ts - b.ts)
 }
 
-/** Whether a line matches the text: all query words must occur */
-const matches = (line, tokens) => {
-  if (!tokens.length) return true
-  const hay = normalize(line.msg)
-  return tokens.every((tok) => hay.includes(tok))
+/**
+ * A condition on the line text: all query words must occur, /expression/ must match,
+ * -/expression/ must not match. An empty query is null.
+ */
+export function textMatcher(text) {
+  const tests = []
+  const rest = text.replace(/(^|\s)(-?)\/(?:\(\?i\))?((?:\\.|[^/\\])+)\/(?=\s|$)/g, (all, space, not, source) => {
+    try {
+      const re = new RegExp(source, 'iu')
+      tests.push((line) => re.test(line.msg) === !not)
+      return space
+    } catch {
+      return all
+    }
+  })
+  const tokens = normalize(rest.trim()).split(/\s+/).filter(Boolean)
+  if (tokens.length) {
+    tests.push((line) => {
+      const hay = normalize(line.msg)
+      return tokens.every((tok) => hay.includes(tok))
+    })
+  }
+  return tests.length ? (line) => tests.every((fits) => fits(line)) : null
 }
 
 /**
@@ -369,9 +387,7 @@ const matches = (line, tokens) => {
  * of matches over the whole period (it cannot be computed from the matrix).
  * budget limits the number of lines scanned, like the query limit of a storage.
  */
-export function scanLogs(M, { sources, levelMask, text = '', from, to, limit = 500, budget = 150000 }) {
-  const tokens = normalize(text.trim()).split(/\s+/).filter(Boolean)
-  const wantHist = tokens.length > 0
+export function scanLogs(M, { sources, levelMask, text = '', match = textMatcher(text), hist: wantHist = !!match, from, to, limit = 500, budget = 150000 }) {
   const hist = wantHist ? Array.from({ length: BUCKETS }, () => [0, 0, 0, 0]) : null
   const lines = []
   let matched = 0
@@ -394,7 +410,7 @@ export function scanLogs(M, { sources, levelMask, text = '', from, to, limit = 5
       for (const line of sliceLines(M, src, s)) {
         if (!levelMask[LEVELS.indexOf(line.level)]) continue
         scanned++
-        if (!matches(line, tokens)) continue
+        if (match && !match(line)) continue
         if (hist) hist[Math.floor(s / PER_BUCKET)][LEVELS.indexOf(line.level)]++
         if (line.ts >= from && line.ts < to) {
           matched++

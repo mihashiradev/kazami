@@ -89,7 +89,11 @@ export function useLogs({ filters, text, asked }) {
     partial: computed(() => (searching.value && !result.value.complete ? { scanned: result.value.scanned, from: result.value.oldest } : null)),
     more: ref(null),
     highlight: (msg) => highlightParts(msg, tokens.value),
-    context: (line) => Promise.resolve(contextOf(M.value, line)),
+    // For a line from a link only the source number is known
+    context: async (line) => {
+      const src = line.src.idx == null ? LOG_SOURCES[Number(line.id.split(':')[0])] : line.src
+      return src ? contextOf(M.value, { ...line, src }) : []
+    },
   }
 }
 

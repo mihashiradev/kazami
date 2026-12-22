@@ -11,14 +11,17 @@ import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import AlertLabels from './AlertLabels.vue'
-import { useAlerting, useRouting, useRulePreview } from '@backend/alerting'
+import RuleLogFields from './RuleLogFields.vue'
+import RuleLogPreview from './RuleLogPreview.vue'
+import { useAlerting, useLogRulePreview, useRouting, useRulePreview } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
-import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
+import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, newLogCondition, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
 import { legendNames, unitFormat } from '@/lib/promql/format'
 import { clock } from '@/lib/time'
 import { t } from '@/i18n'
 
-// Alert rule: query, condition, duration, severity and notification text.
+// Alert rule: what to check (metrics or new log lines), condition, severity
+// and notification text.
 // On the right is what the rule sees right now: a chart with the threshold, which series
 // will fire and which channels the notification will go to.
 const open = defineModel('open', { type: Boolean, default: false })
@@ -36,9 +39,23 @@ watch(open, (v) => {
   error.value = ''
   fields.value = {}
   draft.value = props.rule
-    ? { project: null, ...JSON.parse(JSON.stringify(props.rule)) }
-    : { project: props.project ?? al.ruleScopes.value[0]?.value ?? null, name: '', query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
+    ? { project: null, ...JSON.parse(JSON.stringify({ ...props.rule, kind: props.rule.kind ?? 'metric', log: props.rule.log ?? newLogCondition() })) }
+    : { project: props.project ?? al.ruleScopes.value[0]?.value ?? null, name: '', kind: 'metric', log: newLogCondition(), query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
 }, { immediate: true })
+
+const KINDS = [
+  { value: 'metric', label: t('alerts.log.kindMetric') },
+  { value: 'log', label: t('alerts.log.kindLog') },
+]
+const isLog = computed(() => draft.value?.kind === 'log')
+// Each kind has its own threshold: 80 % for a metric must not become 80 lines
+const thresholds = { metric: 80, log: 1 }
+function setKind(kind) {
+  const d = draft.value
+  if (d.kind === kind) return
+  thresholds[d.kind] = d.threshold
+  Object.assign(d, { kind, threshold: thresholds[kind], op: kind === 'log' ? '>=' : '>' })
+}
 
 const TEMPLATES = [
   { label: t('alerts.rule.tpl.cpu'), query: 'host_cpu_usage_percent', op: '>', threshold: 90, name: t('alerts.demo.rules.cpu.name'), summary: 'CPU {{host}} — {{value}}' },
@@ -59,7 +76,8 @@ const TPL_HINT = t('alerts.rule.summaryHint', TPL_VARS)
 const COND_OPTIONS = [{ value: '', label: t('alerts.rule.hasData') }, ...OPS.map((o) => ({ value: o, label: o }))]
 
 // ——— Preview ———
-const { result, busy: looking } = useRulePreview(() => (open.value ? draft.value : null))
+const { result, busy: looking } = useRulePreview(() => (open.value && !isLog.value ? draft.value : null))
+const { result: found, busy: searching } = useLogRulePreview(() => (open.value && isLog.value ? draft.value : null))
 const format = computed(() => {
   const top = Math.max(0, ...(result.value?.series ?? []).flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
   return { ...unitFormat(result.value?.unit ?? 'none', top), top }
@@ -83,7 +101,14 @@ const own = computed(() => ({
   severity: draft.value?.severity ?? 'warning',
 }))
 const instances = computed(() => (result.value?.instances ?? []).map((i) => ({ ...i, labels: { ...i.labels, ...own.value } })))
-const routing = useRouting(() => instances.value[0]?.labels ?? own.value)
+// For a log rule the route is determined by the source of the last line found
+const source = computed(() => {
+  const s = isLog.value && found.value?.lines[0]?.src
+  if (!s) return null
+  const project = s.projectId ?? s.project?.id
+  return { ...(s.host && { host: s.host }), ...(s.type === 'container' && { container: s.name }), ...(s.type === 'service' && { service: s.name }), ...(project && { project }), ...own.value }
+})
+const routing = useRouting(() => source.value ?? (isLog.value ? null : instances.value[0]?.labels) ?? own.value)
 const routeChannels = computed(() => routing.value.channels.map((id) => al.state.channels.find((c) => c.id === id)).filter(Boolean))
 const summaryPreview = computed(() =>
   instances.value[0] ? renderTemplate(draft.value.summary || draft.value.name, instances.value[0].labels, instances.value[0].valueText) : '',
@@ -96,12 +121,16 @@ const scopes = computed(() => {
   return list.some((s) => s.value === project) ? list : [...list, { value: project, label: project ?? t('alerts.rule.everywhere') }]
 })
 
-const valid = computed(() => draft.value?.name.trim() && draft.value.query.trim() && !result.value?.error)
+const valid = computed(() => {
+  const d = draft.value
+  if (!d?.name.trim()) return false
+  return isLog.value ? d.log.words.length > 0 && Number(d.threshold) >= 1 : d.query.trim() && !result.value?.error
+})
 async function save() {
   if (!valid.value) return
   const d = draft.value
   const labels = d.labels.filter((l) => l.key.trim())
-  if (await run(async () => void (await al.saveRule({ ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels })))) open.value = false
+  if (await run(async () => void (await al.saveRule({ ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels, ...(isLog.value ? { query: '', for: 0 } : { log: null }) })))) open.value = false
 }
 </script>
 
@@ -128,6 +157,13 @@ async function save() {
           </label>
 
           <div class="k-field">
+            <span>{{ t('alerts.log.kind') }}</span>
+            <UiSegmented :model-value="draft.kind" :options="KINDS" size="sm" :label="t('alerts.log.kind')" @update:model-value="setKind" />
+          </div>
+
+          <RuleLogFields v-if="isLog" v-model="draft" :fields="fields" />
+
+          <div v-if="!isLog" class="k-field">
             <span>{{ t('alerts.rule.queryLabel') }}</span>
             <PromqlEditor v-model="draft.query" :error-pos="result?.pos ?? null" :placeholder="t('alerts.rule.queryPlaceholder')" />
             <div class="redit__templates">
@@ -136,7 +172,7 @@ async function save() {
             </div>
           </div>
 
-          <div class="redit__grid">
+          <div v-if="!isLog" class="redit__grid">
             <label class="k-field">
               <span>{{ t('alerts.rule.condition') }}</span>
               <span class="redit__cond">
@@ -157,7 +193,7 @@ async function save() {
 
           <label class="k-field">
             <span>{{ t('alerts.rule.summaryLabel') }} <small>— {{ TPL_HINT }}</small></span>
-            <input v-model="draft.summary" class="k-input" :placeholder="tplText('alerts.demo.rules.disk.summary')" />
+            <input v-model="draft.summary" class="k-input" :placeholder="isLog ? t('alerts.log.summaryPlaceholder') : tplText('alerts.demo.rules.disk.summary')" />
           </label>
 
           <div class="k-field">
@@ -177,8 +213,13 @@ async function save() {
         </div>
 
         <aside class="redit__preview">
-          <h3>{{ t('alerts.rule.previewTitle') }}</h3>
-          <p v-if="!draft.query.trim()" class="redit__muted">{{ t('alerts.rule.previewEmpty') }}</p>
+          <h3>{{ isLog ? t('alerts.log.previewTitle') : t('alerts.rule.previewTitle') }}</h3>
+          <template v-if="isLog">
+            <p v-if="!draft.log.words.length" class="redit__muted">{{ t('alerts.log.previewEmpty') }}</p>
+            <p v-else-if="found?.error" class="redit__error">{{ found.error }}</p>
+            <RuleLogPreview v-else-if="found" :rule="draft" :result="found" :busy="searching" />
+          </template>
+          <p v-else-if="!draft.query.trim()" class="redit__muted">{{ t('alerts.rule.previewEmpty') }}</p>
           <p v-else-if="result?.error" class="redit__error">{{ result.error }}</p>
           <template v-else-if="result">
             <code class="redit__expr">{{ ruleExpr(draft) }}</code>
@@ -207,15 +248,15 @@ async function save() {
               <span>{{ t('alerts.rule.message') }}</span>
               <p>{{ summaryPreview }}</p>
             </div>
-
-            <div v-if="al.seesNotify.value" class="redit__route">
-              <span>{{ t('alerts.rule.routeTo') }}</span>
-              <div>
-                <ChannelBadge v-for="c in routeChannels" :key="c.id" :channel="c" />
-                <span v-if="!routeChannels.length" class="redit__muted">{{ t('alerts.rule.routeNowhere') }}</span>
-              </div>
-            </div>
           </template>
+
+          <div v-if="al.seesNotify.value && (isLog ? draft.log.words.length : result && !result.error)" class="redit__route">
+            <span>{{ t('alerts.rule.routeTo') }}</span>
+            <div>
+              <ChannelBadge v-for="c in routeChannels" :key="c.id" :channel="c" />
+              <span v-if="!routeChannels.length" class="redit__muted">{{ t('alerts.rule.routeNowhere') }}</span>
+            </div>
+          </div>
         </aside>
       </div>
 

@@ -5,7 +5,7 @@ description: How rules work, what to do with a firing alert and where notificati
 
 ## How alerts work
 
-An **alert rule** is a condition on a metric — for example, "disk usage above 90% for more than 5 minutes". The hub evaluates rules continuously.
+An **alert rule** is a condition on a metric or on logs — for example, "disk usage above 90% for more than 5 minutes" or "the logs have `database connection failed`". The hub evaluates rules continuously.
 
 | State | What it means |
 | --- | --- |
@@ -20,7 +20,7 @@ When the condition is no longer met, the alert clears on its own and you get a "
 
 ## What to do when an alert fires
 
-1. Open the alert to see the metric chart, the host and the firing history.
+1. Open the alert to see the metric chart or the line of the log, the host and the firing history.
 2. Click **Acknowledge** so your teammates know someone is already on it.
 3. Fix the problem. If it'll take a while, turn on **Silence** for an hour or until morning so notifications don't get in the way.
 
@@ -42,6 +42,26 @@ At the end of the list are the checks of the hub itself: space on its disk, stor
 - **Notification text** — you can use `{{host}}`, `{{value}}` and any other label.
 
 The editor immediately shows whether the rule would have fired on data from the last few hours.
+
+## Alerts on logs
+
+In a new rule choose **What to check → Logs** and add words or phrases. The alert fires when a line with at least one of them comes to the logs. Case does not matter.
+
+| You write | It finds |
+| --- | --- |
+| `connection reset` | Lines with this phrase |
+| `5**` | 500, 502, 503 and other three-digit numbers that start with 5, but not 5432 and not 512ms |
+| `user * not found` | Any word in place of the separate asterisk |
+
+- **Except for lines with** — words that make a line not count.
+- **How many lines and within what time** — for example, 10 lines in 5 minutes, if one error is not a problem yet.
+- **Level, containers, services, hosts** — where to look. Empty means everywhere.
+
+Lines of every container and service are counted separately, and each has its own alert. It clears on its own when there are fewer lines than the threshold within the chosen time. The rule sees only new lines, and next to it you see what the last few hours would give.
+
+The notification has the line itself and a link: it opens the logs at this place, with the lines around it.
+
+> **Important.** The line of the log is sent to the channel as it is. If your logs may have passwords or personal data, choose words and channels with care.
 
 ## Notifications
 
@@ -65,7 +85,7 @@ If a channel does not answer, the hub keeps trying for 40 minutes. A failing cha
 
 ### Webhook
 
-The hub sends a `POST` with JSON for every alert. If a secret is set, the header `X-Kazami-Signature` has `t=<time>,v1=<signature>`: an HMAC-SHA256 of the string `<time>.<body>`.
+The hub sends a `POST` with JSON for every alert. If a secret is set, the header `X-Kazami-Signature` has `t=<time>,v1=<signature>`: an HMAC-SHA256 of the string `<time>.<body>`. For alerts on logs `alert.line` has the line itself, its time and its source.
 
 ## Messages to you
 

@@ -17,7 +17,7 @@ import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import { useAlertHistory, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { useOrganizations } from '@/composables/useOrganizations'
-import { holdText, matcherText, ruleExpr, severityInfo } from '@/lib/alerting'
+import { matcherText, ruleText, ruleWhen, severityInfo } from '@/lib/alerting'
 import { duration, normalize } from '@/lib/format'
 import { clock, dayShort, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -125,7 +125,7 @@ const firingByRule = computed(() => {
 })
 const rules = computed(() =>
   al.state.rules
-    .filter((r) => matchesQuery(`${r.name} ${r.query}`))
+    .filter((r) => matchesQuery(`${r.name} ${ruleText(r)}`))
     .sort((a, b) => Number(!!a.builtIn) - Number(!!b.builtIn) || Number(b.enabled) - Number(a.enabled) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
 )
 const ruleChannels = (r) => channelsOf(al.ruleChannels(r))
@@ -275,10 +275,10 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
             <template v-if="r.builtIn">
               <p class="rrow__meta">{{ t('alerts.builtin.hint') }}</p>
             </template>
-            <code v-else class="rrow__expr">{{ ruleExpr(r) }}</code>
+            <code v-else class="rrow__expr">{{ ruleText(r) }}</code>
             <p v-if="r.error" class="alerts__err">{{ t('alerts.view.ruleError', { error: r.error }) }}</p>
             <p v-if="!r.builtIn" class="rrow__meta">
-              {{ holdText(r.for) }}
+              {{ ruleWhen(r) }}
               <template v-if="r.project"> · {{ t('alerts.view.onlyProject', { name: scopeOf(r) }) }}</template>
               <template v-if="r.labels.length"> · <span v-for="l in r.labels" :key="l.key" class="k-chip"><b>{{ l.key }}=</b>{{ l.value }}</span></template>
             </p>

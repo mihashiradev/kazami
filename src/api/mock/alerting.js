@@ -1,7 +1,11 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { metricStore } from '@/data/metricsMock'
-import { evaluateRule, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
+import { evaluateRule, isLogRule, newLogCondition, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
+import { BUCKETS } from '@/lib/logFields'
+import { logMatrix } from '@/lib/logStore'
+import { wordPattern } from '@/lib/logwatch'
+import { linesOf, runLogRule } from './logRules'
 import { channelType } from '@/lib/channels'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { projectOfLabels } from '@/lib/projects'
@@ -24,6 +28,10 @@ function seeds() {
   const now = Date.now()
   return {
     rules: [
+      {
+        id: 'r-logs', kind: 'log', name: t('alerts.demo.rules.logs.name'), query: '', op: '>=', threshold: 3, for: 0, severity: 'critical', summary: '', labels: [], enabled: true, createdAt: now - 5 * 86400000,
+        log: { ...newLogCondition(), words: ['payment provider timeout', 'connection re*', 'dependency * unreachable'], level: ['error'], windowMs: 900_000 },
+      },
       { id: 'r-disk', name: t('alerts.demo.rules.disk.name'), query: 'host_disk_usage_percent{mount="/"}', op: '>', threshold: 90, for: 300000, severity: 'critical', summary: tplText('alerts.demo.rules.disk.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
       { id: 'r-restart', name: t('alerts.demo.rules.restart.name'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, for: 60000, severity: 'warning', summary: tplText('alerts.demo.rules.restart.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
       { id: 'r-agent', name: t('alerts.demo.rules.agent.name'), query: 'host_up', op: '==', threshold: 0, for: 120000, severity: 'critical', summary: tplText('alerts.demo.rules.agent.summary'), labels: [], enabled: true, createdAt: now - 60 * 86400000 },
@@ -60,7 +68,7 @@ function seeds() {
 }
 
 // ——— Storage ———
-const KEY = 'kazami:alerting:v2'
+const KEY = 'kazami:alerting:v3'
 
 // Demo strings are saved in localStorage in the language used at the first
 // run. After a language change we translate them: a string that exactly matches a demo text
@@ -168,7 +176,8 @@ function build(tel) {
   const evaluation = computed(() => {
     void tel.state.anchor
     const store = metricStore(tel)
-    return Object.fromEntries(state.rules.map((r) => [r.id, r.enabled ? evaluateRule(r, store) : null]))
+    const logs = logMatrix(tel)
+    return Object.fromEntries(state.rules.map((r) => [r.id, !r.enabled ? null : isLogRule(r) ? runLogRule(r, logs) : evaluateRule(r, store)]))
   })
 
   // Active alerts with silences and acknowledgements taken into account
@@ -190,7 +199,7 @@ function build(tel) {
   const history = computed(() => {
     void tel.state.anchor
     const store = metricStore(tel)
-    const auto = state.rules.filter((r) => r.enabled).flatMap((r) => ruleHistory(r, store).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
+    const auto = state.rules.filter((r) => r.enabled).flatMap((r) => (isLogRule(r) ? evaluation.value[r.id].events : ruleHistory(r, store)).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
     return [...auto, ...pastEvents(store.times[0]), ...state.events].sort((a, b) => b.ts - a.ts).map((e) => ({ ...e, title: e.labels?.alertname ?? '' }))
   })
 
@@ -431,6 +440,29 @@ export function useRulePreview(draft) {
         instances: e.instances,
         total: e.instances.length,
         fired: ruleHistory(d, store).filter((x) => x.type === 'fired').length,
+      }
+    }),
+  }
+}
+
+/** Which lines of the last hours would match a log rule */
+export function useLogRulePreview(draft) {
+  const tel = useTelemetry()
+  return {
+    busy: ref(false),
+    result: computed(() => {
+      const d = draft()
+      if (!d?.log?.words.length) return null
+      void tel.state.anchor
+      const M = logMatrix(tel)
+      const { lines } = linesOf(d, M, M.start, M.end, Infinity)
+      const step = (M.end - M.start) / BUCKETS
+      const counts = new Array(BUCKETS).fill(0)
+      for (const l of lines) counts[Math.min(BUCKETS - 1, Math.floor((l.ts - M.start) / step))]++
+      const search = (words) => `/${words.map(wordPattern).filter(Boolean).join('|')}/`
+      return {
+        error: '', total: lines.length, counts, times: counts.map((_, i) => M.start + i * step), lines: lines.slice(0, 5),
+        query: [search(d.log.words), d.log.without.length && `-${search(d.log.without)}`].filter(Boolean).join(' '),
       }
     }),
   }

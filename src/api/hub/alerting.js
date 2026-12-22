@@ -5,6 +5,7 @@ import { alertList, mayAnywhere, mayIn } from './alertList'
 import { useAuth } from './auth'
 import { hosts, loadHosts } from './fleet'
 import { useList, usePages } from './list'
+import { lineOf } from './logs'
 import { onChange } from './live'
 import { useProjects } from './projects'
 import { useTimeRange } from '@/composables/useTimeRange'
@@ -72,6 +73,7 @@ function alertOf(a) {
     since: ms(a.since),
     firedAt: ms(a.firedAt) ?? ms(a.since),
     ack: a.ack && { by: a.ack.by, at: ms(a.ack.at), comment: a.ack.note },
+    line: a.line,
     silence: a.silence && (silences.value.find((s) => s.id === a.silence) ?? { id: a.silence, endsAt: null, comment: '', author: '' }),
     route: { channels: a.channels },
   }
@@ -165,6 +167,7 @@ export function useAlerting() {
     saveRule(r) {
       const body = {
         name: r.name, project: r.project ?? null, query: r.query, op: r.op, threshold: Number(r.threshold) || 0, forMs: r.for, severity: r.severity, summary: r.summary, labels: r.labels, enabled: r.enabled,
+        kind: r.kind ?? 'metric', ...(r.kind === 'log' && { log: r.log }),
       }
       return save(
         r.id ? api('put', '/orgs/{org}/alert-rules/{id}', { params: at(r.id), body, version: r.version }) : api('post', '/orgs/{org}/alert-rules', { params: params(), body }),
@@ -289,31 +292,22 @@ export function useAlertDetails(alert) {
 }
 
 const TYPING_MS = 600
-/** What the rule sees now: query series, future alerts and how many times it would have fired */
-export function useRulePreview(draft) {
+/** Preview as you type: body() — what to ask, ask — how, failed — what to show on an error */
+function usePreview(body, ask, failed) {
   const result = shallowRef(/** @type {any} */ (null))
   const busy = ref(false)
   let timer
   /** @type {AbortController | null} */
   let abort = null
-  const body = () => {
-    const d = draft()
-    return d?.query.trim() ? { query: d.query, op: d.op, threshold: Number(d.threshold) || 0, forMs: d.for, ...(d.project && { project: d.project }) } : null
-  }
   async function load(input) {
     abort?.abort()
     const { signal } = (abort = new AbortController())
     try {
-      const p = await api('post', '/orgs/{org}/alert-rules/preview', { params: params(), body: input, signal })
-      const from = Date.parse(p.from)
-      result.value = {
-        error: '', unit: p.unit, total: p.total, fired: p.fired, series: p.series,
-        times: Array.from({ length: p.series[0]?.values.length ?? 0 }, (_, i) => from + i * p.stepMs),
-        instances: p.alerts.map((a) => ({ key: JSON.stringify(a.labels), labels: a.labels, state: a.state, valueText: valueText(a.value, p.unit) })),
-      }
+      const found = await ask(input, signal)
+      if (!signal.aborted) result.value = { error: '', ...found }
     } catch (e) {
       if (signal.aborted) return
-      result.value = { error: e.text ?? String(e), pos: e.position ?? null, series: [], times: [], instances: [], total: 0, fired: 0 }
+      result.value = { ...failed, error: Object.values(e.fields ?? {})[0] ?? e.text ?? String(e), pos: e.position ?? null }
     }
     busy.value = false
   }
@@ -330,6 +324,42 @@ export function useRulePreview(draft) {
   )
   onScopeDispose(() => (clearTimeout(timer), abort?.abort()))
   return { result, busy }
+}
+
+/** What the rule sees now: query series, future alerts and how many times it would have fired */
+export function useRulePreview(draft) {
+  return usePreview(
+    () => {
+      const d = draft()
+      return d?.query.trim() ? { query: d.query, op: d.op, threshold: Number(d.threshold) || 0, forMs: d.for, ...(d.project && { project: d.project }) } : null
+    },
+    async (body, signal) => {
+      const p = await api('post', '/orgs/{org}/alert-rules/preview', { params: params(), body, signal })
+      const from = Date.parse(p.from)
+      return {
+        unit: p.unit, total: p.total, fired: p.fired, series: p.series,
+        times: Array.from({ length: p.series[0]?.values.length ?? 0 }, (_, i) => from + i * p.stepMs),
+        instances: p.alerts.map((a) => ({ key: JSON.stringify(a.labels), labels: a.labels, state: a.state, valueText: valueText(a.value, p.unit) })),
+      }
+    },
+    { series: [], times: [], instances: [], total: 0, fired: 0 },
+  )
+}
+
+/** Which lines of the last hours would match a log rule */
+export function useLogRulePreview(draft) {
+  return usePreview(
+    () => {
+      const d = draft()
+      return d?.log?.words.length ? { log: d.log, ...(d.project && { project: d.project }) } : null
+    },
+    async (body, signal) => {
+      const p = await api('post', '/orgs/{org}/alert-rules/preview-logs', { params: params(), body, signal })
+      const from = Date.parse(p.from)
+      return { total: p.total, counts: p.counts, times: p.counts.map((_, i) => from + i * p.stepMs), lines: p.lines.map(lineOf), query: p.query }
+    },
+    { total: 0, counts: [], times: [], lines: [], query: '' },
+  )
 }
 
 /** Through which routes and to which channels an alert with these labels will go */

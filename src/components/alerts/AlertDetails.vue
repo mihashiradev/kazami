@@ -10,7 +10,7 @@ import AlertLabels from './AlertLabels.vue'
 import { useAlertDetails, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { useAuth } from '@/composables/useAuth'
-import { forLabel, holdText, renderTemplate, ruleExpr, severityInfo } from '@/lib/alerting'
+import { forLabel, isLogRule, renderTemplate, ruleText, ruleWhen, severityInfo, situationLink } from '@/lib/alerting'
 import { unitFormat } from '@/lib/promql/format'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
@@ -28,7 +28,7 @@ const { busy, error, run } = useAction()
 
 const a = computed(() => props.alert)
 const sev = computed(() => severityInfo(a.value?.rule.severity))
-const summary = computed(() => (a.value ? renderTemplate(a.value.rule.summary || a.value.rule.name, a.value.labels, a.value.valueText) : ''))
+const summary = computed(() => (a.value && !(a.value.line && !a.value.rule.summary) ? renderTemplate(a.value.rule.summary || a.value.rule.name, a.value.labels, a.value.valueText) : ''))
 
 const { chart: found, timeline: events, deliveries } = useAlertDetails(() => (open.value ? a.value : null))
 // The series of this very instance
@@ -65,6 +65,7 @@ const DELIVERY = {
 const host = computed(() => a.value?.labels.host)
 const channels = computed(() => al.state.channels.filter((c) => a.value?.route.channels.includes(c.id)))
 const logsLink = computed(() => {
+  if (a.value.line) return situationLink(a.value.line)
   const q = { from: String(a.value.since - 10 * 60000), to: String(Date.now()) }
   if (host.value) q.host = host.value
   if (a.value.labels.container) q.name = a.value.labels.container
@@ -94,7 +95,7 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
             <span v-else-if="a.status === 'silenced'">{{ a.silence.endsAt ? t('alerts.details.silencedUntil', { time: stamp(a.silence.endsAt) }) : t('alerts.status.silenced') }}</span>
           </p>
           <h2>{{ a.rule.name }}</h2>
-          <p class="adet__summary">{{ summary }}</p>
+          <p v-if="summary" class="adet__summary">{{ summary }}</p>
         </div>
         <button type="button" class="adet__x" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
       </header>
@@ -115,6 +116,17 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
         <section class="adet__main">
           <p v-if="error" class="adet__err" role="alert">{{ error }}</p>
           <div class="adet__labels"><AlertLabels :labels="a.labels" :limit="10" /></div>
+          <div v-if="a.line" class="adet__line">
+            <div>
+              <span>{{ t('alerts.log.line') }}</span>
+              <span class="tnum">{{ stamp(Date.parse(a.line.time), { sec: true }) }} · {{ a.line.name }}</span>
+            </div>
+            <pre>{{ a.line.text }}</pre>
+            <p>
+              <b class="tnum">{{ t('alerts.log.lines', { n: a.value }, a.value) }}</b>
+              <RouterLink :to="logsLink">{{ t('alerts.log.situation') }}</RouterLink>
+            </p>
+          </div>
           <div v-if="chart" class="adet__chart">
             <div class="adet__chart-head">
               <span>{{ t('alerts.details.valueNow') }}</span>
@@ -122,8 +134,8 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
             </div>
             <TimeChart :series="chart.series" :labels="chart.labels" :threshold="chart.threshold" :decimals="chart.decimals" :max="chart.max" :height="170" :colors="[sev.color]" />
           </div>
-          <code v-if="a.rule.query" class="adet__expr">{{ ruleExpr(a.rule) }} · {{ holdText(a.rule.for) }}</code>
-          <button v-if="a.rule.query && al.canRule(a.rule.project)" type="button" class="adet__rule" @click="emit('edit-rule', a.rule)">{{ t('alerts.details.openRule') }}</button>
+          <code v-if="a.rule.query || isLogRule(a.rule)" class="adet__expr">{{ ruleText(a.rule) }} · {{ ruleWhen(a.rule) }}</code>
+          <button v-if="(a.rule.query || isLogRule(a.rule)) && al.canRule(a.rule.project)" type="button" class="adet__rule" @click="emit('edit-rule', a.rule)">{{ t('alerts.details.openRule') }}</button>
           <p v-if="a.ack?.comment" class="adet__note">{{ t('alerts.details.ackNote', { comment: a.ack.comment, who: a.ack.by }) }}</p>
           <p v-if="a.silence" class="adet__note">{{ t('alerts.details.silenceNote', { comment: a.silence.comment, who: a.silence.author }) }}</p>
         </section>
@@ -237,6 +249,52 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
   gap: 12px;
   min-width: 0;
   padding: 18px 24px 24px;
+}
+
+.adet__line {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--border-hairline);
+}
+
+.adet__line div,
+.adet__line p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.adet__line pre {
+  overflow: auto;
+  max-height: 180px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-card-mist);
+}
+
+.adet__line b {
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.adet__line a {
+  color: var(--blue-accent);
+}
+
+.adet__line a:hover {
+  text-decoration: underline;
 }
 
 .adet__chart {

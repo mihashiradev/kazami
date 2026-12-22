@@ -1,4 +1,4 @@
-// The path of a new team: setup wizard → first host → rule → notification → acknowledge and silence → container log.
+// The path of a new team: setup wizard → first host → rule → notification → acknowledge and silence → log alert → container log.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { expect, test } from '@playwright/test'
@@ -9,7 +9,7 @@ const RULE = 'Any memory in use'
 const docker = process.env.E2E_DOCKER === '1'
 const container = `kazami-e2e-${process.pid}`
 
-let world, page, agent
+let world, page, agent, token
 const problems = []
 
 test.describe.configure({ mode: 'serial' })
@@ -70,6 +70,7 @@ test('a host connects with the command of the wizard', async () => {
   const command = await wizard.locator('pre').innerText()
   const env = Object.fromEntries([...command.matchAll(/-e (KAZAMI_\w+)=(\S+)/g)].map((m) => [m[1], m[2]]))
   expect(env).toMatchObject({ KAZAMI_HUB: world.url, KAZAMI_HOSTNAME: HOST })
+  token = env.KAZAMI_TOKEN
   await wizard.locator('.wizard__foot .ui-btn--primary').click()
   await expect(wizard.getByText('Waiting for first data')).toBeVisible()
 
@@ -138,6 +139,48 @@ test('an alert is acknowledged and silenced', async () => {
   await expect(page.getByText('Planned work')).toBeVisible()
   await page.getByRole('tab', { name: 'History' }).click()
   await expect(page.locator('.hrow', { hasText: RULE }).filter({ hasText: 'Olha' }).first()).toBeVisible()
+})
+
+test('an alert on words in logs comes with the line and a link to it', async () => {
+  const LINE = 'database connection failed: order 7 answered 503'
+  const say = async (...lines) => {
+    const attr = (key, stringValue) => ({ key, value: { stringValue } })
+    const logRecords = lines.map((stringValue, i) => ({ timeUnixNano: String((Date.now() + i) * 1e6), severityNumber: 17, body: { stringValue } }))
+    const res = await fetch(`${world.url}/otlp/v1/logs`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('service.name', 'shop')] }, scopeLogs: [{ logRecords }] }] }),
+    })
+    expect(res.status, await res.text()).toBe(200)
+  }
+  await say('database connection failed before the rule')
+
+  await open('/alerts')
+  await button('New rule').click()
+  const rule = page.getByRole('dialog', { name: 'Alert rule' })
+  await rule.getByLabel(/^Name/).fill('Database is lost')
+  await rule.getByRole('tab', { name: 'Logs', exact: true }).click()
+  await rule.getByPlaceholder('For example, database connection failed').fill('Database * failed')
+  await page.keyboard.press('Enter')
+  await button('5**', rule).click()
+  await rule.getByPlaceholder('For example, healthcheck').fill('order 8')
+  await page.keyboard.press('Enter')
+  await expect(rule.getByText('1 line found')).toBeVisible()
+  await button('Create rule', rule).click()
+  await expect(rule).toBeHidden()
+
+  await say('order 5 paid in 512ms', LINE, 'order 8 answered 502')
+  const hook = await until('a webhook about an alert on logs', () => world.hooks.find((h) => h.alert.name === 'Database is lost'), 60_000)
+  expect(hook).toMatchObject({ kind: 'fired', alert: { value: 1, labels: { service: 'shop' }, line: { text: LINE, name: 'shop' } } })
+
+  await page.goto(hook.alert.url)
+  await expect(page.locator('.log-details__msg')).toHaveText(LINE)
+  await open('/alerts')
+  await page.locator('.arow', { hasText: LINE }).click()
+  const details = page.getByRole('dialog', { name: /alert/i })
+  await expect(details.locator('pre')).toHaveText(LINE)
+  await details.getByRole('link', { name: /^Open this place/ }).click()
+  await expect(page.locator('.log-details__msg')).toHaveText(LINE)
 })
 
 test('the log of a container goes in real time', async () => {

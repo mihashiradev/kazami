@@ -23,6 +23,11 @@ export const FOR_OPTIONS = [
 ]
 export const forLabel = (ms) => FOR_OPTIONS.find((o) => o.value === ms)?.label ?? t('format.min', { n: Math.round(ms / 60000) })
 
+/** Over what time to count lines in log rules */
+export const LOG_WINDOWS = [1, 5, 10, 15, 30, 60].map((n) => ({ value: n * 60000, label: t('format.min', { n }) }))
+export const newLogCondition = () => ({ words: [], without: [], level: [], type: [], host: [], name: [], windowMs: 300_000 })
+export const isLogRule = (rule) => rule.kind === 'log' && !!rule.log
+
 /** "holds for 5 min" or "fires at once" */
 export const holdText = (ms) => (ms ? t('alerts.holdsFor', { for: forLabel(ms) }) : t('alerts.fireNow'))
 
@@ -47,6 +52,23 @@ export function valueText(value, unit, maxAbs = Math.abs(value)) {
 
 /** The rule's resulting PromQL: query + condition */
 export const ruleExpr = (rule) => (rule.op ? `${rule.query} ${rule.op} ${rule.threshold}` : rule.query)
+
+/** The rule's condition in one line: a query or words */
+export const ruleText = (rule) => (isLogRule(rule) ? rule.log.words.map((w) => `«${w}»`).join(' · ') : ruleExpr(rule))
+/** When the rule fires: how many lines in what time, or how long the condition holds */
+export const ruleWhen = (rule) =>
+  isLogRule(rule) ? t('alerts.log.within', { n: rule.threshold, window: forLabel(rule.log.windowMs) }, Number(rule.threshold)) : holdText(rule.for)
+
+/**
+ * Link to the situation: logs around the line that made the alert fire, with that line open.
+ * The hub puts the same links in notifications (internal/notify/message.go).
+ */
+export function situationLink(line) {
+  const at = Date.parse(line.time)
+  const { type, host, name, project } = line
+  const query = { type, host, name, project, line: line.id, at: line.time, from: String(at - 10 * 60_000), to: String(at + 5 * 60_000) }
+  return { path: '/logs', query: Object.fromEntries(Object.entries(query).filter(([, v]) => v)) }
+}
 
 /** Match of labels against a set of conditions (all must hold) */
 export function matchLabels(matchers, labels) {
