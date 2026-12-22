@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Stage 8: sources
+
+- The hub recognizes programs that send data: a service for OTLP, a Prometheus or an Alloy for remote write, an address for syslog. With a key of a project they belong to it at once, otherwise they wait as unknown sources.
+- An unknown source can be bound to a project, renamed and tagged. New data goes to the project, older data stays visible to the organization. Services of one collector may belong to different projects.
+- A source can be paused, rejected or deleted. Senders are answered that all is well and do not repeat the data.
+- Filters of a source drop metrics by name (`go_*`) or a label from all metrics before they are stored. The page of a source lists its metrics with the number of series and warns about labels that multiply them.
+- Prometheus scrape: the hub reads `/metrics` every 15, 30 or 60 seconds, with basic or bearer authentication, and writes `up`, `scrape_duration_seconds` and `scrape_samples_scraped`. The wizard checks an address before it is saved.
+- Syslog over UDP and TCP on port 514, RFC 5424 and RFC 3164. The flag `--syslog-addr` changes the port or turns syslog off. **When the hub runs in Docker, publish the port: `-p 514:514/udp -p 514:514/tcp`.**
+- Metrics `source_points_total` and `source_lines_total` count what every source has sent.
+
 ### Stage 7: alerts and notifications
 
 - Rules of alerts: a PromQL query with a condition, how long it has to hold, severity, text and labels; for the whole organization or for one project. The editor shows what a rule sees now and how often it would have fired in the last 6 hours.
