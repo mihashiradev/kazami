@@ -17,7 +17,8 @@ import {
   Send,
   StickyNote,
 } from 'lucide-vue-next'
-import { HOSTS, METRICS, PROJECTS } from '@/data/mock'
+import { pages } from '@backend/pages'
+import { HOST_METRICS, metricInfo } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // Width in columns of a 6-column grid
@@ -37,12 +38,17 @@ export const CATEGORIES = [
   { id: 'other', label: t('overview.catalog.categories.other') },
 ]
 
-const metricOptions = METRICS.map((m) => ({ value: m.key, label: m.label }))
-const hostOptions = () => HOSTS.map((h) => ({ value: h.id, label: h.online ? h.id : t('overview.catalog.hostOffline', { host: h.id }) }))
-const projectOptions = () => PROJECTS.map((p) => ({ value: p.id, label: p.name }))
-const firstOnline = () => HOSTS.find((h) => h.online)?.id
+const metricOptions = HOST_METRICS.map((m) => ({ value: m.key, label: m.label }))
+// Options are taken from the fleet state (useFleetState), which the screen passes in
+const hostOptions = (fleet) => fleet.rows.value.map((r) => ({ value: r.id, label: r.host.online ? r.id : t('overview.catalog.hostOffline', { host: r.id }) }))
+const projectOptions = (fleet) => fleet.projects.value.map((p) => ({ value: p.id, label: p.name }))
+const anyProject = (fleet) => [{ value: 'all', label: t('overview.catalog.allProjects') }, ...projectOptions(fleet)]
+/** The most CPU-loaded ones: the ones to start with */
+const busiest = (fleet, n) => [...fleet.online.value].sort((a, b) => (b.cpu ?? -1) - (a.cpu ?? -1)).slice(0, n).map((r) => r.id)
+const firstHost = (fleet) => busiest(fleet, 1)[0] ?? ''
 
-export const LINKS = [
+// A function, not a list: the page list itself imports "Overview" and is not ready yet at this point
+export const links = () => [
   { value: '/hosts', label: t('overview.catalog.links.hosts') },
   { value: '/containers', label: t('overview.catalog.links.containers') },
   { value: '/metrics', label: t('overview.catalog.links.metrics') },
@@ -51,7 +57,7 @@ export const LINKS = [
   { value: '/alerts', label: t('overview.catalog.links.alerts') },
   { value: '/notifications', label: t('overview.catalog.links.notifications') },
   { value: '/sources', label: t('overview.catalog.links.sources') },
-  { value: '/ai', label: 'Kazami AI' },
+  ...(pages.ai ? [{ value: '/ai', label: 'Kazami AI' }] : []),
   { value: '/settings', label: t('overview.catalog.links.settings') },
 ]
 
@@ -59,7 +65,8 @@ export const LINKS = [
  * fields are the widget settings:
  *   select (options), segmented (options), hosts (up to max), links, text, textarea
  * single: there can be only one of these on the Overview
- * title(options): the card title in the editor and the catalog
+ * defaults(fleet), options(fleet): initial values and options for this fleet
+ * title(options, fleet): the card title in the editor and the catalog
  */
 export const WIDGETS = [
   // ——— Cards of the classic Overview ———
@@ -176,8 +183,8 @@ export const WIDGETS = [
       { key: 'host', label: t('overview.catalog.fields.host'), type: 'select', options: hostOptions },
       { key: 'metric', label: t('overview.catalog.fields.metric'), type: 'select', options: () => metricOptions },
     ],
-    defaults: () => ({ host: firstOnline(), metric: 'cpu' }),
-    title: (o, M) => `${M(o.metric)?.label ?? ''} · ${o.host}`,
+    defaults: (fleet) => ({ host: firstHost(fleet), metric: 'cpu' }),
+    title: (o) => `${metricInfo(o.metric).label} · ${o.host}`,
   },
   {
     type: 'metricChart',
@@ -192,8 +199,8 @@ export const WIDGETS = [
       { key: 'metric', label: t('overview.catalog.fields.metric'), type: 'segmented', options: () => metricOptions },
       { key: 'hosts', label: t('overview.catalog.fields.hostsMax', { n: 5 }), type: 'hosts', max: 5 },
     ],
-    defaults: () => ({ metric: 'cpu', hosts: HOSTS.filter((h) => h.online && h.project === 'prod').slice(0, 3).map((h) => h.id) }),
-    title: (o, M) => t('overview.catalog.titles.metricChart', { metric: M(o.metric)?.label ?? '' }),
+    defaults: (fleet) => ({ metric: 'cpu', hosts: busiest(fleet, 3) }),
+    title: (o) => t('overview.catalog.titles.metricChart', { metric: metricInfo(o.metric).label }),
   },
   {
     type: 'topHosts',
@@ -206,11 +213,11 @@ export const WIDGETS = [
     size: 'sm',
     fields: [
       { key: 'metric', label: t('overview.catalog.fields.metric'), type: 'segmented', options: () => metricOptions.filter((m) => m.value !== 'net') },
-      { key: 'project', label: t('overview.catalog.fields.project'), type: 'select', options: () => [{ value: 'all', label: t('overview.catalog.allProjects') }, ...projectOptions()] },
+      { key: 'project', label: t('overview.catalog.fields.project'), type: 'select', options: anyProject },
       { key: 'count', label: t('overview.catalog.fields.count'), type: 'segmented', options: () => [3, 5, 8].map((n) => ({ value: n, label: String(n) })) },
     ],
     defaults: () => ({ metric: 'cpu', project: 'all', count: 5 }),
-    title: (o, M) => t('overview.catalog.titles.topHosts', { metric: M(o.metric)?.label ?? '' }),
+    title: (o) => t('overview.catalog.titles.topHosts', { metric: metricInfo(o.metric).label }),
   },
   {
     type: 'hostMap',
@@ -223,10 +230,10 @@ export const WIDGETS = [
     size: 'md',
     fields: [
       { key: 'metric', label: t('overview.catalog.fields.metric'), type: 'segmented', options: () => metricOptions.filter((m) => m.value !== 'net') },
-      { key: 'project', label: t('overview.catalog.fields.project'), type: 'select', options: () => [{ value: 'all', label: t('overview.catalog.allProjects') }, ...projectOptions()] },
+      { key: 'project', label: t('overview.catalog.fields.project'), type: 'select', options: anyProject },
     ],
     defaults: () => ({ metric: 'cpu', project: 'all' }),
-    title: (o, M) => t('overview.catalog.titles.hostMap', { metric: M(o.metric)?.label ?? '' }),
+    title: (o) => t('overview.catalog.titles.hostMap', { metric: metricInfo(o.metric).label }),
   },
   {
     type: 'host',
@@ -238,7 +245,7 @@ export const WIDGETS = [
     sizes: ['sm'],
     size: 'sm',
     fields: [{ key: 'host', label: t('overview.catalog.fields.host'), type: 'select', options: hostOptions }],
-    defaults: () => ({ host: firstOnline() }),
+    defaults: (fleet) => ({ host: firstHost(fleet) }),
     title: (o) => o.host,
   },
   {
@@ -251,8 +258,8 @@ export const WIDGETS = [
     sizes: ['sm', 'md'],
     size: 'sm',
     fields: [{ key: 'project', label: t('overview.catalog.fields.project'), type: 'select', options: projectOptions }],
-    defaults: () => ({ project: PROJECTS[0]?.id }),
-    title: (o) => PROJECTS.find((p) => p.id === o.project)?.name ?? t('overview.catalog.widgets.project.name'),
+    defaults: (fleet) => ({ project: fleet.projects.value[0]?.id ?? '' }),
+    title: (o, fleet) => fleet.projectById(o.project)?.name ?? t('overview.catalog.widgets.project.name'),
   },
   {
     type: 'logErrors',
@@ -273,7 +280,7 @@ export const WIDGETS = [
           { value: 'error,warn', label: t('overview.catalog.errorsWarnings') },
         ],
       },
-      { key: 'host', label: t('overview.catalog.fields.host'), type: 'select', options: () => [{ value: '', label: t('overview.catalog.allHosts') }, ...hostOptions()] },
+      { key: 'host', label: t('overview.catalog.fields.host'), type: 'select', options: (fleet) => [{ value: '', label: t('overview.catalog.allHosts') }, ...hostOptions(fleet)] },
     ],
     defaults: () => ({ levels: 'error', host: '' }),
     title: (o) => (o.host ? t('overview.catalog.titles.logErrorsHost', { host: o.host }) : t('overview.catalog.widgets.logErrors.name')),
@@ -309,12 +316,10 @@ export const WIDGETS = [
 ]
 
 export const widgetInfo = (type) => WIDGETS.find((w) => w.type === type)
-export const metricInfo = (key) => METRICS.find((m) => m.key === key)
-export const spanOf = (size) => SIZES.find((s) => s.value === size)?.span ?? 2
 
 /** Widget instance title: "CPU · web-01" instead of the generic "Host metric" */
-export function widgetTitle(w) {
+export function widgetTitle(w, fleet) {
   const info = widgetInfo(w.type)
-  return info?.title ? info.title(w.options ?? {}, metricInfo) : info?.name ?? w.type
+  return info?.title ? info.title(w.options ?? {}, fleet) : info?.name ?? w.type
 }
 

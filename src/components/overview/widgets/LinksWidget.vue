@@ -3,8 +3,10 @@ import { computed } from 'vue'
 import { ArrowUpRight } from 'lucide-vue-next'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
-import { LINKS } from '@/lib/overview/catalog'
+import { links as allLinks } from '@/lib/overview/catalog'
 import { t } from '@/i18n'
+
+const LINKS = allLinks()
 
 // Quick links to sections
 const props = defineProps({ options: { type: Object, required: true } })

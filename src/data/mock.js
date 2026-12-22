@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { seeded } from '@/lib/random'
+import { HOST_METRICS } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // Demo data. The shape of the objects repeats what the hub's REST API will return,
@@ -19,15 +20,9 @@ export const PROJECTS = reactive([
   { id: 'edge', name: 'Edge', letter: 'E', tint: 'orange' },
 ])
 
-// limits are the warning and critical thresholds; for load they depend on the number of host cores
-export const METRICS = [
-  { key: 'cpu', label: 'CPU', unit: '%', decimals: 1, max: 100, limits: { warn: 75, crit: 90 }, noise: 0.42 },
-  { key: 'mem', label: t('mock.metric.mem'), unit: '%', decimals: 1, max: 100, limits: { warn: 80, crit: 90 }, noise: 0.08 },
-  { key: 'disk', label: t('mock.metric.disk'), unit: '%', decimals: 1, max: 100, limits: { warn: 80, crit: 90 }, noise: 0.01 },
-  { key: 'net', label: t('mock.metric.net'), unit: t('mock.unit.mbps'), decimals: 0, limits: null, noise: 0.4 },
-  { key: 'load', label: 'Load avg', unit: '', decimals: 2, limits: 'cores', noise: 0.4 },
-  { key: 'temp', label: t('mock.metric.temp'), unit: '°C', decimals: 0, limits: { warn: 70, crit: 80 }, noise: 0.06 },
-]
+// How much the value fluctuates around its usual level
+const NOISE = { cpu: 0.42, mem: 0.08, disk: 0.01, net: 0.4, load: 0.4, temp: 0.06 }
+export const METRICS = HOST_METRICS.map((m) => ({ ...m, noise: NOISE[m.key] }))
 
 // points — number of points, step — step in minutes, cycles — how many load "waves" in the period
 export const PERIODS = [
@@ -222,13 +217,6 @@ for (const h of HOSTS.slice(13)) {
     ALERTS.push({ id: `demo-${h.id}-disk`, name: t('mock.alert.diskFull'), host: h.id, project: h.project, severity: 'critical', state: 'firing', sinceMin: 30, value: `${Math.round(h.base.disk)}%` })
   }
 }
-
-export const EVENTS = [
-  { id: 1, kind: 'alert', text: t('mock.event.diskFull', { host: 'db-01', value: '91%' }), min: 42 },
-  { id: 2, kind: 'alert', text: t('mock.event.restarting', { host: 'worker-01', name: 'queue-consumer' }), min: 18 },
-  { id: 3, kind: 'agent', text: t('mock.event.agentLost', { host: 'rpi-gw' }), min: 14 },
-  { id: 4, kind: 'resolved', text: t('mock.event.cpuOk', { host: 'api-01' }), min: 6 },
-]
 
 export const CHANNELS = [
   { id: 'tg', name: 'Telegram', target: '#on-call', ok: true, lastMin: 2 },

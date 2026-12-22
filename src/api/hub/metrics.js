@@ -50,6 +50,18 @@ function onGrid(values, { from, step }, points) {
   return out
 }
 
+/** Series from the hub response to a query over a period */
+export function answerOf(res, range) {
+  const points = Math.round((range.to - range.from) / range.step) + 1
+  return {
+    times: Array.from({ length: points }, (_, i) => range.from + i * range.step),
+    stepMs: range.step,
+    unit: res.kazami.unit,
+    warnings: [...res.kazami.warnings.map((w) => WARNINGS[w.code]?.(w.detail) ?? w.code), ...(res.warnings ?? [])],
+    series: res.data.result.map((s) => ({ labels: s.metric, values: onGrid(s.values, range, points) })),
+  }
+}
+
 export function useMetrics() {
   return {
     catalog,
@@ -85,14 +97,7 @@ export function useMetrics() {
         query: { query: expr, start: seconds(range.from), end: seconds(range.to), step: seconds(range.step) },
         signal,
       })
-      const points = Math.round((range.to - range.from) / range.step) + 1
-      return {
-        times: Array.from({ length: points }, (_, i) => range.from + i * range.step),
-        stepMs: range.step,
-        unit: res.kazami.unit,
-        warnings: [...res.kazami.warnings.map((w) => WARNINGS[w.code]?.(w.detail) ?? w.code), ...(res.warnings ?? [])],
-        series: res.data.result.map((s) => ({ labels: s.metric, values: onGrid(s.values, range, points) })),
-      }
+      return answerOf(res, range)
     },
   }
 }

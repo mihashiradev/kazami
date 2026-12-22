@@ -21,7 +21,7 @@ export default {
   view: {
     dashboard: 'Dashboard',
     notFound: 'Dashboard not found',
-    notFoundHint: 'It may have been deleted, or the link is from another browser.',
+    notFoundHint: 'It may have been deleted, or you may not have access to it.',
     all: 'All dashboards',
     favoriteHint: 'Add to favorites — it will appear in the left menu',
     updated: 'updated {ago}',
@@ -39,6 +39,9 @@ export default {
     confirmTitle: 'Delete «{title}»?',
     confirmText:
       'The dashboard and its {n} widget will be deleted permanently. Metrics and logs are not affected. | The dashboard and its {n} widgets will be deleted permanently. Metrics and logs are not affected.',
+    conflict: 'Someone else has just changed this dashboard. You see the latest version; your last edit was not saved.',
+    notSaved: 'The edit was not saved: {msg}',
+    failed: 'Could not open the dashboard',
   },
 
   form: {
@@ -60,6 +63,10 @@ export default {
     removeVar: 'Delete variable',
     addVar: 'Variable',
     create: 'Create dashboard',
+    everyone: 'Whole organization',
+    project: 'Project',
+    projectHint: '— only people with access to the project see its dashboards',
+    firstOption: 'First in the list',
   },
 
   frame: {

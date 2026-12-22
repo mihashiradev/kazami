@@ -5,12 +5,15 @@
 // steps are exactly those calls (metrics, logs, audit log), blocks are the structured answer.
 import { ALERTS, HOSTS, SOURCES } from '@/data/mock'
 import { containerBy, containerSeries } from '@/lib/containers'
-import { fleet, hostById } from '@/lib/fleet'
+import { hostById } from '@/data/fleetMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { bytesMb, num } from '@/lib/format'
 import { allContainers } from '@/data/containerRowsMock'
 import { isProblem } from '@/lib/containerRows'
 import { localeTag, t } from '@/i18n'
+
+const FIRING = ALERTS.filter((a) => a.state === 'firing')
+const PENDING = ALERTS.filter((a) => a.state === 'pending')
 
 // Answer blocks:
 //   charts  — { items: [{ title, subtitle, unit, decimals, series, labels, threshold, to }] }
@@ -164,7 +167,7 @@ function triageScenario(tel) {
     title: t('ai.mock.triage.title'),
     reasoning: t('ai.mock.triage.reasoning'),
     steps: [
-      { kind: 'search', text: t('ai.mock.triage.stepAlerts', { firing: fleet.firing.length, pending: fleet.pending.length }), to: '/alerts' },
+      { kind: 'search', text: t('ai.mock.triage.stepAlerts', { firing: FIRING.length, pending: PENDING.length }), to: '/alerts' },
       { kind: 'metrics', text: t('ai.mock.triage.stepHosts', { online: HOSTS.length - offline.length, total: HOSTS.length }), to: '/hosts' },
       { kind: 'metrics', text: t('ai.mock.triage.stepContainers', { n: problems.length }), to: { path: '/containers', query: { state: 'problems' } } },
       { kind: 'logs', text: t('ai.mock.triage.stepErrors', { n: num(errHour) }), to: logsLink({ level: 'error' }) },
@@ -201,7 +204,7 @@ function triageScenario(tel) {
         type: 'metrics',
         title: t('ai.mock.keyMetrics'),
         rows: [
-          { label: t('ai.mock.triage.activeAlerts'), to: '/alerts', value: String(fleet.firing.length), delta: t('ai.mock.triage.pending', { n: fleet.pending.length }), tone: 'bad' },
+          { label: t('ai.mock.triage.activeAlerts'), to: '/alerts', value: String(FIRING.length), delta: t('ai.mock.triage.pending', { n: PENDING.length }), tone: 'bad' },
           { label: t('ai.mock.triage.offlineHosts'), to: '/hosts', value: String(offline.length), delta: offline.map((h) => h.id).join(', ') || '—', tone: offline.length ? 'bad' : 'good' },
           { label: t('ai.mock.triage.problemContainers'), to: { path: '/containers', query: { state: 'problems' } }, value: String(problems.length), delta: t('ai.mock.triage.outOf', { n: num(allContainers().length) }), tone: 'bad' },
           { label: t('ai.mock.triage.errorsHour'), to: logsLink({ level: 'error' }), value: num(errHour), delta: signed(errHour - errPrev), tone: errHour > errPrev ? 'bad' : 'good' },

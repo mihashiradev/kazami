@@ -2384,6 +2384,332 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/dashboards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboards the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InfoList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a dashboard */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateDashboardIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dashboard"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the data of a widget, saved or not */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RenderIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Rendered"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A dashboard with its widgets */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dashboard"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete a dashboard */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Change a dashboard; widgets are replaced as a whole */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDashboardIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dashboard"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/{id}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a dashboard to my favorites */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Take a dashboard out of my favorites */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/deliveries": {
         parameters: {
             query?: never;
@@ -4890,6 +5216,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find hosts, containers, alerts, dashboards, projects, sources and people */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Words; without them the answer is what needs attention: silent hosts and alerts */
+                    q?: string;
+                    /** @description How many things of every kind, 6 by default, 20 at most */
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ItemList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/settings/retention": {
         parameters: {
             query?: never;
@@ -6642,7 +7020,7 @@ export interface components {
             items: components["schemas"]["Alert"][];
         };
         Answer: {
-            data: components["schemas"]["Data"];
+            data: components["schemas"]["DataType2"];
             kazami: components["schemas"]["Extra"];
             /** @enum {string} */
             status: "success";
@@ -6858,6 +7236,19 @@ export interface components {
              */
             type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
+        CreateDashboardIn: {
+            /** @description A word that the UI knows, like navy */
+            color: string;
+            description: string;
+            /** @description A word that the UI knows, like server */
+            icon: string;
+            /** @description null makes it common for the organization */
+            project: null | string;
+            tags: string[];
+            title: string;
+            variables: components["schemas"]["Variable"][];
+            widgets: components["schemas"]["Widget"][];
+        };
         CreateIngestKeyIn: {
             /**
              * @description Agents need a key of their own kind
@@ -6873,10 +7264,10 @@ export interface components {
             /** @description Short name of an organization to take settings from */
             copyFrom?: string;
             name: string;
-            /** @description Add the starter rules of alerts, true by default; a copy gets the rules of the other organization */
-            rules?: null | boolean;
             /** @description Made from the name when empty; cannot be changed later */
             slug?: string;
+            /** @description Add the starter dashboards and rules of alerts, true by default; a copy gets those of the other organization */
+            starters?: null | boolean;
             /** @description Make it the current organization */
             switch?: boolean;
             /** @enum {string} */
@@ -6950,10 +7341,34 @@ export interface components {
             /** @enum {string} */
             scope: "read" | "write" | "admin";
         };
+        Dashboard: {
+            color: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            description: string;
+            /** @description Of the caller, others have their own */
+            favorite: boolean;
+            icon: string;
+            id: string;
+            /** @description null if everybody in the organization sees it, otherwise only those who see the project */
+            project: null | string;
+            tags: string[];
+            title: string;
+            /** @description The type of every widget */
+            types: string[];
+            /** Format: date-time */
+            updatedAt: string;
+            variables: components["schemas"]["Variable"][];
+            /** Format: int64 */
+            version: number;
+            widgets: components["schemas"]["Widget"][];
+        };
         Data: {
-            result: components["schemas"]["Row"][];
             /** @enum {string} */
-            resultType: "matrix" | "vector" | "scalar";
+            mode: "preset" | "promql" | "alerts" | "logs" | "text";
+            preset?: components["schemas"]["WidgetType2"];
+            queries?: components["schemas"]["Query"][];
         };
         DataInput: {
             backups: boolean;
@@ -6963,9 +7378,14 @@ export interface components {
                 /** Format: int64 */
                 metrics: number;
             };
-            /** @description Add the starter rules of alerts, true by default */
-            rules?: null | boolean;
+            /** @description Add the starter dashboards and rules of alerts, true by default */
+            starters?: null | boolean;
             storage: components["schemas"]["StorageInput"];
+        };
+        DataType2: {
+            result: components["schemas"]["Row"][];
+            /** @enum {string} */
+            resultType: "matrix" | "vector" | "scalar";
         };
         DeleteOrgIn: {
             /** @description Exact name of what is deleted */
@@ -7123,6 +7543,8 @@ export interface components {
             message: string;
             /** @description Where a query is wrong, in UTF-16 units from the start */
             position?: null | number;
+            /** @description The letter of the wrong query of a widget: A, B… */
+            query?: string;
             requiredPermission?: string;
         };
         Event: {
@@ -7155,7 +7577,7 @@ export interface components {
              * @description Empty means everything
              * @enum {string}
              */
-            topic: "" | "hosts" | "containers" | "alerts" | "notifications" | "sources";
+            topic: "" | "hosts" | "containers" | "alerts" | "notifications" | "sources" | "dashboards";
         };
         EventType3: {
             /** @description Empty for silences */
@@ -7284,6 +7706,30 @@ export interface components {
             containers: boolean;
             system: boolean;
         };
+        Info: {
+            color: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            description: string;
+            /** @description Of the caller, others have their own */
+            favorite: boolean;
+            icon: string;
+            id: string;
+            /** @description null if everybody in the organization sees it, otherwise only those who see the project */
+            project: null | string;
+            tags: string[];
+            title: string;
+            /** @description The type of every widget */
+            types: string[];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number;
+        };
+        InfoList: {
+            items: components["schemas"]["Info"][];
+        };
         Input: {
             ai: components["schemas"]["AIInput"];
             data: components["schemas"]["DataInput"];
@@ -7339,6 +7785,30 @@ export interface components {
         };
         InviteList: {
             items: components["schemas"]["Invite"][];
+        };
+        Item: {
+            /** @description Of a dashboard, or the tint of a project */
+            color: string;
+            /** @description OS, image, address, tags or e-mail */
+            detail: string;
+            /** @description For a container and an alert */
+            host: string;
+            /** @description Of a dashboard */
+            icon: string;
+            /** @description The id; the name for a host and a container */
+            id: string;
+            /** @enum {string} */
+            kind: "host" | "container" | "alert" | "dashboard" | "source" | "project" | "user";
+            project: null | string;
+            /**
+             * @description Empty if the thing has no state
+             * @enum {string}
+             */
+            state: "" | "ok" | "warn" | "crit" | "off";
+            title: string;
+        };
+        ItemList: {
+            items: components["schemas"]["Item"][];
         };
         Key: {
             /** Format: date-time */
@@ -7831,12 +8301,41 @@ export interface components {
             status: "success";
             truncated: boolean;
         };
+        Query: {
+            /** @description PromQL; $name is a variable of the dashboard, $window a suitable time for rate */
+            expr: string;
+            /** @description Names of series, like {{host}} */
+            legend: string;
+        };
         Rejected: {
             /** Format: date-time */
             at: string;
             points: number;
             /** @enum {string} */
             reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
+        };
+        RenderIn: {
+            data: components["schemas"]["Data"];
+            end: string;
+            /** @description Unix time in seconds or RFC 3339 */
+            start: string;
+            /** @description Seconds or a duration like 30s */
+            step: string;
+            /** @description Values of variables, "all" for everything */
+            vars?: {
+                [key: string]: string;
+            };
+        };
+        Rendered: {
+            queries: components["schemas"]["RenderedQuery"][];
+        };
+        RenderedQuery: {
+            answer: components["schemas"]["Answer"];
+            /** @description The query with variables in it, as it can be edited */
+            expr: string;
+            legend: string;
+            /** @description The same query with the values of the variables */
+            resolved: string;
         };
         ReorderIn: {
             /** @description All routes except the default one, the first one is checked first */
@@ -8486,6 +8985,18 @@ export interface components {
              */
             type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
+        UpdateDashboardIn: {
+            color?: null | string;
+            description?: null | string;
+            icon?: null | string;
+            /** @description Short name of a project, empty to make the dashboard common */
+            project?: null | string;
+            tags?: null | string[];
+            title?: null | string;
+            variables?: null | components["schemas"]["Variable"][];
+            /** @description All widgets in their order */
+            widgets?: null | components["schemas"]["Widget"][];
+        };
         UpdateHostIn: {
             /** @description Short name of a project, null for none */
             project: null | string;
@@ -8656,6 +9167,17 @@ export interface components {
         UserList: {
             items: components["schemas"]["User"][];
         };
+        Variable: {
+            /** @description "all", a value, or empty for the first one */
+            default: string;
+            label: string;
+            name: string;
+            /**
+             * @description Where the values come from
+             * @enum {string}
+             */
+            source: "host" | "project" | "container" | "service";
+        };
         Verify: {
             /** Format: date-time */
             expiresAt: string;
@@ -8669,6 +9191,48 @@ export interface components {
         Way: {
             channels: string[];
             routes: string[];
+        };
+        Widget: {
+            data: components["schemas"]["Data"];
+            description: string;
+            /**
+             * Format: int64
+             * @description Height in rows
+             */
+            h: number;
+            id: string;
+            /** @description How it looks: units, thresholds, limits; depends on the type */
+            options: {
+                [key: string]: unknown;
+            };
+            title: string;
+            /** @enum {string} */
+            type: "timeseries" | "stat" | "gauge" | "bargauge" | "table" | "pie" | "statusgrid" | "alerts" | "logs" | "text";
+            /**
+             * Format: int64
+             * @description Width in columns, there are 12 of them
+             */
+            w: number;
+        };
+        WidgetType2: {
+            /**
+             * @description The label for the split "by"
+             * @enum {string}
+             */
+            by: "" | "host" | "project" | "container" | "service" | "source";
+            /** @description Name of a host, a variable like $host, "all" or empty for all */
+            host: string;
+            /** @enum {string} */
+            id: "host_cpu" | "host_mem" | "host_disk" | "host_load" | "host_net" | "host_up" | "ctr_cpu" | "ctr_mem" | "ctr_mem_limit" | "ctr_restarts" | "ctr_up" | "log_errors" | "log_levels" | "svc_rps" | "svc_5xx" | "svc_p95";
+            /** @description Names of series, like {{host}} */
+            legend: string;
+            /** @description Short name of a project, "all" or empty for all */
+            project: string;
+            /**
+             * @description series: as they are; by: group by a label; sum, avg, max: one value
+             * @enum {string}
+             */
+            split: "series" | "by" | "sum" | "avg" | "max";
         };
     };
     responses: never;

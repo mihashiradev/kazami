@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -8,8 +8,10 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import WidgetBody from './WidgetBody.vue'
-import { HOSTS, PROJECTS } from '@/data/mock'
-import { DASH_COLORS, uid } from '@/composables/useDashboards'
+import OptionSelect from './OptionSelect.vue'
+import { EXAMPLES, presetQuery } from '@backend/dashboards'
+import { useProjects } from '@backend/projects'
+import { DASH_COLORS, uid } from '@/lib/dashboards/look'
 import { LEVEL_LABEL, TYPES as LOG_TYPES } from '@/lib/logFields'
 import {
   PRESETS,
@@ -22,7 +24,6 @@ import {
   defaultOptions,
   freshWidget,
   presetById,
-  presetExpr,
   typeInfo,
 } from '@/lib/dashboards/widgets'
 import { num } from '@/lib/format'
@@ -36,6 +37,8 @@ const props = defineProps({
   variables: { type: Array, default: () => [] },
   vars: { type: Object, default: () => ({}) },
 })
+const { projects } = useProjects()
+const projectName = (id) => projects.value.find((p) => p.id === id)?.name ?? id
 const emit = defineEmits(['save'])
 
 const STEPS = [t('dashboards.wiz.stepType'), t('dashboards.wiz.stepData'), t('dashboards.wiz.stepLook')]
@@ -94,15 +97,13 @@ function choosePreset(p) {
 }
 
 const hostVars = computed(() => props.variables.filter((v) => v.source === 'host'))
-const hostOptions = computed(() => [
-  { value: 'all', label: t('dashboards.wiz.allHosts') },
-  ...hostVars.value.map((v) => ({ value: `$${v.name}`, label: t('dashboards.wiz.dashVar', { name: `$${v.name}` }) })),
-  ...HOSTS.map((h) => ({ value: h.id, label: h.id })),
-])
-const projectOptions = [{ value: 'all', label: t('dashboards.wiz.allProjects') }, ...PROJECTS.map((p) => ({ value: p.id, label: p.name }))]
+/** What stands in the list before the hosts: "all" and the dashboard variables */
+const beforeHosts = (all) => [{ value: all, label: t('dashboards.wiz.allHosts') }, ...hostVars.value.map((v) => ({ value: `$${v.name}`, label: t('dashboards.wiz.dashVar', { name: `$${v.name}` }) }))]
+const projectOptions = computed(() => [{ value: 'all', label: t('dashboards.wiz.allProjects') }, ...projects.value.map((p) => ({ value: p.id, label: p.name }))])
 const splitOptions = computed(() => SPLITS.filter((s) => s.value !== 'by' || presetDef.value.by.length))
 const byOptions = computed(() => presetDef.value.by.map((l) => ({ value: l, label: byLabel(l) })))
-const generated = computed(() => (draft.value?.data.mode === 'preset' ? presetExpr(preset.value) : ''))
+const previewData = shallowRef(null)
+const generated = computed(() => (draft.value?.data.mode === 'preset' ? presetQuery(draft.value, previewData.value) : ''))
 
 function toPromql() {
   const d = draft.value.data
@@ -115,24 +116,14 @@ function setMode(mode) {
   d.mode = mode
 }
 const LETTERS = 'ABCDEFGHIJ'
-const addQuery = () => draft.value.data.queries.length < 6 && draft.value.data.queries.push({ expr: '', legend: '' })
+const MOST_QUERIES = LETTERS.length
+const addQuery = () => draft.value.data.queries.length < MOST_QUERIES && draft.value.data.queries.push({ expr: '', legend: '' })
 const removeQuery = (i) => {
   draft.value.data.queries.splice(i, 1)
   if (!draft.value.data.queries.length) addQuery()
 }
-const EXAMPLES = [
-  'host_cpu_usage_percent',
-  'topk(5, container_memory_rss_bytes)',
-  'sum by (project) (rate(log_lines_total{level="error"}[5m]))',
-  'sum by (service) (rate(http_requests_total[5m]))',
-]
 
 // Logs
-const logHostOptions = computed(() => [
-  { value: '', label: t('dashboards.wiz.allHosts') },
-  ...hostVars.value.map((v) => ({ value: `$${v.name}`, label: t('dashboards.wiz.dashVar', { name: `$${v.name}` }) })),
-  ...HOSTS.map((h) => ({ value: h.id, label: h.id })),
-])
 const logTypeOptions = [{ value: '', label: t('dashboards.wiz.allSources') }, ...LOG_TYPES.map((x) => ({ value: x.key, label: x.label }))]
 function toggleLevel(l) {
   const set = new Set(draft.value.options.levels)
@@ -170,7 +161,7 @@ const DECIMALS = [
 const has = (key) => draft.value && key in draft.value.options
 
 // ——— Preview and saving ———
-const previewWidget = computed(() => (draft.value ? { ...draft.value, title: draft.value.title || autoTitle(draft.value) } : null))
+const previewWidget = computed(() => (draft.value ? { ...draft.value, title: draft.value.title || autoTitle(draft.value, projectName) } : null))
 const previewH = computed(() => Math.min(380, draft.value.h * 84 - 12))
 const canNext = computed(() => {
   if (step.value !== 1 || !isMetrics.value) return true
@@ -181,7 +172,7 @@ const canNext = computed(() => {
 function save() {
   const w = draft.value
   if (w.data.mode === 'promql') w.data.queries = w.data.queries.filter((q) => q.expr.trim())
-  emit('save', { ...w, title: w.title.trim() || autoTitle(w) })
+  emit('save', { ...w, title: w.title.trim() || autoTitle(w, projectName) })
   open.value = false
 }
 </script>
@@ -253,7 +244,7 @@ function save() {
                 </label>
                 <label v-if="presetDef.filters.includes('host')" class="f">
                   <span>{{ t('dashboards.wiz.host') }}</span>
-                  <UiSelect v-model="preset.host" :options="hostOptions" />
+                  <OptionSelect v-model="preset.host" kind="host" :before="beforeHosts('all')" />
                 </label>
                 <label v-if="!presetDef.fixedBy" class="f">
                   <span>{{ t('dashboards.wiz.split') }}</span>
@@ -272,7 +263,7 @@ function save() {
               <div class="wiz__code">
                 <span>PromQL</span>
                 <code>{{ generated }}</code>
-                <button type="button" @click="toPromql">{{ t('dashboards.wiz.editAsPromql') }}</button>
+                <button type="button" :disabled="!generated" @click="toPromql">{{ t('dashboards.wiz.editAsPromql') }}</button>
               </div>
             </template>
 
@@ -286,7 +277,7 @@ function save() {
                 <button type="button" class="wiz__icon" :aria-label="t('metrics.query.remove')" @click="removeQuery(i)"><Trash2 :size="15" /></button>
               </div>
               <div class="wiz__row">
-                <UiButton size="sm" variant="ghost" :disabled="draft.data.queries.length >= 6" @click="addQuery"><Plus />{{ t('metrics.query.add') }}</UiButton>
+                <UiButton size="sm" variant="ghost" :disabled="draft.data.queries.length >= MOST_QUERIES" @click="addQuery"><Plus />{{ t('metrics.query.add') }}</UiButton>
                 <span v-if="variables.length" class="wiz__hint">
                   {{ t('dashboards.wiz.dashVars') }} <code v-for="v in variables" :key="v.name">${{ v.name }}</code> {{ t('dashboards.wiz.dashVarsWrite') }} <code>host=~"$host"</code>
                 </span>
@@ -340,7 +331,7 @@ function save() {
             <div class="wiz__grid2">
               <label class="f">
                 <span>{{ t('dashboards.wiz.host') }}</span>
-                <UiSelect v-model="draft.options.host" :options="logHostOptions" />
+                <OptionSelect v-model="draft.options.host" kind="host" :before="beforeHosts('')" />
               </label>
               <label class="f">
                 <span>{{ t('dashboards.wiz.source') }}</span>
@@ -371,7 +362,7 @@ function save() {
             <div class="wiz__grid2">
               <label class="f is-wide">
                 <span>{{ t('dashboards.wiz.title') }}</span>
-                <input v-model="draft.title" class="input" :placeholder="autoTitle(draft)" />
+                <input v-model="draft.title" class="input" :placeholder="autoTitle(draft, projectName)" />
               </label>
               <label class="f is-wide">
                 <span>{{ t('dashboards.wiz.description') }} <small>{{ t('dashboards.wiz.descriptionHint') }}</small></span>
@@ -497,9 +488,9 @@ function save() {
           </div>
           <div class="wiz__card" :style="{ height: `${previewH}px` }">
             <h3>{{ previewWidget.title }}</h3>
-            <WidgetBody :key="`${draft.type}:${draft.h}`" class="wiz__card-body" :widget="previewWidget" :vars="vars" />
+            <WidgetBody :key="`${draft.type}:${draft.h}`" class="wiz__card-body" :widget="previewWidget" :vars="vars" @data="previewData = $event" />
           </div>
-          <p v-if="Object.keys(vars).length" class="wiz__hint">
+          <p v-if="vars && Object.keys(vars).length" class="wiz__hint">
             {{ t('dashboards.wiz.previewVars') }} <template v-for="(v, k) in vars" :key="k"><code>${{ k }}</code> = {{ v === 'all' ? t('dashboards.wiz.allLower') : v }} </template>
           </p>
         </aside>

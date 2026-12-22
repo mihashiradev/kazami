@@ -16,6 +16,7 @@ export function useFleet() {
   return {
     ...LOADED,
     projects: computed(() => PROJECTS),
+    canAddTo: () => true,
     canAdd: computed(() => true),
     rows: computed(() => {
       void tel.state.updatedAt

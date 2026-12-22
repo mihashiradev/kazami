@@ -3,34 +3,37 @@ import { computed, ref, watch } from 'vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import HostTile from './HostTile.vue'
 import AlertList from './AlertList.vue'
-import { PROJECTS } from '@/data/mock'
-import { projectById, hostsOfProject, alertsOfProject } from '@/lib/fleet'
+import { useFleetState } from '@/composables/useFleetState'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
-const projectId = ref(PROJECTS[0].id)
-const options = PROJECTS.map((p) => ({ value: p.id, label: p.name }))
-
-const project = computed(() => projectById(projectId.value))
-const hosts = computed(() => hostsOfProject(projectId.value))
-const alerts = computed(() => alertsOfProject(projectId.value))
-const online = computed(() => hosts.value.filter((h) => h.online).length)
+const fleet = useFleetState()
+const { projects } = fleet
+const options = computed(() => projects.value.map((p) => ({ value: p.id, label: p.name })))
+// The project could be deleted while it is on screen
+const picked = ref(null)
+const project = computed(() => fleet.projectById(picked.value) ?? projects.value[0] ?? null)
+const projectId = computed({ get: () => project.value?.id, set: (id) => (picked.value = id) })
+const hosts = computed(() => fleet.hostsOf(projectId.value))
+const alerts = computed(() => fleet.alerts.value.filter((a) => a.project === projectId.value))
+const online = computed(() => hosts.value.filter((r) => r.host.online).length)
 
 // Animation direction: a project further right in the switcher makes the content move left
 const dir = ref(1)
-const indexOf = (id) => PROJECTS.findIndex((p) => p.id === id)
+const indexOf = (id) => projects.value.findIndex((p) => p.id === id)
 watch(projectId, (to, from) => (dir.value = indexOf(to) > indexOf(from) ? 1 : -1), { flush: 'sync' })
 
-const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir': dir.value }))
+const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir': dir.value }))
 </script>
 
 <template>
-  <section class="project tint-live" :style="sectionStyle" :aria-label="t('nav.page.project')">
+  <section v-if="project" class="project tint-live" :style="sectionStyle" :aria-label="t('nav.page.project')">
     <header class="project__head">
       <div class="project__title-box">
         <Transition name="proj-slide" mode="out-in">
@@ -40,7 +43,8 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir':
           </RouterLink>
         </Transition>
       </div>
-      <UiSegmented v-model="projectId" :options="options" :label="t('nav.page.project')" />
+      <UiSegmented v-if="options.length <= 6" v-model="projectId" :options="options" :label="t('nav.page.project')" />
+      <UiSelect v-else v-model="projectId" :options="options" />
     </header>
 
     <div class="project__grid">
@@ -53,9 +57,10 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir':
         <UiAutoHeight>
           <Transition name="proj-tiles" mode="out-in" :duration="{ enter: 640, leave: 160 }">
             <div :key="project.id" class="project__tiles">
-              <HostTile v-for="(h, i) in hosts" :key="h.id" :host="h" class="project__tile" :style="{ '--i': i }" />
+              <HostTile v-for="(h, i) in hosts" :key="h.id" :row="h" class="project__tile" :style="{ '--i': i }" />
             </div>
           </Transition>
+          <p v-if="!hosts.length" class="project__none">{{ t('projects.page.noHosts') }}</p>
         </UiAutoHeight>
       </UiCard>
 
@@ -70,7 +75,7 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir':
             <AlertList :key="project.id" :alerts="alerts" />
           </Transition>
         </UiAutoHeight>
-        <UiLinkMore to="/alerts" class="project__more">{{ t('widgets.allAlerts') }}</UiLinkMore>
+        <UiLinkMore :to="`/projects/${project.id}/alerts`" class="project__more">{{ t('widgets.allAlerts') }}</UiLinkMore>
       </UiCard>
     </div>
   </section>
@@ -189,5 +194,10 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value.tint), '--dir':
   .project__tiles {
     grid-template-columns: 1fr;
   }
+}
+
+.project__none {
+  font-size: 13px;
+  color: var(--color-slate-gray);
 }
 </style>

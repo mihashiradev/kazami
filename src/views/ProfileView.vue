@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { Camera, CircleAlert, LogOut, Monitor, ShieldCheck, ShieldOff, Smartphone, Trash2 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import OverviewMode from '@/components/settings/OverviewMode.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
@@ -248,6 +249,9 @@ const sessionNote = (s) =>
           </SettingRow>
         </div>
       </SettingsSection>
+
+      <!-- Whoever has "Settings" chooses the view there -->
+      <OverviewMode v-if="!auth.allowed('org')" />
 
       <SettingsSection :title="t('profile.notify.title')" :description="t('profile.notify.description')">
         <div>

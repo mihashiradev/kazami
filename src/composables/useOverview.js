@@ -1,42 +1,47 @@
 import { reactive, watch } from 'vue'
+import { orgPref, prefsOwner, readPref, writePref } from '@backend/prefs'
+import { uid } from '@/lib/dashboards/look'
 import { WIDGETS, widgetInfo } from '@/lib/overview/catalog'
 import { t } from '@/i18n'
 
-// The Overview view and the custom view layout. Stored locally for the user.
+// The Overview view and the custom view layout: personal and separate in each organization.
 export const MODES = [
   { value: 'classic', label: t('overview.modes.classic.label'), hint: t('overview.modes.classic.hint') },
   { value: 'simple', label: t('overview.modes.simple.label'), hint: t('overview.modes.simple.hint') },
   { value: 'custom', label: t('overview.modes.custom.label'), hint: t('overview.modes.custom.hint') },
 ]
 
-const KEY = 'kazami:overview:v1'
-let seq = 0
-const uid = () => `w${Date.now().toString(36)}${(++seq).toString(36)}`
-
 // The custom view starts with the cards of the classic one
 export const defaultLayout = () => WIDGETS.filter((w) => w.classic).map((w) => ({ id: uid(), type: w.type, size: w.size, options: {} }))
 
+const key = () => orgPref('overview')
+
 function load() {
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY))
-    if (raw && MODES.some((m) => m.value === raw.mode)) {
-      return { mode: raw.mode, layout: Array.isArray(raw.layout) ? raw.layout.filter((w) => widgetInfo(w.type)) : defaultLayout() }
-    }
-  } catch {
-    /* by default */
+  const saved = key() && readPref(key())
+  const known = saved && MODES.some((m) => m.value === saved.mode)
+  return {
+    mode: known ? saved.mode : 'classic',
+    layout: known && Array.isArray(saved.layout) ? saved.layout.filter((w) => widgetInfo(w.type)).map((w) => ({ ...w, options: { ...w.options } })) : defaultLayout(),
   }
-  return { mode: 'classic', layout: defaultLayout() }
 }
 
 const state = reactive(load())
+let saved = JSON.stringify(state)
+watch(
+  () => `${prefsOwner()} ${key()}`,
+  () => {
+    Object.assign(state, load())
+    saved = JSON.stringify(state)
+  },
+  { flush: 'sync' },
+)
 watch(
   state,
-  (v) => {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(v))
-    } catch {
-      /* not saved, no big deal */
-    }
+  () => {
+    const text = JSON.stringify(state)
+    if (text === saved || !key()) return
+    saved = text
+    writePref(key(), JSON.parse(text))
   },
   { deep: true },
 )
@@ -45,9 +50,8 @@ export function useOverview() {
   return {
     state,
     has: (type) => state.layout.some((w) => w.type === type),
-    add(type, { size, options } = {}) {
-      const info = widgetInfo(type)
-      const w = { id: uid(), type, size: size ?? info.size, options: { ...(info.defaults?.() ?? {}), ...options } }
+    add(type, { size, options = {} } = {}) {
+      const w = { id: uid(), type, size: size ?? widgetInfo(type).size, options }
       state.layout.push(w)
       return w
     },

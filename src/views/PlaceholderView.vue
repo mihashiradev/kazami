@@ -3,14 +3,15 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import { projectById } from '@/lib/fleet'
+import { useProjects } from '@backend/projects'
 import { t } from '@/i18n'
 
 const route = useRoute()
+const { byId } = useProjects()
 
 const title = computed(() => {
   const p = route.params
-  if (route.path.startsWith('/projects/')) return projectById(p.id)?.name ?? t('nav.page.project')
+  if (route.path.startsWith('/projects/')) return byId(p.id)?.name ?? t('nav.page.project')
   if (p.host && p.name) return `${p.name} · ${p.host}`
   if (p.id) return `${route.meta.title} ${p.id}`
   return route.meta.title

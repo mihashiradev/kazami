@@ -1,13 +1,13 @@
 <script setup>
 import { computed } from 'vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import { metricOf, useFleetState } from '@/composables/useFleetState'
 import { metricValue } from '@/lib/format'
-import { levelOf, limitsFor } from '@/lib/metrics'
+import { levelOf, limitsFor, metricInfo } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // Fleet resources: for each reading, the most loaded host and a bar up to the threshold.
 // Below, who else is over the threshold. It is clear at once where we will hit limits first.
-const tm = useTelemetry()
+const { online } = useFleetState()
 
 const ROWS = [
   { key: 'cpu' },
@@ -17,13 +17,12 @@ const ROWS = [
 ]
 
 const rows = computed(() => {
-  void tm.state.updatedAt
   return ROWS.map((r) => {
-    const m = tm.METRICS.find((x) => x.key === r.key)
+    const m = metricInfo(r.key)
     // Load avg is compared as a percentage of cores: 4 on 16 cores and 4 on 2 are different stories
-    const hosts = tm.onlineHosts.value
-      .map((h) => {
-        const v = tm.hostValue(h.id, r.key)
+    const hosts = online.value
+      .filter((row) => metricOf(row, r.key) != null)
+      .map(({ host: h, [r.key]: v }) => {
         const lim = limitsFor(m, h)
         const pct = r.key === 'load' ? (v / h.cores) * 100 : v
         return { h, v, pct, level: levelOf(v, m, h), warnPct: r.key === 'load' ? 75 : lim?.warn }
@@ -32,14 +31,15 @@ const rows = computed(() => {
     const top = hosts[0]
     const over = hosts.filter((x) => x.level !== 'ok')
     return { ...r, label: m.label, m, top, others: over.filter((x) => x !== top) }
-  })
+  }).filter((r) => r.top)
 })
 
 const shown = (r, x) => (r.key === 'load' ? t('overview.simple.res.loadOnCores', { value: metricValue(x.v, r.m), n: x.h.cores }, x.h.cores) : `${metricValue(x.v, r.m)}%`)
 </script>
 
 <template>
-  <ul class="res">
+  <p v-if="!rows.length" class="res__none">{{ t('overview.simple.resources.none') }}</p>
+  <ul v-else class="res">
     <li v-for="r in rows" :key="r.key" class="res__row">
       <div class="res__head">
         <span class="res__label">{{ r.label }}</span>
@@ -166,5 +166,10 @@ const shown = (r, x) => (r.key === 'load' ? t('overview.simple.res.loadOnCores',
 
 .res__note a:hover {
   color: var(--color-ink-black);
+}
+
+.res__none {
+  font-size: 13px;
+  color: var(--color-smoke-gray);
 }
 </style>

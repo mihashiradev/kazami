@@ -6,12 +6,11 @@ import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import HostLoadList from '@/components/projects/HostLoadList.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
-import { useAlerting } from '@backend/alerting'
+import { useAlertHistory, useAlerting } from '@backend/alerting'
 import { useSources } from '@backend/sources'
 import { usePreference } from '@/composables/usePreference'
-import { roleLabel } from '@/composables/useProjects'
-import { containersOf, hostsOf, projectOfLabels } from '@/lib/projects'
-import { isProblem } from '@/lib/containerRows'
+import { useFleetState } from '@/composables/useFleetState'
+import { roleLabel } from '@/lib/projectOptions'
 import { matchLabels, renderTemplate } from '@/lib/alerting'
 import { lastSeen } from '@/lib/sources'
 import { avatarColor, initials } from '@/lib/people'
@@ -22,16 +21,18 @@ import { clock, dayShort } from '@/lib/time'
 // Project overview: summary by layers, what needs attention, load and team.
 const props = defineProps({
   project: { type: Object, required: true },
-  summary: { type: Object, required: true },
+  summary: { type: Object, default: null },
 })
 
 const al = useAlerting()
+const fleet = useFleetState()
 const src = useSources()
 const base = computed(() => `/projects/${props.project.id}`)
 
 // ——— Summary by layers ———
 const tiles = computed(() => {
   const s = props.summary
+  if (!s) return []
   return [
     {
       key: 'hosts',
@@ -95,11 +96,12 @@ const tiles = computed(() => {
 
 // ——— Needs attention: everything urgent in one list ———
 const minutesAgo = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
+const own = computed(() => al.active.value.filter((a) => al.projectOf(a.labels) === props.project.id))
 const attention = computed(() => {
   const id = props.project.id
   const items = []
-  for (const a of al.active.value) {
-    if (projectOfLabels(a.labels) !== id || a.status === 'silenced') continue
+  for (const a of own.value) {
+    if (a.status === 'silenced') continue
     items.push({
       key: `a:${a.key}`,
       tone: a.rule.severity === 'critical' && a.status === 'firing' ? 'crit' : 'warn',
@@ -115,7 +117,10 @@ const attention = computed(() => {
       rank: a.status === 'firing' ? (a.rule.severity === 'critical' ? 0 : 1) : 3,
     })
   }
-  for (const h of hostsOf(id).filter((x) => !x.online)) {
+  // What an alert is already firing about is not repeated as a second line
+  const alerted = new Set(own.value.filter((a) => a.status === 'firing').map((a) => `${a.labels.host}/${a.labels.container ?? ''}`))
+  for (const { host: h } of fleet.hostsOf(id)) {
+    if (h.online || alerted.has(`${h.id}/`)) continue
     items.push({
       key: `h:${h.id}`,
       tone: 'crit',
@@ -126,16 +131,15 @@ const attention = computed(() => {
       rank: 0,
     })
   }
-  // A container that an alert is already firing for is not shown as a second line
-  const alerted = new Set(al.active.value.filter((a) => a.labels.container).map((a) => `${a.labels.host}/${a.labels.container}`))
-  for (const c of containersOf(id).filter((x) => isProblem(x) && !alerted.has(`${x.host}/${x.name}`))) {
+  for (const c of fleet.containerIssues.value) {
+    if (c.kind === 'silent' || c.project !== id || alerted.has(`${c.host}/${c.name}`)) continue
     items.push({
       key: `c:${c.id}`,
-      tone: c.stateKey === 'unhealthy' ? 'warn' : 'crit',
-      title: `${c.name} · ${c.state.label}`,
-      text: `${c.host}${c.reason ? ` — ${c.reason}` : ''}`,
+      tone: c.kind === 'unhealthy' ? 'warn' : 'crit',
+      title: `${c.name} · ${c.badge}`,
+      text: [c.host, c.reason].filter(Boolean).join(' — '),
       meta: c.sinceMin ? duration(c.sinceMin) : '',
-      to: `/hosts/${c.host}/containers/${c.name}`,
+      to: c.to,
       rank: 2,
     })
   }
@@ -161,13 +165,14 @@ const metricOptions = [
   { value: 'disk', label: t('projects.metric.disk') },
   { value: 'load', label: 'Load' },
 ]
-const projectHosts = computed(() => hostsOf(props.project.id))
+const projectHosts = computed(() => fleet.hostsOf(props.project.id))
 
 // ——— Team and notifications ———
 const members = computed(() =>
   props.project.members.map((m) => ({ ...m, initials: initials(m.name), color: avatarColor(m.email) })).slice(0, 5),
 )
 // Routes that catch this project's alerts: test them on typical labels
+const seesRoutes = al.seesNotify
 const routes = computed(() => {
   const probe = { project: props.project.id, severity: 'critical', alertname: '' }
   const own = al.state.routes.filter((r) => r.enabled !== false && r.matchers.some((m) => m.label === 'project') && matchLabels(r.matchers, { ...probe, severity: r.matchers.find((m) => m.label === 'severity')?.value ?? 'warning' }))
@@ -177,15 +182,16 @@ const routes = computed(() => {
 
 // ——— Recent events ———
 const EVENT_TEXT = Object.fromEntries(['fired', 'resolved', 'acked', 'silenced'].map((k) => [k, t(`projects.event.${k}`)]))
+const past = useAlertHistory(() => ({ project: props.project.id }))
 const events = computed(() =>
-  al.history.value
-    .filter((e) => EVENT_TEXT[e.type] && projectOfLabels(e.labels) === props.project.id)
+  past.items.value
+    .filter((e) => EVENT_TEXT[e.type])
     .slice(0, 7)
     .map((e) => ({
       id: e.id,
       ts: e.ts,
       type: e.type,
-      what: e.labels?.alertname ?? t('projects.event.alert'),
+      what: e.title || e.labels?.alertname || t('projects.event.alert'),
       where: e.labels?.container ? `${e.labels.container} · ${e.labels.host}` : e.labels?.host ?? e.labels?.service ?? '',
       text: EVENT_TEXT[e.type],
       by: e.by,
@@ -247,8 +253,8 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
           </li>
         </ul>
 
-        <h3 class="team__sub">{{ t('projects.overview.routesTitle') }}</h3>
-        <ul class="routes">
+        <h3 v-if="seesRoutes" class="team__sub">{{ t('projects.overview.routesTitle') }}</h3>
+        <ul v-if="seesRoutes" class="routes">
           <li v-for="r in routes.slice(0, 3)" :key="r.id">
             <span class="routes__name">{{ r.name }}</span>
             <span class="routes__ch">

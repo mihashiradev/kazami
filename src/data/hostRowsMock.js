@@ -1,6 +1,6 @@
 // Host rows of the demo fleet: current values from telemetry and firing alerts
 import { ALERTS, HUB } from '@/data/mock'
-import { hostStatus, projectById } from '@/lib/fleet'
+import { hostStatus, projectById } from '@/data/fleetMock'
 
 const firingByHost = ALERTS.filter((a) => a.state === 'firing').reduce((acc, a) => {
   acc[a.host] = (acc[a.host] ?? 0) + 1

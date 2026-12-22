@@ -2,8 +2,7 @@
 import { computed } from 'vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { hostRow } from '@/data/hostRowsMock'
+import { useHostSeries } from '@backend/overview'
 import { level } from '@/lib/hostRows'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
@@ -11,12 +10,10 @@ import { t } from '@/i18n'
 // Host load as a list: name, trend over the period and current value.
 // For a project of several machines it is clearer than a map of squares; the most loaded on top.
 const props = defineProps({
-  hosts: { type: Array, required: true },
+  hosts: { type: Array, required: true }, // host rows
   metric: { type: String, required: true }, // cpu | mem | disk | load
   limit: { type: Number, default: 8 },
 })
-
-const tel = useTelemetry()
 
 // Load is compared per core, otherwise a 16-core server is always "more loaded" than a Raspberry Pi
 const ratio = (r) => {
@@ -25,20 +22,20 @@ const ratio = (r) => {
   return props.metric === 'load' ? v / r.host.cores : v / 100
 }
 
-const rows = computed(() => {
-  void tel.state.updatedAt
-  return props.hosts
-    .map((h) => hostRow(h, tel))
-    .sort((a, b) => ratio(b) - ratio(a))
-    .slice(0, props.limit)
-    .map((r) => ({
+const top = computed(() => [...props.hosts].sort((a, b) => ratio(b) - ratio(a)).slice(0, props.limit))
+const { data } = useHostSeries(() => ({ metric: props.metric, hosts: top.value.map((r) => r.id).sort(), coarse: true }))
+const rows = computed(() =>
+  top.value.map((r) => {
+    const series = data.value.metric === props.metric ? (data.value.byHost[r.id] ?? []) : []
+    return {
       ...r,
-      series: tel.state.series[r.id][props.metric],
-      domain: props.metric === 'load' ? [0, Math.max(r.host.cores, ...tel.state.series[r.id].load.filter((v) => v != null))] : [0, 100],
+      series,
+      domain: props.metric === 'load' ? [0, Math.max(r.host.cores, ...series.filter((v) => v != null))] : [0, 100],
       value: r[props.metric],
       tone: r.host.online ? level(props.metric, r[props.metric], r.host) : '',
-    }))
-})
+    }
+  }),
+)
 const text = (r) => {
   if (!r.host.online) return t('projects.hostLoad.offline')
   if (r.value == null) return '—'

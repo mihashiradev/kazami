@@ -19,7 +19,7 @@ const props = defineProps({
   summary: { type: Object, default: null },
 })
 
-const { rows: fleet, ready, failed, canAdd } = useFleet()
+const { rows: fleet, ready, failed, canAddTo } = useFleet()
 const all = computed(() => fleet.value.filter((r) => r.project.id === props.project.id))
 
 const query = ref('')
@@ -98,7 +98,7 @@ function reset() {
     <p v-else-if="failed" role="alert">{{ failed }}</p>
     <div v-else-if="ready" class="ptab__empty">
       <p>{{ t('projects.hosts.empty', { name: project.name }) }}</p>
-      <UiButton v-if="canAdd" variant="primary" @click="wizardOpen = true">{{ t('projects.page.addHost') }}</UiButton>
+      <UiButton v-if="canAddTo(project.id)" variant="primary" @click="wizardOpen = true">{{ t('projects.page.addHost') }}</UiButton>
     </div>
 
     <AddHostWizard v-model:open="wizardOpen" :project="project.id" />

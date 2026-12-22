@@ -3,24 +3,23 @@ import { computed } from 'vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import { metricOf, useFleetState } from '@/composables/useFleetState'
 import { metricValue } from '@/lib/format'
-import { levelOf, limitsFor } from '@/lib/metrics'
-import { metricInfo } from '@/lib/overview/catalog'
+import { levelOf, limitsFor, metricInfo } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // Ranking of hosts by a reading: the bar is the value, the notch is the warning threshold
 const props = defineProps({ options: { type: Object, required: true } })
-const tm = useTelemetry()
+const { online } = useFleetState()
 
-const metric = computed(() => metricInfo(props.options.metric) ?? tm.METRICS[0])
+const metric = computed(() => metricInfo(props.options.metric))
 const rows = computed(() => {
-  void tm.state.updatedAt
   const m = metric.value
-  return tm.onlineHosts.value
-    .filter((h) => !props.options.project || props.options.project === 'all' || h.project === props.options.project)
-    .map((h) => {
-      const v = tm.hostValue(h.id, m.key)
+  return online.value
+    .filter((r) => metricOf(r, m.key) != null && (!props.options.project || props.options.project === 'all' || r.project.id === props.options.project))
+    .map((r) => {
+      const h = r.host
+      const v = metricOf(r, m.key)
       const lim = limitsFor(m, h)
       // Load avg is measured against the number of cores, the rest from the scale maximum
       const max = m.max ?? (lim ? lim.crit * 1.25 : 1)

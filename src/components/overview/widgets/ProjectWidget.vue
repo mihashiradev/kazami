@@ -5,16 +5,17 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiStat from '@/components/ui/UiStat.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { alertsOfProject, hostStatus, hostsOfProject, projectById } from '@/lib/fleet'
+import { hostStatus, useFleetState } from '@/composables/useFleetState'
 import { t } from '@/i18n'
 
 // Health of one project: figures and the status of every host
 const props = defineProps({ options: { type: Object, required: true } })
-const project = computed(() => projectById(props.options.project))
-const hosts = computed(() => hostsOfProject(props.options.project))
-const online = computed(() => hosts.value.filter((h) => h.online).length)
-const firing = computed(() => alertsOfProject(props.options.project).filter((a) => a.state === 'firing').length)
-const ctr = computed(() => hosts.value.reduce((a, h) => ({ r: a.r + h.containers.running, t: a.t + h.containers.total }), { r: 0, t: 0 }))
+const fleet = useFleetState()
+const project = computed(() => fleet.projectById(props.options.project))
+const hosts = computed(() => fleet.hostsOf(props.options.project))
+const online = computed(() => hosts.value.filter((r) => r.host.online).length)
+const firing = computed(() => fleet.firing.value.filter((a) => a.project === props.options.project).length)
+const ctr = computed(() => hosts.value.reduce((a, r) => ({ r: a.r + r.host.containers.running, t: a.t + r.host.containers.total }), { r: 0, t: 0 }))
 </script>
 
 <template>

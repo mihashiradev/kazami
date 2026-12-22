@@ -95,8 +95,8 @@ export function containerRowOf(c, hostStatus = 'ok') {
 }
 
 // ——— Loading: while someone needs the list ———
-const hostList = useList(['hosts'], async (slug) => (await api('get', '/orgs/{org}/hosts', { params: { org: slug } })).items)
-const containerList = useList(['containers'], async (slug) => (await api('get', '/orgs/{org}/containers', { params: { org: slug } })).items)
+export const hostList = useList(['hosts'], async (slug) => (await api('get', '/orgs/{org}/hosts', { params: { org: slug } })).items)
+export const containerList = useList(['containers'], async (slug) => (await api('get', '/orgs/{org}/containers', { params: { org: slug } })).items)
 export const hosts = hostList.items
 export const loadHosts = hostList.read
 
@@ -133,6 +133,7 @@ export function useFleet() {
     failed: hostList.failed,
     /** Projects for filters and groups; "No project" — if there are such hosts */
     projects: computed(() => [...projects.value, ...(hosts.value.some((h) => !h.project) ? [NO_PROJECT] : [])]),
+    canAddTo: (project) => may(project, 'write'),
     canAdd: computed(() => may(null, 'write') || projects.value.some((p) => may(p.id, 'write'))),
     rows,
   }

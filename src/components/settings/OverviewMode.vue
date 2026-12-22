@@ -4,7 +4,7 @@ import SettingsSection from '@/components/settings/SettingsSection.vue'
 import { MODES, useOverview } from '@/composables/useOverview'
 import { t } from '@/i18n'
 
-// The Overview view: a personal setting, kept in the browser. It will appear on the hub together with the Overview itself
+// The Overview view: a personal setting, separate in each organization
 const ov = useOverview()
 </script>
 
@@ -33,5 +33,5 @@ const ov = useOverview()
   </SettingsSection>
 </template>
 
-<style scoped src="../../../views/settings/page.css"></style>
-<style scoped src="../general.css"></style>
+<style scoped src="../../views/settings/page.css"></style>
+<style scoped src="./general.css"></style>

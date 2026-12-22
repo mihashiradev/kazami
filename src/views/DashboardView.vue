@@ -6,15 +6,17 @@ import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
-import UiSelect from '@/components/ui/UiSelect.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
+import { Controls } from '@backend/controls'
+import { useDashboard, useDashboards } from '@backend/dashboards'
+import { useProjects } from '@backend/projects'
 import WidgetFrame from '@/components/dashboards/WidgetFrame.vue'
 import WidgetBody from '@/components/dashboards/WidgetBody.vue'
 import WidgetWizard from '@/components/dashboards/WidgetWizard.vue'
+import VariableBar from '@/components/dashboards/VariableBar.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
-import { DASH_ICONS, colorValue, useDashboards } from '@/composables/useDashboards'
+import { DASH_ICONS, colorValue, uid } from '@/lib/dashboards/look'
 import { useElementSize } from '@/composables/useElementSize'
-import { WIDGET_TYPES, variableOptions } from '@/lib/dashboards/widgets'
+import { WIDGET_TYPES } from '@/lib/dashboards/widgets'
 import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -23,24 +25,39 @@ import { t } from '@/i18n'
 // Dashboard variables ($host and the like) are in the URL: ?var-host=db-01.
 const route = useRoute()
 const router = useRouter()
-const dash = useDashboards()
-
-const d = computed(() => dash.find(route.params.id))
-const editing = ref(route.query.edit === '1')
+const { list, scopes, canCreate, duplicate: duplicateDashboard, remove: removeDashboard, setFavorite } = useDashboards()
+const { d, ready, failed, notice, canEdit, change } = useDashboard(() => String(route.params.id ?? ''))
+const { projects } = useProjects()
+const project = computed(() => projects.value.find((p) => p.id === d.value?.project) ?? null)
+const wantsEdit = ref(route.query.edit === '1')
+const editing = computed({ get: () => wantsEdit.value && canEdit.value, set: (v) => (wantsEdit.value = v) })
 watch(
   () => route.params.id,
-  () => (editing.value = route.query.edit === '1'),
+  () => (wantsEdit.value = route.query.edit === '1'),
 )
-watch(editing, (v) => {
+watch(wantsEdit, (v) => {
   if (!v && route.query.edit) router.replace({ query: { ...route.query, edit: undefined } })
 })
 
 // ——— Variables ———
-const vars = computed(() =>
-  Object.fromEntries((d.value?.variables ?? []).map((v) => [v.name, route.query[`var-${v.name}`] ?? v.default ?? 'all'])),
+const vars = ref(null)
+watch(
+  () => d.value?.variables.length,
+  (n) => n === 0 && (vars.value = {}),
+  { immediate: true },
 )
-const setVar = (name, value) => router.replace({ query: { ...route.query, [`var-${name}`]: value } })
-const varOptions = (v) => [{ value: 'all', label: t('common.all') }, ...variableOptions(v.source).map((x) => ({ value: x, label: x }))]
+
+// ——— Edits ———
+// Sent to the hub right away; a refusal is shown at the bottom, and the screen returns to what is saved
+const quick = (widgets) => change({ widgets }).then(() => true, () => false)
+// While a widget is dragged or resized, order and sizes live here: only the result goes to the hub
+const moving = ref(null)
+const widgets = computed(() => moving.value ?? d.value?.widgets ?? [])
+function settle() {
+  const list = moving.value
+  moving.value = null
+  if (list && JSON.stringify(list) !== JSON.stringify(d.value.widgets)) quick(list)
+}
 
 // ——— Grid ———
 const grid = ref(null)
@@ -58,9 +75,17 @@ function onDragStart(w, e) {
   e.dataTransfer.setData('text/plain', w.id)
 }
 function onDragEnter(w) {
-  if (dragId.value && dragId.value !== w.id) dash.moveWidget(d.value, dragId.value, w.id)
+  if (!dragId.value || dragId.value === w.id) return
+  const list = [...widgets.value]
+  const to = list.findIndex((x) => x.id === w.id)
+  const [one] = list.splice(list.findIndex((x) => x.id === dragId.value), 1)
+  list.splice(to, 0, one)
+  moving.value = list
 }
-const onDragEnd = () => (dragId.value = null)
+function onDragEnd() {
+  dragId.value = null
+  settle()
+}
 
 // ——— Widget wizard ———
 const wizardOpen = ref(false)
@@ -73,40 +98,56 @@ function editWidget(w) {
   editingWidget.value = w
   wizardOpen.value = true
 }
-const saveWidget = (w) => dash.saveWidget(d.value, w)
+function saveWidget(w) {
+  const list = d.value.widgets
+  quick(list.some((x) => x.id === w.id) ? list.map((x) => (x.id === w.id ? w : x)) : [...list, w])
+}
+function duplicateWidget(w) {
+  const copy = { ...JSON.parse(JSON.stringify(w)), id: uid(), title: t('dashboards.copyOf', { title: w.title }) }
+  quick(d.value.widgets.flatMap((x) => (x.id === w.id ? [x, copy] : [x])))
+}
 
 // Deletion that can be undone
 const removed = ref(null)
 let undoTimer
-function removeWidget(w) {
-  const index = d.value.widgets.indexOf(w)
-  dash.removeWidget(d.value, w.id)
+async function removeWidget(w) {
+  const index = d.value.widgets.findIndex((x) => x.id === w.id)
+  if (!(await quick(d.value.widgets.filter((x) => x.id !== w.id)))) return
   removed.value = { w, index }
   clearTimeout(undoTimer)
   undoTimer = setTimeout(() => (removed.value = null), 6000)
 }
 function undo() {
   const { w, index } = removed.value
-  d.value.widgets.splice(index, 0, w)
+  quick(d.value.widgets.toSpliced(index, 0, w))
   removed.value = null
 }
 onBeforeUnmount(() => clearTimeout(undoTimer))
 
-const resize = (w, size) => Object.assign(w, size)
+const resize = (w, size) => (moving.value = widgets.value.map((x) => (x.id === w.id ? { ...x, ...size } : x)))
 const expanded = ref(null)
 
 // ——— Dashboard properties, copy, deletion ———
 const formOpen = ref(false)
 const confirmOpen = ref(false)
-const allTags = computed(() => [...new Set(dash.list.flatMap((x) => x.tags))].sort())
-const saveProps = (fields) => dash.update(d.value, fields)
-function duplicate() {
-  const copy = dash.duplicate(d.value)
-  router.push(`/dashboards/${copy.id}`)
+const allTags = computed(() => [...new Set(list.value.flatMap((x) => x.tags))].sort())
+async function saveProps({ favorite, ...fields }) {
+  await change(fields)
+  if (favorite !== d.value.favorite) await setFavorite(d.value.id, favorite)
 }
-function remove() {
-  dash.remove(d.value.id)
-  router.replace('/dashboards')
+const said = (e) => (notice.value = e.text ?? String(e))
+const star = () => setFavorite(d.value.id, !favorite.value).catch(said)
+// Favorites are personal and not stored in the dashboard itself: take them from the shared list
+const favorite = computed(() => list.value.find((x) => x.id === d.value?.id)?.favorite ?? d.value?.favorite ?? false)
+const duplicate = () => duplicateDashboard(d.value.id).then((id) => router.push(`/dashboards/${id}`), said)
+async function remove() {
+  try {
+    await removeDashboard(d.value.id)
+    router.replace('/dashboards')
+  } catch (e) {
+    confirmOpen.value = false
+    said(e)
+  }
 }
 
 const crumbs = [{ label: t('dashboards.title'), to: '/dashboards' }]
@@ -115,12 +156,20 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
 
 <template>
   <PageTopBar :title="d?.title ?? t('dashboards.view.dashboard')" :crumbs="crumbs">
-    <TelemetryControls class="hide-sm" />
+    <component :is="Controls" class="hide-sm" />
   </PageTopBar>
 
-  <div v-if="!d" class="dview dview--missing">
+  <div v-if="!d && !ready" class="dview" aria-busy="true" />
+
+  <div v-else-if="!d" class="dview dview--missing">
+    <template v-if="failed">
+      <h1>{{ t('dashboards.view.failed') }}</h1>
+      <p>{{ failed }}</p>
+    </template>
+    <template v-else>
     <h1>{{ t('dashboards.view.notFound') }}</h1>
     <p>{{ t('dashboards.view.notFoundHint') }}</p>
+    </template>
     <UiButton as="RouterLink" to="/dashboards" variant="primary">{{ t('dashboards.view.all') }}</UiButton>
   </div>
 
@@ -135,10 +184,10 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
           <button
             type="button"
             class="dview__star"
-            :class="{ 'is-on': d.favorite }"
-            :aria-pressed="d.favorite"
-            :title="d.favorite ? t('dashboards.unfavorite') : t('dashboards.view.favoriteHint')"
-            @click="dash.toggleFavorite(d)"
+            :class="{ 'is-on': favorite }"
+            :aria-pressed="favorite"
+            :title="favorite ? t('dashboards.unfavorite') : t('dashboards.view.favoriteHint')"
+            @click="star"
           >
             <Star :size="18" />
           </button>
@@ -146,6 +195,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
         <p>
           <span v-if="d.description">{{ d.description }} · </span>
           <span class="tnum">{{ t('dashboards.view.updated', { ago: updated }) }}</span>
+          <RouterLink v-if="project" :to="`/projects/${project.id}`" class="dview__tag">{{ project.name }}</RouterLink>
           <span v-for="tg in d.tags" :key="tg" class="dview__tag"># {{ tg }}</span>
         </p>
       </div>
@@ -155,49 +205,45 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
           <UiButton size="sm" variant="ghost" @click="addWidget"><Plus />{{ t('dashboards.view.widget') }}</UiButton>
           <UiButton size="sm" variant="primary" @click="editing = false"><Check />{{ t('common.done') }}</UiButton>
         </template>
-        <template v-else>
+        <template v-else-if="canEdit">
           <UiButton size="sm" variant="ghost" @click="addWidget"><Plus /><span class="hide-sm">{{ t('dashboards.view.widget') }}</span></UiButton>
           <UiButton size="sm" variant="ghost" @click="editing = true"><Pencil /><span class="hide-sm">{{ t('common.edit') }}</span></UiButton>
         </template>
-        <UiPopover :width="220" align="end">
+        <UiPopover v-if="canEdit || canCreate" :width="220" align="end">
           <template #trigger="{ toggle }">
             <UiButton size="sm" icon-only :aria-label="t('common.more')" @click="toggle"><EllipsisVertical /></UiButton>
           </template>
           <template #default="{ close }">
             <div class="dmenu">
-              <button type="button" @click="((formOpen = true), close())"><Settings2 :size="14" />{{ t('dashboards.view.propsVars') }}</button>
-              <button type="button" @click="(duplicate(), close())"><Copy :size="14" />{{ t('dashboards.view.duplicate') }}</button>
-              <button type="button" class="is-danger" @click="((confirmOpen = true), close())"><Trash2 :size="14" />{{ t('dashboards.view.delete') }}</button>
+              <button v-if="canEdit" type="button" @click="((formOpen = true), close())"><Settings2 :size="14" />{{ t('dashboards.view.propsVars') }}</button>
+              <button v-if="canCreate" type="button" @click="(duplicate(), close())"><Copy :size="14" />{{ t('dashboards.view.duplicate') }}</button>
+              <button v-if="canEdit" type="button" class="is-danger" @click="((confirmOpen = true), close())"><Trash2 :size="14" />{{ t('dashboards.view.delete') }}</button>
             </div>
           </template>
         </UiPopover>
       </div>
     </header>
 
-    <div v-if="d.variables.length" class="dview__vars">
-      <label v-for="v in d.variables" :key="v.name" class="dview__var">
-        <span>{{ v.label }}</span>
-        <UiSelect :model-value="vars[v.name]" :options="varOptions(v)" size="sm" @update:model-value="setVar(v.name, $event)" />
-      </label>
-    </div>
+    <VariableBar v-if="d.variables.length" :key="JSON.stringify(d.variables)" v-model="vars" :variables="d.variables" />
 
     <p v-if="editing" class="dview__hint">
       {{ t('dashboards.view.editHint') }}
     </p>
 
     <div
-      v-if="d.widgets.length"
+      v-if="widgets.length"
       ref="grid"
       class="dgrid"
       :class="{ 'is-narrow': narrow }"
       :style="{ '--row': `${ROW}px`, '--gap': `${GAP}px` }"
     >
       <WidgetFrame
-        v-for="w in d.widgets"
+        v-for="w in widgets"
         :key="w.id"
         :widget="w"
         :vars="vars"
         :editing="editing"
+        :can-edit="canEdit"
         :col-width="colWidth"
         :row-height="ROW + GAP"
         class="dgrid__item"
@@ -209,10 +255,11 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
         @dragend="onDragEnd"
         @drop.prevent="onDragEnd"
         @edit="editWidget(w)"
-        @duplicate="dash.duplicateWidget(d, w)"
+        @duplicate="duplicateWidget(w)"
         @remove="removeWidget(w)"
         @expand="expanded = w"
         @resize="resize(w, $event)"
+        @resized="settle"
       />
       <button v-if="editing" type="button" class="dgrid__add" :style="narrow ? null : { gridColumn: 'span 3', gridRow: 'span 2' }" @click="addWidget">
         <Plus :size="18" />{{ t('dashboards.view.addWidget') }}
@@ -225,11 +272,15 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
       <div class="dview__kinds">
         <span v-for="wt in WIDGET_TYPES" :key="wt.type"><component :is="wt.icon" :size="14" />{{ wt.label }}</span>
       </div>
-      <UiButton variant="primary" @click="addWidget"><Plus />{{ t('dashboards.view.addWidget') }}</UiButton>
+      <UiButton v-if="canEdit" variant="primary" @click="addWidget"><Plus />{{ t('dashboards.view.addWidget') }}</UiButton>
     </div>
 
     <Transition name="undo">
-      <div v-if="removed" class="dview__undo" role="status">
+      <div v-if="notice" class="dview__undo" role="alert">
+        {{ notice }}
+        <button type="button" :aria-label="t('common.close')" @click="notice = ''"><X :size="14" /></button>
+      </div>
+      <div v-else-if="removed" class="dview__undo" role="status">
         {{ t('dashboards.view.widgetRemoved', { title: removed.w.title }) }}
         <button type="button" @click="undo">{{ t('dashboards.view.restore') }}</button>
         <button type="button" :aria-label="t('common.close')" @click="removed = null"><X :size="14" /></button>
@@ -237,8 +288,8 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
     </Transition>
   </div>
 
-  <WidgetWizard v-if="d" v-model:open="wizardOpen" :widget="editingWidget" :variables="d.variables" :vars="vars" @save="saveWidget" />
-  <DashboardForm v-if="d" v-model:open="formOpen" :dashboard="d" :all-tags="allTags" @save="saveProps" />
+  <WidgetWizard v-if="d && canEdit" v-model:open="wizardOpen" :widget="editingWidget" :variables="d.variables" :vars="vars" @save="saveWidget" />
+  <DashboardForm v-if="d && canEdit" v-model:open="formOpen" :dashboard="{ ...d, favorite }" :all-tags="allTags" :scopes="scopes" :save="saveProps" />
 
   <UiModal :open="!!expanded" :width="1180" :max-height="760" :label="t('dashboards.view.expanded')" @update:open="(v) => !v && (expanded = null)">
     <div v-if="expanded" class="dexpand">
@@ -399,25 +450,6 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
 .dmenu .is-danger,
 .dmenu .is-danger svg {
   color: var(--status-crit);
-}
-
-.dview__vars {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 16px;
-}
-
-.dview__var {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--color-slate-gray);
-}
-
-.dview__var :deep(select) {
-  min-width: 150px;
 }
 
 .dview__hint {

@@ -62,10 +62,10 @@ export function useOrganizations() {
     },
     /**
      * @param {string} name
-     * @param {{ tint?: any, slug?: string, copyFrom?: string | null, rules?: boolean }} [options]
+     * @param {{ tint?: any, slug?: string, copyFrom?: string | null, starters?: boolean }} [options]
      */
-    async create(name, { tint, slug, copyFrom, rules = true } = {}) {
-      const o = await api('post', '/orgs', { body: { name, ...(tint && { tint }), ...(slug && { slug }), ...(copyFrom && { copyFrom }), rules } })
+    async create(name, { tint, slug, copyFrom, starters = true } = {}) {
+      const o = await api('post', '/orgs', { body: { name, ...(tint && { tint }), ...(slug && { slug }), ...(copyFrom && { copyFrom }), starters } })
       await load()
       return view(o)
     },

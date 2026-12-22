@@ -3,7 +3,6 @@ import DataBackups from '@/components/settings/demo/DataBackups.vue'
 import DataDownsample from '@/components/settings/demo/DataDownsample.vue'
 import GeneralHub from '@/components/settings/demo/GeneralHub.vue'
 import GeneralMail from '@/components/settings/demo/GeneralMail.vue'
-import GeneralOverview from '@/components/settings/demo/GeneralOverview.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { tr, useSettings } from '@/composables/useSettings'
@@ -36,7 +35,7 @@ export function useSettingsNotes() {
 }
 
 /** "General" sections the hub does not have yet */
-export const generalExtras = { mail: GeneralMail, overview: GeneralOverview, hub: GeneralHub }
+export const generalExtras = { mail: GeneralMail, hub: GeneralHub }
 
 export function useOrgSettings() {
   const org = st.state.org

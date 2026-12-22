@@ -2,38 +2,34 @@
 import { computed } from 'vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { fleet, hostStatus, projectById } from '@/lib/fleet'
+import { hostStatus, metricOf, useFleetState } from '@/composables/useFleetState'
 import { metricValue } from '@/lib/format'
-import { levelOf } from '@/lib/metrics'
+import { levelOf, metricInfo } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // Hosts in one table: on top those that need attention, then the most loaded.
 // The color of a number is the level against the threshold; the columns are the same for all hosts.
 const props = defineProps({ limit: { type: Number, default: 8 } })
-const tm = useTelemetry()
+const fleet = useFleetState()
 const COLS = ['cpu', 'mem', 'disk', 'load']
 const RANK = { crit: 3, warn: 2, ok: 0 }
 
-const ctrIssues = new Map()
-for (const c of fleet.containerIssues) if (c.kind !== 'silent') ctrIssues.set(c.host, (ctrIssues.get(c.host) ?? 0) + 1)
-
-const rows = computed(() => {
-  void tm.state.updatedAt
-  return tm.HOSTS.map((h) => {
+const rows = computed(() =>
+  fleet.rows.value.map((row) => {
+    const h = row.host
     const cells = COLS.map((key) => {
-      const m = tm.METRICS.find((x) => x.key === key)
-      const v = h.online ? tm.hostValue(h.id, key) : null
+      const m = metricInfo(key)
+      const v = metricOf(row, key)
       return { key, m, v, level: h.online ? levelOf(v, m, h) : 'ok' }
     })
-    const status = hostStatus(h)
+    const status = hostStatus(row)
     const worst = Math.max(...cells.map((c) => RANK[c.level]))
     // How close a host is to its limit: the maximum of CPU, memory, disk and load per core
-    const util = h.online ? Math.max(cells[0].v, cells[1].v, cells[2].v, (cells[3].v / h.cores) * 100) : 0
-    const score = (status === 'off' ? 1000 : 0) + (status === 'crit' ? 500 : 0) + (ctrIssues.has(h.id) ? 200 : 0) + worst * 100 + util
-    return { h, cells, status, ctr: ctrIssues.get(h.id) ?? 0, score, project: projectById(h.project) }
-  }).sort((a, b) => b.score - a.score)
-})
+    const util = h.online ? Math.max(cells[0].v ?? 0, cells[1].v ?? 0, cells[2].v ?? 0, h.cores ? (cells[3].v / h.cores) * 100 : 0) : 0
+    const score = (status === 'off' ? 1000 : 0) + (status === 'crit' ? 500 : 0) + (row.ctrDown ? 200 : 0) + worst * 100 + util
+    return { h, cells, status, ctr: h.online ? row.ctrDown : 0, score, project: row.project.id ? row.project : null }
+  }).sort((a, b) => b.score - a.score),
+)
 const shown = computed(() => rows.value.slice(0, props.limit))
 const rest = computed(() => rows.value.length - shown.value.length)
 </script>
@@ -43,8 +39,8 @@ const rest = computed(() => rows.value.length - shown.value.length)
     <div class="ht__row ht__head" role="row">
       <span role="columnheader">{{ t('overview.simple.table.host') }}</span>
       <span role="columnheader" class="c-num">CPU</span>
-      <span role="columnheader" class="c-num">{{ t('mock.metric.mem') }}</span>
-      <span role="columnheader" class="c-num">{{ t('mock.metric.disk') }}</span>
+      <span role="columnheader" class="c-num">{{ metricInfo('mem').label }}</span>
+      <span role="columnheader" class="c-num">{{ metricInfo('disk').label }}</span>
       <span role="columnheader" class="c-num c-load">Load</span>
       <span role="columnheader" class="c-num c-ctr" :data-short="t('overview.simple.table.containersShort')">{{ t('overview.simple.table.containers') }}</span>
     </div>
@@ -63,7 +59,7 @@ const rest = computed(() => rows.value.length - shown.value.length)
           :class="[`is-${c.level}`, { 'c-load': c.key === 'load' }]"
           :title="c.key === 'load' ? t('overview.simple.table.cores', r.h.cores) : undefined"
         >
-          {{ metricValue(c.v, c.m) }}<small v-if="c.key !== 'load'">%</small>
+          {{ c.v == null ? '—' : metricValue(c.v, c.m) }}<small v-if="c.key !== 'load' && c.v != null">%</small>
         </span>
       </template>
       <span v-else role="cell" class="c-off">{{ t('overview.simple.table.offline', { min: r.h.silentMin }) }}</span>

@@ -1,13 +1,12 @@
 <script setup>
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiMeter from '@/components/ui/UiMeter.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { hostStatus } from '@/lib/fleet'
+import { computed } from 'vue'
+import { hostStatus } from '@/composables/useFleetState'
 import { t } from '@/i18n'
 
-defineProps({ host: { type: Object, required: true } })
-
-const tel = useTelemetry()
+const props = defineProps({ row: { type: Object, required: true } })
+const host = computed(() => props.row.host)
 const meters = [
   { key: 'cpu', label: 'CPU' },
   { key: 'mem', label: 'RAM' },
@@ -18,13 +17,13 @@ const meters = [
 <template>
   <RouterLink :to="`/hosts/${host.id}`" class="tile" :class="{ 'is-off': !host.online }">
     <div class="tile__head">
-      <UiStatusDot :status="hostStatus(host)" />
+      <UiStatusDot :status="hostStatus(row)" />
       <span class="tile__name">{{ host.id }}</span>
       <span class="tile__ctr tnum" :title="t('nav.containers')">{{ host.containers.running }}/{{ host.containers.total }}</span>
     </div>
     <div class="tile__meta">{{ host.os }} · {{ host.arch }} · {{ host.cores }} vCPU</div>
     <div v-if="host.online" class="tile__meters">
-      <UiMeter v-for="m in meters" :key="m.key" :label="m.label" :value="tel.hostValue(host.id, m.key)" />
+      <UiMeter v-for="m in meters" :key="m.key" :label="m.label" :value="row[m.key]" />
     </div>
     <div v-else class="tile__off">{{ t('widgets.tile.agentSilent', { n: host.silentMin }) }}</div>
   </RouterLink>

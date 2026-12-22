@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Check, PenLine, Sun, Sunrise, Moon } from 'lucide-vue-next'
+import { Check, PenLine, Server, Sun, Sunrise, Moon } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
+import { Controls } from '@backend/controls'
+import { prefsFailed } from '@backend/prefs'
+import { useFleetState } from '@/composables/useFleetState'
 import OverviewClassic from '@/components/overview/OverviewClassic.vue'
 import OverviewSimple from '@/components/overview/OverviewSimple.vue'
 import OverviewCustom from '@/components/overview/OverviewCustom.vue'
@@ -13,6 +15,7 @@ import { useAuth } from '@/composables/useAuth'
 import { t } from '@/i18n'
 
 const ov = useOverview()
+const { ready, failed, rows, canAdd } = useFleetState()
 const auth = useAuth()
 const firstName = computed(() => (auth.user.value?.name ?? '').split(' ')[0])
 
@@ -37,8 +40,8 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
 
 <template>
   <PageTopBar :title="t('overview.title')">
-    <TelemetryControls v-if="mode !== 'simple'" class="hide-sm" />
-    <TelemetryControls show="refresh" class="only-sm" />
+    <Controls v-if="mode !== 'simple'" class="hide-sm" />
+    <Controls show="refresh" :class="{ 'only-sm': mode !== 'simple' }" />
     <UiButton v-if="mode === 'custom'" :variant="editing ? 'primary' : 'ghost'" :aria-label="editing ? t('common.done') : t('overview.customizeAria')" @click="editing = !editing">
       <Check v-if="editing" />
       <PenLine v-else />
@@ -53,11 +56,24 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
         <component :is="greeting.icon" class="greeting__icon" :class="`is-${greeting.tone}`" />
       </h1>
       <div v-if="mode !== 'simple'" class="page__tools only-sm">
-        <TelemetryControls show="period" />
+        <Controls show="period" />
       </div>
     </header>
 
-    <Transition name="mode" mode="out-in">
+    <p v-if="prefsFailed" class="ov-note" role="alert">{{ t('overview.notSaved', { error: prefsFailed }) }}</p>
+
+    <div v-if="!ready && failed" class="ov-empty" role="alert">
+      <h2>{{ t('overview.failed') }}</h2>
+      <p>{{ failed }}</p>
+    </div>
+    <div v-else-if="!ready" class="ov-wait" aria-busy="true" />
+    <div v-else-if="!rows.length && mode !== 'custom'" class="ov-empty">
+      <Server :size="28" />
+      <h2>{{ t('overview.empty.title') }}</h2>
+      <p>{{ t('overview.empty.text') }}</p>
+      <UiButton v-if="canAdd" as="RouterLink" to="/hosts" variant="primary">{{ t('overview.empty.open') }}</UiButton>
+    </div>
+    <Transition v-else name="mode" mode="out-in">
       <OverviewClassic v-if="mode === 'classic'" key="classic" />
       <OverviewSimple v-else-if="mode === 'simple'" key="simple" />
       <OverviewCustom v-else key="custom" v-model:editing="editing" />
@@ -139,5 +155,36 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
     align-items: flex-start;
     margin-bottom: 20px;
   }
+}
+
+.ov-note {
+  font-size: 13px;
+  color: var(--status-crit);
+}
+
+.ov-wait {
+  min-height: 60vh;
+}
+
+.ov-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 72px 20px;
+  text-align: center;
+  color: var(--color-slate-gray);
+}
+
+.ov-empty h2 {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.ov-empty p {
+  max-width: 460px;
+  margin-bottom: 8px;
+  font-size: 14px;
 }
 </style>

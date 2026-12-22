@@ -1,8 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { LEVELS } from '@/lib/logFields'
-import { LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
+import { useWidgetLogs } from '@backend/dashboards'
 import { substitute } from '@/lib/dashboards/widgets'
 import { clockSec } from '@/lib/time'
 import { t } from '@/i18n'
@@ -13,26 +11,8 @@ const props = defineProps({
   vars: { type: Object, default: () => ({}) },
 })
 
-const tel = useTelemetry()
-const host = computed(() => substitute(props.options.host ?? '', props.vars))
-
-const result = computed(() => {
-  void tel.state.anchor
-  const M = logMatrix(tel)
-  const o = props.options
-  const re = host.value && host.value !== '.*' ? new RegExp(`^(?:${host.value})$`) : null
-  const sources = LOG_SOURCES.filter((s) => (!re || re.test(s.host ?? '')) && (!o.type || s.type === o.type) && (!o.project || o.project === 'all' || s.project?.id === o.project))
-  const levels = o.levels?.length ? o.levels : LEVELS
-  return scanLogs(M, {
-    sources,
-    levelMask: LEVELS.map((l) => levels.includes(l)),
-    text: o.text ?? '',
-    from: M.start,
-    to: M.end,
-    limit: Number(o.limit) || 50,
-    budget: 40000,
-  })
-})
+const { lines, ready, failed } = useWidgetLogs(() => props.options, () => props.vars)
+const host = computed(() => substitute(props.options.host ?? '', props.vars ?? {}))
 
 const link = computed(() => ({
   path: '/logs',
@@ -47,14 +27,15 @@ const link = computed(() => ({
 
 <template>
   <div class="wlogs">
-    <ol v-if="result.lines.length">
-      <li v-for="l in result.lines" :key="l.id" :class="`is-${l.level}`">
+    <p v-if="failed" class="wlogs__empty">{{ failed }}</p>
+    <ol v-else-if="lines.length">
+      <li v-for="l in lines" :key="l.id" :class="`is-${l.level}`">
         <span class="tnum">{{ clockSec(l.ts) }}</span>
-        <span class="wlogs__src">{{ l.src.host ?? l.src.via }} · {{ l.src.name }}</span>
+        <span class="wlogs__src">{{ [l.src.host ?? l.src.via, l.src.name].filter(Boolean).join(' · ') }}</span>
         <span class="wlogs__msg" :title="l.msg">{{ l.msg }}</span>
       </li>
     </ol>
-    <p v-else class="wlogs__empty">{{ t('dashboards.w.logsEmpty') }}</p>
+    <p v-else-if="ready" class="wlogs__empty">{{ t('dashboards.w.logsEmpty') }}</p>
     <RouterLink :to="link" class="wlogs__more">{{ t('dashboards.w.openLogs') }}</RouterLink>
   </div>
 </template>

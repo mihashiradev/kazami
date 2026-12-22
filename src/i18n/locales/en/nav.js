@@ -12,7 +12,6 @@ export default {
   settings: 'Settings',
   alertRoutes: 'Alert routing',
   audit: 'Audit log',
-  orgs: 'Organizations',
   profile: 'Profile',
   help: 'Docs',
   page: {

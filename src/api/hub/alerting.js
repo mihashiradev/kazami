@@ -22,7 +22,7 @@ const ms = (iso) => (iso ? Date.parse(iso) : null)
 
 const BUILT_IN = 'hub-'
 /** The hub's own rules: their names and texts are in the interface language */
-const builtIn = (rule, what) => (rule.startsWith(BUILT_IN) ? t(`alerts.builtin.${rule.slice(BUILT_IN.length)}.${what}`) : null)
+export const builtIn = (rule, what) => (rule.startsWith(BUILT_IN) ? t(`alerts.builtin.${rule.slice(BUILT_IN.length)}.${what}`) : null)
 
 // ——— Lists ———
 const read = async (/** @type {any} */ path, org) => (await /** @type {any} */ (api)('get', path, { params: { org } })).items

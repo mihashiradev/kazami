@@ -117,4 +117,11 @@ export default {
     noMatch: 'No series match {selector}',
     projectUnavailable: 'data of the project “{name}” is unavailable right now',
   },
+  host: {
+    mem: 'Memory',
+    disk: 'Disk',
+    net: 'Network',
+    temp: 'Temp',
+    mbps: 'Mbit/s',
+  },
 }

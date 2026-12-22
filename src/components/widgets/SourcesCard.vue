@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Link2 } from 'lucide-vue-next'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -12,7 +12,7 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import { useSources } from '@backend/sources'
-import { projectById } from '@/lib/fleet'
+import { useProjects } from '@backend/projects'
 import { timeAgo } from '@/lib/format'
 import { signalLabel } from '@/lib/sources'
 import { t } from '@/i18n'
@@ -23,11 +23,13 @@ const PROTOCOL = { otlp: 'OTLP', scrape: 'Prometheus', remote_write: 'remote_wri
 const LIMIT = 4
 
 const store = useSources()
+const { projects } = useProjects()
+const projectById = (id) => projects.value.find((p) => p.id === id)
 const all = computed(() => store.sources.value.filter((s) => s.status !== 'paused' && s.status !== 'revoked'))
 const unknown = computed(() => all.value.filter((s) => !s.project))
 const hasUnknown = computed(() => unknown.value.length > 0)
-const mode = ref(hasUnknown.value ? 'unknown' : 'all')
-watch(hasUnknown, (v) => !v && (mode.value = 'all'))
+const picked = ref('unknown')
+const mode = computed({ get: () => (hasUnknown.value ? picked.value : 'all'), set: (v) => (picked.value = v) })
 const modeOptions = computed(() => [
   { value: 'unknown', label: t('widgets.sources.unknownN', { n: unknown.value.length }) },
   { value: 'all', label: t('widgets.sources.allN', { n: all.value.length }) },
@@ -70,7 +72,8 @@ const moreText = computed(() =>
             {{ t('widgets.sources.why') }}
           </p>
 
-          <ul class="sources__list">
+          <p v-if="!shown.length" class="sources__why">{{ t('widgets.sources.none') }}</p>
+          <ul v-else class="sources__list">
             <li v-for="s in shown" :key="s.id" class="sources__item">
               <UiStatusDot :status="statusOf(s)" class="sources__dot" />
 
@@ -81,11 +84,11 @@ const moreText = computed(() =>
                 </div>
 
                 <div class="sources__meta sources__meta--wrap">
-                  <template v-if="s.project">
+                  <template v-if="projectById(s.project)">
                     <UiLetterBadge :letter="projectById(s.project).letter" :tint="projectById(s.project).tint" size="xs" />
                     {{ projectById(s.project).name }} ·
                   </template>
-                  <span v-else-if="mode === 'all'" class="sources__noproject">{{ t('widgets.sources.noProject') }} ·</span>
+                  <span v-else-if="!s.project && mode === 'all'" class="sources__noproject">{{ t('widgets.sources.noProject') }} ·</span>
                   <span class="tnum">{{ s.addr }}</span>
                 </div>
 

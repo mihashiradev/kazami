@@ -36,7 +36,7 @@ export default {
     invitesSent: '{n} invite will be sent after creation, role: Engineer | {n} invites will be sent after creation, role: Engineer',
     switchTo: 'Switch to the new organization right away',
     copyHintNow: 'Roles, SSO, security rules, retention, alert rules, channels and routes are copied. SSO and channels with tokens will be off, because secrets are not copied.',
-    rules: 'Add the ready-made alert rules',
-    rulesHint: 'A silent host, an almost full disk, trouble with containers. Any rule can be changed or deleted.',
+    starters: 'Add ready-made alert rules and dashboards',
+    startersHint: 'Rules: silent host, disk almost full, container problems. Dashboards: all hosts, one host, containers. You can change or delete any of them.',
   },
 }

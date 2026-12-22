@@ -119,4 +119,11 @@ export default {
     noMatch: 'Нет рядов, подходящих под {selector}',
     projectUnavailable: 'данные проекта «{name}» сейчас недоступны',
   },
+  host: {
+    mem: 'Память',
+    disk: 'Диск',
+    net: 'Сеть',
+    temp: 'Темп.',
+    mbps: 'Мбит/с',
+  },
 }

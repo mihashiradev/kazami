@@ -8,37 +8,41 @@ import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import AreaChart from '@/components/charts/AreaChart.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
+import { useHostSeries } from '@backend/overview'
+import { hostStatus, metricOf, useFleetState } from '@/composables/useFleetState'
 import { useElementSize } from '@/composables/useElementSize'
 import { metricValue, withUnit, mean, lastValue } from '@/lib/format'
-import { hostStatus, projectById } from '@/lib/fleet'
-import { limitsFor, levelOf } from '@/lib/metrics'
-import { PROJECTS } from '@/data/mock'
+import { HOST_METRICS, limitsFor, levelOf, metricInfo } from '@/lib/metrics'
+import { axisLabels, stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
 // The widget always shows a specific host: averaging over different machines
 // hides problem nodes, so there is no average here.
 
-const tel = useTelemetry()
-const { state } = tel
+const fleet = useFleetState()
 
 // ——— Parameter ———
-const metricOptions = tel.METRICS.map((m) => ({ value: m.key, label: m.label }))
-const metricKey = computed({
-  get: () => state.metric,
-  set: (v) => (state.metric = v),
-})
-const metric = computed(() => tel.METRICS.find((m) => m.key === state.metric))
+const metricOptions = HOST_METRICS.map((m) => ({ value: m.key, label: m.label }))
+const metricKey = ref('cpu')
+const metric = computed(() => metricInfo(metricKey.value))
 
 // ——— Selected host ———
-const host = computed(() => tel.hostById(state.focusHost) ?? tel.onlineHosts.value[0])
-const project = computed(() => projectById(host.value.project))
-const series = computed(() => state.series[host.value.id][metric.value.key])
-const current = computed(() => lastValue(series.value))
+// Until a host is chosen, show the busiest by CPU: after opening "Overview", that is where people start
+const focus = ref(null)
+const busiest = computed(() => [...fleet.online.value].sort((a, b) => (b.cpu ?? -1) - (a.cpu ?? -1))[0] ?? fleet.rows.value[0])
+if (busiest.value) focus.value = busiest.value.id
+const row = computed(() => fleet.hostById(focus.value) ?? busiest.value)
+const host = computed(() => row.value.host)
+const project = computed(() => row.value.project)
+const { data } = useHostSeries(() => row.value && { metric: metricKey.value, hosts: [row.value.id] })
+const loaded = computed(() => data.value.metric === metricKey.value && data.value.byHost[host.value.id])
+const series = computed(() => loaded.value || [])
+// The number is the same as in the list next to it; for a past period, the last one on the chart
+const current = computed(() => (loaded.value && data.value.past ? lastValue(series.value) : metricOf(row.value, metricKey.value)))
 const isSilent = computed(() => !host.value.online)
 
 const delta = computed(() => {
-  if (isSilent.value) return null
+  if (isSilent.value || !loaded.value) return null
   const prev = mean(series.value.slice(0, -1))
   if (current.value == null || !prev) return null
   return ((current.value - prev) / prev) * 100
@@ -79,23 +83,22 @@ const rowLimit = computed(() => {
 })
 
 // ——— Host list ———
+const { data: trends } = useHostSeries(() => ({ metric: metricKey.value, coarse: true }))
 const projectFilter = ref('all')
-const filterOptions = [{ id: 'all', name: t('nav.allProjects') }, ...PROJECTS]
+const filterOptions = computed(() => [{ id: 'all', name: t('nav.allProjects') }, ...fleet.projects.value.filter((p) => fleet.hostsOf(p.id).length)])
 
 function setFilter(id) {
   projectFilter.value = id
-  const inFilter = id === 'all' || host.value.project === id
-  if (!inFilter) state.focusHost = rowsAll.value[0]?.host.id ?? state.focusHost
+  const inFilter = id === 'all' || project.value.id === id
+  if (!inFilter) focus.value = rowsAll.value[0]?.host.id ?? focus.value
 }
 
 const rowsAll = computed(() =>
-  tel.HOSTS.filter((h) => projectFilter.value === 'all' || h.project === projectFilter.value)
-    .map((h) => ({
-      host: h,
-      value: tel.hostValue(h.id, metric.value.key),
-      values: state.series[h.id][metric.value.key],
-      level: levelOf(tel.hostValue(h.id, metric.value.key), metric.value, h),
-    }))
+  (projectFilter.value === 'all' ? fleet.rows.value : fleet.hostsOf(projectFilter.value))
+    .map((r) => {
+      const value = metricOf(r, metric.value.key)
+      return { row: r, host: r.host, value, values: trends.value.byHost[r.id] ?? [], level: levelOf(value, metric.value, r.host) }
+    })
     .sort((a, b) => (b.host.online - a.host.online) || (b.value ?? -1) - (a.value ?? -1)),
 )
 
@@ -106,24 +109,25 @@ const rows = computed(() => {
   return top
 })
 
-const onlineCount = tel.onlineHosts.value.length
+const labels = computed(() => axisLabels(data.value.times))
+const tipLabels = computed(() => data.value.times.map((ms) => stamp(ms)))
 </script>
 
 <template>
   <UiCard ref="root" variant="tint" tint="blue" class="hosts-widget" :aria-label="t('widgets.hostMetrics.label')">
     <header class="hw__top">
       <h3 class="hw__title">{{ t('nav.hosts') }}</h3>
-      <span class="hw__count tnum">{{ t('widgets.onlineOf', { n: onlineCount, total: tel.HOSTS.length }) }}</span>
+      <span class="hw__count tnum">{{ t('widgets.onlineOf', { n: fleet.online.value.length, total: fleet.rows.value.length }) }}</span>
       <UiLinkMore to="/hosts" class="hw__all">{{ t('widgets.hostMetrics.allHosts') }}</UiLinkMore>
     </header>
 
-    <div class="hw">
+    <div v-if="row" class="hw">
       <section ref="main" class="hw__detail" aria-live="polite">
         <div class="hw__head">
           <Transition name="hw-swap" mode="out-in">
             <div :key="host.id" class="hw__host">
               <RouterLink :to="`/hosts/${host.id}`" class="hw__host-name">
-                <UiStatusDot :status="hostStatus(host)" />
+                <UiStatusDot :status="hostStatus(row)" />
                 {{ host.id }}
               </RouterLink>
               <div class="hw__host-meta">
@@ -139,9 +143,9 @@ const onlineCount = tel.onlineHosts.value.length
           <div class="hw__value" :class="`is-${level}`">
             <template v-if="!isSilent">
               <div class="hw__big tnum">
-                {{ metricValue(current, metric) }}<span v-if="metric.unit" class="hw__unit">{{ metric.unit }}</span>
+                {{ current == null ? '—' : metricValue(current, metric) }}<span v-if="metric.unit" class="hw__unit">{{ metric.unit }}</span>
               </div>
-              <UiDelta :value="delta" :note="t('widgets.hostMetrics.vsAverage')" />
+              <UiDelta v-if="delta != null" :value="delta" :note="t('widgets.hostMetrics.vsAverage')" />
             </template>
             <template v-else>
               <div class="hw__big hw__big--muted">{{ t('widgets.noData') }}</div>
@@ -154,8 +158,8 @@ const onlineCount = tel.onlineHosts.value.length
 
         <AreaChart
           :values="series"
-          :labels="tel.axisLabels.value"
-          :tip-labels="tel.labels.value"
+          :labels="labels"
+          :tip-labels="tipLabels"
           :format="format"
           :height="chartHeight"
           :domain="chartDomain"
@@ -190,19 +194,20 @@ const onlineCount = tel.onlineHosts.value.length
               class="hw__row"
               :class="{ 'is-active': r.host.id === host.id }"
               :aria-pressed="r.host.id === host.id"
-              @click="state.focusHost = r.host.id"
+              @click="focus = r.host.id"
             >
-              <UiStatusDot :status="hostStatus(r.host)" />
+              <UiStatusDot :status="hostStatus(r.row)" />
               <span class="hw__row-name">{{ r.host.id }}</span>
               <Sparkline :values="r.values" :width="46" :height="20" class="hw__spark" />
               <span class="hw__row-val tnum" :class="`is-${r.level}`">
-                {{ r.host.online ? metricValue(r.value, metric) : '—' }}
+                {{ r.value == null ? '—' : metricValue(r.value, metric) }}
               </span>
             </button>
           </li>
         </TransitionGroup>
       </aside>
     </div>
+    <p v-else class="hw__none">{{ t('widgets.noHosts') }}</p>
   </UiCard>
 </template>
 
@@ -505,5 +510,11 @@ const onlineCount = tel.onlineHosts.value.length
   .hw__count {
     display: none;
   }
+}
+
+.hw__none {
+  padding: 32px 0;
+  font-size: 13px;
+  color: var(--color-slate-gray);
 }
 </style>

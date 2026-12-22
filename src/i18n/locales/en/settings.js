@@ -50,7 +50,7 @@ export default {
     sunday: 'Sunday',
     timeFormat: 'Time format',
     overviewTitle: 'Overview',
-    overviewDescription: 'How the home page looks. This is a personal setting for this browser',
+    overviewDescription: 'What the home page looks like. Everyone has their own view, the same on all devices',
     overviewAria: 'Overview layout',
     openOverview: 'Open Overview',
     editWidgets: 'Customize widgets',
@@ -549,6 +549,9 @@ export default {
     rejectSource: 'rejected a source',
     restoreSources: 'restored rejected sources',
     sourcesSettings: 'changed the settings of sources',
+    createDashboard: 'created a dashboard',
+    updateDashboard: 'changed a dashboard',
+    removeDashboard: 'deleted a dashboard',
   },
 
   // Demo seed data

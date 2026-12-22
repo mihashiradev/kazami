@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { ArrowRight, Check } from 'lucide-vue-next'
 import { pages } from '@backend/pages'
+import OverviewMode from '@/components/settings/OverviewMode.vue'
 import { generalExtras as extras, useOrgSettings } from '@backend/settings'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
@@ -100,7 +101,7 @@ const LINKS = [
       </SettingsSection>
     </fieldset>
 
-    <component :is="extras.overview" v-if="extras.overview" />
+    <OverviewMode />
     <component :is="extras.hub" v-if="extras.hub" />
 
     <div v-if="LINKS.length" class="more is-full">

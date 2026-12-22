@@ -9,7 +9,7 @@
 // agent) show up in the logs too, and the line flow follows the host CPU load.
 import { HOSTS, SOURCES } from '@/data/mock'
 import { allContainers } from '@/data/containerRowsMock'
-import { projectById } from '@/lib/fleet'
+import { projectById } from '@/data/fleetMock'
 import { hash, seeded } from '@/lib/random'
 import { normalize } from '@/lib/format'
 import { BUCKETS, LEVELS } from '@/lib/logFields'

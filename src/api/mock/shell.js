@@ -1,15 +1,17 @@
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Server, Container, Bell, Waypoints } from 'lucide-vue-next'
 import { HOSTS, CONTAINERS, ALERTS, PROJECTS, SOURCES as BASE_SOURCES } from '@/data/mock'
 import { EXTRA_SOURCES } from '@/data/sourcesMock'
 import { useAlerting } from '@backend/alerting'
 import { useSources } from './sources'
-import { DASH_ICONS, colorValue, useDashboards } from '@/composables/useDashboards'
-import { hostStatus, projectById, hostsOfProject } from '@/lib/fleet'
+import { useDashboards } from './dashboards'
+import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
+import { hostStatus, projectById, hostsOfProject } from '@/data/fleetMock'
+import { matching } from '@/lib/search'
 import { t } from '@/i18n'
 
 export function useShell() {
-  const dash = useDashboards()
+  const { list } = useDashboards()
   const alerting = useAlerting()
   const sources = useSources()
   return {
@@ -21,7 +23,7 @@ export function useShell() {
     projects: PROJECTS,
     // Favorite dashboards come from the builder; order: recently changed first
     favorites: computed(() =>
-      dash.list
+      list.value
         .filter((d) => d.favorite)
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .map((d) => ({ to: `/dashboards/${d.id}`, label: d.title, icon: DASH_ICONS[d.icon], iconColor: colorValue(d.color) })),
@@ -94,7 +96,7 @@ const INDEX = buildIndex()
 
 // Dashboards change on the fly: read them on every search
 function dashboardItems() {
-  return useDashboards().list.map((d) => ({
+  return useDashboards().list.value.map((d) => ({
     id: `dash:${d.id}`,
     group: 'dashboards',
     title: d.title,
@@ -105,7 +107,11 @@ function dashboardItems() {
   }))
 }
 
-/** What is searched besides pages */
-export const searchItems = () => [...INDEX, ...dashboardItems()]
-/** What to show before a query is typed: hosts that need attention */
-export const searchHints = () => INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok')
+/** Before a query is typed: hosts that need attention */
+export function useSearchItems(query) {
+  return {
+    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
+    busy: ref(false),
+    failed: ref(''),
+  }
+}

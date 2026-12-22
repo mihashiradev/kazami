@@ -83,6 +83,8 @@ function show(m) {
   // The language is stored in the profile: on a new device we switch to it
   if (m.lang !== locale) setLocale(m.lang)
 }
+/** Personal settings from the hub as they were at the last profile load */
+const savedPrefs = () => me.value?.prefs ?? {}
 const pick = (from, keys) => Object.fromEntries(keys.filter((k) => from?.[k] != null).map((k) => [k, from[k]]))
 
 function forget() {
@@ -133,6 +135,7 @@ const mustSetupMfa = computed(() => !!me.value && me.value.mfa.required && !me.v
 export function useAuth() {
   return {
     user,
+    savedPrefs,
     org,
     role,
     profile: computed(() => profile),

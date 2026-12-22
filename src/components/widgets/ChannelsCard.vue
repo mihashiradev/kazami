@@ -26,9 +26,10 @@ const ok = computed(() => list.value.filter((c) => c.ok).length)
 <template>
   <UiCard class="channels" :aria-label="t('widgets.channels.title')">
     <UiCardHeader :title="t('widgets.channels.title')">
-      <span class="tnum">{{ ok }} / {{ list.length }}</span>
+      <span v-if="list.length" class="tnum">{{ ok }} / {{ list.length }}</span>
     </UiCardHeader>
-    <ul class="channels__list">
+    <p v-if="!al.seesNotify.value || !list.length" class="channels__none">{{ al.seesNotify.value ? t('widgets.channels.none') : t('widgets.channels.noAccess') }}</p>
+    <ul v-else class="channels__list">
       <li v-for="c in list" :key="c.id">
         <RouterLink :to="{ path: '/notifications', query: { channel: c.id } }" class="channel">
           <UiStatusDot :status="c.ok ? 'ok' : 'crit'" :label="c.ok ? t('widgets.channels.delivering') : t('widgets.channels.error')" />
@@ -37,7 +38,7 @@ const ok = computed(() => list.value.filter((c) => c.ok).length)
         </RouterLink>
       </li>
     </ul>
-    <UiLinkMore to="/notifications" class="channels__more">{{ t('widgets.channels.sendTest') }}</UiLinkMore>
+    <UiLinkMore v-if="al.seesNotify.value" to="/notifications" class="channels__more">{{ list.length ? t('widgets.channels.sendTest') : t('widgets.channels.add') }}</UiLinkMore>
   </UiCard>
 </template>
 
@@ -89,5 +90,11 @@ li + li .channel {
 
 .channels__more {
   margin-top: auto;
+}
+
+.channels__none {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-slate-gray);
 }
 </style>

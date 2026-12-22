@@ -8,7 +8,8 @@ import UiKbd from '@/components/ui/UiKbd.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import { useLayout } from '@/composables/useLayout'
-import { useSearch, highlight } from '@/composables/useSearch'
+import { useSearch } from '@/composables/useSearch'
+import { highlight } from '@/lib/search'
 import { t } from '@/i18n'
 
 const router = useRouter()
@@ -18,7 +19,7 @@ const query = ref('')
 const active = ref(0)
 const input = ref(null)
 const list = ref(null)
-const { results, flat } = useSearch(query)
+const { results, flat, busy, failed } = useSearch(query, paletteOpen)
 
 watch(query, () => (active.value = 0))
 
@@ -112,10 +113,11 @@ function onKey(e) {
               </TransitionGroup>
             </section>
           </div>
-          <div v-else key="empty" class="palette__empty">
-            {{ t('search.noResults', { query }) }}
+          <div v-else key="empty" class="palette__empty" :aria-busy="busy">
+            {{ busy ? t('search.busy') : t('search.noResults', { query }) }}
           </div>
         </Transition>
+        <p v-if="failed" class="palette__failed" role="alert">{{ failed }}</p>
       </div>
 
       <footer class="palette__foot hide-sm">
@@ -285,5 +287,11 @@ function onKey(e) {
 
 .palette-item-move {
   transition: transform 0.2s var(--ease-out);
+}
+
+.palette__failed {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 </style>

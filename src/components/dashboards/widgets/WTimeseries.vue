@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { useElementSize } from '@/composables/useElementSize'
 import { niceCeil } from '@/lib/chart'
-import { fmt } from '@/lib/dashboards/widgets'
-import { localeTag, t } from '@/i18n'
+import { fmt, reduce } from '@/lib/dashboards/widgets'
+import { axisLabels } from '@/lib/time'
+import { t } from '@/i18n'
 
 // Time chart: lines, areas, stacking or bars.
 const props = defineProps({
@@ -15,19 +15,20 @@ const props = defineProps({
   height: { type: Number, default: 200 },
 })
 
-const tel = useTelemetry()
 const hover = provideCrosshair()
 const style = computed(() => props.options.style ?? 'line')
 const showLegend = computed(() => props.options.legend !== false && props.data.series.length > 0)
-const series = computed(() => props.data.series.slice(0, 20))
+// The chart holds twenty series, the most prominent ones
+const MOST = 20
+const series = computed(() => {
+  const all = props.data.series
+  if (all.length <= MOST) return all
+  const mean = new Map(all.map((s) => [s, reduce(s.values, 'avg') ?? -Infinity]))
+  const top = new Set([...all].sort((a, b) => mean.get(b) - mean.get(a)).slice(0, MOST))
+  return all.filter((s) => top.has(s))
+})
 
-const axis = computed(() =>
-  props.data.times.map((ms) =>
-    tel.state.period === '7d'
-      ? new Date(ms).toLocaleDateString(localeTag(), { weekday: 'short' })
-      : new Date(ms).toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' }),
-  ),
-)
+const axis = computed(() => axisLabels(props.data.times))
 
 const legendH = computed(() => (showLegend.value ? Math.min(Math.ceil(series.value.length / 3) * 20 + 6, props.height * 0.32) : 0))
 const chartH = computed(() => Math.max(60, props.height - 26 - legendH.value))
@@ -90,7 +91,7 @@ const legend = computed(() =>
     id: s.id,
     name: s.name,
     color: s.color,
-    value: fmt(hover.value == null ? s.values.findLast((v) => v != null) : s.values[hover.value], props.data.format),
+    value: fmt(hover.value == null ? reduce(s.values) : s.values[hover.value], props.data.format),
   })),
 )
 </script>
@@ -127,7 +128,7 @@ const legend = computed(() =>
       <li v-for="l in legend" :key="l.id">
         <i :style="{ background: options.color ?? l.color }" />
         <span class="wts__name" :title="l.name">{{ l.name }}</span>
-        <b class="tnum">{{ l.value }}</b>
+        <b class="tnum">{{ l.value }}<small v-if="data.format.suffix && l.value !== '—'">{{ data.format.suffix === '%' ? '%' : ` ${data.format.suffix}` }}</small></b>
       </li>
     </ul>
   </div>

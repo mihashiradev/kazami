@@ -1,24 +1,40 @@
 <script setup>
-import { BellRing, CircleCheck, Unplug } from 'lucide-vue-next'
-import { EVENTS } from '@/data/mock'
-import { timeAgo } from '@/lib/format'
+import { computed } from 'vue'
+import { BellOff, BellRing, CircleCheck, UserCheck } from 'lucide-vue-next'
+import { useAlertHistory } from '@backend/alerting'
+import { agoText } from '@/lib/format'
 import { t } from '@/i18n'
 
-const icons = { alert: BellRing, resolved: CircleCheck, agent: Unplug }
+const SHOWN = 5
+const ICONS = { fired: BellRing, resolved: CircleCheck, acked: UserCheck, unacked: UserCheck }
+const { items, ready } = useAlertHistory(() => ({}))
+const events = computed(() =>
+  items.value
+    .filter((e) => e.type !== 'test')
+    .slice(0, SHOWN)
+    .map((e) => ({
+      id: e.id,
+      icon: ICONS[e.type] ?? BellOff,
+      kind: e.type,
+      text: [e.labels?.host, `${e.title ?? e.labels?.alertname ?? t('projects.event.alert')} ${t(`projects.event.${e.type}`)}`].filter(Boolean).join(': '),
+      ago: agoText(e.ts),
+    })),
+)
 </script>
 
 <template>
   <section class="events" :aria-label="t('widgets.events.title')">
     <h3 class="events__title">{{ t('widgets.events.title') }}</h3>
     <ul>
-      <li v-for="e in EVENTS" :key="e.id">
-        <RouterLink to="/alerts" class="event">
-          <component :is="icons[e.kind]" class="event__icon" />
-          <span class="event__text">{{ e.text }}</span>
-          <span class="event__time">{{ timeAgo(e.min) }}</span>
+      <li v-for="e in events" :key="e.id">
+        <RouterLink :to="{ path: '/alerts', query: { tab: 'history' } }" class="event">
+          <component :is="e.icon" class="event__icon" :class="`is-${e.kind}`" />
+          <span class="event__text" :title="e.text">{{ e.text }}</span>
+          <span class="event__time">{{ e.ago }}</span>
         </RouterLink>
       </li>
     </ul>
+    <p v-if="ready && !events.length" class="events__none">{{ t('widgets.events.none') }}</p>
   </section>
 </template>
 
@@ -61,6 +77,11 @@ const icons = { alert: BellRing, resolved: CircleCheck, agent: Unplug }
 .event__time {
   flex: none;
   font-size: 12px;
+  color: var(--color-smoke-gray);
+}
+
+.events__none {
+  font-size: 13px;
   color: var(--color-smoke-gray);
 }
 </style>

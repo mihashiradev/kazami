@@ -12,7 +12,6 @@ export default {
   settings: 'Налаштування',
   alertRoutes: 'Маршрути алертів',
   audit: 'Аудит-лог',
-  orgs: 'Організації',
   profile: 'Профіль',
   help: 'Документація',
   page: {

@@ -10,42 +10,45 @@ import ResourceList from './simple/ResourceList.vue'
 import HostsTable from './simple/HostsTable.vue'
 import { useAlerting } from '@backend/alerting'
 import { useSources } from '@backend/sources'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { PROJECTS } from '@/data/mock'
-import { alertsOfProject, fleet, hostsOfProject, projectById } from '@/lib/fleet'
+import { useLogErrors } from '@backend/overview'
+import { useFleetState } from '@/composables/useFleetState'
 import { num, timeAgo } from '@/lib/format'
-import { LOG_SOURCES, logMatrix, totalsBySource } from '@/lib/logStore'
 import { t } from '@/i18n'
 
 // Simple Overview: the state of the system on one screen. First the answer to "is everything all right",
 // then load, hosts, containers, logs and data flow, each in one or two lines.
 // No averaging over hosts: a specific machine is visible everywhere.
-const tm = useTelemetry()
+const fleet = useFleetState()
+const { rows, online, firing, pending, containers } = fleet
 const al = useAlerting()
 const src = useSources()
 
-const alertingHosts = new Set(fleet.firing.map((a) => a.host))
-const where = (host, project) => [host, projectById(project)?.name].filter(Boolean).join(' · ')
+const alertingHosts = computed(() => new Set(firing.value.map((a) => a.host)))
 
 // ——— What needs attention ———
 const issues = computed(() => {
-  const out = fleet.firing.map((a) => ({
+  const out = firing.value.map((a) => ({
     id: `a${a.id}`,
     level: a.severity === 'critical' ? 'crit' : 'warn',
     title: a.name,
-    detail: `${where(a.host, a.project)} · ${a.value}`,
+    detail: [a.where, a.where !== a.host && a.host, fleet.projectById(a.project)?.name, a.value].filter(Boolean).join(' · '),
     since: a.sinceMin,
-    to: `/hosts/${a.host}`,
+    to: a.to,
   }))
-  for (const c of fleet.containerIssues) {
-    if (c.kind === 'silent' || alertingHosts.has(c.host)) continue
+  // A silent host matters more than its containers; if an alert already fires for a host, we do not repeat it on a second line
+  for (const r of rows.value) {
+    if (r.host.online || alertingHosts.value.has(r.id)) continue
+    out.push({ id: `h${r.id}`, level: 'crit', title: t('projects.overview.hostOffline', { host: r.id }), detail: [r.project.id && r.project.name, t('fleet.silentReason')].filter(Boolean).join(' · '), since: r.host.silentMin, to: `/hosts/${r.id}` })
+  }
+  for (const c of fleet.containerIssues.value) {
+    if (c.kind === 'silent' || alertingHosts.value.has(c.host)) continue
     out.push({
       id: `c${c.id}`,
       level: c.kind === 'unhealthy' ? 'warn' : 'crit',
       title: t(`overview.simple.issues.${c.kind === 'exited' ? 'ctrExited' : c.kind === 'restarting' ? 'ctrRestarting' : 'ctrUnhealthy'}`, { name: c.name }),
       detail: [c.host, c.reason].filter(Boolean).join(' · '),
       since: c.sinceMin,
-      to: `/hosts/${c.host}/containers/${c.name}`,
+      to: c.to,
     })
   }
   for (const c of al.state.channels.filter((c) => c.enabled && al.channelStatus.value[c.id]?.last?.status === 'error')) {
@@ -68,37 +71,23 @@ const status = computed(() => {
 })
 
 // ——— Logs: errors over the last hour and what to compare with ———
-const logs = computed(() => {
-  void tm.state.anchor
-  const M = logMatrix(tm)
-  const HOUR = 3600000
-  const sum = (from, to) => totalsBySource(M, from, to)
-  const now = sum(M.end - HOUR, M.end)
-  const errors = now.reduce((a, s) => a + s[0], 0)
-  const canCompare = M.end - M.start >= 2 * HOUR
-  const before = canCompare ? sum(M.end - 2 * HOUR, M.end - HOUR).reduce((a, s) => a + s[0], 0) : null
-  const delta = before ? ((errors - before) / before) * 100 : null
-  const top = LOG_SOURCES.map((s) => ({ s, n: now[s.idx][0] }))
-    .filter((x) => x.n)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 4)
-  return { errors, delta, top, max: top[0]?.n ?? 1 }
-})
+const { visible: seesLogs, data: logs, failed: logsFailed } = useLogErrors()
+const topMax = computed(() => logs.value.top[0]?.n ?? 1)
 
 // ——— Containers ———
 const CTR_TONE = { ok: 'ok', unhealthy: 'warn', restarting: 'crit', exited: 'crit', silent: 'off', stopped: 'off' }
-const ctrStates = fleet.containerStates.filter((s) => s.n)
-const ctrIssues = fleet.containerIssues.slice(0, 4)
+const { containerStates: ctrStates } = fleet
+const ctrIssues = computed(() => fleet.containerIssues.value.slice(0, 4))
 
 // ——— Projects ———
 const projects = computed(() =>
-  PROJECTS.map((p) => {
-    const hosts = hostsOfProject(p.id)
-    const online = hosts.filter((h) => h.online).length
-    const firing = alertsOfProject(p.id).filter((a) => a.state === 'firing')
-    const ctrBad = fleet.containerIssues.filter((c) => c.kind !== 'silent' && hosts.some((h) => h.id === c.host)).length
-    const critical = firing.some((a) => a.severity === 'critical') || online < hosts.length
-    return { ...p, hosts: hosts.length, online, firing: firing.length, ctrBad, status: critical ? 'crit' : firing.length || ctrBad ? 'warn' : 'ok' }
+  fleet.projects.value.map((p) => {
+    const hosts = fleet.hostsOf(p.id)
+    const up = hosts.filter((r) => r.host.online).length
+    const burning = firing.value.filter((a) => a.project === p.id)
+    const ctrBad = fleet.containerIssues.value.filter((c) => c.kind !== 'silent' && c.project === p.id).length
+    const critical = burning.some((a) => a.severity === 'critical') || up < hosts.length
+    return { ...p, hosts: hosts.length, online: up, firing: burning.length, ctrBad, status: critical ? 'crit' : burning.length || ctrBad ? 'warn' : 'ok' }
   }),
 )
 
@@ -115,15 +104,15 @@ const projects = computed(() =>
       </div>
       <ul class="status__kpis">
         <li>
-          <RouterLink to="/hosts"><b class="tnum">{{ fleet.online.length }}<small>/{{ fleet.hosts.length }}</small></b>{{ t('overview.simple.kpi.hostsOnline') }}</RouterLink>
+          <RouterLink to="/hosts"><b class="tnum">{{ online.length }}<small>/{{ rows.length }}</small></b>{{ t('overview.simple.kpi.hostsOnline') }}</RouterLink>
         </li>
         <li>
-          <RouterLink to="/containers"><b class="tnum">{{ fleet.containers.running }}<small>/{{ fleet.containers.total }}</small></b>{{ t('overview.simple.kpi.containers') }}</RouterLink>
+          <RouterLink to="/containers"><b class="tnum">{{ containers.running }}<small>/{{ containers.total }}</small></b>{{ t('overview.simple.kpi.containers') }}</RouterLink>
         </li>
         <li>
-          <RouterLink to="/alerts"><b class="tnum">{{ fleet.firing.length }}</b>{{ t('overview.simple.kpi.alerts', fleet.firing.length) }}</RouterLink>
+          <RouterLink to="/alerts"><b class="tnum">{{ firing.length }}</b>{{ t('overview.simple.kpi.alerts', firing.length) }}</RouterLink>
         </li>
-        <li>
+        <li v-if="seesLogs && logs.errors != null">
           <RouterLink :to="{ path: '/logs', query: { level: 'error' } }"><b class="tnum">{{ num(logs.errors) }}</b>{{ t('overview.simple.kpi.logErrors', logs.errors) }}</RouterLink>
         </li>
       </ul>
@@ -147,8 +136,8 @@ const projects = computed(() =>
           </li>
         </ul>
         <p v-else class="calm"><CircleCheck :size="16" />{{ t('overview.simple.issues.calm') }}</p>
-        <p v-if="fleet.pending.length" class="watching">
-          <Eye :size="14" class="watching__icon" />{{ t('overview.simple.issues.pending') }} <template v-for="(a, k) in fleet.pending" :key="a.id">{{ k ? ', ' : '' }}{{ t('overview.simple.issues.pendingItem', { alert: a.name.toLowerCase(), host: a.host }) }}</template>
+        <p v-if="pending.length" class="watching">
+          <Eye :size="14" class="watching__icon" />{{ t('overview.simple.issues.pending') }} <template v-for="(a, k) in pending.slice(0, 3)" :key="a.id">{{ k ? ', ' : '' }}{{ a.where ? t('overview.simple.issues.pendingItem', { alert: a.name, host: a.where }) : a.name }}</template><template v-if="pending.length > 3"> {{ t('overview.simple.res.andMore', { n: pending.length - 3 }) }}</template>
         </p>
         <UiLinkMore to="/alerts" class="card__more">
           {{ issues.length > ISSUES_SHOWN ? t('overview.simple.issues.more', { n: issues.length - ISSUES_SHOWN }) : t('overview.simple.issues.allAlerts') }}
@@ -175,7 +164,7 @@ const projects = computed(() =>
     <div class="row row--3">
       <UiCard class="card" :aria-label="t('overview.simple.containers.title')">
         <UiCardHeader :title="t('overview.simple.containers.title')">
-          <span class="tnum card__hint">{{ t('overview.simple.containers.running', { running: fleet.containers.running, total: fleet.containers.total }) }}</span>
+          <span class="tnum card__hint">{{ t('overview.simple.containers.running', { running: containers.running, total: containers.total }) }}</span>
         </UiCardHeader>
         <div class="stack" role="img" :aria-label="ctrStates.map((s) => `${s.label}: ${s.n}`).join(', ')">
           <span v-for="s in ctrStates" :key="s.key" :class="`is-${CTR_TONE[s.key]}`" :style="{ flexGrow: s.n }" :title="`${s.label}: ${s.n}`" />
@@ -187,7 +176,7 @@ const projects = computed(() =>
         </ul>
         <ul v-if="ctrIssues.length" class="cissues">
           <li v-for="c in ctrIssues" :key="c.id">
-            <RouterLink :to="c.kind === 'silent' ? `/hosts/${c.host}` : `/hosts/${c.host}/containers/${c.name}`">
+            <RouterLink :to="c.to">
               <b>{{ c.kind === 'silent' ? t('overview.simple.containers.silentCount', { n: c.count, host: c.host }) : c.name }}</b>
               <small>{{ c.kind === 'silent' ? t('overview.simple.containers.agentDown') : `${c.host} · ${c.badge}` }}</small>
             </RouterLink>
@@ -199,18 +188,20 @@ const projects = computed(() =>
         <UiCardHeader :title="t('overview.simple.logs.title')">
           <span class="card__hint">{{ t('overview.simple.logs.hint') }}</span>
         </UiCardHeader>
-        <p class="big tnum">
+        <p v-if="!seesLogs || logsFailed" class="lnone">{{ logsFailed || t('overview.simple.logs.noAccess') }}</p>
+        <p v-else-if="logs.errors === 0" class="calm"><CircleCheck :size="16" />{{ t('overview.simple.logs.none') }}</p>
+        <p v-else-if="logs.errors != null" class="big tnum">
           {{ num(logs.errors) }}
           <small v-if="logs.delta != null" :class="logs.delta > 20 ? 'is-up' : logs.delta < -20 ? 'is-down' : ''">
             {{ t('overview.simple.logs.vsPrev', { arrow: logs.delta > 0 ? '↑' : '↓', pct: Math.abs(Math.round(logs.delta)) }) }}
           </small>
         </p>
         <ul class="lsrc">
-          <li v-for="x in logs.top" :key="x.s.idx">
-            <RouterLink :to="{ path: '/logs', query: { level: 'error', host: x.s.host || undefined } }">
-              <span class="lsrc__name">{{ x.s.host ?? x.s.via }} · {{ x.s.name }}</span>
+          <li v-for="x in logs.top" :key="x.key">
+            <RouterLink :to="{ path: '/logs', query: { level: 'error', ...x.query } }">
+              <span class="lsrc__name">{{ x.label }}</span>
               <b class="tnum">{{ num(x.n) }}</b>
-              <i :style="{ width: `${(x.n / logs.max) * 100}%` }" />
+              <i :style="{ width: `${(x.n / topMax) * 100}%` }" />
             </RouterLink>
           </li>
         </ul>
@@ -653,5 +644,10 @@ const projects = computed(() =>
   .status__kpis li {
     flex: 1 1 calc(50% - 6px);
   }
+}
+
+.lnone {
+  font-size: 13px;
+  color: var(--color-smoke-gray);
 }
 </style>

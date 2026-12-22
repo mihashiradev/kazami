@@ -1,64 +1,53 @@
-import { computed, unref } from 'vue'
-import { searchHints, searchItems } from '@backend/shell'
-import { MAIN_NAV, EXTRA_PAGES } from '@/config/navigation'
-import { normalize } from '@/lib/format'
+import { computed, shallowRef, watch } from 'vue'
+import { BookOpen } from 'lucide-vue-next'
+import { pages } from '@backend/pages'
+import { useSearchItems } from '@backend/shell'
+import { useAuth } from '@/composables/useAuth'
+import { EXTRA_PAGES, MAIN_NAV, SETTINGS_SECTIONS } from '@/config/navigation'
+import { matching } from '@/lib/search'
 import { t } from '@/i18n'
 
 // Group keys; labels are search.group.<key>
-const GROUPS = ['pages', 'dashboards', 'hosts', 'containers', 'alerts', 'projects', 'sources']
+const GROUPS = ['pages', 'dashboards', 'hosts', 'containers', 'alerts', 'projects', 'sources', 'users', 'settings', 'help']
 const PER_GROUP = 6
+const PAGES_SHOWN = 6
 
-const PAGES = [...MAIN_NAV, ...EXTRA_PAGES].map((p) => ({
-  id: `page:${p.to}`,
-  group: 'pages',
-  title: p.label,
-  subtitle: t('search.page'),
-  to: p.to,
-  icon: p.icon,
-  keywords: p.keywords ?? '',
-}))
+const pageItem = (group, subtitle) => (p) => ({ id: `page:${p.to}`, group, title: p.label, subtitle, to: p.to, icon: p.icon, keywords: p.keywords ?? '' })
+const PAGES = [...MAIN_NAV, ...EXTRA_PAGES].map(pageItem('pages', t('search.page')))
 
-const indexed = (item) => ({
-  ...item,
-  haystack: normalize(`${item.title} ${item.subtitle} ${item.keywords ?? ''}`),
-  needle: normalize(item.title),
-})
-
-function group(items, labels = {}) {
+function grouped(items, labels = {}) {
   let i = 0
-  return GROUPS.map((g) => ({ label: labels[g] ?? t(`search.group.${g}`), items: items.filter((it) => it.group === g) }))
+  return GROUPS.map((g) => ({ label: labels[g] ?? t(`search.group.${g}`), items: items.filter((it) => it.group === g).slice(0, PER_GROUP) }))
     .filter((g) => g.items.length)
     .map((g) => ({ ...g, items: g.items.map((it) => ({ ...it, index: i++ })) }))
 }
 
-/** Search over sections and everything the hub provides: hosts, containers, alerts, projects, sources. */
-export function useSearch(query) {
+/**
+ * Search over sections, settings, help and everything in the organization.
+ * @param query the search string
+ * @param open whether the window is open: a closed one does not ask the hub
+ */
+export function useSearch(query, open) {
+  const auth = useAuth()
+  const { items, busy, failed } = useSearchItems(query, open)
+  const settings = computed(() =>
+    SETTINGS_SECTIONS.filter((s) => pages[s.page] && (!s.area || auth.allowed(s.area))).map(pageItem('settings', t('nav.settings'))),
+  )
+
+  // Help is loaded when search is first opened: it does not belong in the main app file
+  const docs = shallowRef(null)
+  watch(open, async (v) => v && !docs.value && (docs.value = await import('@/lib/docs')), { immediate: true })
+  const help = computed(() =>
+    (docs.value?.searchDocs(query.value) ?? []).map((r) => ({
+      id: `help:${r.doc.slug}#${r.anchor ?? ''}`, group: 'help', title: r.doc.title, subtitle: r.snippet, icon: BookOpen,
+      to: { path: `/help/${r.doc.slug}`, hash: r.anchor ? `#${r.anchor}` : '' },
+    })),
+  )
+
   const results = computed(() => {
-    const q = normalize(unref(query).trim())
-    if (!q) return group([...PAGES.slice(0, 6), ...searchHints()], { hosts: t('search.attention') })
-    const tokens = q.split(/\s+/)
-    const found = [...PAGES, ...searchItems()]
-      .map(indexed)
-      .filter((it) => tokens.every((tok) => it.haystack.includes(tok)))
-      .map((it) => ({ ...it, score: it.needle.startsWith(q) ? 0 : it.needle.includes(q) ? 1 : 2 }))
-      .sort((a, b) => a.score - b.score)
-    const limited = GROUPS.flatMap((g) => found.filter((it) => it.group === g).slice(0, PER_GROUP))
-    return group(limited)
+    if (!query.value.trim()) return grouped([...PAGES.slice(0, PAGES_SHOWN), ...items.value], { hosts: t('search.attention') })
+    return grouped([...matching([...PAGES, ...settings.value], query.value), ...items.value, ...help.value])
   })
-
   const flat = computed(() => results.value.flatMap((g) => g.items))
-  return { results, flat }
-}
-
-/** Splits text into parts to highlight a match. */
-export function highlight(text, query) {
-  const q = normalize(query.trim()).split(/\s+/)[0]
-  if (!q) return [{ text, hit: false }]
-  const at = normalize(text).indexOf(q)
-  if (at < 0) return [{ text, hit: false }]
-  return [
-    { text: text.slice(0, at), hit: false },
-    { text: text.slice(at, at + q.length), hit: true },
-    { text: text.slice(at + q.length), hit: false },
-  ].filter((p) => p.text)
+  return { results, flat, busy, failed }
 }

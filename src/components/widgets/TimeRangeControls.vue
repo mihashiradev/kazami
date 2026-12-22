@@ -9,6 +9,7 @@ import { clockSec, fromInput, stamp, toInput } from '@/lib/time'
 import { t } from '@/i18n'
 
 // Chart period: ready ranges, a custom "from – to" and auto-refresh
+defineProps({ show: { type: String, default: 'all' } }) // all | period | refresh
 const time = useTimeRange()
 const { state, range, live } = time
 
@@ -38,8 +39,8 @@ const refreshTitle = computed(() =>
 
 <template>
   <div class="trange">
-    <UiSegmented v-model="key" :options="options" size="sm" :label="t('time.period')" />
-    <UiPopover v-model:open="open" :width="272" align="end">
+    <UiSegmented v-if="show !== 'refresh'" v-model="key" :options="options" size="sm" :label="t('time.period')" />
+    <UiPopover v-if="show !== 'refresh'" v-model:open="open" :width="272" align="end">
       <template #trigger="{ toggle }">
         <UiButton size="sm" :variant="live ? 'quiet' : 'ghost'" :title="t('time.range.custom')" :aria-expanded="open" @click="toggle">
           <CalendarRange />
@@ -60,7 +61,7 @@ const refreshTitle = computed(() =>
       </form>
     </UiPopover>
     <UiButton
-      v-if="live"
+      v-if="live && show !== 'period'"
       :class="{ 'is-off': !state.autoRefresh }"
       :aria-pressed="state.autoRefresh"
       :title="refreshTitle"

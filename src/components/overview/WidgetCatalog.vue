@@ -8,6 +8,7 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import OverviewWidget from './OverviewWidget.vue'
 import WidgetOptions from './WidgetOptions.vue'
 import { CATEGORIES, SIZES, WIDGETS } from '@/lib/overview/catalog'
+import { useFleetState } from '@/composables/useFleetState'
 import { useOverview } from '@/composables/useOverview'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
@@ -16,6 +17,7 @@ import { t } from '@/i18n'
 const open = defineModel('open', { type: Boolean, default: false })
 const emit = defineEmits(['added'])
 const ov = useOverview()
+const fleet = useFleetState()
 
 const cat = ref('all')
 const query = ref('')
@@ -45,7 +47,7 @@ const body = ref(null)
 async function pick(w) {
   if (taken(w)) return
   picked.value = w.type
-  draft.value = { size: w.size, options: w.defaults?.() ?? {} }
+  draft.value = { size: w.size, options: w.defaults?.(fleet) ?? {} }
   await nextTick()
   body.value?.scrollTo?.({ top: 0 })
 }

@@ -19,5 +19,9 @@ export default {
     alerts: 'Alerts',
     projects: 'Projects',
     sources: 'Sources',
+    users: 'People',
+    settings: 'Settings',
+    help: 'Help',
   },
+  busy: 'Searching…',
 }

@@ -34,7 +34,7 @@ export function useSettingsNotes() {
   })
 }
 
-/** "General" sections the hub does not have yet: mail, Overview appearance, updates */
+/** "General" sections the hub does not have yet: mail, updates */
 export const generalExtras = {}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/

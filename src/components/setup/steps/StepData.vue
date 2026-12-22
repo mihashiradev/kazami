@@ -61,7 +61,7 @@ const keyPh = computed(() => (s.provider === 'r2' ? t('settings.storage.r2KeyIdP
       <p class="su-muted">{{ t('setup.data.retentionHint') }}</p>
     </div>
 
-    <SetupToggle v-model="d.rules" :icon="BellRing" :title="t('setup.data.rules')" :text="t('setup.data.rulesText')" />
+    <SetupToggle v-model="d.starters" :icon="BellRing" :title="t('setup.data.starters')" :text="t('setup.data.startersText')" />
     <SetupToggle v-model="d.backups" :icon="DatabaseBackup" :title="t('setup.data.backups')" :text="t('setup.data.backupsText')" />
 
     <UiAutoHeight>

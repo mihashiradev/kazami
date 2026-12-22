@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { timeAgo } from '@/lib/format'
+import { t } from '@/i18n'
 
 const props = defineProps({
   alert: { type: Object, required: true },
@@ -13,14 +14,14 @@ const tone = computed(() => {
 </script>
 
 <template>
-  <RouterLink to="/alerts" class="alert-row" :class="`is-${tone}`">
+  <RouterLink :to="alert.to" class="alert-row" :class="`is-${tone}`">
     <span class="alert-row__sev" aria-hidden="true" />
     <span class="alert-row__body">
       <span class="alert-row__name">{{ alert.name }}</span>
-      <span class="alert-row__meta">{{ alert.host }} · {{ alert.value }}</span>
+      <span class="alert-row__meta">{{ [alert.where, alert.where !== alert.host && alert.host, alert.value].filter(Boolean).join(' · ') }}</span>
     </span>
     <span class="alert-row__side">
-      <span class="alert-row__state">{{ alert.state }}</span>
+      <span class="alert-row__state">{{ t(`widgets.alerts.state.${alert.state}`) }}</span>
       <span class="alert-row__time">{{ timeAgo(alert.sinceMin) }}</span>
     </span>
   </RouterLink>

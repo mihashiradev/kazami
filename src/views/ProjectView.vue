@@ -8,6 +8,7 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
+import { useFleet } from '@backend/fleet'
 import { pages } from '@backend/pages'
 import { projectTools as tools, useProjectSummary } from '@backend/projectSummary'
 import { useProjects } from '@backend/projects'
@@ -20,6 +21,7 @@ const route = useRoute()
 const router = useRouter()
 const pr = useProjects()
 const { ready } = pr
+const { canAddTo } = useFleet()
 const summaryOf = useProjectSummary()
 
 const project = computed(() => pr.byId(route.params.id))
@@ -82,7 +84,7 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
 <template>
   <PageTopBar :title="project?.name ?? t('projects.page.fallbackTitle')" :crumbs="crumbs">
     <component :is="tools.telemetry" v-if="tools.telemetry" class="hide-sm" />
-    <UiButton v-if="project && tools.addHost" variant="primary" size="sm" @click="wizardOpen = true">
+    <UiButton v-if="project && canAddTo(project.id)" variant="primary" size="sm" @click="wizardOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('projects.page.addHost') }}</span>
     </UiButton>

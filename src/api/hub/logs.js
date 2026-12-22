@@ -22,7 +22,7 @@ const NONE = '-' // data without a project
 const iso = (ms) => new Date(ms).toISOString()
 
 /** A line from the hub response */
-function lineOf(l) {
+export function lineOf(l) {
   const { image, compose, stream, ...rest } = l.attrs
   const link =
     l.type === 'container' ? `/hosts/${encodeURIComponent(l.host)}/containers/${encodeURIComponent(l.name)}` : l.type === 'system' ? `/hosts/${encodeURIComponent(l.host)}` : null

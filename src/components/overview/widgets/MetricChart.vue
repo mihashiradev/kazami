@@ -3,20 +3,24 @@ import { computed } from 'vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { hostById } from '@/lib/fleet'
-import { metricValue } from '@/lib/format'
-import { lastValue } from '@/lib/format'
-import { metricInfo } from '@/lib/overview/catalog'
+import { useHostSeries } from '@backend/overview'
+import { useFleetState } from '@/composables/useFleetState'
+import { lastValue, metricValue } from '@/lib/format'
+import { metricInfo } from '@/lib/metrics'
+import { axisLabels } from '@/lib/time'
 import { t } from '@/i18n'
 
 // One reading of several hosts on a common chart, without averaging
 const props = defineProps({ options: { type: Object, required: true } })
-const tm = useTelemetry()
+const { hostById } = useFleetState()
 
-const metric = computed(() => metricInfo(props.options.metric) ?? tm.METRICS[0])
-const hosts = computed(() => (props.options.hosts ?? []).map(hostById).filter(Boolean))
-const series = computed(() => hosts.value.map((h) => ({ name: h.id, values: tm.state.series[h.id]?.[metric.value.key] ?? [] })))
+const metric = computed(() => metricInfo(props.options.metric))
+const hosts = computed(() => (props.options.hosts ?? []).filter(hostById))
+const { data } = useHostSeries(() => ({ metric: metric.value.key, hosts: hosts.value }))
+const blank = computed(() => data.value.times.map(() => null))
+const series = computed(() => (data.value.metric === metric.value.key ? hosts.value.map((name) => ({ name, values: data.value.byHost[name] ?? blank.value })) : []))
+const labels = computed(() => axisLabels(data.value.times))
+const last = (values) => (lastValue(values) == null ? '—' : metricValue(lastValue(values), metric.value))
 const threshold = computed(() => (metric.value.limits && typeof metric.value.limits === 'object' ? { value: metric.value.limits.warn, label: t('overview.w.metricChart.threshold') } : null))
 </script>
 
@@ -29,12 +33,12 @@ const threshold = computed(() => (metric.value.limits && typeof metric.value.lim
       <ul class="mchart__legend">
         <li v-for="(s, i) in series" :key="s.name" :style="{ '--c': `var(--series-${(i % 5) + 1})` }">
           <RouterLink :to="`/hosts/${s.name}`">{{ s.name }}</RouterLink>
-          <b class="tnum">{{ metricValue(lastValue(s.values), metric) }}</b>
+          <b class="tnum">{{ last(s.values) }}</b>
         </li>
       </ul>
-      <TimeChart :series="series" :labels="tm.labels.value" :unit="metric.unit" :decimals="metric.decimals" :max="metric.max ?? null" :threshold="threshold" :height="170" fill="none" />
+      <TimeChart :series="series" :labels="labels" :unit="metric.unit" :decimals="metric.decimals" :max="metric.max ?? null" :threshold="threshold" :height="170" fill="none" />
     </template>
-    <p v-else class="mchart__empty">{{ t('overview.w.metricChart.empty') }}</p>
+    <p v-else-if="!hosts.length" class="mchart__empty">{{ t('overview.w.metricChart.empty') }}</p>
   </UiCard>
 </template>
 

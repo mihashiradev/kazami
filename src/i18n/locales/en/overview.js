@@ -115,7 +115,9 @@ export default {
   w: {
     hostMap: { aria: 'Host map by {metric}', normal: 'normal', offline: 'offline', hasAlert: 'alert firing' },
     host: { aria: 'Host {host}', gone: 'Host {host} is no longer connected.' },
-    links: { empty: 'Pick sections in the widget settings.' },
+    links: {
+      empty: 'Pick sections in the widget settings.',
+    },
     logErrors: { both: 'errors and warnings', errorsOnly: 'errors only' },
     metricChart: { threshold: 'threshold', empty: 'Pick hosts in the widget settings.' },
     metricStat: {
@@ -123,6 +125,7 @@ export default {
       vsAvg: 'vs. period average',
       offline: 'Host agent not responding',
       offlineFor: 'Host agent silent for {min} min',
+      pick: 'Pick a host in the widget settings.',
     },
     note: { empty: 'Empty note. Add text in the widget settings.' },
     project: {
@@ -174,7 +177,11 @@ export default {
       more: '{n} more',
       allAlerts: 'All alerts',
     },
-    resources: { title: 'Resources', hint: 'busiest host' },
+    resources: {
+      title: 'Resources',
+      hint: 'busiest host',
+      none: 'No hosts online.',
+    },
     hosts: { title: 'Hosts', hint: 'problems first, then the busiest' },
     containers: {
       title: 'Containers',
@@ -188,6 +195,8 @@ export default {
       hint: 'last hour',
       vsPrev: '{arrow} {pct}% vs. previous hour',
       open: 'Open errors',
+      none: 'No errors in the last hour',
+      noAccess: 'You do not have access to logs.',
     },
     projects: {
       title: 'Projects',
@@ -215,4 +224,11 @@ export default {
       allOk: 'All hosts are fine',
     },
   },
+  empty: {
+    title: 'Connect your first host',
+    text: 'Load, containers, alerts and log errors will show up here as soon as an agent sends its first data.',
+    open: 'Go to hosts',
+  },
+  failed: 'Could not load the Overview',
+  notSaved: 'The Overview layout was not saved: {error}',
 }

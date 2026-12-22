@@ -30,7 +30,7 @@ const start = ref('empty')
 const copyFrom = ref(null)
 const invites = ref('')
 const switchTo = ref(true)
-const rules = ref(true)
+const starters = ref(true)
 const tried = ref(false)
 const created = ref(null) // { org, invites }: the organization is ready, only the links are left to pass on
 const nameInput = ref(null)
@@ -45,7 +45,7 @@ watch(open, async (v) => {
   copyFrom.value = copyOptions.value.find((o) => o.value === orgs.current.value.slug)?.value ?? copyOptions.value[0]?.value
   invites.value = ''
   switchTo.value = true
-  rules.value = true
+  starters.value = true
   tried.value = false
   created.value = null
   error.value = ''
@@ -92,7 +92,7 @@ watch([name, slug], () => (fields.value = {}))
 async function submit() {
   tried.value = true
   if (!valid.value || busy.value) return
-  const org = await run(() => orgs.create(name.value.trim(), { tint: tint.value, slug: slug.value, copyFrom: start.value === 'copy' ? copyFrom.value : null, rules: rules.value }))
+  const org = await run(() => orgs.create(name.value.trim(), { tint: tint.value, slug: slug.value, copyFrom: start.value === 'copy' ? copyFrom.value : null, starters: starters.value }))
   if (!org) return
   emit('created', org)
   if (!emails.value.length) return finish(org)
@@ -171,8 +171,8 @@ async function finish(org) {
           </div>
           <template v-else>
             <small>{{ t('orgs.modal.emptyHint') }}</small>
-            <UiSwitch v-model="rules">{{ t('orgs.modal.rules') }}</UiSwitch>
-            <small>{{ t('orgs.modal.rulesHint') }}</small>
+            <UiSwitch v-model="starters">{{ t('orgs.modal.starters') }}</UiSwitch>
+            <small>{{ t('orgs.modal.startersHint') }}</small>
           </template>
         </div>
 

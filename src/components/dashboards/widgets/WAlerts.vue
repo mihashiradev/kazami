@@ -2,40 +2,41 @@
 import { computed } from 'vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
-import { ALERTS } from '@/data/mock'
-import { sortAlerts } from '@/lib/fleet'
+import { useAlerting } from '@backend/alerting'
 import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
 // Alerts: firing above pending, critical above warnings.
 const props = defineProps({ options: { type: Object, default: () => ({}) } })
+const { active, ready } = useAlerting()
 
-const rows = computed(() =>
-  sortAlerts(
-    ALERTS.filter((a) => !props.options.state || props.options.state === 'all' || a.state === props.options.state).filter(
-      (a) => !props.options.project || props.options.project === 'all' || a.project === props.options.project,
-    ),
-  ),
-)
+const RANK = { critical: 0, warning: 1 }
+const rows = computed(() => {
+  const { state = 'all', project = 'all' } = props.options
+  return active.value
+    .filter((a) => (state === 'all' || a.state === state) && (project === 'all' || a.project === project))
+    .sort((a, b) => Number(b.state === 'firing') - Number(a.state === 'firing') || (RANK[a.rule.severity] ?? 2) - (RANK[b.rule.severity] ?? 2) || b.since - a.since)
+})
+const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
 </script>
 
 <template>
   <ul v-if="rows.length" class="walerts">
-    <li v-for="a in rows" :key="a.id">
-      <RouterLink :to="`/hosts/${a.host}`" class="walerts__row">
-        <UiStatusDot :status="a.severity === 'critical' ? 'crit' : 'warn'" />
+    <li v-for="a in rows" :key="a.key">
+      <RouterLink :to="a.labels.host ? `/hosts/${a.labels.host}` : '/alerts'" class="walerts__row">
+        <UiStatusDot :status="a.rule.severity === 'critical' ? 'crit' : 'warn'" />
         <span class="walerts__text">
-          <b>{{ a.name }}</b>
-          <small>{{ a.host }} · {{ a.value }}</small>
+          <b>{{ a.rule.name }}</b>
+          <small>{{ [a.labels.host, a.labels.container, a.valueText].filter(Boolean).join(' · ') }}</small>
         </span>
         <span class="walerts__meta">
-          <UiBadge :tone="a.state === 'firing' ? 'crit' : 'warn'">{{ a.state }}</UiBadge>
-          <small>{{ timeAgo(a.sinceMin) }}</small>
+          <UiBadge :tone="a.state === 'firing' ? 'crit' : 'warn'">{{ t(`widgets.alerts.state.${a.state}`) }}</UiBadge>
+          <small>{{ ago(a.since) }}</small>
         </span>
       </RouterLink>
     </li>
   </ul>
-  <p v-else class="walerts__empty">{{ t('dashboards.w.alertsEmpty') }}</p>
+  <p v-else-if="ready" class="walerts__empty">{{ t('dashboards.w.alertsEmpty') }}</p>
 </template>
 
 <style scoped>

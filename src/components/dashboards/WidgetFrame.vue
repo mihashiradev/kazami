@@ -1,9 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { ChartSpline, Copy, EllipsisVertical, GripVertical, Info, Maximize2, Pencil, Trash2 } from 'lucide-vue-next'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import WidgetBody from './WidgetBody.vue'
-import { substitute, typeInfo, widgetQueries } from '@/lib/dashboards/widgets'
+import { typeInfo } from '@/lib/dashboards/widgets'
 import { t } from '@/i18n'
 
 // A widget card on a dashboard: title, menu and content.
@@ -12,14 +12,15 @@ const props = defineProps({
   widget: { type: Object, required: true },
   vars: { type: Object, default: () => ({}) },
   editing: { type: Boolean, default: false },
+  canEdit: { type: Boolean, default: true },
   colWidth: { type: Number, default: 80 }, // width of a grid column with the gap
   rowHeight: { type: Number, default: 84 }, // height of a row with the gap
 })
-const emit = defineEmits(['edit', 'duplicate', 'remove', 'expand', 'resize'])
+const emit = defineEmits(['edit', 'duplicate', 'remove', 'expand', 'resize', 'resized'])
 
+const data = shallowRef(null)
 const metricsLink = computed(() => {
-  if (typeInfo(props.widget.type).data !== 'metrics') return null
-  const qs = widgetQueries(props.widget).map((q) => substitute(q.expr, props.vars))
+  const qs = data.value?.queries.map((q) => q.resolved) ?? []
   return qs.length ? { path: '/metrics', query: { q: qs } } : null
 })
 
@@ -37,7 +38,11 @@ function onResize(e) {
   const h = Math.min(12, Math.max(2, Math.round(r.h + (e.clientY - r.y) / props.rowHeight)))
   if (w !== props.widget.w || h !== props.widget.h) emit('resize', { w, h })
 }
-const endResize = () => (resizing.value = null)
+function endResize() {
+  if (!resizing.value) return
+  resizing.value = null
+  emit('resized')
+}
 </script>
 
 <template>
@@ -55,17 +60,17 @@ const endResize = () => (resizing.value = null)
         </template>
         <template #default="{ close }">
           <div class="wmenu">
-            <button type="button" @click="(emit('edit'), close())"><Pencil :size="14" />{{ t('dashboards.frame.configure') }}</button>
+            <button v-if="canEdit" type="button" @click="(emit('edit'), close())"><Pencil :size="14" />{{ t('dashboards.frame.configure') }}</button>
             <button type="button" @click="(emit('expand'), close())"><Maximize2 :size="14" />{{ t('dashboards.frame.expand') }}</button>
-            <button type="button" @click="(emit('duplicate'), close())"><Copy :size="14" />{{ t('dashboards.frame.duplicate') }}</button>
+            <button v-if="canEdit" type="button" @click="(emit('duplicate'), close())"><Copy :size="14" />{{ t('dashboards.frame.duplicate') }}</button>
             <RouterLink v-if="metricsLink" :to="metricsLink" @click="close"><ChartSpline :size="14" />{{ t('dashboards.frame.openMetrics') }}</RouterLink>
-            <button type="button" class="is-danger" @click="(emit('remove'), close())"><Trash2 :size="14" />{{ t('common.delete') }}</button>
+            <button v-if="canEdit" type="button" class="is-danger" @click="(emit('remove'), close())"><Trash2 :size="14" />{{ t('common.delete') }}</button>
           </div>
         </template>
       </UiPopover>
     </header>
 
-    <WidgetBody class="wframe__body" :widget="widget" :vars="vars" />
+    <WidgetBody class="wframe__body" :widget="widget" :vars="vars" @data="data = $event" />
 
     <span
       v-if="editing"

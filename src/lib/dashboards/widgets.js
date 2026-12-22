@@ -12,13 +12,7 @@ import {
   Type,
 } from 'lucide-vue-next'
 import { localeTag, t } from '@/i18n'
-import { HOSTS, PROJECTS } from '@/data/mock'
-import { allContainers } from '@/data/containerRowsMock'
-import { LOG_SOURCES } from '@/lib/logStore'
-import { metricStore } from '@/data/metricsMock'
-import { PromqlError, parse } from '@/lib/promql/parse'
-import { evaluate } from '@/lib/promql/evaluate'
-import { labelString, legendNames, unitFormat, unitOf } from '@/lib/promql/format'
+import { labelString, legendNames, unitFormat } from '@/lib/promql/format'
 
 // ——— Kinds ———
 // data: where the data comes from: metrics (a ready metric or PromQL), alerts, logs, text
@@ -39,22 +33,22 @@ export const typeInfo = (type) => WIDGET_TYPES.find((x) => x.type === type) ?? W
 // ——— Ready metrics ———
 // by: which breakdowns make sense; filters: which labels can narrow it down
 export const PRESETS = [
-  { id: 'host_cpu', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_cpu'), metric: 'host_cpu_usage_percent', by: ['host', 'project'], filters: ['project', 'host'] },
-  { id: 'host_mem', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_mem'), metric: 'host_memory_usage_percent', by: ['host', 'project'], filters: ['project', 'host'] },
-  { id: 'host_disk', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_disk'), metric: 'host_disk_usage_percent', by: ['host', 'project'], filters: ['project', 'host'] },
-  { id: 'host_load', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_load'), expr: (f) => `host_load1${f} / host_cpu_cores${f}`, by: ['host'], filters: ['project', 'host'] },
-  { id: 'host_net', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_net'), metric: 'host_network_receive_bytes_total', counter: true, by: ['host', 'project'], filters: ['project', 'host'] },
-  { id: 'host_up', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_up'), metric: 'host_up', agg: 'sum', by: ['project'], filters: ['project'] },
-  { id: 'ctr_cpu', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_cpu'), metric: 'container_cpu_usage_percent', by: ['container', 'host', 'project'], filters: ['project', 'host'] },
-  { id: 'ctr_mem', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem'), metric: 'container_memory_rss_bytes', by: ['container', 'host', 'project'], filters: ['project', 'host'] },
-  { id: 'ctr_mem_limit', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem_limit'), expr: (f) => `container_memory_rss_bytes${f} / container_memory_limit_bytes${f} * 100`, by: ['container'], filters: ['project', 'host'], unit: 'percent' },
-  { id: 'ctr_restarts', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_restarts'), expr: (f) => `increase(container_restarts_total${f}[1h])`, by: ['container'], filters: ['project', 'host'] },
-  { id: 'ctr_up', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_up'), metric: 'container_up', agg: 'sum', by: ['host', 'project'], filters: ['project', 'host'] },
-  { id: 'log_errors', group: t('metrics.group.logs'), title: t('dashboards.preset.log_errors'), expr: (f) => `rate(log_lines_total${f.replace('}', ', level="error"}') || '{level="error"}'}[5m])`, by: ['project', 'host', 'source'], filters: ['project', 'host'] },
-  { id: 'log_levels', group: t('metrics.group.logs'), title: t('dashboards.preset.log_levels'), expr: (f) => `sum by (level) (rate(log_lines_total${f}[5m]))`, by: [], fixedBy: 'level', filters: ['project', 'host'] },
-  { id: 'svc_rps', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_rps'), metric: 'http_requests_total', counter: true, by: ['service'], filters: ['project'] },
-  { id: 'svc_5xx', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_5xx'), expr: (f, by) => `sum${by} (rate(http_requests_total${f.replace('}', ', code=~"5.."}') || '{code=~"5.."}'}[5m])) / sum${by} (rate(http_requests_total${f}[5m])) * 100`, by: ['service'], filters: ['project'], unit: 'percent', ownBy: true },
-  { id: 'svc_p95', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_p95'), metric: 'http_request_duration_seconds', by: ['service'], filters: ['project'] },
+  { id: 'host_cpu', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_cpu'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'host_mem', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_mem'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'host_disk', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_disk'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'host_load', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_load'), by: ['host'], filters: ['project', 'host'] },
+  { id: 'host_net', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_net'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'host_up', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_up'), by: ['project'], filters: ['project'] },
+  { id: 'ctr_cpu', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_cpu'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },
+  { id: 'ctr_mem', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },
+  { id: 'ctr_mem_limit', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem_limit'), by: ['container'], filters: ['project', 'host'], unit: 'percent' },
+  { id: 'ctr_restarts', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_restarts'), by: ['container'], filters: ['project', 'host'] },
+  { id: 'ctr_up', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_up'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'log_errors', group: t('metrics.group.logs'), title: t('dashboards.preset.log_errors'), by: ['project', 'host', 'source'], filters: ['project', 'host'] },
+  { id: 'log_levels', group: t('metrics.group.logs'), title: t('dashboards.preset.log_levels'), by: [], fixedBy: 'level', filters: ['project', 'host'] },
+  { id: 'svc_rps', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_rps'), by: ['service'], filters: ['project'] },
+  { id: 'svc_5xx', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_5xx'), by: ['service'], filters: ['project'], unit: 'percent' },
+  { id: 'svc_p95', group: t('metrics.group.otlp'), title: t('dashboards.preset.svc_p95'), by: ['service'], filters: ['project'] },
 ]
 export const presetById = (id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0]
 
@@ -71,42 +65,14 @@ export const SPLITS = [
 const BY_LABELS = ['host', 'project', 'container', 'service', 'source', 'level']
 export const byLabel = (l) => (BY_LABELS.includes(l) ? t(`dashboards.by.${l}`) : t('dashboards.by.other', { label: l }))
 
-/** PromQL for a ready metric with filters and grouping */
-export function presetExpr(preset) {
-  const p = presetById(preset.id)
-  const matchers = []
-  if (preset.project && preset.project !== 'all' && p.filters.includes('project')) matchers.push(`project="${preset.project}"`)
-  if (preset.host && preset.host !== 'all' && p.filters.includes('host')) {
-    matchers.push(preset.host.startsWith('$') ? `host=~"${preset.host}"` : `host="${preset.host}"`)
-  }
-  const f = matchers.length ? `{${matchers.join(', ')}}` : ''
-  const split = preset.split ?? 'series'
-  const byClause = split === 'by' && preset.by ? ` by (${preset.by})` : ''
-
-  if (p.ownBy) return p.expr(f, split === 'by' && preset.by ? ` by (${preset.by})` : split === 'series' ? ` by (${p.by[0]})` : '')
-  let base = p.expr ? p.expr(f) : p.counter ? `rate(${p.metric}${f}[5m])` : `${p.metric}${f}`
-  if (p.fixedBy) return base
-  const agg = p.agg && split === 'series' ? p.agg : split
-  if (agg === 'series') return base
-  const op = agg === 'by' ? (p.agg ?? 'sum') : agg
-  return byClause ? `${op}${byClause} (${base})` : `${op}(${base})`
-}
-
-export function presetTitle(preset) {
+/** projectName(id) is the name of the project */
+export function presetTitle(preset, projectName) {
   const p = presetById(preset.id)
   const parts = [p.title]
   if (preset.split === 'by' && preset.by) parts.push(byLabel(preset.by))
   if (preset.host && preset.host !== 'all') parts.push(preset.host.startsWith('$') ? t('dashboards.preset.selectedHost') : preset.host)
-  else if (preset.project && preset.project !== 'all') parts.push(PROJECTS.find((x) => x.id === preset.project)?.name)
+  else if (preset.project && preset.project !== 'all') parts.push(projectName(preset.project))
   return parts.filter(Boolean).join(' · ')
-}
-
-/** Widget queries: a ready metric turns into one PromQL query */
-export function widgetQueries(widget) {
-  const d = widget.data
-  if (d.mode === 'preset') return [{ expr: presetExpr(d.preset), legend: d.preset.legend ?? '' }]
-  if (d.mode === 'promql') return d.queries.filter((q) => q.expr.trim())
-  return []
 }
 
 // ——— Dashboard variables ———
@@ -117,15 +83,10 @@ export const VARIABLE_SOURCES = [
   { value: 'service', label: t('dashboards.varSource.service') },
 ]
 
-export function variableOptions(source) {
-  if (source === 'host') return HOSTS.map((h) => h.id)
-  if (source === 'project') return PROJECTS.map((p) => p.id)
-  if (source === 'container') return [...new Set(allContainers().map((c) => c.name))].sort()
-  if (source === 'service') return LOG_SOURCES.filter((s) => s.type === 'service').map((s) => s.name)
-  return []
-}
-
-/** $host → the variable value; "all" → .* (so queries have =~"$host") */
+/**
+ * For captions and links: $host → the variable value; "all" → .* (so queries have =~"$host").
+ * In queries to the hub, the hub substitutes the variables itself.
+ */
 export function substitute(text, vars) {
   return text.replace(/\$([a-zA-Z_]\w*)/g, (all, name) => {
     if (!(name in vars)) return all
@@ -143,7 +104,8 @@ export const REDUCERS = [
 ]
 
 export function reduce(values, how = 'last') {
-  const xs = values.filter((v) => v != null)
+  // "Last" only if the series is still alive: otherwise a vanished host would show an old number
+  const xs = (how === 'last' ? values.slice(-3) : values).filter((v) => v != null)
   if (!xs.length) return null
   if (how === 'avg') return xs.reduce((a, b) => a + b, 0) / xs.length
   if (how === 'max') return Math.max(...xs)
@@ -178,41 +140,55 @@ export function levelOf(value, thr) {
 export const LEVEL_COLOR = { ok: 'var(--status-ok)', warn: 'var(--status-warn)', crit: 'var(--status-crit)' }
 export const PALETTE = ['#2f5f9e', '#e0905f', '#5a9a6b', '#8a63c9', '#c9a227', '#3a9fb5', '#d0607a', '#7a8a3a', '#9a8f86', '#4f8fe6']
 
-/**
- * Widget data: series in display units (already divided by the scale),
- * the label format, and an error if the query did not parse.
- */
-export function runWidget(widget, t, vars = {}) {
-  const queries = widgetQueries(widget)
-  if (!queries.length) return { series: [], times: [], format: unitFormat('none', 0), empty: true }
-  const store = metricStore(t)
-  const raw = []
-  let unit = null
-  const warnings = new Set()
-  for (const [k, q] of queries.entries()) {
-    const expr = substitute(q.expr, vars)
-    try {
-      const ast = parse(expr)
-      const res = evaluate(ast, store)
-      res.warnings.forEach((w) => warnings.add(w))
-      const list = res.kind === 'scalar' ? [{ labels: {}, values: res.values }] : res.series
-      const names = legendNames(list, substitute(q.legend ?? '', vars))
-      list.forEach((s, j) => raw.push({ id: `${k}:${labelString(s.labels)}`, query: k, name: names[j], labels: s.labels, values: s.values }))
-      unit ??= unitOf(ast)
-    } catch (e) {
-      return { series: [], times: store.times, error: e instanceof PromqlError ? `${String.fromCharCode(65 + k)}: ${e.message}` : e.message }
-    }
+// A host or source was moved to another project: the old series ended where the new one began.
+// On a dashboard it is one line. The overlap is how long PromQL still remembers the last point.
+const LOOKBACK = 5 * 60_000
+function joinMoved(series, times) {
+  const groups = new Map()
+  for (const s of series) {
+    const { project, ...rest } = s.labels
+    const key = JSON.stringify(Object.entries(rest).sort())
+    groups.set(key, [...(groups.get(key) ?? []), s])
   }
-  const chosen = widget.options?.unit && widget.options.unit !== 'auto' ? widget.options.unit : unit ?? 'none'
-  const maxAbs = Math.max(0, ...raw.flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
-  const format = unitFormat(chosen, maxAbs)
+  return [...groups.values()].flatMap((list) => {
+    if (list.length === 1 || !(list[0].labels.host || list[0].labels.job)) return list
+    const at = (i) => (i < 0 ? 0 : new Date(times[i]).getTime())
+    const spans = list
+      .map((s) => ({ s, from: s.values.findIndex((v) => v != null), to: s.values.findLastIndex((v) => v != null) }))
+      .sort((a, b) => a.from - b.from)
+    if (spans.some((x, i) => i && at(spans[i - 1].to) - at(x.from) > LOOKBACK)) return list // are alive at the same time
+    const last = spans.at(-1).s
+    return [{ ...last, values: last.values.map((_, i) => spans.findLast((x) => x.s.values[i] != null)?.s.values[i] ?? null) }]
+  })
+}
+
+const EMPTY = { series: [], times: [], format: unitFormat('none', 0), empty: true }
+
+/**
+ * Widget data from the responses to its queries: series in display units (already divided by the scale)
+ * and the label format.
+ * @param {any} widget
+ * @param {{ times: number[], unit: string, legend: string, series: { labels: Record<string, string>, values: (number | null)[] }[], warnings?: string[] }[]} answers
+ */
+export function shapeWidget(widget, answers, vars = {}) {
+  const raw = answers.flatMap((a, k) => {
+    const series = joinMoved(a.series, a.times)
+    const names = legendNames(series, substitute(a.legend ?? '', vars))
+    return series.map((s, j) => ({ id: `${k}:${labelString(s.labels)}`, query: k, name: names[j], labels: s.labels, values: s.values }))
+  })
+  if (!raw.length) return EMPTY
+  const own = widget.options?.unit
+  let maxAbs = 0
+  for (const s of raw) for (const v of s.values) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v))
+  const format = unitFormat(own && own !== 'auto' ? own : answers[0].unit, maxAbs)
   if (widget.options?.decimals != null && widget.options.decimals !== '') format.decimals = Number(widget.options.decimals)
-  const series = raw.map((s, k) => ({
-    ...s,
-    color: PALETTE[k % PALETTE.length],
-    values: s.values.map((v) => (v == null ? null : v / format.scale)),
-  }))
-  return { series, times: store.times, format, warnings: [...warnings], empty: !series.length }
+  return {
+    series: raw.map((s, k) => ({ ...s, color: PALETTE[k % PALETTE.length], values: s.values.map((v) => (v == null ? null : v / format.scale)) })),
+    times: answers[0].times,
+    format,
+    warnings: [...new Set(answers.flatMap((a) => a.warnings ?? []))],
+    empty: false,
+  }
 }
 
 export const fmt = (v, format) => {
@@ -268,8 +244,8 @@ export function freshWidget(type, id) {
 }
 
 /** The title, if the user did not set one */
-export function autoTitle(widget) {
-  if (widget.data.mode === 'preset') return presetTitle(widget.data.preset)
+export function autoTitle(widget, projectName) {
+  if (widget.data.mode === 'preset') return presetTitle(widget.data.preset, projectName)
   if (widget.data.mode === 'promql') {
     const e = widget.data.queries.find((q) => q.expr.trim())?.expr ?? ''
     return e.length > 48 ? `${e.slice(0, 46)}…` : e || typeInfo(widget.type).label

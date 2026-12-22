@@ -2,7 +2,7 @@
 import { HOSTS } from '@/data/mock'
 import { containerLoad, containersOfHost } from '@/lib/containers'
 import { containerState, splitImage, stateKey } from '@/lib/containerRows'
-import { hostStatus, projectById } from '@/lib/fleet'
+import { hostStatus, projectById } from '@/data/fleetMock'
 
 /** All containers of the fleet (without the current load, it is added in withLoad) */
 export function allContainers() {

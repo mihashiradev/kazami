@@ -7,6 +7,7 @@ import OverviewWidget from './OverviewWidget.vue'
 import WidgetCatalog from './WidgetCatalog.vue'
 import WidgetOptions from './WidgetOptions.vue'
 import { SIZES, widgetInfo, widgetTitle } from '@/lib/overview/catalog'
+import { useFleetState } from '@/composables/useFleetState'
 import { useOverview } from '@/composables/useOverview'
 import { t } from '@/i18n'
 
@@ -14,6 +15,7 @@ import { t } from '@/i18n'
 // cards are dragged by a handle, on a phone with arrows.
 const editing = defineModel('editing', { type: Boolean, default: false })
 const ov = useOverview()
+const fleet = useFleetState()
 // reset() replaces the whole array, so we always take it from the store
 const layout = computed(() => ov.state.layout)
 
@@ -39,7 +41,7 @@ let undoTimer = null
 function remove(w) {
   const r = ov.remove(w.id)
   if (!r) return
-  removed.value = { ...r, title: widgetTitle(w) }
+  removed.value = { ...r, title: widgetTitle(w, fleet) }
   clearTimeout(undoTimer)
   undoTimer = setTimeout(() => (removed.value = null), 6000)
 }
@@ -145,7 +147,7 @@ const indexOf = (w) => layout.value.findIndex((x) => x.id === w.id)
           <button type="button" class="chrome__grip" :aria-label="t('overview.custom.drag')" :title="t('overview.custom.drag')" @pointerdown="armed = w.id" @pointerup="armed = null">
             <GripVertical :size="16" />
           </button>
-          <span class="chrome__title">{{ widgetTitle(w) }}</span>
+          <span class="chrome__title">{{ widgetTitle(w, fleet) }}</span>
 
           <span v-if="sizesOf(w).length > 1" class="chrome__sizes" role="radiogroup" :aria-label="t('overview.custom.width')">
             <button

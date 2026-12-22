@@ -1,19 +1,15 @@
 <script setup>
 import { computed } from 'vue'
 import AlertRow from './AlertRow.vue'
-import { sortAlerts } from '@/lib/fleet'
 import { t } from '@/i18n'
 
+// Alerts from useFleetState: they are already ordered, from urgent to the rest
 const props = defineProps({
   alerts: { type: Array, required: true },
   limit: { type: Number, default: 0 },
   empty: { type: String, default: () => t('widgets.alerts.empty') },
 })
-
-const items = computed(() => {
-  const sorted = sortAlerts(props.alerts)
-  return props.limit ? sorted.slice(0, props.limit) : sorted
-})
+const items = computed(() => (props.limit ? props.alerts.slice(0, props.limit) : props.alerts))
 </script>
 
 <template>

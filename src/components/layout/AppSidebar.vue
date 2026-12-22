@@ -56,7 +56,7 @@ const nav = computed(() => MAIN_NAV.map((item) => ({ ...item, count: counts.valu
           <SidebarItem v-bind="ALL_PROJECTS" exact />
         </SidebarGroup>
 
-        <SidebarGroup v-if="favorites" :title="t('layout.sidebar.favorites')">
+        <SidebarGroup :title="t('layout.sidebar.favorites')">
           <SidebarItem v-for="f in favorites" :key="f.to" v-bind="f" exact />
           <RouterLink v-if="!favorites.length" to="/dashboards" class="sidebar__hint">
             {{ t('layout.sidebar.favoritesHint') }}

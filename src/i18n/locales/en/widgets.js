@@ -8,8 +8,12 @@ export default {
     warning: 'Warnings',
     pending: 'Pending',
     active: 'active | active',
-    perDay: 'in 24h',
     empty: 'No active alerts',
+    state: {
+      firing: 'firing',
+      pending: 'pending',
+    },
+    last: 'latest {ago}',
   },
   containers: {
     needAttention: '{n} needs attention | {n} need attention',
@@ -19,6 +23,7 @@ export default {
     count: '{n} container | {n} containers',
     empty: 'All containers are healthy',
     moreIssues: '{n} more issue | {n} more issues',
+    none: 'No containers yet',
   },
   summary: {
     label: 'Summary',
@@ -35,6 +40,9 @@ export default {
     error: 'error',
     ready: 'ready',
     sendTest: 'Send test',
+    none: 'No channel is on yet: alerts are shown only here, in Kazami',
+    noAccess: 'Channels are shown to people with the notifications permission',
+    add: 'Add a channel',
   },
   hostMetrics: {
     label: 'Host metrics',
@@ -62,8 +70,11 @@ export default {
     noProject: 'no project',
     stale: 'no data for {n} min',
     bind: 'Assign',
+    none: 'No sources yet. Apps, Prometheus and syslog that send data without the agent will appear here',
   },
   events: {
     title: 'Recent events',
+    none: 'No events yet',
   },
+  noHosts: 'No hosts yet',
 }

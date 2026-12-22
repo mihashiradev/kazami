@@ -2,25 +2,25 @@
 import { computed } from 'vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { hostStatus } from '@/lib/fleet'
+import { metricOf, useFleetState } from '@/composables/useFleetState'
 import { metricValue } from '@/lib/format'
-import { levelOf } from '@/lib/metrics'
-import { metricInfo } from '@/lib/overview/catalog'
+import { levelOf, metricInfo } from '@/lib/metrics'
 import { t } from '@/i18n'
 
 // All hosts as tiles: the color is the metric level, the frame is an active alert
 const props = defineProps({ options: { type: Object, required: true } })
-const tm = useTelemetry()
-const metric = computed(() => metricInfo(props.options.metric) ?? tm.METRICS[0])
+const { rows } = useFleetState()
+const metric = computed(() => metricInfo(props.options.metric))
 
-const tiles = computed(() => {
-  void tm.state.updatedAt
-  return tm.HOSTS.filter((h) => !props.options.project || props.options.project === 'all' || h.project === props.options.project).map((h) => {
-    const v = h.online ? tm.hostValue(h.id, metric.value.key) : null
-    return { h, v, level: h.online ? levelOf(v, metric.value, h) : 'off', alert: hostStatus(h) === 'crit' }
-  })
-})
+const tiles = computed(() =>
+  rows.value
+    .filter((r) => !props.options.project || props.options.project === 'all' || r.project.id === props.options.project)
+    .map((r) => {
+      const v = metricOf(r, metric.value.key)
+      return { h: r.host, v, level: r.host.online ? levelOf(v, metric.value, r.host) : 'off', alert: r.alerts > 0 }
+    }),
+)
+const text = (x) => (x.v == null ? '—' : metricValue(x.v, metric.value))
 const counts = computed(() => ({
   warn: tiles.value.filter((x) => x.level === 'warn').length,
   crit: tiles.value.filter((x) => x.level === 'crit').length,
@@ -45,10 +45,10 @@ const counts = computed(() => ({
         :to="`/hosts/${x.h.id}`"
         class="cell"
         :class="[`is-${x.level}`, { 'has-alert': x.alert }]"
-        :title="`${x.h.id}: ${x.h.online ? `${metricValue(x.v, metric)} ${metric.unit}` : t('overview.w.hostMap.offline')}${x.alert ? ` · ${t('overview.w.hostMap.hasAlert')}` : ''}`"
+        :title="`${x.h.id}: ${x.h.online ? `${text(x)} ${metric.unit}` : t('overview.w.hostMap.offline')}${x.alert ? ` · ${t('overview.w.hostMap.hasAlert')}` : ''}`"
       >
         <span class="cell__name">{{ x.h.id }}</span>
-        <span class="cell__val tnum">{{ x.h.online ? metricValue(x.v, metric) : '—' }}</span>
+        <span class="cell__val tnum">{{ text(x) }}</span>
       </RouterLink>
     </div>
   </UiCard>

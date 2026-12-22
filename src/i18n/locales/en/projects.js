@@ -251,7 +251,7 @@ export default {
     routesCount: '{n} route for this project | {n} routes for this project',
     generalRoutes: 'general routes apply',
     deleteTitle: 'Delete project',
-    deleteEmpty: 'The project has no hosts. Its settings, team and stored history will be deleted. Sources and ingest keys stay, but without a project.',
+    deleteEmpty: 'The project has no hosts. Its settings, team, dashboards and stored history will be deleted. Sources and ingest keys stay, but without a project.',
     deleteBlocked:
       'The project has {n} host. Move it to another project or remove the agent — then the project can be deleted. | The project has {n} hosts. Move them to another project or remove the agents — then the project can be deleted.',
     confirmLabel: 'Type “{name}” to confirm',

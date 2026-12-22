@@ -1,11 +1,12 @@
 <script setup>
+import { computed } from 'vue'
 import { CircleCheck } from 'lucide-vue-next'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiStat from '@/components/ui/UiStat.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { fleet } from '@/lib/fleet'
+import { useFleetState } from '@/composables/useFleetState'
 import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -13,17 +14,14 @@ import { t } from '@/i18n'
 // and what needs a reaction. The full list is on the "Containers" page.
 const LIMIT = 4
 
-const states = fleet.containerStates.filter((s) => s.n)
-const issues = fleet.containerIssues
-const shown = issues.slice(0, LIMIT)
-const hidden = issues.length - shown.length
+const { containers, containerStates: states, containerIssues: issues } = useFleetState()
+const shown = computed(() => issues.value.slice(0, LIMIT))
+const hidden = computed(() => issues.value.length - shown.value.length)
 
 const DOT = { restarting: 'crit', exited: 'crit', unhealthy: 'warn', silent: 'off' }
 
-const issueCount = issues.reduce((n, i) => n + (i.count ?? 1), 0)
-const note = issueCount ? t('widgets.containers.needAttention', issueCount) : t('widgets.containers.allOk')
-
-const linkTo = (i) => (i.kind === 'silent' ? `/hosts/${i.host}` : `/hosts/${i.host}/containers/${i.name}`)
+const issueCount = computed(() => issues.value.reduce((n, i) => n + (i.count ?? 1), 0))
+const note = computed(() => (issueCount.value ? t('widgets.containers.needAttention', issueCount.value) : t('widgets.containers.allOk')))
 </script>
 
 <template>
@@ -33,8 +31,8 @@ const linkTo = (i) => (i.kind === 'silent' ? `/hosts/${i.host}` : `/hosts/${i.ho
     </UiCardHeader>
 
     <UiStat
-      :value="fleet.containers.running"
-      :of="fleet.containers.total"
+      :value="containers.running"
+      :of="containers.total"
       :note="t('widgets.containers.running', { note })"
       :note-tone="issueCount ? 'warn' : 'muted'"
     />
@@ -61,7 +59,7 @@ const linkTo = (i) => (i.kind === 'silent' ? `/hosts/${i.host}` : `/hosts/${i.ho
 
     <ul v-if="shown.length" class="cc__issues" :aria-label="t('widgets.containers.attention')">
       <li v-for="i in shown" :key="i.id">
-        <RouterLink :to="linkTo(i)" class="cc__issue">
+        <RouterLink :to="i.to" class="cc__issue">
           <UiStatusDot :status="DOT[i.kind]" class="cc__dot" />
           <span class="cc__main">
             <span class="cc__name">
@@ -83,7 +81,7 @@ const linkTo = (i) => (i.kind === 'silent' ? `/hosts/${i.host}` : `/hosts/${i.ho
 
     <div v-else class="cc__empty">
       <CircleCheck :size="18" aria-hidden="true" />
-      {{ t('widgets.containers.empty') }}
+      {{ containers.total ? t('widgets.containers.empty') : t('widgets.containers.none') }}
     </div>
 
     <UiLinkMore v-if="hidden > 0" to="/containers" class="cc__more">

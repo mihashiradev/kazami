@@ -1,20 +1,22 @@
 <script setup>
+import { computed } from 'vue'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
-import UiDelta from '@/components/ui/UiDelta.vue'
 import AlertList from './AlertList.vue'
-import { fleet } from '@/lib/fleet'
+import { useFleetState } from '@/composables/useFleetState'
+import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
-const active = [...fleet.firing, ...fleet.pending]
-const breakdown = [
-  { key: 'crit', label: t('widgets.alerts.critical'), n: fleet.firing.filter((a) => a.severity === 'critical').length },
-  { key: 'warn', label: t('widgets.alerts.warning'), n: fleet.firing.filter((a) => a.severity === 'warning').length },
-  { key: 'pending', label: t('widgets.alerts.pending'), n: fleet.pending.length },
-].filter((s) => s.n)
-
-const firingWord = t('widgets.alerts.active', fleet.firing.length)
+const { alerts, firing, pending } = useFleetState()
+const breakdown = computed(() =>
+  [
+    { key: 'crit', label: t('widgets.alerts.critical'), n: firing.value.filter((a) => a.severity === 'critical').length },
+    { key: 'warn', label: t('widgets.alerts.warning'), n: firing.value.filter((a) => a.severity !== 'critical').length },
+    { key: 'pending', label: t('widgets.alerts.pending'), n: pending.value.length },
+  ].filter((s) => s.n),
+)
+const last = computed(() => (firing.value.length ? Math.min(...firing.value.map((a) => a.sinceMin)) : null))
 </script>
 
 <template>
@@ -25,12 +27,12 @@ const firingWord = t('widgets.alerts.active', fleet.firing.length)
 
     <div class="ac__summary">
       <div class="ac__num tnum">
-        {{ fleet.firing.length }}<span>{{ firingWord }}</span>
+        {{ firing.length }}<span>{{ t('widgets.alerts.active', firing.length) }}</span>
       </div>
-      <UiDelta :value="1" suffix="" :decimals="0" :note="t('widgets.alerts.perDay')" />
+      <span v-if="last != null" class="ac__last">{{ t('widgets.alerts.last', { ago: timeAgo(last) }) }}</span>
     </div>
 
-    <div class="ac__bar" role="img" :aria-label="breakdown.map((s) => `${s.label}: ${s.n}`).join(', ')">
+    <div v-if="breakdown.length" class="ac__bar" role="img" :aria-label="breakdown.map((s) => `${s.label}: ${s.n}`).join(', ')">
       <span
         v-for="(s, i) in breakdown"
         :key="s.key"
@@ -47,7 +49,7 @@ const firingWord = t('widgets.alerts.active', fleet.firing.length)
       </li>
     </ul>
 
-    <AlertList :alerts="active" :limit="4" class="ac__list" />
+    <AlertList :alerts="alerts" :limit="4" class="ac__list" />
   </UiCard>
 </template>
 
@@ -79,6 +81,11 @@ const firingWord = t('widgets.alerts.active', fleet.firing.length)
   font-size: 14px;
   font-weight: 450;
   letter-spacing: 0;
+  color: var(--peach-mid);
+}
+
+.ac__last {
+  font-size: 12.5px;
   color: var(--peach-mid);
 }
 

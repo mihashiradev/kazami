@@ -70,7 +70,7 @@ export const router = createRouter({
       component: () => import('./views/SettingsView.vue'),
       children: [
         { path: '', component: view('settingsGeneral'), meta: { title: t('nav.settings'), section: 'general' } },
-        { path: 'orgs', component: view('settingsOrgs'), meta: { title: t('nav.orgs'), section: 'orgs' } },
+        { path: 'orgs', component: view('settingsOrgs'), meta: { title: t('settings.nav.orgs'), section: 'orgs' } },
         { path: 'users', component: view('settingsUsers'), meta: { title: t('nav.page.users'), section: 'users' } },
         { path: 'roles', component: view('settingsRoles'), meta: { title: t('nav.page.roles'), section: 'roles' } },
         { path: 'sso', component: view('settingsSso'), meta: { title: t('nav.page.sso'), section: 'sso' } },

@@ -4,8 +4,9 @@ import { Plus, Star, Trash2, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { DASH_COLORS, DASH_ICONS, colorValue } from '@/composables/useDashboards'
-import { VARIABLE_SOURCES, variableOptions } from '@/lib/dashboards/widgets'
+import OptionSelect from './OptionSelect.vue'
+import { DASH_COLORS, DASH_ICONS, colorValue } from '@/lib/dashboards/look'
+import { VARIABLE_SOURCES } from '@/lib/dashboards/widgets'
 import { t } from '@/i18n'
 
 // Dashboard properties: name, description, tags, icon and color, favorite, variables.
@@ -13,17 +14,21 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   dashboard: { type: Object, default: null }, // null means a new one
   allTags: { type: Array, default: () => [] },
+  scopes: { type: Array, required: true }, // where one can be created: null means a shared one
+  save: { type: Function, required: true },
 })
-const emit = defineEmits(['save'])
 
 const form = ref(null)
 const tagDraft = ref('')
+const error = ref('')
+const busy = ref(false)
 
 watch(open, (v) => {
   if (!v) return
   const d = props.dashboard
   form.value = {
     title: d?.title ?? '',
+    project: d ? d.project : props.scopes[0]?.value ?? null,
     description: d?.description ?? '',
     tags: [...(d?.tags ?? [])],
     icon: d?.icon ?? 'dashboard',
@@ -32,6 +37,7 @@ watch(open, (v) => {
     variables: JSON.parse(JSON.stringify(d?.variables ?? [])),
   }
   tagDraft.value = ''
+  error.value = ''
 })
 
 function addTag() {
@@ -50,28 +56,40 @@ const suggestions = computed(() => props.allTags.filter((tag) => !form.value?.ta
 function addVariable() {
   const used = new Set(form.value.variables.map((v) => v.name))
   const src = VARIABLE_SOURCES.find((s) => !used.has(s.value)) ?? VARIABLE_SOURCES[0]
-  form.value.variables.push({ name: src.value, label: src.label, source: src.value, default: 'all' })
+  form.value.variables.push({ name: src.value, label: src.label, source: src.value, default: src.value === 'host' ? '' : 'all' })
 }
 function onSource(v) {
   const src = VARIABLE_SOURCES.find((s) => s.value === v.source)
   v.name = v.source
   v.label = src.label
-  v.default = 'all'
+  v.default = v.source === 'host' ? '' : 'all'
 }
-const defaults = (v) => [{ value: 'all', label: t('common.all') }, ...variableOptions(v.source).map((x) => ({ value: x, label: x }))]
+const DEFAULTS = [
+  { value: '', label: t('dashboards.form.firstOption') },
+  { value: 'all', label: t('common.all') },
+]
+// A project dashboard without write access cannot be moved anywhere
+const scopeOptions = computed(() => props.scopes.map((s) => ({ ...s, value: s.value ?? '' })))
 
 const valid = computed(() => form.value?.title.trim())
-function save() {
-  if (!valid.value) return
+async function submit() {
+  if (!valid.value || busy.value) return
   addTag()
-  emit('save', { ...form.value, title: form.value.title.trim(), variables: form.value.variables.filter((v) => /^[a-zA-Z_]\w*$/.test(v.name)) })
-  open.value = false
+  busy.value = true
+  try {
+    await props.save({ ...form.value, title: form.value.title.trim() })
+    open.value = false
+  } catch (e) {
+    error.value = e.text ?? String(e)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 
 <template>
   <UiModal v-model:open="open" :width="620" :max-height="760" :label="t('dashboards.form.props')">
-    <form v-if="form" class="dform" @submit.prevent="save">
+    <form v-if="form" class="dform" @submit.prevent="submit">
       <header class="dform__head">
         <span class="dform__badge" :style="{ background: colorValue(form.color) }">
           <component :is="DASH_ICONS[form.icon]" :size="18" />
@@ -88,6 +106,11 @@ function save() {
         <label class="f">
           <span>{{ t('dashboards.form.description') }}</span>
           <input v-model="form.description" class="input" :placeholder="t('dashboards.form.descriptionPh')" />
+        </label>
+
+        <label v-if="scopes.length > 1 || form.project" class="f">
+          <span>{{ t('dashboards.form.project') }} <small>{{ t('dashboards.form.projectHint') }}</small></span>
+          <UiSelect :model-value="form.project ?? ''" :options="scopeOptions" @update:model-value="form.project = $event || null" />
         </label>
 
         <div class="f">
@@ -146,7 +169,7 @@ function save() {
           <div v-for="(v, i) in form.variables" :key="i" class="dform__var">
             <UiSelect v-model="v.source" :options="VARIABLE_SOURCES" size="sm" @update:model-value="onSource(v)" />
             <input v-model="v.name" class="input sm mono" :placeholder="t('dashboards.form.varName')" spellcheck="false" />
-            <UiSelect v-model="v.default" :options="defaults(v)" size="sm" />
+            <OptionSelect :key="v.source" v-model="v.default" :kind="v.source" :before="DEFAULTS" size="sm" />
             <button type="button" class="dform__icon" :aria-label="t('dashboards.form.removeVar')" @click="form.variables.splice(i, 1)"><Trash2 :size="14" /></button>
           </div>
           <button type="button" class="dform__add" @click="addVariable"><Plus :size="14" />{{ t('dashboards.form.addVar') }}</button>
@@ -154,8 +177,9 @@ function save() {
       </div>
 
       <footer class="dform__foot">
+        <p v-if="error" class="dform__error" role="alert">{{ error }}</p>
         <UiButton variant="ghost" type="button" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ dashboard ? t('common.save') : t('dashboards.form.create') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="submit">{{ dashboard ? t('common.save') : t('dashboards.form.create') }}</UiButton>
       </footer>
     </form>
   </UiModal>
@@ -400,6 +424,13 @@ function save() {
 
 .dform__add:hover {
   color: var(--color-ink-black);
+}
+
+.dform__error {
+  flex: 1;
+  align-self: center;
+  font-size: 13px;
+  color: var(--status-crit);
 }
 
 .dform__foot {

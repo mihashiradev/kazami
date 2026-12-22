@@ -1,79 +1,7 @@
-import { reactive, watch } from 'vue'
-import {
-  Activity,
-  Bell,
-  Boxes,
-  ChartColumnBig,
-  ChartSpline,
-  Cloud,
-  Container,
-  Cpu,
-  Database,
-  Flame,
-  Globe,
-  HardDrive,
-  LayoutDashboard,
-  MemoryStick,
-  Network,
-  Rocket,
-  ScrollText,
-  Send,
-  Server,
-  ShieldCheck,
-  Users,
-  Workflow,
-  Zap,
-} from 'lucide-vue-next'
+// Demo dashboards and queries of ready metrics: in the demo the browser itself runs them
+import { presetById } from '@/lib/dashboards/widgets'
+import { uid } from '@/lib/dashboards/look'
 import { t } from '@/i18n'
-
-// Dashboards: the list, favorites and widgets. Kept in localStorage of this browser;
-// when there is a hub, the same object will go to its API with no change of shape.
-
-export const DASH_ICONS = {
-  dashboard: LayoutDashboard,
-  activity: Activity,
-  server: Server,
-  database: Database,
-  container: Container,
-  boxes: Boxes,
-  cpu: Cpu,
-  memory: MemoryStick,
-  disk: HardDrive,
-  network: Network,
-  globe: Globe,
-  cloud: Cloud,
-  workflow: Workflow,
-  logs: ScrollText,
-  bell: Bell,
-  chart: ChartSpline,
-  bars: ChartColumnBig,
-  rocket: Rocket,
-  shield: ShieldCheck,
-  flame: Flame,
-  zap: Zap,
-  users: Users,
-  send: Send,
-}
-
-// Colors from the app palette: chart series, statuses, project tones
-export const DASH_COLORS = [
-  { key: 'ink', value: '#17191c', label: t('dashboards.color.ink') },
-  { key: 'navy', value: '#2f5f9e', label: t('dashboards.color.navy') },
-  { key: 'blue', value: '#4f8fe6', label: t('dashboards.color.blue') },
-  { key: 'teal', value: '#3a9fb5', label: t('dashboards.color.teal') },
-  { key: 'green', value: '#5a9a6b', label: t('dashboards.color.green') },
-  { key: 'mint', value: '#5cb87a', label: t('dashboards.color.mint') },
-  { key: 'purple', value: '#a596ee', label: t('dashboards.color.purple') },
-  { key: 'violet', value: '#8a63c9', label: t('dashboards.color.violet') },
-  { key: 'orange', value: '#e0905f', label: t('dashboards.color.orange') },
-  { key: 'amber', value: '#d4892a', label: t('dashboards.color.amber') },
-  { key: 'red', value: '#cc4a36', label: t('dashboards.color.red') },
-  { key: 'gray', value: '#8b8e96', label: t('dashboards.color.gray') },
-]
-export const colorValue = (key) => DASH_COLORS.find((c) => c.key === key)?.value ?? DASH_COLORS[0].value
-
-let seq = 0
-export const uid = (p = 'w') => `${p}${Date.now().toString(36)}${(++seq).toString(36)}${Math.random().toString(36).slice(2, 5)}`
 
 // ——— Widget templates for starter dashboards ———
 const q = (expr, legend = '') => ({ expr, legend })
@@ -82,7 +10,7 @@ const W = (type, title, w, h, data, options = {}) => ({ id: uid(), type, title, 
 
 const THR_PCT = { warn: 80, crit: 90, mode: 'above' }
 
-function seeds() {
+export function seeds() {
   const now = Date.now()
   return [
     {
@@ -200,106 +128,51 @@ function seeds() {
   ]
 }
 
-// ——— Storage ———
-const KEY = 'kazami:dashboards:v1'
-
-function load() {
-  try {
-    const raw = window.localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
-  } catch {
-    /* corrupted data: start from the initial dashboards */
-  }
-  return seeds()
+// ——— Ready metrics ———
+const QUERIES = {
+  host_cpu: { metric: 'host_cpu_usage_percent' },
+  host_mem: { metric: 'host_memory_usage_percent' },
+  host_disk: { metric: 'host_disk_usage_percent' },
+  host_load: { expr: (f) => `host_load1${f} / host_cpu_cores${f}` },
+  host_net: { metric: 'host_network_receive_bytes_total', counter: true },
+  host_up: { metric: 'host_up', agg: 'sum' },
+  ctr_cpu: { metric: 'container_cpu_usage_percent' },
+  ctr_mem: { metric: 'container_memory_rss_bytes' },
+  ctr_mem_limit: { expr: (f) => `container_memory_rss_bytes${f} / container_memory_limit_bytes${f} * 100` },
+  ctr_restarts: { expr: (f) => `increase(container_restarts_total${f}[1h])` },
+  ctr_up: { metric: 'container_up', agg: 'sum' },
+  log_errors: { expr: (f) => `rate(log_lines_total${f.replace('}', ', level="error"}') || '{level="error"}'}[5m])` },
+  log_levels: { expr: (f) => `sum by (level) (rate(log_lines_total${f}[5m]))` },
+  svc_rps: { metric: 'http_requests_total', counter: true },
+  svc_5xx: { expr: (f, by) => `sum${by} (rate(http_requests_total${f.replace('}', ', code=~"5.."}') || '{code=~"5.."}'}[5m])) / sum${by} (rate(http_requests_total${f}[5m])) * 100`, ownBy: true },
+  svc_p95: { metric: 'http_request_duration_seconds' },
 }
 
-const state = reactive({ list: load() })
-watch(
-  () => state.list,
-  (list) => {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(list))
-    } catch {
-      /* no space or access: changes live until reload */
-    }
-  },
-  { deep: true },
-)
-
-const touch = (d) => (d.updatedAt = Date.now())
-
-export function useDashboards() {
-  return {
-    list: state.list,
-    find: (id) => state.list.find((d) => d.id === id) ?? null,
-    favorites: () => state.list.filter((d) => d.favorite),
-
-    create(fields) {
-      const d = {
-        id: uid('d'),
-        title: t('dashboards.newTitle'),
-        description: '',
-        tags: [],
-        icon: 'dashboard',
-        color: 'navy',
-        favorite: false,
-        variables: [],
-        widgets: [],
-        ...fields,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      }
-      state.list.unshift(d)
-      return d
-    },
-    update(d, fields) {
-      Object.assign(d, fields)
-      touch(d)
-    },
-    remove(id) {
-      const i = state.list.findIndex((d) => d.id === id)
-      if (i >= 0) state.list.splice(i, 1)
-    },
-    duplicate(d) {
-      const copy = JSON.parse(JSON.stringify(d))
-      copy.id = uid('d')
-      copy.title = t('dashboards.copyOf', { title: d.title })
-      copy.favorite = false
-      copy.createdAt = copy.updatedAt = Date.now()
-      copy.widgets.forEach((w) => (w.id = uid()))
-      state.list.unshift(copy)
-      return copy
-    },
-    toggleFavorite(d) {
-      d.favorite = !d.favorite
-    },
-
-    saveWidget(d, widget) {
-      const i = d.widgets.findIndex((w) => w.id === widget.id)
-      if (i >= 0) d.widgets.splice(i, 1, widget)
-      else d.widgets.push(widget)
-      touch(d)
-    },
-    removeWidget(d, id) {
-      const i = d.widgets.findIndex((w) => w.id === id)
-      if (i >= 0) d.widgets.splice(i, 1)
-      touch(d)
-    },
-    duplicateWidget(d, w) {
-      const copy = { ...JSON.parse(JSON.stringify(w)), id: uid(), title: t('dashboards.copyOf', { title: w.title }) }
-      d.widgets.splice(d.widgets.indexOf(w) + 1, 0, copy)
-      touch(d)
-    },
-    moveWidget(d, fromId, toId) {
-      const from = d.widgets.findIndex((w) => w.id === fromId)
-      const to = d.widgets.findIndex((w) => w.id === toId)
-      if (from < 0 || to < 0 || from === to) return
-      const [w] = d.widgets.splice(from, 1)
-      d.widgets.splice(to, 0, w)
-      touch(d)
-    },
-    resetToSeeds() {
-      state.list.splice(0, state.list.length, ...seeds())
-    },
+/** PromQL for a ready metric with filters and grouping */
+export function presetExpr(preset) {
+  const p = { ...presetById(preset.id), ...QUERIES[preset.id] }
+  const matchers = []
+  if (preset.project && preset.project !== 'all' && p.filters.includes('project')) matchers.push(`project="${preset.project}"`)
+  if (preset.host && preset.host !== 'all' && p.filters.includes('host')) {
+    matchers.push(preset.host.startsWith('$') ? `host=~"${preset.host}"` : `host="${preset.host}"`)
   }
+  const f = matchers.length ? `{${matchers.join(', ')}}` : ''
+  const split = preset.split ?? 'series'
+  const byClause = split === 'by' && preset.by ? ` by (${preset.by})` : ''
+
+  if (p.ownBy) return p.expr(f, split === 'by' && preset.by ? ` by (${preset.by})` : split === 'series' ? ` by (${p.by[0]})` : '')
+  let base = p.expr ? p.expr(f) : p.counter ? `rate(${p.metric}${f}[5m])` : `${p.metric}${f}`
+  if (p.fixedBy) return base
+  const agg = p.agg && split === 'series' ? p.agg : split
+  if (agg === 'series') return base
+  const op = agg === 'by' ? (p.agg ?? 'sum') : agg
+  return byClause ? `${op}${byClause} (${base})` : `${op}(${base})`
+}
+
+/** Widget queries: a ready metric turns into one PromQL query */
+export function widgetQueries(widget) {
+  const d = widget.data
+  if (d.mode === 'preset') return [{ expr: presetExpr(d.preset), legend: d.preset.legend ?? '' }]
+  if (d.mode === 'promql') return d.queries.filter((q) => q.expr.trim())
+  return []
 }

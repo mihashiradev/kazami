@@ -50,7 +50,7 @@ export default {
     sunday: 'Неділя',
     timeFormat: 'Формат часу',
     overviewTitle: 'Огляд',
-    overviewDescription: 'Як виглядає головна сторінка. Налаштування особисте й діє в цьому браузері',
+    overviewDescription: 'Який вигляд має головна сторінка. У кожної людини свій вигляд, він однаковий на всіх пристроях',
     overviewAria: 'Вигляд Огляду',
     openOverview: 'Відкрити Огляд',
     editWidgets: 'Налаштувати віджети',
@@ -549,6 +549,9 @@ export default {
     rejectSource: 'відмовився від джерела',
     restoreSources: 'повернув відхилені джерела',
     sourcesSettings: 'змінив налаштування джерел',
+    createDashboard: 'створив дашборд',
+    updateDashboard: 'змінив дашборд',
+    removeDashboard: 'видалив дашборд',
   },
 
   // Initial demo data

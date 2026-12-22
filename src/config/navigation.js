@@ -16,6 +16,14 @@ import {
   Settings,
   BookOpen,
   LayoutGrid,
+  Braces,
+  Building2,
+  Database,
+  LockKeyhole,
+  LogIn,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
 } from 'lucide-vue-next'
 import { t } from '@/i18n'
 
@@ -46,8 +54,19 @@ export const SETTINGS_NAV = {
 export const EXTRA_PAGES = [
   { to: '/alerts/routing', label: t('nav.alertRoutes'), icon: Signpost, keywords: t('nav.kw.alertRoutes') },
   { to: '/audit', label: t('nav.audit'), icon: User, keywords: t('nav.kw.audit') },
-  SETTINGS_NAV,
-  { to: '/settings/orgs', label: t('nav.orgs'), icon: Settings, keywords: t('nav.kw.orgs') },
   { to: '/profile', label: t('nav.profile'), icon: UserRound, keywords: t('nav.kw.profile') },
   { to: '/help', label: t('nav.help'), icon: BookOpen, keywords: t('nav.kw.help') },
+]
+
+// Settings sections; without area a section is visible to everyone
+export const SETTINGS_SECTIONS = [
+  { to: '/settings', key: 'general', page: 'settingsGeneral', area: 'org', label: t('settings.nav.general'), keywords: t('nav.kw.settings'), icon: SlidersHorizontal },
+  { to: '/settings/orgs', key: 'orgs', page: 'settingsOrgs', label: t('settings.nav.orgs'), keywords: t('nav.kw.orgs'), icon: Building2 },
+  { to: '/settings/users', key: 'users', page: 'settingsUsers', area: 'users', label: t('settings.nav.users'), icon: Users },
+  { to: '/settings/roles', key: 'roles', page: 'settingsRoles', area: 'users', label: t('settings.nav.roles'), icon: ShieldCheck },
+  { to: '/settings/sso', key: 'sso', page: 'settingsSso', area: 'org', label: t('settings.nav.sso'), icon: LogIn },
+  { to: '/settings/ai', key: 'ai', page: 'settingsAi', area: 'org', label: 'Kazami AI', icon: MessageSquareText },
+  { to: '/settings/api', key: 'api', page: 'settingsApi', area: 'org', label: t('settings.nav.api'), icon: Braces },
+  { to: '/settings/security', key: 'security', page: 'settingsSecurity', area: 'org', label: t('settings.nav.security'), icon: LockKeyhole },
+  { to: '/settings/data', key: 'data', page: 'settingsData', area: 'org', label: t('settings.nav.data'), icon: Database },
 ]

@@ -3,20 +3,26 @@ import { computed } from 'vue'
 import { Check } from 'lucide-vue-next'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { HOSTS, PROJECTS } from '@/data/mock'
-import { LINKS } from '@/lib/overview/catalog'
+import { useFleetState } from '@/composables/useFleetState'
+import { links as allLinks } from '@/lib/overview/catalog'
 import { t } from '@/i18n'
+
+const LINKS = allLinks()
 
 // Widget settings from the field descriptions in the catalog: no queries, only ready options
 const props = defineProps({ fields: { type: Array, required: true } })
 const model = defineModel({ type: Object, required: true })
 
+const fleet = useFleetState()
+
 const set = (key, value) => (model.value = { ...model.value, [key]: value })
-const opts = (f) => (typeof f.options === 'function' ? f.options() : f.options ?? [])
+const opts = (f) => (typeof f.options === 'function' ? f.options(fleet) : f.options ?? [])
 
 // Host choice: grouped by projects, online on top
 const groups = computed(() =>
-  PROJECTS.map((p) => ({ p, hosts: HOSTS.filter((h) => h.project === p.id) })).filter((g) => g.hosts.length),
+  [...fleet.projects.value, { id: null, name: t('sources.tokens.noProject') }]
+    .map((p) => ({ p, hosts: fleet.hostsOf(p.id).map((r) => r.host).sort((a, b) => b.online - a.online) }))
+    .filter((g) => g.hosts.length),
 )
 function toggleIn(key, value, max) {
   const cur = model.value[key] ?? []

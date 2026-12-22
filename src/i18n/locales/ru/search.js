@@ -20,5 +20,9 @@ export default {
     alerts: 'Алерты',
     projects: 'Проекты',
     sources: 'Источники',
+    users: 'Люди',
+    settings: 'Настройки',
+    help: 'Справка',
   },
+  busy: 'Ищем…',
 }

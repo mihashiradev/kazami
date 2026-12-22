@@ -117,4 +117,11 @@ export default {
     noMatch: 'Немає рядів, що відповідають {selector}',
     projectUnavailable: 'дані проєкту «{name}» зараз недоступні',
   },
+  host: {
+    mem: 'Пам’ять',
+    disk: 'Диск',
+    net: 'Мережа',
+    temp: 'Темп.',
+    mbps: 'Мбіт/с',
+  },
 }

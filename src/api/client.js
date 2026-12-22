@@ -21,7 +21,7 @@ export function onAccessChange({ unauthorized, mfaRequired }) {
 
 /** Hub error: message is a ready text in the interface language, fields are form field errors */
 export class ApiError extends Error {
-  constructor(status, { code, message, fields = {}, position }) {
+  constructor(status, { code, message, fields = {}, position, query }) {
     super(message)
     this.status = status
     this.code = code
@@ -29,6 +29,8 @@ export class ApiError extends Error {
     this.fields = fields ?? {}
     /** Position of the error in the PromQL query text */
     this.position = position
+    /** Which of the widget's several queries failed to parse: A, B… */
+    this.query = query
   }
 
   /** The most specific thing that can be shown in one line */

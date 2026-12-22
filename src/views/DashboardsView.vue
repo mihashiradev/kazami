@@ -7,48 +7,55 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
-import { DASH_ICONS, colorValue, useDashboards } from '@/composables/useDashboards'
+import { useDashboards } from '@backend/dashboards'
+import { useProjects } from '@backend/projects'
+import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
 import { typeInfo } from '@/lib/dashboards/widgets'
 import { normalize, timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
 // Dashboard list: favorites on top, search by name and tags.
 const router = useRouter()
-const dash = useDashboards()
+const { list, ready, failed, canCreate, scopes, create, setFavorite } = useDashboards()
+const { projects } = useProjects()
+const projectName = (id) => projects.value.find((p) => p.id === id)?.name ?? ''
 
 const query = ref('')
 const scope = ref('all')
 const tag = ref(null)
 const formOpen = ref(false)
 
-const allTags = computed(() => [...new Set(dash.list.flatMap((d) => d.tags))].sort())
-const favCount = computed(() => dash.list.filter((d) => d.favorite).length)
+const allTags = computed(() => [...new Set(list.value.flatMap((d) => d.tags))].sort())
+const favCount = computed(() => list.value.filter((d) => d.favorite).length)
 
 const shown = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
-  return dash.list
+  return list.value
     .filter((d) => scope.value === 'all' || d.favorite)
     .filter((d) => !tag.value || d.tags.includes(tag.value))
     .filter((d) => {
-      const hay = normalize(`${d.title} ${d.description} ${d.tags.join(' ')}`)
+      const hay = normalize(`${d.title} ${d.description} ${d.tags.join(' ')} ${projectName(d.project)}`)
       return tokens.every((tok) => hay.includes(tok))
     })
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt)
 })
 
 // Widget types on the dashboard as small icons, to show what is inside
-const kinds = (d) => [...new Set(d.widgets.map((w) => w.type))].slice(0, 6).map((type) => typeInfo(type))
+const kinds = (d) => [...new Set(d.types)].slice(0, 6).map((type) => typeInfo(type))
 const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
 
-function create(fields) {
-  const d = dash.create(fields)
-  router.push({ path: `/dashboards/${d.id}`, query: { edit: '1' } })
+const notice = ref('')
+const star = (d) => setFavorite(d.id, !d.favorite).then(() => (notice.value = ''), (e) => (notice.value = e.text ?? String(e)))
+
+async function save(fields) {
+  const id = await create(fields)
+  router.push({ path: `/dashboards/${id}`, query: { edit: '1' } })
 }
 </script>
 
 <template>
   <PageTopBar :title="t('dashboards.title')">
-    <UiButton variant="primary" size="sm" @click="formOpen = true">
+    <UiButton v-if="canCreate" variant="primary" size="sm" @click="formOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('dashboards.newTitle') }}</span>
     </UiButton>
@@ -58,7 +65,7 @@ function create(fields) {
     <header class="dlist__head">
       <h1>{{ t('dashboards.title') }}</h1>
       <p class="tnum">
-        {{ t('dashboards.list.count', dash.list.length) }} · {{ t('dashboards.list.favCount', { n: favCount }) }}
+        {{ t('dashboards.list.count', list.length) }} · {{ t('dashboards.list.favCount', { n: favCount }) }}
       </p>
     </header>
 
@@ -80,6 +87,8 @@ function create(fields) {
       <button v-for="tg in allTags" :key="tg" type="button" :class="{ 'is-on': tag === tg }" @click="tag = tag === tg ? null : tg"># {{ tg }}</button>
     </div>
 
+    <p v-if="failed || notice" class="dlist__error" role="alert">{{ failed || notice }}</p>
+
     <div v-if="shown.length" class="dlist__grid">
       <RouterLink v-for="d in shown" :key="d.id" :to="`/dashboards/${d.id}`" class="dcard">
         <header class="dcard__head">
@@ -93,31 +102,32 @@ function create(fields) {
             :class="{ 'is-on': d.favorite }"
             :aria-pressed="d.favorite"
             :title="d.favorite ? t('dashboards.unfavorite') : t('dashboards.favorite')"
-            @click.prevent.stop="dash.toggleFavorite(d)"
+            @click.prevent.stop="star(d)"
           >
             <Star :size="16" />
           </button>
         </header>
         <p class="dcard__desc">{{ d.description || t('dashboards.list.noDescription') }}</p>
-        <div v-if="d.tags.length" class="dcard__tags">
+        <div v-if="d.tags.length || projectName(d.project)" class="dcard__tags">
+          <span v-if="projectName(d.project)" class="is-project">{{ projectName(d.project) }}</span>
           <span v-for="tg in d.tags" :key="tg"># {{ tg }}</span>
         </div>
         <footer class="dcard__foot">
           <span class="dcard__kinds">
             <component :is="k.icon" v-for="k in kinds(d)" :key="k.type" :size="13" :title="k.label" />
           </span>
-          <span class="tnum">{{ t('dashboards.list.widgets', d.widgets.length) }} · {{ ago(d.updatedAt) }}</span>
+          <span class="tnum">{{ t('dashboards.list.widgets', d.types.length) }} · {{ ago(d.updatedAt) }}</span>
         </footer>
       </RouterLink>
     </div>
 
-    <div v-else class="dlist__empty">
-      <p>{{ dash.list.length ? t('dashboards.list.nothing') : t('dashboards.list.none') }}</p>
-      <UiButton variant="primary" @click="formOpen = true"><Plus />{{ t('dashboards.form.create') }}</UiButton>
+    <div v-else-if="ready" class="dlist__empty">
+      <p>{{ list.length ? t('dashboards.list.nothing') : t('dashboards.list.none') }}</p>
+      <UiButton v-if="canCreate" variant="primary" @click="formOpen = true"><Plus />{{ t('dashboards.form.create') }}</UiButton>
     </div>
   </div>
 
-  <DashboardForm v-model:open="formOpen" :all-tags="allTags" @save="create" />
+  <DashboardForm v-model:open="formOpen" :all-tags="allTags" :scopes="scopes" :save="save" />
 </template>
 
 <style scoped>
@@ -270,6 +280,16 @@ function create(fields) {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.dlist__error {
+  font-size: 13px;
+  color: var(--status-crit);
+}
+
+.dcard__tags .is-project {
+  font-weight: 500;
+  color: var(--color-ink-black);
 }
 
 .dcard__tags span {

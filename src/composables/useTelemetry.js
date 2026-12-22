@@ -1,7 +1,7 @@
 import { reactive, computed } from 'vue'
 import { HOSTS, METRICS, PERIODS } from '@/data/mock'
 import { lastValue } from '@/lib/format'
-import { hostById } from '@/lib/fleet'
+import { hostById } from '@/data/fleetMock'
 import { hash, seeded } from '@/lib/random'
 import { localeTag } from '@/i18n'
 
