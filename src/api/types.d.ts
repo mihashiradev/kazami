@@ -8278,7 +8278,7 @@ export interface components {
             /** Format: int64 */
             silenced: number;
             /** @enum {string} */
-            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+            type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
             /** Format: int64 */
             version: number;
         };
@@ -8360,16 +8360,22 @@ export interface components {
             words: string[];
         };
         Config: {
-            /** @description Slack and Discord: a caption for people */
+            /** @description Slack, Discord, Teams and Mattermost: a caption for people */
             channel?: string;
             /** @description Telegram: @name of a channel or the number of a chat */
             chat?: string;
+            /** @description Matrix: the id of the room, like !abc:example.com */
+            room?: string;
             /** @description incident.io: the id of the HTTP alert source */
             source?: string;
             /** @description Email: addresses separated by commas */
             to?: string;
-            /** @description Webhook: the address */
+            /** @description ntfy: the topic */
+            topic?: string;
+            /** @description Webhook: the address; ntfy, Gotify and Matrix: the address of the server */
             url?: string;
+            /** @description Pushover: the key of a user or a group */
+            user?: string;
         };
         ConnectAIIn: {
             /** @description Only for a server of your own */
@@ -8465,7 +8471,7 @@ export interface components {
              * @description Cannot be changed later
              * @enum {string}
              */
-            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+            type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
         CreateDashboardIn: {
             /** @description A word that the UI knows, like navy */
@@ -10480,7 +10486,7 @@ export interface components {
             lang: "ru" | "uk" | "en";
             secret?: string;
             /** @enum {string} */
-            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+            type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
         TestResult: {
             error: string;
@@ -10553,7 +10559,7 @@ export interface components {
              * @description Cannot be changed later
              * @enum {string}
              */
-            type: "telegram" | "slack" | "discord" | "email" | "webhook" | "pagerduty" | "incidentio";
+            type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
         };
         UpdateDashboardIn: {
             color?: null | string;

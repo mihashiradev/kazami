@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 )
 
 type request struct {
+	method string
 	path   string
 	header http.Header
 	raw    []byte
@@ -45,7 +47,7 @@ func newServices(t *testing.T) (*services, Sender) {
 	s := &services{code: 200, text: `{"ok":true,"result":{"id":7,"username":"kazami_bot"}}`, head: map[string]string{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
-		one := request{path: r.URL.Path, header: r.Header, raw: raw}
+		one := request{method: r.Method, path: r.URL.Path, header: r.Header, raw: raw}
 		_ = json.Unmarshal(raw, &one.body)
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -57,7 +59,7 @@ func newServices(t *testing.T) (*services, Sender) {
 		_, _ = io.WriteString(w, s.text)
 	}))
 	t.Cleanup(s.Close)
-	return s, Sender{Net: safenet.Net{AllowLoopback: true, Timeout: 5 * time.Second}, Telegram: s.URL, PagerDuty: s.URL, IncidentIO: s.URL}
+	return s, Sender{Net: safenet.Net{AllowLoopback: true, Timeout: 5 * time.Second}, Telegram: s.URL, PagerDuty: s.URL, IncidentIO: s.URL, Pushover: s.URL}
 }
 
 func (s *services) take() []request {
@@ -243,15 +245,23 @@ func TestValidate(t *testing.T) {
 		{Type: Webhook, Config: Config{URL: "http://10.0.0.5/x"}},
 		{Type: PagerDuty, Secret: "abcdef0123456789"},
 		{Type: IncidentIO, Config: Config{Source: "01ABC"}, Secret: "tokentoken"},
+		{Type: Teams, Secret: "https://prod.westeurope.logic.azure.com/workflows/1/triggers/manual/paths/invoke?sig=x"},
+		{Type: Mattermost, Secret: "https://chat.example.com/hooks/x"},
+		{Type: Matrix, Config: Config{URL: "https://matrix.example.com/", Room: "!Abc:example.com"}, Secret: "syt_token"},
+		{Type: Matrix, Config: Config{URL: "https://matrix.example.com", Room: "!sLDhGYNmMr2Rl0VJ-bB4jIYgVwqN"}, Secret: "syt_token"},
+		{Type: Ntfy, Config: Config{URL: "https://ntfy.sh", Topic: "ops_1"}},
+		{Type: Gotify, Config: Config{URL: "http://10.0.0.5:8080/push/"}, Secret: "Abc.def-12"},
+		{Type: Pushover, Config: Config{User: strings.Repeat("u", 30)}, Secret: strings.Repeat("a", 30)},
 	}
 	for _, c := range good {
 		f := apperr.Fields{}
 		c.Config.Channel = "ops"
 		c.Validate(f)
 		require.NoError(t, f.Err(), c.Type)
-		if c.Type != Slack && c.Type != Discord {
+		if !slices.Contains([]string{Slack, Discord, Teams, Mattermost}, c.Type) {
 			require.Empty(t, c.Config.Channel, "fields of other types are dropped")
 		}
+		require.False(t, strings.HasSuffix(c.Config.URL, "/"), c.Type)
 	}
 	for field, c := range map[string]Channel{
 		"chat":   {Type: Telegram, Config: Config{Chat: "alerts"}, Secret: token},
@@ -259,6 +269,9 @@ func TestValidate(t *testing.T) {
 		"to":     {Type: Email, Config: Config{To: "a@example.com, nope"}},
 		"url":    {Type: Webhook, Config: Config{URL: "ftp://x"}},
 		"source": {Type: IncidentIO, Secret: "tokentoken"},
+		"room":   {Type: Matrix, Config: Config{URL: "https://matrix.example.com", Room: "#ops:example.com"}, Secret: "syt_token"},
+		"topic":  {Type: Ntfy, Config: Config{URL: "https://ntfy.sh", Topic: "a/b"}},
+		"user":   {Type: Pushover, Config: Config{User: "me"}, Secret: strings.Repeat("a", 30)},
 		"type":   {Type: "pigeon"},
 	} {
 		f := apperr.Fields{}

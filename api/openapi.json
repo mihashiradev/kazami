@@ -10406,6 +10406,12 @@
               "telegram",
               "slack",
               "discord",
+              "teams",
+              "mattermost",
+              "matrix",
+              "ntfy",
+              "gotify",
+              "pushover",
               "email",
               "webhook",
               "pagerduty",
@@ -10731,11 +10737,15 @@
       "Config": {
         "properties": {
           "channel": {
-            "description": "Slack and Discord: a caption for people",
+            "description": "Slack, Discord, Teams and Mattermost: a caption for people",
             "type": "string"
           },
           "chat": {
             "description": "Telegram: @name of a channel or the number of a chat",
+            "type": "string"
+          },
+          "room": {
+            "description": "Matrix: the id of the room, like !abc:example.com",
             "type": "string"
           },
           "source": {
@@ -10746,8 +10756,16 @@
             "description": "Email: addresses separated by commas",
             "type": "string"
           },
+          "topic": {
+            "description": "ntfy: the topic",
+            "type": "string"
+          },
           "url": {
-            "description": "Webhook: the address",
+            "description": "Webhook: the address; ntfy, Gotify and Matrix: the address of the server",
+            "type": "string"
+          },
+          "user": {
+            "description": "Pushover: the key of a user or a group",
             "type": "string"
           }
         },
@@ -11022,6 +11040,12 @@
               "telegram",
               "slack",
               "discord",
+              "teams",
+              "mattermost",
+              "matrix",
+              "ntfy",
+              "gotify",
+              "pushover",
               "email",
               "webhook",
               "pagerduty",
@@ -17805,6 +17829,12 @@
               "telegram",
               "slack",
               "discord",
+              "teams",
+              "mattermost",
+              "matrix",
+              "ntfy",
+              "gotify",
+              "pushover",
               "email",
               "webhook",
               "pagerduty",
@@ -18035,6 +18065,12 @@
               "telegram",
               "slack",
               "discord",
+              "teams",
+              "mattermost",
+              "matrix",
+              "ntfy",
+              "gotify",
+              "pushover",
               "email",
               "webhook",
               "pagerduty",

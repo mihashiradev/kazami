@@ -40,13 +40,16 @@ const (
 type Sender struct {
 	Net safenet.Net
 	// Addresses of the services, other ones in tests.
-	Telegram, PagerDuty, IncidentIO string
+	Telegram, PagerDuty, IncidentIO, Pushover string
 }
 
 // NewSender makes a sender for the real services.
 func NewSender(n safenet.Net) Sender {
 	n.Timeout = Timeout
-	return Sender{Net: n, Telegram: "https://api.telegram.org", PagerDuty: "https://events.pagerduty.com", IncidentIO: "https://api.incident.io"}
+	return Sender{
+		Net: n, Telegram: "https://api.telegram.org", PagerDuty: "https://events.pagerduty.com", IncidentIO: "https://api.incident.io",
+		Pushover: "https://api.pushover.net",
+	}
 }
 
 // Error explains why a message was not delivered.
@@ -82,6 +85,20 @@ func (s Sender) Send(ctx context.Context, c Channel, m Message, post Post) error
 	case Discord:
 		_, err := s.post(ctx, c.Lang, c.Secret, discordBody(m.card(c.Lang)), nil)
 		return err
+	case Teams:
+		_, err := s.post(ctx, c.Lang, c.Secret, teamsBody(m.card(c.Lang)), nil)
+		return err
+	case Mattermost:
+		_, err := s.post(ctx, c.Lang, c.Secret, mattermostBody(m.card(c.Lang)), nil)
+		return err
+	case Matrix:
+		return s.matrix(ctx, c, m)
+	case Ntfy:
+		return s.ntfy(ctx, c, m)
+	case Gotify:
+		return s.gotify(ctx, c, m)
+	case Pushover:
+		return s.pushover(ctx, c, m)
 	case Email:
 		return s.email(ctx, c, m, post)
 	case Webhook:
@@ -94,8 +111,12 @@ func (s Sender) Send(ctx context.Context, c Channel, m Message, post Post) error
 	return &Error{Text: "unknown type of channel " + c.Type, Final: true}
 }
 
-// post sends JSON. An answer that is not 2xx becomes an error with the words of the service.
 func (s Sender) post(ctx context.Context, lang i18n.Lang, to string, body any, headers map[string]string) ([]byte, error) {
+	return s.request(ctx, lang, http.MethodPost, to, body, headers)
+}
+
+// request sends JSON. An answer that is not 2xx becomes an error with the words of the service.
+func (s Sender) request(ctx context.Context, lang i18n.Lang, method, to string, body any, headers map[string]string) ([]byte, error) {
 	raw, ok := body.([]byte)
 	if !ok {
 		var err error
@@ -103,7 +124,7 @@ func (s Sender) post(ctx context.Context, lang i18n.Lang, to string, body any, h
 			return nil, err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, to, bytes.NewReader(raw))
+	req, err := http.NewRequestWithContext(ctx, method, to, bytes.NewReader(raw))
 	if err != nil {
 		return nil, &Error{Text: i18n.T(lang, apperr.M("net.failed")), Final: true}
 	}
@@ -112,7 +133,11 @@ func (s Sender) post(ctx context.Context, lang i18n.Lang, to string, body any, h
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	res, err := s.Net.Client().Do(req)
+	return s.do(s.Net.Client(), lang, req)
+}
+
+func (s Sender) do(client *http.Client, lang i18n.Lang, req *http.Request) ([]byte, error) {
+	res, err := client.Do(req) //nolint:gosec // both clients of safenet check the address before they connect
 	if err != nil {
 		// The text of the error has the address, and the address may be a secret.
 		return nil, &Error{Text: i18n.T(lang, *check.Network(err)), Final: errors.Is(err, safenet.ErrBlocked)}

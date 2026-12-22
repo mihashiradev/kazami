@@ -1,5 +1,5 @@
-// Package notify sends messages about alerts: Telegram, Slack, Discord, mail, webhooks, PagerDuty
-// and incident.io.
+// Package notify sends messages about alerts: to chats, phones, mail, webhooks and services that keep
+// incidents.
 package notify
 
 import (

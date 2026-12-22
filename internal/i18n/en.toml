@@ -270,8 +270,11 @@ chat = "Enter a channel name with @ or a chat number like -1001234567890"
 key = "The key does not look right"
 mailOff = "The mail of the organization is not set up"
 noBot = "The organization has no enabled Telegram channel, and personal messages are sent by its bot"
+pushover = "A key of Pushover is 30 letters and digits"
+room = "Enter the id of the room: it starts with !"
 source = "Enter the id of the source from its incident.io address"
 to = "Enter 1 to 20 addresses separated by commas"
+topic = "Letters, digits, _ and -, up to 64 characters"
 url = "Enter the full address, starting with https://"
 
 [notify.fired]

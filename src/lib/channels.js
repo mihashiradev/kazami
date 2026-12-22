@@ -1,5 +1,13 @@
-import { BellRing, Hash, Mail, MessageCircle, Send, Siren, Webhook } from 'lucide-vue-next'
+import { BellDot, BellRing, Brackets, Hash, Mail, Megaphone, MessageCircle, MessagesSquare, Radio, Send, Siren, Users, Webhook } from 'lucide-vue-next'
 import { t } from '@/i18n'
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
 
 // Notification channel types.
 // fields — what must be filled in; secret — a field that the hub stores encrypted and never returns
@@ -39,6 +47,74 @@ export const CHANNEL_TYPES = [
     target: (c) => c.channel || 'webhook',
   },
   {
+    type: 'teams',
+    label: 'Microsoft Teams',
+    icon: Users,
+    color: '#5b5fc7',
+    fields: [
+      { key: 'url', label: 'Workflow webhook URL', placeholder: 'https://….logic.azure.com/workflows/…', secret: true, required: true },
+      { key: 'channel', label: t('notifications.field.channelLabel'), placeholder: 'Ops' },
+    ],
+    target: (c) => c.channel || 'webhook',
+  },
+  {
+    type: 'mattermost',
+    label: 'Mattermost',
+    icon: MessagesSquare,
+    color: '#1e6bb8',
+    fields: [
+      { key: 'url', label: 'Incoming webhook URL', placeholder: 'https://chat.example.com/hooks/…', secret: true, required: true },
+      { key: 'channel', label: t('notifications.field.channelLabel'), placeholder: '#ops' },
+    ],
+    target: (c) => c.channel || 'webhook',
+  },
+  {
+    type: 'matrix',
+    label: 'Matrix',
+    icon: Brackets,
+    color: '#6f8490',
+    fields: [
+      { key: 'url', label: t('notifications.field.server'), placeholder: 'https://matrix.org', required: true },
+      { key: 'room', label: t('notifications.field.room'), placeholder: '!AbCdEf:matrix.org', required: true },
+      { key: 'token', label: t('notifications.field.accessToken'), placeholder: 'syt_…', secret: true, required: true },
+    ],
+    target: (c) => c.room,
+  },
+  {
+    type: 'ntfy',
+    label: 'ntfy',
+    icon: Megaphone,
+    color: '#338574',
+    fields: [
+      { key: 'url', label: t('notifications.field.server'), placeholder: 'https://ntfy.sh', required: true },
+      { key: 'topic', label: t('notifications.field.topic'), placeholder: 'kazami-7f3a91', required: true },
+      { key: 'token', label: t('notifications.field.accessToken'), placeholder: 'tk_…', secret: true },
+    ],
+    target: (c) => `${hostOf(c.url)}/${c.topic}`,
+  },
+  {
+    type: 'gotify',
+    label: 'Gotify',
+    icon: Radio,
+    color: '#3a86b7',
+    fields: [
+      { key: 'url', label: t('notifications.field.server'), placeholder: 'https://gotify.example.com', required: true },
+      { key: 'token', label: t('notifications.field.appToken'), placeholder: 'A…', secret: true, required: true },
+    ],
+    target: (c) => hostOf(c.url),
+  },
+  {
+    type: 'pushover',
+    label: 'Pushover',
+    icon: BellDot,
+    color: '#2b88d9',
+    fields: [
+      { key: 'user', label: t('notifications.field.pushoverUser'), placeholder: 'u…', required: true },
+      { key: 'token', label: t('notifications.field.appToken'), placeholder: 'a…', secret: true, required: true },
+    ],
+    target: () => 'pushover.net',
+  },
+  {
     type: 'email',
     label: t('notifications.type.email'),
     icon: Mail,
@@ -55,13 +131,7 @@ export const CHANNEL_TYPES = [
       { key: 'url', label: 'URL', placeholder: 'https://example.com/alerts', required: true },
       { key: 'secret', label: t('notifications.field.signSecret'), placeholder: t('notifications.optional'), secret: true },
     ],
-    target: (c) => {
-      try {
-        return new URL(c.url).host
-      } catch {
-        return c.url
-      }
-    },
+    target: (c) => hostOf(c.url),
   },
   {
     type: 'pagerduty',

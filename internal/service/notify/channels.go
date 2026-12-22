@@ -41,7 +41,7 @@ const (
 // Channel is a channel without its secret.
 type Channel struct {
 	ID           string      `json:"id"`
-	Type         string      `json:"type" enum:"telegram,slack,discord,email,webhook,pagerduty,incidentio"`
+	Type         string      `json:"type" enum:"telegram,slack,discord,teams,mattermost,matrix,ntfy,gotify,pushover,email,webhook,pagerduty,incidentio"`
 	Name         string      `json:"name"`
 	Config       send.Config `json:"config"`
 	HasSecret    bool        `json:"hasSecret"`
@@ -119,7 +119,7 @@ func (s *Service) Channels(ctx context.Context, m *core.Membership) ([]Channel, 
 
 // ChannelInput is the form of a channel.
 type ChannelInput struct {
-	Type         string      `json:"type" enum:"telegram,slack,discord,email,webhook,pagerduty,incidentio" description:"Cannot be changed later"`
+	Type         string      `json:"type" enum:"telegram,slack,discord,teams,mattermost,matrix,ntfy,gotify,pushover,email,webhook,pagerduty,incidentio" description:"Cannot be changed later"`
 	Name         string      `json:"name" maxLength:"80"`
 	Config       send.Config `json:"config"`
 	Secret       string      `json:"secret,omitempty" description:"Token, key or address of the service. Without a value the saved one stays"`
@@ -308,7 +308,7 @@ func (s *Service) DeleteChannel(ctx context.Context, who *core.Identity, m *core
 // TestInput is a channel to check: a saved one, a form, or both.
 type TestInput struct {
 	ID     string      `json:"id,omitempty" description:"A saved channel; its secret is used if the form has none"`
-	Type   string      `json:"type" enum:"telegram,slack,discord,email,webhook,pagerduty,incidentio"`
+	Type   string      `json:"type" enum:"telegram,slack,discord,teams,mattermost,matrix,ntfy,gotify,pushover,email,webhook,pagerduty,incidentio"`
 	Config send.Config `json:"config"`
 	Secret string      `json:"secret,omitempty"`
 	Lang   string      `json:"lang" enum:"ru,uk,en"`

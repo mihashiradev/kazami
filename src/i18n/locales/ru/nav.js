@@ -46,7 +46,7 @@ export default {
     logs: 'журнал ошибки поиск grep journald otlp',
     dashboards: 'панели графики',
     alerts: 'правила срабатывания',
-    notifications: 'каналы telegram slack discord webhook',
+    notifications: 'каналы telegram slack discord teams mattermost matrix ntfy gotify pushover webhook',
     sources: 'неизвестные не привязано привязка телеметрия otlp prometheus',
     settings: 'конфигурация пользователи приглашения sso oidc saml rbac роли права ии llm ключи модель api токены безопасность 2fa бэкапы хранение язык',
     alertRoutes: 'маршрутизация уведомления дежурные',
