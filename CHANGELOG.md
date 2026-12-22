@@ -15,9 +15,14 @@
 - A key of one project cannot take over a host that works in another project.
 - Requests with more than a million points, labels or lines and histograms with more than 500 buckets are refused. The step of a query is at least a second.
 - Syslog devices that the hub does not know are disconnected when unknown sources are turned off.
+- `POST /setup/apply` takes only the organization and the owner, `/setup/check/*` is gone: mail, SSO, backups and Kazami AI are set up in the settings.
 
 **New**
 
+- One command installs the hub with an agent for the same server: `install.sh` in the release. It makes the key, asks for the address and prints a link with the setup code. Run it again to update.
+- The hub works without a domain. `--tls-autocert` also gets certificates for IP addresses and renews them every few days, `--tls-self-signed` is for a private network: agents know the hub by the fingerprint of its key (`KAZAMI_HUB_PIN`).
+- A built-in alert tells when the certificate of the hub is not renewed.
+- The setup wizard asks only for an organization and an owner. The Overview has a list of what else to set up.
 - Alerts on logs: words and phrases such as `connection reset` or `5**`, how many lines and within what time. The notification has the line and a link to the logs around it.
 - A dark theme. It is turned on in the menu with your name, and may follow the theme of the computer.
 - The hub gets a certificate from Let's Encrypt itself with `--tls-autocert`, no reverse proxy is needed.

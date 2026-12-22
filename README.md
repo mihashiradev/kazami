@@ -74,26 +74,24 @@ The data in the pictures is made up.
 
 ## Install
 
-> [!NOTE]
-> There are no published images before the first release. Until then build them with `make image agent-image` and put `kazami-hub:dev` into `docker-compose.yml`.
+You need a Linux server with Docker and free ports 80 and 443. A domain is welcome but not required.
 
-You need a Linux machine with Docker, a domain that points to it, and open ports 80 and 443.
+```bash
+curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/install.sh | sh
+```
 
-1. Put [docker-compose.yml](deploy/docker-compose.yml) and [Caddyfile](deploy/Caddyfile) in one directory. Caddy gets a certificate for the domain by itself.
-2. Create `.env` next to them:
+The script asks for the address, makes the encryption key, starts the hub with an agent for this same server and prints a link. Open it, name your organization and create the owner: the charts of the server are already there. Without a domain the hub gets a certificate for the IP address, in a home network it signs one itself.
 
-   ```bash
-   KAZAMI_SECRET_KEY=   # paste the output of openssl rand -base64 32
-   KAZAMI_PUBLIC_URL=https://hub.example.com
-   ```
-
-3. Start it with `docker compose up -d` and open your address. The setup code is in `docker compose logs hub`.
-4. Add the first machine in **Hosts → Add host**: the wizard gives you one command for it.
+Add other machines in **Hosts → Add host**: the wizard gives you one command for each.
 
 > [!IMPORTANT]
-> Keep a copy of `KAZAMI_SECRET_KEY` somewhere else. Passwords, tokens and backups cannot be read without it.
+> The script shows `KAZAMI_SECRET_KEY` once. Keep a copy somewhere else: passwords, tokens and backups cannot be read without it.
 
-Installing without a proxy, updating, backups and moving to another machine are described in the help: [English](src/docs/en/10-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
+> [!NOTE]
+> There is no release to download before 1.0. Until then build the images and run the script from the sources:
+> `make image agent-image && sudo KAZAMI_HUB_IMAGE=kazami-hub:dev KAZAMI_AGENT_IMAGE=kazami-agent:dev sh deploy/install.sh`
+
+Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/10-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
 
 ## Develop
 

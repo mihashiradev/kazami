@@ -49,6 +49,8 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_PROJECT` | Short name of the project if the key has none |
 | `KAZAMI_BUFFER_MB` | How much disk space to use while the hub is away, 256 by default |
 | `KAZAMI_CA_FILE` | A file with the certificate of your own authority if the hub uses one |
+| `KAZAMI_HUB_PIN` | Fingerprint of the key of a hub that has signed its certificate itself |
+| `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
 ### A server without Docker
 
