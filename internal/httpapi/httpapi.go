@@ -110,8 +110,10 @@ func New(d Deps) http.Handler {
 		})
 	}
 	mux.HandleFunc("/otlp/v1/traces", d.Ingest.Traces)
-	// Machine clients must never receive the UI page instead of an error.
-	for _, prefix := range []string{"/api/", "/agent/", "/otlp/"} {
+	mux.Handle(pathMCP, a.mcp())
+	// Machine clients must never receive the UI page instead of an error. Under /.well-known/ they look
+	// for OAuth, which the hub does not have.
+	for _, prefix := range []string{"/api/", "/agent/", "/otlp/", pathMCP + "/", "/.well-known/"} {
 		mux.HandleFunc(prefix, func(w http.ResponseWriter, r *http.Request) {
 			if !d.Setup.Configured() {
 				a.fail(w, r, errSetupRequired())

@@ -214,36 +214,38 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
         <p v-if="fast?.quality === 'low'" class="spage__muted">{{ t('settings.ai.fastLow', { name: fast.name }) }}</p>
       </SettingsSection>
 
-      <SettingsSection :title="t('settings.ai.dataTitle')" :description="t('settings.ai.dataDescription')">
-        <div>
-          <SettingRow :label="t('settings.ai.logs')" :hint="t('settings.ai.logsHint')">
-            <UiSwitch v-model="form.sendLogs" :disabled="!canEdit" />
-          </SettingRow>
-          <SettingRow :label="t('settings.ai.mask')" :hint="t('settings.ai.maskHint')">
-            <UiSwitch v-model="form.maskSecrets" :disabled="!canEdit" />
-          </SettingRow>
-          <SettingRow :label="t('settings.ai.ips')" :hint="t('settings.ai.ipsHint')">
-            <UiSwitch v-model="form.sendIps" :disabled="!canEdit" />
-          </SettingRow>
-        </div>
-        <p v-if="form.sendLogs && !form.maskSecrets" class="verdict is-low">
-          <TriangleAlert :size="16" />{{ t('settings.ai.unmasked') }}
-        </p>
-      </SettingsSection>
-
-      <SettingsSection :title="t('settings.ai.limitsTitle')">
-        <div>
-          <SettingRow :label="t('settings.ai.budget')" :hint="t('settings.ai.budgetHint')">
-            <span class="spage__inline">$<input v-model.number="form.monthlyUsd" class="k-input spage__num tnum" type="number" min="0" step="10" :disabled="!canEdit" /></span>
-          </SettingRow>
-          <p v-if="errors.monthlyUsd" class="spage__err">{{ errors.monthlyUsd }}</p>
-          <SettingRow :label="t('settings.ai.perUser')" :hint="t('settings.ai.perUserHint')">
-            <input v-model.number="form.perUserDaily" class="k-input spage__num tnum" type="number" min="1" step="10" :disabled="!canEdit" />
-          </SettingRow>
-          <p v-if="errors.perUserDaily" class="spage__err">{{ errors.perUserDaily }}</p>
-        </div>
-      </SettingsSection>
     </template>
+
+    <!-- Applies to MCP assistants too, so it is visible even when Kazami AI is off -->
+    <SettingsSection :class="{ 'is-full': !form.enabled }" :title="t('settings.ai.dataTitle')" :description="t('settings.ai.dataDescription')">
+      <div>
+        <SettingRow :label="t('settings.ai.logs')" :hint="t('settings.ai.logsHint')">
+          <UiSwitch v-model="form.sendLogs" :disabled="!canEdit" />
+        </SettingRow>
+        <SettingRow :label="t('settings.ai.mask')" :hint="t('settings.ai.maskHint')">
+          <UiSwitch v-model="form.maskSecrets" :disabled="!canEdit" />
+        </SettingRow>
+        <SettingRow :label="t('settings.ai.ips')" :hint="t('settings.ai.ipsHint')">
+          <UiSwitch v-model="form.sendIps" :disabled="!canEdit" />
+        </SettingRow>
+      </div>
+      <p v-if="form.sendLogs && !form.maskSecrets" class="verdict is-low">
+        <TriangleAlert :size="16" />{{ t('settings.ai.unmasked') }}
+      </p>
+    </SettingsSection>
+
+    <SettingsSection v-if="form.enabled" :title="t('settings.ai.limitsTitle')">
+      <div>
+        <SettingRow :label="t('settings.ai.budget')" :hint="t('settings.ai.budgetHint')">
+          <span class="spage__inline">$<input v-model.number="form.monthlyUsd" class="k-input spage__num tnum" type="number" min="0" step="10" :disabled="!canEdit" /></span>
+        </SettingRow>
+        <p v-if="errors.monthlyUsd" class="spage__err">{{ errors.monthlyUsd }}</p>
+        <SettingRow :label="t('settings.ai.perUser')" :hint="t('settings.ai.perUserHint')">
+          <input v-model.number="form.perUserDaily" class="k-input spage__num tnum" type="number" min="1" step="10" :disabled="!canEdit" />
+        </SettingRow>
+        <p v-if="errors.perUserDaily" class="spage__err">{{ errors.perUserDaily }}</p>
+      </div>
+    </SettingsSection>
   </div>
 </template>
 

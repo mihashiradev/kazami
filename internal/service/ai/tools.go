@@ -142,7 +142,7 @@ var tools = []tool{
 		obj{"from": str("Start: " + timeHelp + ". A day ago by default")}, nil, (*Service).toolHistory),
 	def("search", "Finds hosts, containers, services, dashboards and projects by a part of the name. Use it when you do not know on which host something runs.",
 		obj{"text": str("At least two letters")}, []string{"text"}, (*Service).toolSearch),
-	def("make_chart", "Shows a chart to the person above your answer. You get only a summary of it. Use it for one or two charts that prove the main point.",
+	def(makeChart, "Shows a chart to the person above your answer. You get only a summary of it. Use it for one or two charts that prove the main point.",
 		obj{
 			"title": str("Short title in the language of the person"), "query": str("PromQL"), "legend": str("Names of lines, like {{host}}"),
 			"from": str("Start: " + timeHelp), "to": str("End, now by default"),

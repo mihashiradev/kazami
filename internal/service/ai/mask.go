@@ -51,6 +51,9 @@ type masker struct {
 	names        map[netip.Addr]string // address to its name
 	back         map[string]string
 	n            int
+	// code names unknown addresses the same way every time. Without it they are numbered: that is
+	// shorter, but holds only for one answer.
+	code func(netip.Addr) string
 }
 
 func newMasker(hideSecrets, hideIPs bool, fleet []hosts.Host) *masker {
@@ -73,6 +76,9 @@ func private(a netip.Addr) bool { return !a.IsLoopback() && !a.IsUnspecified() }
 func (k *masker) name(a netip.Addr, want string) string {
 	if name, ok := k.names[a]; ok {
 		return name
+	}
+	if want == "" && k.code != nil {
+		want = "addr-" + k.code(a)
 	}
 	name := want
 	for i := 2; name == "" || k.back[name] != ""; i++ {

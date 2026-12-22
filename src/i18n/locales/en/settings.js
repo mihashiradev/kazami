@@ -285,7 +285,7 @@ export default {
     noModels: 'no connected models',
     fastLow: '{name} may get simple questions wrong, but it doesn’t affect investigations.',
     dataTitle: 'What data the model sees',
-    dataDescription: 'The AI gets only what it needs to answer: metric samples, log lines, labels.',
+    dataDescription: 'The AI gets only what it needs to answer: metric samples, log lines, labels. The same applies to Claude, Cursor and other assistants connected over MCP, even when Kazami AI is off.',
     logs: 'Log lines',
     logsHint: 'Without them the AI sees only metrics and gets causes wrong more often',
     mask: 'Mask secrets',
@@ -340,6 +340,12 @@ export default {
     howDescription: 'Base URL: {url}. Metric queries use PromQL.',
     example: 'Example: CPU usage of production hosts',
     exampleSeries: 'Example: metrics with the most series',
+    mcpTitle: 'AI assistants: MCP',
+    mcpDescription: 'Claude, Cursor and other assistants look at metrics, logs and alerts themselves at {url}. They can’t change anything, a token with “{scope}” permissions is enough.',
+    mcpClient: 'Assistant',
+    mcpFile: 'File {file}',
+    mcpTerminal: 'In a terminal',
+    mcpData: 'What they can see is set in {link}: log lines, masking of secrets, IP addresses.',
   },
 
   security: {

@@ -1,4 +1,4 @@
-// Light highlighting for shell, yaml and env. HTML is escaped first,
+// Light highlighting for shell, yaml, env and json. HTML is escaped first,
 // so values typed by the user can safely be inserted through v-html.
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -14,6 +14,7 @@ const RULES = {
     [/(#.*)$/gm, '<span class="c-dim">$1</span>'],
   ],
   env: [[/^([A-Z_]+)(=)/gm, '<span class="c-key">$1</span>$2']],
+  json: [[/^(\s*)("[\w-]+")(:)/gm, '$1<span class="c-key">$2</span>$3']],
 }
 
 export function highlight(code, lang = 'shell') {

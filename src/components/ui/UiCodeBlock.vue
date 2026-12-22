@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import UiCopyButton from './UiCopyButton.vue'
 import { highlight } from '@/lib/code'
 
-// A code block with highlighting and copying. lang: shell | yaml | env
+// A code block with highlighting and copying. lang: shell | yaml | env | json
 const props = defineProps({
   code: { type: String, required: true },
   lang: { type: String, default: 'shell' },

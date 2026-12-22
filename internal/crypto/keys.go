@@ -113,6 +113,12 @@ func (k *Keys) Verify(purpose, value string) ([]byte, bool) {
 	return payload, err == nil && hmac.Equal(got, sum(k.session, purpose+"/"+string(payload)))
 }
 
+// Pseudonym makes a short name of a value. The same value has the same name, and nobody without the
+// key can find the value by trying all of them.
+func (k *Keys) Pseudonym(purpose, value string) string {
+	return hex.EncodeToString(sum(k.session, purpose+"/"+value)[:4])
+}
+
 // TokenKey exposes the token key only to store it, sealed, during a key rotation.
 func (k *Keys) TokenKey() []byte { return append([]byte(nil), k.tokens...) }
 

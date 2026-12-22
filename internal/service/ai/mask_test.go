@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -32,6 +33,20 @@ func TestMaskSecrets(t *testing.T) {
 	} {
 		require.Equal(t, want, maskSecrets(text), text)
 	}
+}
+
+// A model outside of the hub asks many times, and nothing is remembered between the answers.
+func TestLastingNames(t *testing.T) {
+	names := func(texts ...string) (out []string) {
+		k := newMasker(true, true, []hosts.Host{{Name: "web-01", IPs: []string{"10.0.0.1"}}})
+		k.code = func(a netip.Addr) string { return strings.ReplaceAll(a.String(), ".", "x") }
+		for _, text := range texts {
+			out = append(out, k.hide(text))
+		}
+		return out
+	}
+	require.Equal(t, []string{"from addr-10x0x0x9 to addr-web-01"}, names("from 10.0.0.9 to 10.0.0.1"))
+	require.Equal(t, []string{"addr-10x0x0x8", "addr-10x0x0x9:80"}, names("10.0.0.8", "10.0.0.9:80"))
 }
 
 func TestAddresses(t *testing.T) {

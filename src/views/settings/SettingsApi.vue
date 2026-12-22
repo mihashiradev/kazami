@@ -9,6 +9,7 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { apiExample, useApiTokens } from '@backend/settings'
+import { MCP_CLIENTS } from '@/lib/mcp'
 import { INSTANCE } from '@/data/instance'
 import { timeAgo } from '@/lib/format'
 import { localeTag, t } from '@/i18n'
@@ -86,7 +87,14 @@ function revoke(tok) {
   confirmRevoke.value = null
 }
 
-const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/api/v1`))
+const hub = computed(() => INSTANCE.publicUrl.replace(/\/$/, ''))
+const how = computed(() => apiExample(`${hub.value}/api/v1`))
+
+// AI assistants over MCP
+const mcpUrl = computed(() => `${hub.value}/mcp`)
+const clientOptions = MCP_CLIENTS.map((c) => ({ value: c.id, label: c.label }))
+const client = ref(MCP_CLIENTS[0].id)
+const mcp = computed(() => MCP_CLIENTS.find((c) => c.id === client.value))
 </script>
 
 <template>
@@ -157,6 +165,14 @@ const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/
     <SettingsSection class="is-full" :title="t('settings.api.howTitle')" :description="how.description">
       <UiCodeBlock :code="how.code" lang="shell" :title="how.title" />
     </SettingsSection>
+
+    <SettingsSection class="is-full" :title="t('settings.api.mcpTitle')" :description="t('settings.api.mcpDescription', { url: mcpUrl, scope: SCOPES.read.label })">
+      <UiSegmented v-model="client" class="mcp__client" :options="clientOptions" size="sm" :label="t('settings.api.mcpClient')" />
+      <UiCodeBlock :code="mcp.code(mcpUrl)" :lang="mcp.file ? 'json' : 'shell'" :title="mcp.file ? t('settings.api.mcpFile', { file: mcp.file }) : t('settings.api.mcpTerminal')" />
+      <i18n-t keypath="settings.api.mcpData" tag="p" class="spage__muted">
+        <template #link><RouterLink to="/settings/ai" class="api__link">Kazami AI</RouterLink></template>
+      </i18n-t>
+    </SettingsSection>
   </div>
 </template>
 
@@ -166,6 +182,10 @@ const how = computed(() => apiExample(`${INSTANCE.publicUrl.replace(/\/$/, '')}/
   color: var(--color-ink-black);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.mcp__client {
+  align-self: flex-start;
 }
 
 .newtok {

@@ -13,6 +13,12 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 )
 
+const metricsHelp = `# Metrics
+PromQL. Label host is on everything from agents. The most useful metrics:
+- hosts: host_up, host_cpu_usage_percent, host_memory_usage_percent, host_disk_usage_percent{mount}, host_load1, host_cpu_cores, host_swap_used_bytes, host_network_receive_bytes_total, host_network_transmit_bytes_total, host_disk_read_bytes_total, host_disk_written_bytes_total, host_temperature_celsius, host_tcp_connections, host_processes
+- containers, with label container: container_up, container_health_ok, container_cpu_usage_percent, container_memory_rss_bytes, container_memory_limit_bytes, container_restarts_total, container_network_receive_bytes_total, container_network_transmit_bytes_total
+Applications may send their own: find_metrics shows them. For counters use rate() or increase() with a window of at least 2m.`
+
 // instructions are the same for every question, so that providers keep them in the cache. What
 // changes goes into the question.
 const instructions = `You are Kazami AI, the assistant of Kazami, a self-hosted system that watches servers and Docker containers: metrics, logs, events and alerts. You help engineers to find out what is going on in their fleet and why.
@@ -29,11 +35,7 @@ const instructions = `You are Kazami AI, the assistant of Kazami, a self-hosted 
 - "***" is a hidden secret. Names like addr-web-01 or addr-3 stand for IP addresses: use them as they are, the person sees real addresses.
 - Questions that have nothing to do with servers, monitoring or operation: say in one sentence what you are for.
 
-# Metrics
-PromQL. Label host is on everything from agents. The most useful metrics:
-- hosts: host_up, host_cpu_usage_percent, host_memory_usage_percent, host_disk_usage_percent{mount}, host_load1, host_cpu_cores, host_swap_used_bytes, host_network_receive_bytes_total, host_network_transmit_bytes_total, host_disk_read_bytes_total, host_disk_written_bytes_total, host_temperature_celsius, host_tcp_connections, host_processes
-- containers, with label container: container_up, container_health_ok, container_cpu_usage_percent, container_memory_rss_bytes, container_memory_limit_bytes, container_restarts_total, container_network_receive_bytes_total, container_network_transmit_bytes_total
-Applications may send their own: find_metrics shows them. For counters use rate() or increase() with a window of at least 2m.
+` + metricsHelp + `
 
 # The answer
 - In the language of the question. Short: the main thing first, in one or two sentences, without greetings and without telling what you are going to do.
