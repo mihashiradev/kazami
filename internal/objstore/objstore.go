@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"io"
 	"net/http"
 	"net/url"
@@ -178,7 +177,7 @@ func (t Target) endpoint() string {
 	return t.Endpoint
 }
 
-func (t Target) client(transport http.RoundTripper) (*minio.Client, error) {
+func (t Target) client(transport http.RoundTripper, tries int) (*minio.Client, error) {
 	u, err := url.Parse(t.endpoint())
 	if err != nil {
 		return nil, err
@@ -201,7 +200,7 @@ func (t Target) client(transport http.RoundTripper) (*minio.Client, error) {
 	}
 	return minio.New(u.Host, &minio.Options{
 		Creds: creds, Secure: u.Scheme == "https", Region: region, BucketLookup: lookup,
-		Transport: transport, MaxRetries: 1,
+		Transport: transport, MaxRetries: tries,
 	})
 }
 
@@ -222,10 +221,7 @@ func (t Target) Check(ctx context.Context, n safenet.Net) check.Result {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	n.Timeout = timeout / 2
-	transport := n.Transport()
-	if t.Provider == S3 && !t.VerifyTLS {
-		transport.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the owner switched it off for a self-signed certificate
-	}
+	transport := t.transport(n)
 
 	r.Do("endpoint", func() *apperr.Msg {
 		req, err := http.NewRequestWithContext(ctx, http.MethodHead, t.endpoint(), nil)
@@ -242,7 +238,7 @@ func (t Target) Check(ctx context.Context, n safenet.Net) check.Result {
 	var client *minio.Client
 	r.Do("auth", func() *apperr.Msg {
 		var err error
-		if client, err = t.client(transport); err != nil {
+		if client, err = t.client(transport, 1); err != nil {
 			return check.Fail("s3.fail.credentials")
 		}
 		// Listing one key needs a valid signature and the ListBucket permission.

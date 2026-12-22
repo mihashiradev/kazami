@@ -461,6 +461,267 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/instance/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last backups
+         * @description Only for owners of the first organization of the hub
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackupList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a backup now
+         * @description Only for owners of the first organization of the hub
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Backup"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/backups/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When and where the hub makes backups
+         * @description Only for owners of the first organization of the hub
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackupSettings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change when and where the hub makes backups
+         * @description Only for owners of the first organization of the hub
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SetBackupsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackupSettings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/instance/backups/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a bucket; without a secret the stored one is used
+         * @description Only for owners of the first organization of the hub
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StorageInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Check"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version, sizes and the disk of the hub
+         * @description Only for owners of the first organization of the hub
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HubStatus"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invites/{token}": {
         parameters: {
             query?: never;
@@ -2055,8 +2316,9 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Id of a person or a token */
+                    /** @description Id of a person or a token, or "system" */
                     actor?: string;
+                    /** @description One or more actions separated by commas */
                     action?: string;
                     /** @description Unix milliseconds */
                     from?: number;
@@ -2081,6 +2343,65 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AuditPage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/audit.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Change log as a table
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Id of a person or a token, or "system" */
+                    actor?: string;
+                    /** @description One or more actions separated by commas */
+                    action?: string;
+                    /** @description Unix milliseconds */
+                    from?: number;
+                    /** @description Unix milliseconds, not included */
+                    to?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
                     };
                 };
                 default: {
@@ -5268,6 +5589,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/settings/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail server
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailSettings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the mail server
+         * @description Permission: org:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SetMailIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailSettings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/settings/mail/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test letter to yourself
+         * @description Permission: org:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailSettings"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/settings/retention": {
         parameters: {
             query?: never;
@@ -7060,6 +7522,71 @@ export interface components {
             targetKind: string;
             targetName: string;
         };
+        Backup: {
+            /**
+             * Format: int64
+             * @description 2 when the first one failed
+             */
+            attempt: number;
+            /**
+             * Format: int64
+             * @description Size of the data
+             */
+            bytes: number;
+            /** @enum {string} */
+            contents: "all" | "no_logs" | "settings";
+            /** @description Why it failed, or what is missing in a finished backup */
+            error?: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            id: string;
+            /** @description Started by a person, not by the schedule */
+            manual: boolean;
+            /** @description For the restore command */
+            name: string;
+            /** @description Only while it is running */
+            progress?: components["schemas"]["Progress"];
+            /** Format: date-time */
+            startedAt: string;
+            /** @enum {string} */
+            state: "running" | "ok" | "failed";
+            /**
+             * Format: int64
+             * @description What had to be sent: files that are in the storage already are not sent again
+             */
+            uploaded: number;
+        };
+        BackupList: {
+            items: components["schemas"]["Backup"][];
+        };
+        BackupSettings: {
+            /** @enum {string} */
+            contents: "all" | "no_logs" | "settings";
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How many backups to keep
+             */
+            keep: number;
+            /** @description Null after a change of the storage */
+            lastTest: components["schemas"]["StorageTest"];
+            /**
+             * Format: date-time
+             * @description Null when backups are off
+             */
+            nextAt: null | string;
+            /**
+             * @description Weekly means Sunday
+             * @enum {string}
+             */
+            schedule: "daily" | "weekly";
+            storage: components["schemas"]["Storage"];
+            /** @description HH:MM */
+            time: string;
+            timezone: string;
+            /** Format: int64 */
+            version: number;
+        };
         Catalog: {
             items: components["schemas"]["Metric"][];
             /** @description There are more metrics than fit into the answer */
@@ -7511,6 +8038,22 @@ export interface components {
             /** Format: double */
             value: number;
         };
+        Downsample: {
+            /**
+             * Format: int64
+             * @description How long the original points are kept
+             */
+            afterDays: number;
+            enabled: boolean;
+            /** @enum {string} */
+            step: "5m" | "1h";
+        };
+        DownsamplePatch: {
+            afterDays?: null | number;
+            enabled?: null | boolean;
+            /** @enum {null|string} */
+            step?: "5m" | "1h" | null;
+        };
         EmailIn: {
             email: string;
         };
@@ -7705,6 +8248,33 @@ export interface components {
         HostLogsIn: {
             containers: boolean;
             system: boolean;
+        };
+        HubStatus: {
+            /**
+             * Format: int64
+             * @description Free space on the disk of the hub
+             */
+            diskFree: number;
+            /** Format: int64 */
+            diskTotal: number;
+            /**
+             * Format: int64
+             * @description Logs of all organizations
+             */
+            logsBytes: number;
+            /**
+             * Format: int64
+             * @description Metrics of all organizations
+             */
+            metricsBytes: number;
+            /**
+             * Format: int64
+             * @description The database with everything except metrics and logs
+             */
+            settingsBytes: number;
+            /** Format: date-time */
+            startedAt: string;
+            version: string;
         };
         Info: {
             color: string;
@@ -7982,6 +8552,29 @@ export interface components {
             security: "starttls" | "tls" | "none";
             user: string;
         };
+        MailSettings: {
+            enabled: boolean;
+            from: string;
+            host: string;
+            /** @description Null after a change of the server */
+            lastTest: components["schemas"]["MailTest"];
+            password: components["schemas"]["SecretSet"];
+            /** Format: int64 */
+            port: number;
+            /** @enum {string} */
+            security: "starttls" | "tls" | "none";
+            user: string;
+            /** Format: int64 */
+            version: number;
+        };
+        MailTest: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            error?: string;
+            ok: boolean;
+            to: string;
+        };
         Matcher: {
             label: string;
             /** @enum {string} */
@@ -7999,6 +8592,8 @@ export interface components {
             /** @description Value of the X-Kazami-CSRF header for requests with a cookie */
             csrfToken: string;
             email: string;
+            /** @description Takes care of the hub itself: its state and backups */
+            hubOwner: boolean;
             id: string;
             /** @enum {string} */
             lang: "ru" | "uk" | "en";
@@ -8259,6 +8854,17 @@ export interface components {
             code: "docker_unavailable" | "metrics" | "logs" | "journal" | "rejected" | "buffer_full";
             detail: string;
         };
+        Progress: {
+            /** @description All projects */
+            of: number;
+            /** @description Projects that are ready */
+            stores: number;
+            /**
+             * Format: int64
+             * @description Bytes sent so far
+             */
+            uploaded: number;
+        };
         Project: {
             /** Format: date-time */
             createdAt: string;
@@ -8350,6 +8956,7 @@ export interface components {
             passwordMin: number;
         };
         Retention: {
+            downsample: components["schemas"]["Downsample"];
             /**
              * Format: int64
              * @description Days
@@ -8696,13 +9303,38 @@ export interface components {
         SessionInfoList: {
             items: components["schemas"]["SessionInfo"][];
         };
+        SetBackupsIn: {
+            /** @enum {null|string} */
+            contents?: "all" | "no_logs" | "settings" | null;
+            enabled?: null | boolean;
+            keep?: null | number;
+            /** @enum {null|string} */
+            schedule?: "daily" | "weekly" | null;
+            /** @description Replaces the storage. Leave the secret out to keep the stored one */
+            storage?: components["schemas"]["StorageInput"];
+            /** @description HH:MM */
+            time?: null | string;
+            timezone?: null | string;
+        };
+        SetMailIn: {
+            enabled?: null | boolean;
+            from?: null | string;
+            host?: null | string;
+            /** @description Never returned. Required again when the host changes */
+            password?: null | string;
+            port?: null | number;
+            /** @enum {null|string} */
+            security?: "starttls" | "tls" | "none" | null;
+            user?: null | string;
+        };
         SetPrefIn: {
             /** @description Any JSON up to 64 KB */
             value: unknown;
         };
         SetRetentionIn: {
-            /** @description Required when a term becomes shorter: older data is deleted */
+            /** @description Required when a term becomes shorter or downsampling begins: older data is deleted */
             confirm?: boolean;
+            downsample?: components["schemas"]["DownsamplePatch"];
             logs?: null | number;
             metrics?: null | number;
         };
@@ -8838,6 +9470,26 @@ export interface components {
             ms: number;
             ok: boolean;
         };
+        Storage: {
+            accessKeyId: string;
+            accountId: string;
+            auth: string;
+            /** @description Empty until the storage is set */
+            bucket: string;
+            endpoint: string;
+            jurisdiction: string;
+            kmsKeyId: string;
+            pathStyle: boolean;
+            prefix: string;
+            preset: string;
+            /** @enum {string} */
+            provider: "aws" | "r2" | "s3";
+            region: string;
+            secret: components["schemas"]["SecretSet"];
+            sse: string;
+            storageClass: string;
+            verifyTls: boolean;
+        };
         StorageInput: {
             accessKeyId?: string;
             accountId?: string;
@@ -8857,6 +9509,18 @@ export interface components {
             sse?: string;
             storageClass?: string;
             verifyTls?: boolean;
+        };
+        StorageTest: {
+            /** Format: date-time */
+            at: string;
+            by: string;
+            error?: string;
+            /**
+             * Format: int64
+             * @description How long it took
+             */
+            ms: number;
+            ok: boolean;
         };
         Summary: {
             /** Format: date-time */
@@ -9184,7 +9848,7 @@ export interface components {
         };
         Warning: {
             /** @enum {string} */
-            code: "windowSmall" | "noMatch" | "projectUnavailable" | "diskFull";
+            code: "windowSmall" | "noMatch" | "projectUnavailable" | "diskFull" | "downsampled";
             /** @description A selector without data or the name of a project whose data cannot be read */
             detail: string;
         };

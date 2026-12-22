@@ -84,6 +84,14 @@ const (
 	CreateDashboard    = "createDashboard"
 	UpdateDashboard    = "updateDashboard"
 	RemoveDashboard    = "removeDashboard"
+	MailChanged        = "mailChanged"
+	MailPassword       = "mailPassword"
+	MailTested         = "mailTested"
+	BackupsChanged     = "backupsChanged"
+	BackupNow          = "backupNow"
+	StorageSecret      = "storageSecret"
+	StorageTested      = "storageTested"
+	StorageFailed      = "storageFailed"
 )
 
 // Kinds of actors.

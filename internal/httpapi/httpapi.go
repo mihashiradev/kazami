@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/instance"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
@@ -46,6 +47,7 @@ type Deps struct {
 	Account *account.Service
 	Org     *org.Service
 
+	Instance   *instance.Service
 	Alerts     *alerts.Service
 	Notify     *notify.Service
 	Hosts      *hosts.Service

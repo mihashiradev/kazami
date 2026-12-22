@@ -21,7 +21,20 @@ type Retention struct {
 	Logs         int64 `json:"logs" description:"Days"`
 	MetricsBytes int64 `json:"metricsBytes" description:"Space that the metrics of the organization take now"`
 	LogsBytes    int64 `json:"logsBytes"`
+
+	Downsample Downsample `json:"downsample"`
 }
+
+// Downsample is how old metrics are thinned out: one point for every step instead of the original
+// ones. It needs less space and makes charts of long periods faster.
+type Downsample struct {
+	Enabled   bool   `json:"enabled"`
+	AfterDays int64  `json:"afterDays" minimum:"3" maximum:"3650" description:"How long the original points are kept"`
+	Step      string `json:"step" enum:"5m,1h"`
+}
+
+// MinDownsampleDays leaves time for late points and for the work itself.
+const MinDownsampleDays = 3
 
 // Retention reads the terms.
 func (s *Service) Retention(ctx context.Context, m *core.Membership) (Retention, error) {
@@ -30,14 +43,32 @@ func (s *Service) Retention(ctx context.Context, m *core.Membership) (Retention,
 		return Retention{}, err
 	}
 	metrics, logs, err := s.Stores.Size(manager.Key{Org: m.Org.ID})
-	return Retention{r.Version, r.MetricsDays, r.LogsDays, metrics, logs}, err
+	return Retention{r.Version, r.MetricsDays, r.LogsDays, metrics, logs, Downsample{r.DownsampleEnabled, r.DownsampleAfterDays, r.DownsampleStep}}, err
 }
 
 // RetentionPatch changes the terms.
 type RetentionPatch struct {
 	Metrics *int64 `json:"metrics,omitempty" minimum:"1" maximum:"3650"`
 	Logs    *int64 `json:"logs,omitempty" minimum:"1" maximum:"3650"`
-	Confirm bool   `json:"confirm,omitempty" description:"Required when a term becomes shorter: older data is deleted"`
+	Confirm bool   `json:"confirm,omitempty" description:"Required when a term becomes shorter or downsampling begins: older data is deleted"`
+
+	Downsample *DownsamplePatch `json:"downsample,omitempty"`
+}
+
+// DownsamplePatch changes downsampling.
+type DownsamplePatch struct {
+	Enabled   *bool   `json:"enabled,omitempty"`
+	AfterDays *int64  `json:"afterDays,omitempty" minimum:"3" maximum:"3650"`
+	Step      *string `json:"step,omitempty" enum:"5m,1h"`
+}
+
+// losesPoints tells whether original points that exist now may be deleted.
+func losesPoints(old, next db.OrgRetention) bool {
+	if next.MetricsDays < old.MetricsDays || next.LogsDays < old.LogsDays {
+		return true
+	}
+	return next.DownsampleEnabled && next.DownsampleAfterDays < next.MetricsDays &&
+		(!old.DownsampleEnabled || next.DownsampleAfterDays < old.DownsampleAfterDays)
 }
 
 // SetRetention changes the terms. A shorter one also applies to the data that is already there.
@@ -47,6 +78,16 @@ func (s *Service) SetRetention(ctx context.Context, who *core.Identity, m *core.
 		if v != nil && (*v < 1 || *v > MaxRetentionDays) {
 			f.Add(name, "err.range", "min", 1, "max", MaxRetentionDays)
 		}
+	}
+	d := DownsamplePatch{}
+	if in.Downsample != nil {
+		d = *in.Downsample
+	}
+	if d.AfterDays != nil && (*d.AfterDays < MinDownsampleDays || *d.AfterDays > MaxRetentionDays) {
+		f.Add("downsample.afterDays", "err.range", "min", MinDownsampleDays, "max", MaxRetentionDays)
+	}
+	if d.Step != nil && core.DownsampleSteps[*d.Step] == 0 {
+		f.Add("downsample.step", "err.value")
 	}
 	if err := f.Err(); err != nil {
 		return Retention{}, err
@@ -64,15 +105,22 @@ func (s *Service) SetRetention(ctx context.Context, who *core.Identity, m *core.
 		diff := map[string]audit.Change{}
 		change(diff, "metricsDays", &row.MetricsDays, in.Metrics)
 		change(diff, "logsDays", &row.LogsDays, in.Logs)
+		change(diff, "downsample", &row.DownsampleEnabled, d.Enabled)
+		change(diff, "downsampleAfterDays", &row.DownsampleAfterDays, d.AfterDays)
+		change(diff, "downsampleStep", &row.DownsampleStep, d.Step)
 		if len(diff) == 0 {
 			return nil
 		}
-		if (row.MetricsDays < old.MetricsDays || row.LogsDays < old.LogsDays) && !in.Confirm {
+		if losesPoints(old, row) && !in.Confirm {
+			if row.MetricsDays >= old.MetricsDays && row.LogsDays >= old.LogsDays {
+				return apperr.New(http.StatusUnprocessableEntity, "confirm_required", "err.confirmDownsample")
+			}
 			return confirmRetention()
 		}
 		changed = true
 		if err := q.UpdateRetention(ctx, db.UpdateRetentionParams{
-			MetricsDays: row.MetricsDays, LogsDays: row.LogsDays, UpdatedAt: s.Now().UnixMilli(), OrgID: m.Org.ID,
+			MetricsDays: row.MetricsDays, LogsDays: row.LogsDays, DownsampleEnabled: row.DownsampleEnabled,
+			DownsampleAfterDays: row.DownsampleAfterDays, DownsampleStep: row.DownsampleStep, UpdatedAt: s.Now().UnixMilli(), OrgID: m.Org.ID,
 		}); err != nil {
 			return err
 		}

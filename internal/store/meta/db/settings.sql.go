@@ -336,21 +336,83 @@ func (q *Queries) GetSecuritySettings(ctx context.Context, orgID string) (Securi
 	return i, err
 }
 
+const setMailTest = `-- name: SetMailTest :exec
+UPDATE mail_settings SET last_test = ? WHERE org_id = ?
+`
+
+type SetMailTestParams struct {
+	LastTest *string
+	OrgID    string
+}
+
+func (q *Queries) SetMailTest(ctx context.Context, arg SetMailTestParams) error {
+	_, err := q.db.ExecContext(ctx, setMailTest, arg.LastTest, arg.OrgID)
+	return err
+}
+
+const updateMailSettings = `-- name: UpdateMailSettings :exec
+UPDATE mail_settings
+SET enabled = ?, host = ?, port = ?, security = ?, username = ?, password = ?, password_last4 = ?, password_set_at = ?,
+    from_address = ?, last_test = ?, updated_at = ?, version = version + 1
+WHERE org_id = ?
+`
+
+type UpdateMailSettingsParams struct {
+	Enabled       bool
+	Host          string
+	Port          int64
+	Security      string
+	Username      string
+	Password      crypto.Secret
+	PasswordLast4 string
+	PasswordSetAt *int64
+	FromAddress   string
+	LastTest      *string
+	UpdatedAt     int64
+	OrgID         string
+}
+
+func (q *Queries) UpdateMailSettings(ctx context.Context, arg UpdateMailSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateMailSettings,
+		arg.Enabled,
+		arg.Host,
+		arg.Port,
+		arg.Security,
+		arg.Username,
+		arg.Password,
+		arg.PasswordLast4,
+		arg.PasswordSetAt,
+		arg.FromAddress,
+		arg.LastTest,
+		arg.UpdatedAt,
+		arg.OrgID,
+	)
+	return err
+}
+
 const updateRetention = `-- name: UpdateRetention :exec
-UPDATE org_retention SET metrics_days = ?, logs_days = ?, updated_at = ?, version = version + 1 WHERE org_id = ?
+UPDATE org_retention
+SET metrics_days = ?, logs_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
+WHERE org_id = ?
 `
 
 type UpdateRetentionParams struct {
-	MetricsDays int64
-	LogsDays    int64
-	UpdatedAt   int64
-	OrgID       string
+	MetricsDays         int64
+	LogsDays            int64
+	DownsampleEnabled   bool
+	DownsampleAfterDays int64
+	DownsampleStep      string
+	UpdatedAt           int64
+	OrgID               string
 }
 
 func (q *Queries) UpdateRetention(ctx context.Context, arg UpdateRetentionParams) error {
 	_, err := q.db.ExecContext(ctx, updateRetention,
 		arg.MetricsDays,
 		arg.LogsDays,
+		arg.DownsampleEnabled,
+		arg.DownsampleAfterDays,
+		arg.DownsampleStep,
 		arg.UpdatedAt,
 		arg.OrgID,
 	)

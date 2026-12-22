@@ -74,30 +74,40 @@ type Counter struct {
 // NewCounter makes a counter with a limit.
 func NewCounter(limit int) *Counter { return &Counter{limit: int64(limit)} }
 
+// Keep is how long points live.
+type Keep struct {
+	For        time.Duration
+	Downsample Downsample
+}
+
 // Options configure a store.
 type Options struct {
 	Log       *slog.Logger
 	Now       func() time.Time
-	Retention time.Duration
+	Keep      Keep
 	MaxSeries int
 	Org       *Counter
 }
 
 // Store is the TSDB of one project.
 type Store struct {
-	db        *tsdb.DB
-	now       func() time.Time
-	retention atomic.Int64 // milliseconds
-	guard     *guard
-	unsynced  atomic.Bool // there are points that a power cut would destroy
+	db       *tsdb.DB
+	thin     *thin
+	now      func() time.Time
+	keep     atomic.Pointer[Keep]
+	guard    *guard
+	unsynced atomic.Bool // there are points that a power cut would destroy
 }
 
 // Open opens or creates a store in a directory. After a crash it reads the log first.
 func Open(dir string, o Options) (*Store, error) {
 	s := &Store{now: o.Now, guard: &guard{limit: int64(o.MaxSeries), org: o.Org}}
-	s.SetRetention(o.Retention)
+	s.SetKeep(o.Keep)
 
 	before, err := inspect(dir)
+	if err == nil {
+		s.thin, err = openThin(filepath.Join(dir, ThinDir), o.Log)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("open metrics: %w", err)
 	}
@@ -116,7 +126,7 @@ func Open(dir string, o Options) (*Store, error) {
 	db, err := tsdb.Open(dir, o.Log, nil, opts, nil)
 	if err != nil {
 		s.guard.release()
-		return nil, fmt.Errorf("open metrics: %w", err)
+		return nil, fmt.Errorf("open metrics: %w", errors.Join(err, s.thin.close()))
 	}
 	s.db = db
 	s.guard.on.Store(true)
@@ -125,32 +135,61 @@ func Open(dir string, o Options) (*Store, error) {
 
 // Close writes everything to disk and releases the memory.
 func (s *Store) Close() error {
-	err := s.db.Close()
+	err := errors.Join(s.db.Close(), s.thin.close())
 	s.guard.release()
 	return err
 }
 
-// SetRetention changes how long points live. Blocks are deleted by the next Maintain
+// SetKeep changes how long points live. Blocks are deleted by the next Maintain
 // or by the store itself within a minute.
-func (s *Store) SetRetention(d time.Duration) { s.retention.Store(d.Milliseconds()) }
+func (s *Store) SetKeep(k Keep) { s.keep.Store(&k) }
 
-func (s *Store) cutoff() int64 { return s.now().UnixMilli() - s.retention.Load() }
+func (s *Store) cutoff() int64 { return s.now().Add(-s.keep.Load().For).UnixMilli() }
+
+// rawCutoff is where the original points end. Points that are not downsampled yet stay.
+func (s *Store) rawCutoff() int64 {
+	cutoff := s.cutoff()
+	if d := s.keep.Load().Downsample; d.After > 0 {
+		cutoff = max(cutoff, min(s.now().Add(-d.After).UnixMilli(), s.thin.info().Until))
+	}
+	return cutoff
+}
 
 // expired chooses blocks to delete. The rule of Prometheus counts from the newest block, so
 // the data of a project that has gone silent would stay forever; this one counts from now.
 func (s *Store) expired(blocks []*tsdb.Block) map[ulid.ULID]struct{} {
-	cutoff := s.cutoff()
+	cutoff, raw := s.cutoff(), s.rawCutoff()
 	out := map[ulid.ULID]struct{}{}
+	var early []ulid.ULID // those whose place the downsampled points take
+	var end int64
 	for _, b := range blocks {
-		if m := b.Meta(); m.Compaction.Deletable || m.MaxTime <= cutoff {
+		switch m := b.Meta(); {
+		case m.Compaction.Deletable || m.MaxTime <= cutoff:
 			out[m.ULID] = struct{}{}
+		case m.MaxTime <= raw:
+			early = append(early, m.ULID)
+			end = max(end, m.MaxTime)
 		}
+	}
+	if len(early) == 0 {
+		return out
+	}
+	// Queries have to know about it before the blocks are gone.
+	if err := s.thin.change(func(i *thinInfo) { i.RawFrom = max(i.RawFrom, end) }); err != nil {
+		s.thin.log.Error("downsampled metrics cannot replace the original ones", "error", err)
+		return out
+	}
+	for _, id := range early {
+		out[id] = struct{}{}
 	}
 	return out
 }
 
-// Maintain merges blocks and deletes the expired ones.
+// Maintain downsamples old points, merges blocks and deletes the expired ones.
 func (s *Store) Maintain(ctx context.Context) error {
+	if err := s.thinOut(ctx); err != nil {
+		return err
+	}
 	if err := s.db.Compact(ctx); err != nil {
 		return err
 	}
@@ -162,7 +201,7 @@ func (s *Store) Maintain(ctx context.Context) error {
 // cannot be deleted from the log, so the owner of the store deletes it as a whole.
 func (s *Store) Expired() bool {
 	cutoff := s.cutoff()
-	return s.db.Head().MaxTime() <= cutoff &&
+	return s.db.Head().MaxTime() <= cutoff && s.thin.newest() <= cutoff &&
 		!slices.ContainsFunc(s.db.Blocks(), func(b *tsdb.Block) bool { return b.Meta().MaxTime > cutoff })
 }
 

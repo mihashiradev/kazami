@@ -114,6 +114,20 @@ type AuditLog struct {
 	Diff       *string
 }
 
+type Backup struct {
+	ID         string
+	StartedAt  int64
+	FinishedAt *int64
+	StartedBy  *string
+	Attempt    int64
+	Contents   string
+	State      string
+	Error      *string
+	Name       string
+	Bytes      int64
+	Uploaded   int64
+}
+
 type BackupSetting struct {
 	ID          int64
 	Enabled     bool
@@ -129,6 +143,7 @@ type BackupSetting struct {
 	LastTest    *string
 	UpdatedAt   int64
 	Version     int64
+	Contents    string
 }
 
 type Channel struct {
@@ -293,6 +308,7 @@ type Instance struct {
 	DefaultTz          string
 	SetupCodeHash      []byte
 	SetupCodeExpiresAt *int64
+	Uid                string
 }
 
 type Invite struct {

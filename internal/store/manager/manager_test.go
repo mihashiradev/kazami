@@ -42,7 +42,7 @@ func (f *fixture) start(t *testing.T) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if d, ok := f.keep[k]; ok {
-				return Keep{Metrics: d, Logs: d}, nil
+				return Keep{Metrics: metrics.Keep{For: d}, Logs: d}, nil
 			}
 			return Keep{}, ErrUnknown
 		},
@@ -343,4 +343,54 @@ func TestLogs(t *testing.T) {
 	trash, err := os.ReadDir(filepath.Join(f.dir, "trash"))
 	require.NoError(t, err)
 	require.Len(t, trash, 1)
+}
+
+func TestSnapshotAndReplace(t *testing.T) {
+	require.NoError(t, logs.Setup(slog.New(slog.DiscardHandler), 0))
+	f := newFixture(t)
+	f.now.Store(time.Now().UnixMilli())
+	k := f.project("org", "a", 7*day)
+	message := func(f *fixture, k Key) (out []string) {
+		ref, err := f.ReadLogs(t.Context(), k)
+		require.NoError(t, err)
+		defer ref.Release()
+		lines, _, err := logs.NewEngine().Search(t.Context(), ref.Store, logs.Filter{From: f.time().Add(-day), To: f.time().Add(time.Minute)}, 10)
+		require.NoError(t, err)
+		for _, l := range lines {
+			out = append(out, l.Message)
+		}
+		return out
+	}
+	say := func(text string) {
+		ref, err := f.WriteLogs(t.Context(), k)
+		require.NoError(t, err)
+		defer ref.Release()
+		require.NoError(t, ref.Write(text, []logs.Row{{Source: logs.Source{Type: logs.Container, Host: "h", Name: "c"}, Time: f.time(), Level: "info", Message: text}}))
+	}
+	f.put(t, k, 1)
+	say("before") // not flushed: the snapshot has to do it
+	dir := t.TempDir()
+	first, second, short := filepath.Join(dir, "1"), filepath.Join(dir, "2"), filepath.Join(dir, "3")
+	require.NoError(t, f.Snapshot(t.Context(), k, first, true))
+	f.pass(time.Minute)
+	f.put(t, k, 2)
+	say("after")
+	f.pass(2 * time.Hour)
+	f.CloseIdle(t.Context())
+	require.NoError(t, f.Snapshot(t.Context(), k, second, true), "a closed store opens for it")
+	require.NoError(t, f.Snapshot(t.Context(), k, short, false))
+	require.NoDirExists(t, filepath.Join(short, logsDir))
+	require.NoError(t, f.Snapshot(t.Context(), Key{"org", "nope"}, filepath.Join(dir, "4"), true), "nothing to copy")
+
+	// The copies do not depend on the store and on each other.
+	f.pass(-2 * time.Hour)
+	for i, from := range []string{first, second} {
+		g := newFixture(t)
+		g.now.Store(f.now.Load())
+		require.NoError(t, g.Replace(g.project("org", "b", 7*day), from))
+		require.Equal(t, float64(i+1), g.get(t, Key{"org", "b"}))
+		require.Equal(t, [][]string{{"before"}, {"after", "before"}}[i], message(g, Key{"org", "b"}))
+	}
+	require.Equal(t, 2.0, f.get(t, k))
+	require.Equal(t, []string{"after", "before"}, message(f, k))
 }

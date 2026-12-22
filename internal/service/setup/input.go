@@ -84,37 +84,15 @@ type MailInput struct {
 	MailServerInput
 }
 
-// StorageInput is a bucket for backups. The fields depend on the provider.
-type StorageInput struct {
-	Provider     string `json:"provider" enum:"aws,r2,s3"`
-	Region       string `json:"region,omitempty"`
-	Bucket       string `json:"bucket"`
-	Prefix       string `json:"prefix,omitempty"`
-	StorageClass string `json:"storageClass,omitempty"`
-	SSE          string `json:"sse,omitempty"`
-	KMSKeyID     string `json:"kmsKeyId,omitempty"`
-	Auth         string `json:"auth,omitempty" enum:"keys,role"`
-	AccountID    string `json:"accountId,omitempty"`
-	Jurisdiction string `json:"jurisdiction,omitempty"`
-	Preset       string `json:"preset,omitempty"`
-	Endpoint     string `json:"endpoint,omitempty"`
-	PathStyle    bool   `json:"pathStyle,omitempty"`
-	VerifyTLS    bool   `json:"verifyTls,omitempty"`
-	AccessKeyID  string `json:"accessKeyId,omitempty"`
-	Secret       string `json:"secret,omitempty"`
-}
-
-func (i StorageInput) target() objstore.Target { return objstore.Target(i) }
-
 // DataInput is the data step.
 type DataInput struct {
 	Retention struct {
 		Metrics int64 `json:"metrics" minimum:"1" maximum:"3650"`
 		Logs    int64 `json:"logs" minimum:"1" maximum:"3650"`
 	} `json:"retention"`
-	Starters *bool        `json:"starters,omitempty" description:"Add the starter dashboards and rules of alerts, true by default"`
-	Backups  bool         `json:"backups"`
-	Storage  StorageInput `json:"storage"`
+	Starters *bool                 `json:"starters,omitempty" description:"Add the starter dashboards and rules of alerts, true by default"`
+	Backups  bool                  `json:"backups"`
+	Storage  objstore.StorageInput `json:"storage"`
 }
 
 // LLMInput is a provider of language models.
@@ -226,7 +204,7 @@ func (in Input) validate() (plan, error) {
 			f.Add("logs", "err.range", "min", 1, "max", maxRetentionDays)
 		}
 		if in.Data.Backups {
-			t := in.Data.Storage.target()
+			t := in.Data.Storage.Target()
 			t.Validate(f)
 			p.storage = &t
 			raw, _ := json.Marshal(map[string]objstore.Target{t.Provider: t}) // plain fields always encode

@@ -97,3 +97,72 @@ func TestUpgradeDowngradeAndFailedMigration(t *testing.T) {
 	_, err = Open(t.Context(), path)
 	require.ErrorIs(t, err, ErrNewerSchema)
 }
+
+func TestSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	s := openTest(t, filepath.Join(dir, "meta.db"))
+	defer func() { require.NoError(t, s.Close(t.Context())) }()
+	exec := func(stmt string) {
+		_, err := s.write.ExecContext(t.Context(), stmt)
+		require.NoError(t, err)
+	}
+	exec("INSERT INTO backups (id, started_at, contents, state) VALUES ('a', 1, 'all', 'ok'), ('b', 2, 'all', 'running')")
+
+	// The hub goes on writing meanwhile.
+	tx, err := s.write.BeginTx(t.Context(), nil)
+	require.NoError(t, err)
+	_, err = tx.ExecContext(t.Context(), "UPDATE instance SET configured_at = 42")
+	require.NoError(t, err)
+	path := filepath.Join(dir, "copy.db")
+	require.NoError(t, s.Snapshot(t.Context(), path))
+	require.NoError(t, tx.Commit())
+	require.NoFileExists(t, path+"-wal", "the copy is one file")
+	require.Error(t, s.Snapshot(t.Context(), path), "nothing is overwritten")
+
+	c := openTest(t, path)
+	defer func() { require.NoError(t, c.Close(t.Context())) }()
+	var configured *int64
+	var ids string
+	require.NoError(t, c.read.QueryRowContext(t.Context(), "SELECT configured_at, (SELECT group_concat(id) FROM backups) FROM instance").Scan(&configured, &ids))
+	require.Nil(t, configured)
+	require.Equal(t, "a", ids, "the backup itself is not over yet")
+}
+
+func TestDownsamplingStaysOffInOldOrganizations(t *testing.T) {
+	all, err := fs.Sub(embedded, "migrations")
+	require.NoError(t, err)
+	names, err := fs.Glob(all, "*.sql")
+	require.NoError(t, err)
+	old := fstest.MapFS{}
+	for _, name := range names {
+		if name < "00011" {
+			raw, err := fs.ReadFile(all, name)
+			require.NoError(t, err)
+			old[name] = &fstest.MapFile{Data: raw}
+		}
+	}
+	path := filepath.Join(t.TempDir(), "meta.db")
+	s, err := open(t.Context(), path, old)
+	require.NoError(t, err)
+	add := func(id string) {
+		_, err := s.write.ExecContext(t.Context(), "INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, created_at, updated_at) VALUES (?1, ?1, ?1, 'blue', 'UTC', 1, '24', 1, 1)", id)
+		require.NoError(t, err)
+		_, err = s.write.ExecContext(t.Context(), "INSERT INTO org_retention (org_id, metrics_days, logs_days, updated_at) VALUES (?, 30, 14, 1)", id)
+		require.NoError(t, err)
+	}
+	add("old")
+	require.NoError(t, s.Close(t.Context()))
+	s = openTest(t, path)
+	defer func() { require.NoError(t, s.Close(t.Context())) }()
+	add("new")
+	on := map[string]bool{}
+	for _, id := range []string{"old", "new"} {
+		var v bool
+		require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT downsample_enabled FROM org_retention WHERE org_id = ?", id).Scan(&v))
+		on[id] = v
+	}
+	require.Equal(t, map[string]bool{"old": false, "new": true}, on)
+	var uid string
+	require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT uid FROM instance").Scan(&uid))
+	require.Len(t, uid, 16)
+}

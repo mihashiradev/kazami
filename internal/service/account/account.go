@@ -57,6 +57,8 @@ type Me struct {
 
 	MFA MFAState `json:"mfa"`
 
+	HubOwner bool `json:"hubOwner" description:"Takes care of the hub itself: its state and backups"`
+
 	Org     *core.OrgInfo              `json:"org" description:"The current organization"`
 	Session *SessionInfo               `json:"session"`
 	CSRF    string                     `json:"csrfToken" description:"Value of the X-Kazami-CSRF header for requests with a cookie"`
@@ -91,6 +93,11 @@ func (s *Service) Me(ctx context.Context, who *core.Identity) (Me, error) {
 		return Me{}, err
 	}
 	me.MFA.RecoveryLeft = len(codes)
+	first, err := s.HubOwner(ctx, who)
+	if err != nil {
+		return Me{}, err
+	}
+	me.HubOwner = first != nil
 	if m := who.Current(); m != nil {
 		info := m.Info()
 		me.Org = &info

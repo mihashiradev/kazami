@@ -11,6 +11,29 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 )
 
+const addBackup = `-- name: AddBackup :exec
+INSERT INTO backups (id, started_at, started_by, attempt, contents, state) VALUES (?, ?, ?, ?, ?, 'running')
+`
+
+type AddBackupParams struct {
+	ID        string
+	StartedAt int64
+	StartedBy *string
+	Attempt   int64
+	Contents  string
+}
+
+func (q *Queries) AddBackup(ctx context.Context, arg AddBackupParams) error {
+	_, err := q.db.ExecContext(ctx, addBackup,
+		arg.ID,
+		arg.StartedAt,
+		arg.StartedBy,
+		arg.Attempt,
+		arg.Contents,
+	)
+	return err
+}
+
 const addRetiredKey = `-- name: AddRetiredKey :exec
 INSERT INTO retired_keys (key_id, token_key, retired_at) VALUES (?, ?, ?)
 `
@@ -67,6 +90,15 @@ func (q *Queries) DeleteAllSessions(ctx context.Context) error {
 	return err
 }
 
+const deleteOldBackups = `-- name: DeleteOldBackups :exec
+DELETE FROM backups WHERE started_at < ?
+`
+
+func (q *Queries) DeleteOldBackups(ctx context.Context, startedAt int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldBackups, startedAt)
+	return err
+}
+
 const deleteSetupTokens = `-- name: DeleteSetupTokens :exec
 DELETE FROM setup_tokens
 `
@@ -76,8 +108,74 @@ func (q *Queries) DeleteSetupTokens(ctx context.Context) error {
 	return err
 }
 
+const finishBackup = `-- name: FinishBackup :exec
+UPDATE backups SET finished_at = ?, state = ?, error = ?, name = ?, bytes = ?, uploaded = ? WHERE id = ?
+`
+
+type FinishBackupParams struct {
+	FinishedAt *int64
+	State      string
+	Error      *string
+	Name       string
+	Bytes      int64
+	Uploaded   int64
+	ID         string
+}
+
+func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) error {
+	_, err := q.db.ExecContext(ctx, finishBackup,
+		arg.FinishedAt,
+		arg.State,
+		arg.Error,
+		arg.Name,
+		arg.Bytes,
+		arg.Uploaded,
+		arg.ID,
+	)
+	return err
+}
+
+const firstOrg = `-- name: FirstOrg :one
+SELECT id FROM orgs WHERE state = 'active' ORDER BY created_at, id LIMIT 1
+`
+
+// Its owners take care of the hub itself.
+func (q *Queries) FirstOrg(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, firstOrg)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const getBackupSettings = `-- name: GetBackupSettings :one
+SELECT id, enabled, schedule, time, timezone, keep, provider, config, secret, secret_last4, secret_set_at, last_test, updated_at, version, contents FROM backup_settings WHERE id = 1
+`
+
+func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) {
+	row := q.db.QueryRowContext(ctx, getBackupSettings)
+	var i BackupSetting
+	err := row.Scan(
+		&i.ID,
+		&i.Enabled,
+		&i.Schedule,
+		&i.Time,
+		&i.Timezone,
+		&i.Keep,
+		&i.Provider,
+		&i.Config,
+		&i.Secret,
+		&i.SecretLast4,
+		&i.SecretSetAt,
+		&i.LastTest,
+		&i.UpdatedAt,
+		&i.Version,
+		&i.Contents,
+	)
+	return i, err
+}
+
 const getInstance = `-- name: GetInstance :one
-SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at FROM instance WHERE id = 1
+SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid FROM instance WHERE id = 1
 `
 
 func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
@@ -94,6 +192,7 @@ func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
 		&i.DefaultTz,
 		&i.SetupCodeHash,
 		&i.SetupCodeExpiresAt,
+		&i.Uid,
 	)
 	return i, err
 }
@@ -112,6 +211,198 @@ func (q *Queries) GetSetupToken(ctx context.Context, arg GetSetupTokenParams) (i
 	var expires_at int64
 	err := row.Scan(&expires_at)
 	return expires_at, err
+}
+
+const lastBackup = `-- name: LastBackup :one
+SELECT id, started_at, finished_at, started_by, attempt, contents, state, error, name, bytes, uploaded FROM backups WHERE state = ? ORDER BY started_at DESC LIMIT 1
+`
+
+// By state, whoever started it.
+func (q *Queries) LastBackup(ctx context.Context, state string) (Backup, error) {
+	row := q.db.QueryRowContext(ctx, lastBackup, state)
+	var i Backup
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.StartedBy,
+		&i.Attempt,
+		&i.Contents,
+		&i.State,
+		&i.Error,
+		&i.Name,
+		&i.Bytes,
+		&i.Uploaded,
+	)
+	return i, err
+}
+
+const listAllStores = `-- name: ListAllStores :many
+SELECT orgs.id AS org_id, orgs.slug, projects.store_id, projects.id AS project_id, projects.name
+FROM projects JOIN orgs ON orgs.id = projects.org_id
+WHERE orgs.state = 'active'
+ORDER BY orgs.created_at, orgs.id, projects.created_at, projects.id
+`
+
+type ListAllStoresRow struct {
+	OrgID     string
+	Slug      string
+	StoreID   string
+	ProjectID string
+	Name      string
+}
+
+// What a backup of the data consists of.
+func (q *Queries) ListAllStores(ctx context.Context) ([]ListAllStoresRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllStores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllStoresRow{}
+	for rows.Next() {
+		var i ListAllStoresRow
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.Slug,
+			&i.StoreID,
+			&i.ProjectID,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBackups = `-- name: ListBackups :many
+SELECT id, started_at, finished_at, started_by, attempt, contents, state, error, name, bytes, uploaded FROM backups ORDER BY started_at DESC LIMIT ?
+`
+
+func (q *Queries) ListBackups(ctx context.Context, limit int64) ([]Backup, error) {
+	rows, err := q.db.QueryContext(ctx, listBackups, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Backup{}
+	for rows.Next() {
+		var i Backup
+		if err := rows.Scan(
+			&i.ID,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.StartedBy,
+			&i.Attempt,
+			&i.Contents,
+			&i.State,
+			&i.Error,
+			&i.Name,
+			&i.Bytes,
+			&i.Uploaded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrgSlugs = `-- name: ListOrgSlugs :many
+SELECT id, slug FROM orgs WHERE state = 'active' ORDER BY created_at, id
+`
+
+type ListOrgSlugsRow struct {
+	ID   string
+	Slug string
+}
+
+func (q *Queries) ListOrgSlugs(ctx context.Context) ([]ListOrgSlugsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgSlugs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrgSlugsRow{}
+	for rows.Next() {
+		var i ListOrgSlugsRow
+		if err := rows.Scan(&i.ID, &i.Slug); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnersOf = `-- name: ListOwnersOf :many
+SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users
+WHERE status = 'active' AND id IN (SELECT user_id FROM org_members WHERE org_id = ? AND role_id = 'owner' AND org_members.status = 'active')
+ORDER BY created_at, id
+`
+
+func (q *Queries) ListOwnersOf(ctx context.Context, orgID string) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, listOwnersOf, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Title,
+			&i.Telegram,
+			&i.Avatar,
+			&i.Lang,
+			&i.Auth,
+			&i.PasswordHash,
+			&i.PasswordChangedAt,
+			&i.MfaEnabled,
+			&i.MfaSecret,
+			&i.MfaPendingSecret,
+			&i.MfaLastStep,
+			&i.RecoveryHashes,
+			&i.Status,
+			&i.DisabledAt,
+			&i.LastSeenAt,
+			&i.CurrentOrgID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRetiredKeys = `-- name: ListRetiredKeys :many
@@ -162,6 +453,15 @@ func (q *Queries) MarkConfigured(ctx context.Context, arg MarkConfiguredParams) 
 	return result.RowsAffected()
 }
 
+const setBackupTest = `-- name: SetBackupTest :exec
+UPDATE backup_settings SET last_test = ? WHERE id = 1
+`
+
+func (q *Queries) SetBackupTest(ctx context.Context, lastTest *string) error {
+	_, err := q.db.ExecContext(ctx, setBackupTest, lastTest)
+	return err
+}
+
 const setInstanceKey = `-- name: SetInstanceKey :exec
 UPDATE instance SET key_check = ?, key_id = ?, updated_at = ?, version = version + 1 WHERE id = 1
 `
@@ -177,6 +477,15 @@ func (q *Queries) SetInstanceKey(ctx context.Context, arg SetInstanceKeyParams) 
 	return err
 }
 
+const setInstanceUID = `-- name: SetInstanceUID :exec
+UPDATE instance SET uid = ? WHERE id = 1
+`
+
+func (q *Queries) SetInstanceUID(ctx context.Context, uid string) error {
+	_, err := q.db.ExecContext(ctx, setInstanceUID, uid)
+	return err
+}
+
 const setSetupCode = `-- name: SetSetupCode :exec
 UPDATE instance SET setup_code_hash = ?, setup_code_expires_at = ?, updated_at = ? WHERE id = 1
 `
@@ -189,6 +498,63 @@ type SetSetupCodeParams struct {
 
 func (q *Queries) SetSetupCode(ctx context.Context, arg SetSetupCodeParams) error {
 	_, err := q.db.ExecContext(ctx, setSetupCode, arg.SetupCodeHash, arg.SetupCodeExpiresAt, arg.UpdatedAt)
+	return err
+}
+
+const stopBackups = `-- name: StopBackups :exec
+UPDATE backups SET finished_at = ?, state = 'failed', error = ? WHERE state = 'running'
+`
+
+type StopBackupsParams struct {
+	FinishedAt *int64
+	Error      *string
+}
+
+// Those that were running when the hub stopped.
+func (q *Queries) StopBackups(ctx context.Context, arg StopBackupsParams) error {
+	_, err := q.db.ExecContext(ctx, stopBackups, arg.FinishedAt, arg.Error)
+	return err
+}
+
+const updateBackupSettings = `-- name: UpdateBackupSettings :exec
+UPDATE backup_settings
+SET enabled = ?, schedule = ?, time = ?, timezone = ?, keep = ?, contents = ?, provider = ?, config = ?, secret = ?, secret_last4 = ?,
+    secret_set_at = ?, last_test = ?, updated_at = ?, version = version + 1
+WHERE id = 1
+`
+
+type UpdateBackupSettingsParams struct {
+	Enabled     bool
+	Schedule    string
+	Time        string
+	Timezone    string
+	Keep        int64
+	Contents    string
+	Provider    string
+	Config      string
+	Secret      crypto.Secret
+	SecretLast4 string
+	SecretSetAt *int64
+	LastTest    *string
+	UpdatedAt   int64
+}
+
+func (q *Queries) UpdateBackupSettings(ctx context.Context, arg UpdateBackupSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateBackupSettings,
+		arg.Enabled,
+		arg.Schedule,
+		arg.Time,
+		arg.Timezone,
+		arg.Keep,
+		arg.Contents,
+		arg.Provider,
+		arg.Config,
+		arg.Secret,
+		arg.SecretLast4,
+		arg.SecretSetAt,
+		arg.LastTest,
+		arg.UpdatedAt,
+	)
 	return err
 }
 

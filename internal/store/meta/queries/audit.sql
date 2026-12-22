@@ -6,8 +6,8 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 SELECT * FROM audit_log
 WHERE org_id = sqlc.arg(org_id)
   AND id < sqlc.arg(before_id)
-  AND (CAST(sqlc.arg(actor) AS TEXT) = '' OR actor_id = sqlc.arg(actor))
-  AND (CAST(sqlc.arg(action) AS TEXT) = '' OR action = sqlc.arg(action))
+  AND (CAST(sqlc.arg(actor) AS TEXT) = '' OR actor_id = sqlc.arg(actor) OR sqlc.arg(actor) = 'system' AND actor_kind = 'system')
+  AND (CAST(sqlc.arg(actions) AS TEXT) = '' OR instr(',' || sqlc.arg(actions) || ',', ',' || action || ',') > 0)
   AND at >= sqlc.arg(from_ms) AND at < sqlc.arg(to_ms)
 ORDER BY id DESC LIMIT sqlc.arg(max_rows);
 

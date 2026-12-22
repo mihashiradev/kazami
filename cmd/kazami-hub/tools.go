@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"net/netip"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/config"
@@ -44,7 +46,9 @@ type tool struct {
 	flags func(*flag.FlagSet)
 	// offline tools need the hub to be stopped.
 	offline bool
-	run     func(ctx context.Context, cfg config.Config, store *meta.Store, keys *crypto.Keys, out io.Writer) error
+	// long tools copy data and take as much time as they need.
+	long bool
+	run  func(ctx context.Context, cfg config.Config, store *meta.Store, keys *crypto.Keys, out io.Writer) error
 }
 
 func runTool(name string, args []string, getenv func(string) string, stdout, stderr io.Writer, t tool) int {
@@ -64,8 +68,12 @@ func runTool(name string, args []string, getenv func(string) string, stdout, std
 }
 
 func withStore(cfg config.Config, out io.Writer, t tool) (err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), toolTimeout)
+	ctx, cancel := interruptible()
 	defer cancel()
+	if !t.long {
+		ctx, cancel = context.WithTimeout(ctx, toolTimeout)
+		defer cancel()
+	}
 	keys, err := crypto.Derive(cfg.SecretKey.Bytes())
 	if err != nil {
 		return err
@@ -89,6 +97,10 @@ func withStore(cfg config.Config, out io.Writer, t tool) (err error) {
 	}
 	defer func() { err = errors.Join(err, store.Close(ctx)) }()
 	return t.run(ctx, cfg, store, keys, out)
+}
+
+func interruptible() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
 
 func setupCode() tool {

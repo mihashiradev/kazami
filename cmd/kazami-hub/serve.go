@@ -24,6 +24,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/instance"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
@@ -113,6 +114,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	notifySvc := notify.New(c, bus)
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
+	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path()})
 	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx)); err != nil {
 		return err
 	}
@@ -126,6 +128,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Auth:           authSvc,
 		Account:        account.New(c, authSvc),
 		Org:            orgSvc,
+		Instance:       instanceSvc,
 		Hosts:          hostsSvc,
 		Alerts:         alertsSvc,
 		Notify:         notifySvc,
@@ -175,6 +178,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("alerts", alertsSvc.Run)
 	sup.Go("plan-notifications", notifySvc.RunPlans)
 	sup.Go("send-notifications", notifySvc.RunQueue)
+	sup.Go("backups", instanceSvc.Run)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}

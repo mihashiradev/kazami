@@ -360,6 +360,17 @@ func TestRetentionSettings(t *testing.T) {
 	require.EqualValues(t, 7, owner.ok("PATCH", path, m{"metrics": 7, "confirm": true}).at("metrics"))
 	require.Contains(t, owner.ok("GET", "/orgs/acme/audit", nil).text, "retentionChanged")
 
+	// A new organization thins old metrics out. Beginning earlier deletes original points.
+	require.Equal(t, m{"enabled": true, "afterDays": 7.0, "step": "5m"}, r.at("downsample"))
+	owner.do("PATCH", path, m{"downsample": m{"afterDays": 2}}).fails(422, "validation_failed")
+	owner.do("PATCH", path, m{"downsample": m{"step": "1d"}}).fails(422, "validation_failed")
+	owner.do("PATCH", path, m{"downsample": m{"afterDays": 3}}).fails(422, "confirm_required")
+	owner.ok("PATCH", path, m{"downsample": m{"enabled": false, "afterDays": 3}, "metrics": 30})
+	owner.do("PATCH", path, m{"downsample": m{"enabled": true}}).fails(422, "confirm_required")
+	require.Equal(t, m{"enabled": true, "afterDays": 3.0, "step": "1h"},
+		owner.ok("PATCH", path, m{"downsample": m{"enabled": true, "step": "1h"}, "confirm": true}).at("downsample"))
+	owner.ok("PATCH", path, m{"metrics": 7, "confirm": true})
+
 	shop := newProject(owner, "Shop")
 	id, key := newKey(owner, "k", shop)
 	require.Equal(t, 204, h.write(key, sample(h.now(), 1, "__name__", "up")).code)

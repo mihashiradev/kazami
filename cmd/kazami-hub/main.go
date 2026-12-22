@@ -31,6 +31,8 @@ Commands:
   setup-code    issue a new code for the first-run wizard
   reset-owner   print a one-time link that sets a new password for an owner
   rotate-key    encrypt all secrets with a new KAZAMI_SECRET_KEY (stop the hub first)
+  backup        copy all data to a directory (stop the hub first)
+  restore       bring a hub or a project back from a backup (stop the hub first)
   version       print version, commit and build date
 
 Run "kazami-hub <command> --help" for the flags.
@@ -54,6 +56,10 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return runTool(command, args, getenv, stdout, stderr, resetOwner())
 	case "rotate-key":
 		return runTool(command, args, getenv, stdout, stderr, rotateKey())
+	case "backup":
+		return runTool(command, args, getenv, stdout, stderr, backupTo())
+	case "restore":
+		return runRestore(args, getenv, stdout, stderr)
 	case "version":
 		_, _ = fmt.Fprintf(stdout, "kazami-hub %s (commit %s, built %s, %s)\n",
 			version.Version, version.Commit, version.Date, runtime.Version())

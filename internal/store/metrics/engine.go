@@ -147,13 +147,16 @@ func (x *Expr) SmallWindow(step time.Duration) bool {
 	return found
 }
 
-// union shows the stores of several projects as one.
-type union []Source
+// union shows the stores of several projects as one. With old it also reads downsampled points.
+type union struct {
+	src []Source
+	old bool
+}
 
 func (u union) Querier(mint, maxt int64) (storage.Querier, error) {
-	list := make([]storage.Querier, 0, len(u))
-	for _, s := range u {
-		q, err := s.Store.db.Querier(mint, maxt)
+	list := make([]storage.Querier, 0, len(u.src))
+	for _, s := range u.src {
+		q, err := s.Store.querier(mint, maxt, u.old)
 		if err != nil {
 			for _, open := range list {
 				_ = open.Close()
@@ -192,20 +195,33 @@ type Result struct {
 	Rows []Row
 	// Notes are remarks of the engine, for example about rate() of a gauge.
 	Notes []string
+	// Downsampled means that a part of the answer is made of downsampled points.
+	Downsampled bool
 }
 
 // Instant evaluates a query at a moment.
 func (e *Engine) Instant(ctx context.Context, src []Source, x *Expr, at time.Time) (Result, error) {
-	return e.run(ctx, func(ctx context.Context) (promql.Query, error) {
-		return e.ql.NewInstantQuery(ctx, union(src), nil, x.Text, at)
-	})
+	return e.evaluate(ctx, src, x, at, at, 0, x.oldSteps(src, at, at, 0) > 0)
 }
 
-// Range evaluates a query at every step between two moments.
+// Range evaluates a query at every step between two moments. The steps whose windows begin before
+// the original points are evaluated by the downsampled ones: a window with both of them would give
+// a wrong rate at the border.
 func (e *Engine) Range(ctx context.Context, src []Source, x *Expr, from, to time.Time, step time.Duration) (Result, error) {
-	return e.run(ctx, func(ctx context.Context) (promql.Query, error) {
-		return e.ql.NewRangeQuery(ctx, union(src), nil, x.Text, from, to, step)
-	})
+	n := x.oldSteps(src, from, to, step)
+	border := from.Add(time.Duration(n) * step)
+	if n == 0 || border.After(to) {
+		return e.evaluate(ctx, src, x, from, to, step, n > 0)
+	}
+	before, err := e.evaluate(ctx, src, x, from, border.Add(-step), step, true)
+	if err != nil {
+		return Result{}, err
+	}
+	after, err := e.evaluate(ctx, src, x, border, to, step, false)
+	if err != nil {
+		return Result{}, err
+	}
+	return join(before, after), nil
 }
 
 func (e *Engine) run(ctx context.Context, prepare func(context.Context) (promql.Query, error)) (Result, error) {
@@ -296,7 +312,8 @@ func (e *Engine) read(ctx context.Context, src []Source, from, to time.Time, fn 
 	if len(src) == 0 {
 		return nil
 	}
-	q, err := union(src).Querier(from.UnixMilli(), to.UnixMilli())
+	old := slices.ContainsFunc(src, func(s Source) bool { return from.UnixMilli() < s.Store.rawFrom() })
+	q, err := union{src, old}.Querier(from.UnixMilli(), to.UnixMilli())
 	if err != nil {
 		return err
 	}

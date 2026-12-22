@@ -75,6 +75,10 @@ func (a *api) admit(rt route, c *call) (err error) {
 		c.org, err = c.who.Org(c.r.PathValue("org"), rt.area, rt.level)
 	case tokenOrg:
 		c.org, err = c.who.Org(c.who.Orgs[0].Org.Slug, rt.area, rt.level)
+	case hubOwner:
+		if c.org, err = a.HubOwner(c.r.Context(), c.who); err == nil && c.org == nil {
+			err = apperr.Forbidden("hub")
+		}
 	case inProject:
 		c.org, err = c.who.Project(c.r.PathValue("org"), c.r.PathValue("id"), rt.area, rt.level)
 	}

@@ -48,7 +48,8 @@ DELETE FROM metric_metadata WHERE org_id = ? AND store_id = ?;
 
 -- name: GetProjectRetention :one
 SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) AS metrics_days,
-       CAST(COALESCE(projects.retention_days, org_retention.logs_days) AS INTEGER) AS logs_days
+       CAST(COALESCE(projects.retention_days, org_retention.logs_days) AS INTEGER) AS logs_days,
+       org_retention.downsample_enabled, org_retention.downsample_after_days, org_retention.downsample_step
 FROM projects
 JOIN org_retention ON org_retention.org_id = projects.org_id
 WHERE projects.org_id = ? AND projects.store_id = ?;

@@ -26,6 +26,17 @@ func Invite(to string, lang i18n.Lang, hub, org, inviter, url string, days int) 
 	}
 }
 
+// BackupFailed tells an owner of the hub that there is no fresh backup.
+func BackupFailed(to string, lang i18n.Lang, hub string, reason apperr.Msg, url string) Letter {
+	return Letter{
+		To: to, Lang: lang,
+		Subject: apperr.M("mail.backup.subject", "hub", hub), Title: apperr.M("mail.backup.title"),
+		Text:   []apperr.Msg{apperr.M("mail.backup.text"), reason, apperr.M("mail.backup.next")},
+		Button: &Button{Text: apperr.M("mail.backup.button"), URL: url},
+		Footer: apperr.M("mail.footer", "hub", hub),
+	}
+}
+
 // Reset carries a link to set a new password.
 func Reset(to string, lang i18n.Lang, hub, url string) Letter {
 	return Letter{

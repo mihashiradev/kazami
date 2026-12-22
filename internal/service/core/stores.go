@@ -7,6 +7,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
+	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
 
 const day = 24 * time.Hour
@@ -20,13 +21,24 @@ func RetentionOf(store *meta.Store) func(context.Context, manager.Key) (manager.
 		if k.Store == manager.Unbound {
 			var r db.OrgRetention
 			r, err = store.Read().GetRetention(ctx, k.Org)
-			days = db.GetProjectRetentionRow{MetricsDays: r.MetricsDays, LogsDays: r.LogsDays}
+			days = db.GetProjectRetentionRow{
+				MetricsDays: r.MetricsDays, LogsDays: r.LogsDays,
+				DownsampleEnabled: r.DownsampleEnabled, DownsampleAfterDays: r.DownsampleAfterDays, DownsampleStep: r.DownsampleStep,
+			}
 		} else {
 			days, err = store.Read().GetProjectRetention(ctx, db.GetProjectRetentionParams{OrgID: k.Org, StoreID: k.Store})
 		}
 		if meta.NotFound(err) {
 			return manager.Keep{}, manager.ErrUnknown
 		}
-		return manager.Keep{Metrics: time.Duration(days.MetricsDays) * day, Logs: time.Duration(days.LogsDays) * day}, err
+		keep := manager.Keep{Metrics: metrics.Keep{For: time.Duration(days.MetricsDays) * day}, Logs: time.Duration(days.LogsDays) * day}
+		// Points that are deleted earlier do not need it.
+		if days.DownsampleEnabled && days.DownsampleAfterDays < days.MetricsDays {
+			keep.Metrics.Downsample = metrics.Downsample{After: time.Duration(days.DownsampleAfterDays) * day, Step: DownsampleSteps[days.DownsampleStep]}
+		}
+		return keep, err
 	}
 }
+
+// DownsampleSteps are the steps to choose from.
+var DownsampleSteps = map[string]time.Duration{"5m": 5 * time.Minute, "1h": time.Hour}

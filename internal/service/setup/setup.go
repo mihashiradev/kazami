@@ -17,6 +17,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/mail"
+	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/platform/limiter"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -197,8 +198,8 @@ func (s *Service) CheckMail(ctx context.Context, lang i18n.Lang, in MailCheckInp
 }
 
 // CheckStorage tries a bucket.
-func (s *Service) CheckStorage(ctx context.Context, in StorageInput) (check.Result, error) {
-	t, f := in.target(), apperr.Fields{}
+func (s *Service) CheckStorage(ctx context.Context, in objstore.StorageInput) (check.Result, error) {
+	t, f := in.Target(), apperr.Fields{}
 	if t.Validate(f); len(f) > 0 {
 		return check.Result{}, f.Err()
 	}

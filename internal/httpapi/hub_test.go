@@ -33,6 +33,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
+	"github.com/mihashiradev/kazami/internal/service/instance"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
@@ -148,7 +149,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	h.deps = Deps{
 		Dashboards: ds, Search: search.New(c, al, ds),
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
-		Setup: setup.New(c, a), Auth: a, Account: account.New(c, a), Org: org.New(c, in),
+		Setup: setup.New(c, a), Auth: a, Instance: instance.New(c, instance.Options{Dir: filepath.Dir(path), Disk: h.disk}), Account: account.New(c, a), Org: org.New(c, in),
 		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
 	}
 	for _, fn := range change {

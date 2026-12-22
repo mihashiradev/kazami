@@ -54,4 +54,15 @@ INSERT INTO ai_providers (id, org_id, provider, base_url, api_key, api_key_last4
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpdateRetention :exec
-UPDATE org_retention SET metrics_days = ?, logs_days = ?, updated_at = ?, version = version + 1 WHERE org_id = ?;
+UPDATE org_retention
+SET metrics_days = ?, logs_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
+WHERE org_id = ?;
+
+-- name: UpdateMailSettings :exec
+UPDATE mail_settings
+SET enabled = ?, host = ?, port = ?, security = ?, username = ?, password = ?, password_last4 = ?, password_set_at = ?,
+    from_address = ?, last_test = ?, updated_at = ?, version = version + 1
+WHERE org_id = ?;
+
+-- name: SetMailTest :exec
+UPDATE mail_settings SET last_test = ? WHERE org_id = ?;

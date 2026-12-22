@@ -66,8 +66,8 @@ const listAudit = `-- name: ListAudit :many
 SELECT id, org_id, at, actor_kind, actor_id, actor_name, ip, "action", target_kind, target_id, target_name, params, diff FROM audit_log
 WHERE org_id = ?1
   AND id < ?2
-  AND (CAST(?3 AS TEXT) = '' OR actor_id = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR action = ?4)
+  AND (CAST(?3 AS TEXT) = '' OR actor_id = ?3 OR ?3 = 'system' AND actor_kind = 'system')
+  AND (CAST(?4 AS TEXT) = '' OR instr(',' || ?4 || ',', ',' || action || ',') > 0)
   AND at >= ?5 AND at < ?6
 ORDER BY id DESC LIMIT ?7
 `
@@ -76,7 +76,7 @@ type ListAuditParams struct {
 	OrgID    string
 	BeforeID string
 	Actor    string
-	Action   string
+	Actions  string
 	FromMs   int64
 	ToMs     int64
 	MaxRows  int64
@@ -87,7 +87,7 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]AuditLo
 		arg.OrgID,
 		arg.BeforeID,
 		arg.Actor,
-		arg.Action,
+		arg.Actions,
 		arg.FromMs,
 		arg.ToMs,
 		arg.MaxRows,

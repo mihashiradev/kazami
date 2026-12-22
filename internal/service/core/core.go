@@ -215,6 +215,33 @@ func (c *Core) MailServer(ctx context.Context, orgID string) (s mail.Server, ok 
 	return s, true, nil
 }
 
+// SecretSet tells about a stored secret without showing it.
+type SecretSet struct {
+	Last4 string     `json:"last4"`
+	SetAt *time.Time `json:"setAt" description:"Null when there is no secret"`
+}
+
+// HubOwner returns the organization whose owners take care of the hub itself, which is the first
+// one, or nil if the caller is not one of them.
+func (c *Core) HubOwner(ctx context.Context, who *Identity) (*Membership, error) {
+	if who.Token != nil {
+		return nil, nil
+	}
+	first, err := c.Store.Read().FirstOrg(ctx)
+	if meta.NotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for n := range who.Orgs {
+		if m := &who.Orgs[n]; m.Org.ID == first && m.IsOwner() && m.IPAllowed {
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
 // Audit records an action in every given organization.
 func (c *Core) Audit(ctx context.Context, q *db.Queries, orgs []Membership, e audit.Entry) error {
 	for _, m := range orgs {

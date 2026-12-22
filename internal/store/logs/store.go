@@ -123,6 +123,9 @@ func Open(dir string, o Options) (*Store, error) {
 	if err := DropOld(dir, o.Now(), o.Retention); err != nil {
 		return nil, err
 	}
+	if err := dropSnapshots(dir); err != nil {
+		return nil, err
+	}
 	calm, err := guard(dir, o.Now())
 	if err != nil {
 		return nil, err

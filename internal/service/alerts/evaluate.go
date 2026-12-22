@@ -17,6 +17,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/notify"
 	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/service/instance"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	notifier "github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/store/manager"
@@ -45,6 +46,7 @@ const (
 	hubStore   = notify.BuiltIn + "store"
 	hubChannel = notifier.RuleChannel
 	hubRule    = notify.BuiltIn + "rule"
+	hubBackup  = notify.BuiltIn + "backup"
 )
 
 // builtIn describes the rules of the hub. The names are for matchers of routes and silences, people
@@ -54,6 +56,7 @@ var builtIn = map[string]working{
 	hubStore:   {name: "HubStoreBroken", severity: alerting.Critical, unit: "none"},
 	hubChannel: {name: "HubChannelFailing", severity: alerting.Warning, unit: "none", hold: time.Minute},
 	hubRule:    {name: "HubRuleFailing", severity: alerting.Warning, unit: "none", hold: 5 * time.Minute},
+	hubBackup:  {name: "HubBackupFailing", severity: alerting.Critical, unit: "none", hold: 2 * time.Minute}, // a hub that has just started makes the missed one
 }
 
 // working is a rule with its alerts.
@@ -437,6 +440,16 @@ func (s *Service) hubSamples(ctx context.Context, q *db.Queries, org string, dis
 			l["store"], l[alerting.LabelProject] = project, project
 		}
 		out[hubStore] = append(out[hubStore], alerting.Sample{Labels: l})
+	}
+	// Backups are the business of the owners of the first organization.
+	if first, err := q.FirstOrg(ctx); err != nil {
+		return nil, err
+	} else if first == org {
+		if late, err := instance.Late(ctx, q, s.Now()); err != nil {
+			return nil, err
+		} else if late {
+			out[hubBackup] = []alerting.Sample{{Labels: map[string]string{}}}
+		}
 	}
 	channels, err := q.ListChannels(ctx, org)
 	if err != nil {

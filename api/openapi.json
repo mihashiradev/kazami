@@ -354,6 +354,248 @@
         }
       }
     },
+    "/instance/backups": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Last backups",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Make a backup now",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/instance/backups/settings": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "When and where the hub makes backups",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Change when and where the hub makes backups",
+        "description": "Only for owners of the first organization of the hub",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBackupsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/instance/backups/test": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Check a bucket; without a secret the stored one is used",
+        "description": "Only for owners of the first organization of the hub",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Check"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/instance/status": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Version, sizes and the disk of the hub",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HubStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/invites/{token}": {
       "get": {
         "tags": [
@@ -2111,16 +2353,18 @@
           {
             "name": "actor",
             "in": "query",
-            "description": "Id of a person or a token",
+            "description": "Id of a person or a token, or \"system\"",
             "schema": {
-              "description": "Id of a person or a token",
+              "description": "Id of a person or a token, or \"system\"",
               "type": "string"
             }
           },
           {
             "name": "action",
             "in": "query",
+            "description": "One or more actions separated by commas",
             "schema": {
+              "description": "One or more actions separated by commas",
               "type": "string"
             }
           },
@@ -2190,6 +2434,95 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuditPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/audit.csv": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change log as a table",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "Id of a person or a token, or \"system\"",
+            "schema": {
+              "description": "Id of a person or a token, or \"system\"",
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "description": "One or more actions separated by commas",
+            "schema": {
+              "description": "One or more actions separated by commas",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Unix milliseconds",
+            "schema": {
+              "description": "Unix milliseconds",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Unix milliseconds, not included",
+            "schema": {
+              "description": "Unix milliseconds, not included",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -6383,6 +6716,173 @@
         ]
       }
     },
+    "/orgs/{org}/settings/mail": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Mail server",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change the mail server",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMailIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/mail/test": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Send a test letter to yourself",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/settings/retention": {
       "get": {
         "tags": [
@@ -8739,6 +9239,165 @@
         ],
         "type": "object"
       },
+      "Backup": {
+        "properties": {
+          "attempt": {
+            "description": "2 when the first one failed",
+            "format": "int64",
+            "type": "integer"
+          },
+          "bytes": {
+            "description": "Size of the data",
+            "format": "int64",
+            "type": "integer"
+          },
+          "contents": {
+            "enum": [
+              "all",
+              "no_logs",
+              "settings"
+            ],
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it failed, or what is missing in a finished backup",
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "manual": {
+            "description": "Started by a person, not by the schedule",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "For the restore command",
+            "type": "string"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress",
+            "description": "Only while it is running"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "ok",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "uploaded": {
+            "description": "What had to be sent: files that are in the storage already are not sent again",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "startedAt",
+          "finishedAt",
+          "manual",
+          "attempt",
+          "contents",
+          "state",
+          "name",
+          "bytes",
+          "uploaded"
+        ],
+        "type": "object"
+      },
+      "BackupList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Backup"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "BackupSettings": {
+        "properties": {
+          "contents": {
+            "enum": [
+              "all",
+              "no_logs",
+              "settings"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "keep": {
+            "description": "How many backups to keep",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastTest": {
+            "$ref": "#/components/schemas/StorageTest",
+            "description": "Null after a change of the storage"
+          },
+          "nextAt": {
+            "description": "Null when backups are off",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "schedule": {
+            "description": "Weekly means Sunday",
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "type": "string"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/Storage"
+          },
+          "time": {
+            "description": "HH:MM",
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "enabled",
+          "schedule",
+          "time",
+          "timezone",
+          "keep",
+          "contents",
+          "storage",
+          "lastTest",
+          "nextAt"
+        ],
+        "type": "object"
+      },
       "Catalog": {
         "properties": {
           "items": {
@@ -10213,6 +10872,62 @@
         ],
         "type": "object"
       },
+      "Downsample": {
+        "properties": {
+          "afterDays": {
+            "description": "How long the original points are kept",
+            "format": "int64",
+            "maximum": 3650,
+            "minimum": 3,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "step": {
+            "enum": [
+              "5m",
+              "1h"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "afterDays",
+          "step"
+        ],
+        "type": "object"
+      },
+      "DownsamplePatch": {
+        "properties": {
+          "afterDays": {
+            "maximum": 3650,
+            "minimum": 3,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "step": {
+            "enum": [
+              "5m",
+              "1h"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "EmailIn": {
         "properties": {
           "email": {
@@ -10856,6 +11571,51 @@
         "required": [
           "containers",
           "system"
+        ],
+        "type": "object"
+      },
+      "HubStatus": {
+        "properties": {
+          "diskFree": {
+            "description": "Free space on the disk of the hub",
+            "format": "int64",
+            "type": "integer"
+          },
+          "diskTotal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "logsBytes": {
+            "description": "Logs of all organizations",
+            "format": "int64",
+            "type": "integer"
+          },
+          "metricsBytes": {
+            "description": "Metrics of all organizations",
+            "format": "int64",
+            "type": "integer"
+          },
+          "settingsBytes": {
+            "description": "The database with everything except metrics and logs",
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "startedAt",
+          "metricsBytes",
+          "logsBytes",
+          "settingsBytes",
+          "diskFree",
+          "diskTotal"
         ],
         "type": "object"
       },
@@ -11845,6 +12605,84 @@
         ],
         "type": "object"
       },
+      "MailSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "lastTest": {
+            "$ref": "#/components/schemas/MailTest",
+            "description": "Null after a change of the server"
+          },
+          "password": {
+            "$ref": "#/components/schemas/SecretSet"
+          },
+          "port": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "security": {
+            "enum": [
+              "starttls",
+              "tls",
+              "none"
+            ],
+            "type": "string"
+          },
+          "user": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "enabled",
+          "host",
+          "port",
+          "security",
+          "user",
+          "password",
+          "from",
+          "lastTest"
+        ],
+        "type": "object"
+      },
+      "MailTest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "at",
+          "by",
+          "to"
+        ],
+        "type": "object"
+      },
       "Matcher": {
         "properties": {
           "label": {
@@ -11902,6 +12740,10 @@
           },
           "email": {
             "type": "string"
+          },
+          "hubOwner": {
+            "description": "Takes care of the hub itself: its state and backups",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -11969,6 +12811,7 @@
           "passwordChangedAt",
           "passwordMin",
           "mfa",
+          "hubOwner",
           "org",
           "session",
           "csrfToken",
@@ -12846,6 +13689,29 @@
         ],
         "type": "object"
       },
+      "Progress": {
+        "properties": {
+          "of": {
+            "description": "All projects",
+            "type": "integer"
+          },
+          "stores": {
+            "description": "Projects that are ready",
+            "type": "integer"
+          },
+          "uploaded": {
+            "description": "Bytes sent so far",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stores",
+          "of",
+          "uploaded"
+        ],
+        "type": "object"
+      },
       "Project": {
         "properties": {
           "createdAt": {
@@ -13159,6 +14025,9 @@
       },
       "Retention": {
         "properties": {
+          "downsample": {
+            "$ref": "#/components/schemas/Downsample"
+          },
           "logs": {
             "description": "Days",
             "format": "int64",
@@ -13188,7 +14057,8 @@
           "metrics",
           "logs",
           "metricsBytes",
-          "logsBytes"
+          "logsBytes",
+          "downsample"
         ],
         "type": "object"
       },
@@ -14223,6 +15093,118 @@
         ],
         "type": "object"
       },
+      "SetBackupsIn": {
+        "properties": {
+          "contents": {
+            "enum": [
+              "all",
+              "no_logs",
+              "settings"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "keep": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "schedule": {
+            "enum": [
+              "daily",
+              "weekly"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageInput",
+            "description": "Replaces the storage. Leave the secret out to keep the stored one"
+          },
+          "time": {
+            "description": "HH:MM",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timezone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SetMailIn": {
+        "properties": {
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "host": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "description": "Never returned. Required again when the host changes",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "security": {
+            "enum": [
+              "starttls",
+              "tls",
+              "none"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "user": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SetPrefIn": {
         "properties": {
           "value": {
@@ -14237,8 +15219,11 @@
       "SetRetentionIn": {
         "properties": {
           "confirm": {
-            "description": "Required when a term becomes shorter: older data is deleted",
+            "description": "Required when a term becomes shorter or downsampling begins: older data is deleted",
             "type": "boolean"
+          },
+          "downsample": {
+            "$ref": "#/components/schemas/DownsamplePatch"
           },
           "logs": {
             "maximum": 3650,
@@ -14813,6 +15798,83 @@
         ],
         "type": "object"
       },
+      "Storage": {
+        "properties": {
+          "accessKeyId": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "auth": {
+            "type": "string"
+          },
+          "bucket": {
+            "description": "Empty until the storage is set",
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "kmsKeyId": {
+            "type": "string"
+          },
+          "pathStyle": {
+            "type": "boolean"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "aws",
+              "r2",
+              "s3"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "secret": {
+            "$ref": "#/components/schemas/SecretSet"
+          },
+          "sse": {
+            "type": "string"
+          },
+          "storageClass": {
+            "type": "string"
+          },
+          "verifyTls": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "region",
+          "bucket",
+          "prefix",
+          "storageClass",
+          "sse",
+          "kmsKeyId",
+          "auth",
+          "accountId",
+          "jurisdiction",
+          "preset",
+          "endpoint",
+          "pathStyle",
+          "verifyTls",
+          "accessKeyId",
+          "secret"
+        ],
+        "type": "object"
+      },
       "StorageInput": {
         "properties": {
           "accessKeyId": {
@@ -14876,6 +15938,35 @@
         "required": [
           "provider",
           "bucket"
+        ],
+        "type": "object"
+      },
+      "StorageTest": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "ms": {
+            "description": "How long it took",
+            "format": "int64",
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "at",
+          "by",
+          "ms"
         ],
         "type": "object"
       },
@@ -15998,7 +17089,8 @@
               "windowSmall",
               "noMatch",
               "projectUnavailable",
-              "diskFull"
+              "diskFull",
+              "downsampled"
             ],
             "type": "string"
           },

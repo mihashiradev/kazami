@@ -23,7 +23,7 @@ func (c *clock) now() time.Time { return c.t }
 func newClock() *clock { return &clock{time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC)} }
 
 func options(c *clock) Options {
-	return Options{Log: slog.New(slog.DiscardHandler), Now: c.now, Retention: 30 * day, MaxSeries: 1000, Org: NewCounter(5000)}
+	return Options{Log: slog.New(slog.DiscardHandler), Now: c.now, Keep: Keep{For: 30 * day}, MaxSeries: 1000, Org: NewCounter(5000)}
 }
 
 func open(t *testing.T, dir string, o Options) *Store {
@@ -149,7 +149,7 @@ func TestRetention(t *testing.T) {
 	c := newClock()
 	start := c.t
 	o := options(c)
-	o.Retention = 7 * day
+	o.Keep.For = 7 * day
 	s := open(t, t.TempDir(), o)
 	c.t = start.Add(12 * day)
 	fillDays(t, s, start, c.t)
@@ -159,7 +159,7 @@ func TestRetention(t *testing.T) {
 	require.GreaterOrEqual(t, age, 7*day)
 	require.LessOrEqual(t, age, 7*day+maxBlock, "a block lives until its last point is old")
 
-	s.SetRetention(3 * day)
+	s.SetKeep(Keep{For: 3 * day})
 	require.NoError(t, s.Maintain(t.Context()))
 	require.LessOrEqual(t, oldest(t, s, c), 3*day+maxBlock)
 

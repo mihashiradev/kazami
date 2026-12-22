@@ -1,6 +1,10 @@
 # Texts the hub sends to people. Keys that also exist in the UI have the same text there,
 # npm run i18n:check compares them.
 
+[alerts.builtin.backup]
+name = "There is no fresh backup of the hub"
+summary = "The last backup failed or was not made in time. Settings → Data has the reason."
+
 [alerts.builtin.channel]
 name = "A channel does not deliver"
 summary = "The last message to the channel “{{channel}}” was not delivered."
@@ -63,6 +67,13 @@ provider = "The identity provider didn’t answer or gave a wrong answer. Try ag
 tooMany = "Too many attempts. Wait a few minutes."
 unverified = "The provider doesn’t confirm that this email is yours. Verify it there or ask the administrator to add the domain to the allowed ones."
 
+[backup]
+skipped = "The data of these projects cannot be opened and is missing: {projects}. Old backups were not deleted."
+
+[backup.fail]
+local = "The hub could not collect the data for the backup. Its log has the details."
+stopped = "The hub was stopped during the backup"
+
 [dashboards.starter]
 alerts = "Active alerts"
 containerLogs = "Errors in container logs"
@@ -102,6 +113,7 @@ challenge = "The time to enter the code is over. Sign in again."
 clock = "A time like 22:00"
 code = "The code didn’t match. Check the time on your phone."
 configured = "The hub is already set up"
+confirmDownsample = "Points older than the chosen term will be replaced with averages, the original ones cannot be brought back. Confirm the change."
 confirmName = "The name doesn’t match"
 confirmRetention = "Data older than the new term will be deleted. Confirm the change."
 credentials = "Wrong email or password"
@@ -173,6 +185,13 @@ status = "The provider answered with error {status}"
 footer = "Sent by Kazami at {hub}"
 linkHint = "If the button doesn’t work, copy this link into your browser:"
 raw = "{text}"
+
+[mail.backup]
+button = "Open settings"
+next = "The hub will try again on schedule. Older backups stay where they are."
+subject = "The backup of {hub} failed"
+text = "The hub tried to make a backup twice and failed both times. The last reason:"
+title = "The backup failed"
 
 [mail.invite]
 button = "Accept the invitation"
@@ -292,6 +311,10 @@ keyPrefix = "{provider} keys start with «{prefix}»"
 keyShort = "The key is too short — copied only partly?"
 keySpaces = "The key must not contain spaces"
 
+[settings.data]
+alreadyRunning = "A backup is already running"
+noStorage = "Set up the backup storage first"
+
 [settings.orgs]
 onlyOne = "This is your only organization."
 ownerCantLeave = "The owner can’t leave — transfer ownership first."
@@ -342,8 +365,10 @@ failStartTLS = "The server doesn’t support STARTTLS on this port"
 failTo = "The server didn’t accept the recipient"
 fromErr = "Check the sender address"
 hostErr = "Enter the server address, for example smtp.company.com"
+passwordAgain = "The server address has changed, enter the password again"
 passwordErr = "Enter the password for this username"
 portErr = "The port must be between 1 and 65535"
+testOff = "Turn mail on first"
 
 [sources.err]
 senders = "Give IP addresses or networks of the senders, like 10.0.4.12 or 10.0.4.0/24"

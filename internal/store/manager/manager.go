@@ -56,7 +56,10 @@ type Key struct{ Org, Store string }
 func (k Key) String() string { return k.Org + "/" + k.Store }
 
 // Keep is how long the data of a store lives.
-type Keep struct{ Metrics, Logs time.Duration }
+type Keep struct {
+	Metrics metrics.Keep
+	Logs    time.Duration
+}
 
 // Options configure a manager.
 type Options struct {
@@ -191,7 +194,7 @@ func (m *Manager) openMetrics(ctx context.Context, k Key, dir string) (*metrics.
 	}
 	m.mu.Unlock()
 	return metrics.Open(dir, metrics.Options{
-		Log: m.o.Log.With("store_id", k.Store), Now: m.o.Now, Retention: keep.Metrics, MaxSeries: m.o.ProjectSeries, Org: org,
+		Log: m.o.Log.With("store_id", k.Store), Now: m.o.Now, Keep: keep.Metrics, MaxSeries: m.o.ProjectSeries, Org: org,
 	})
 }
 
@@ -239,6 +242,18 @@ func (m *Manager) discard(k Key) error {
 	}
 	_ = os.Remove(filepath.Join(m.root(), k.Org)) // only if it is empty
 	return nil
+}
+
+// Replace puts a directory in the place of a store. The old one goes to the trash and stays there
+// for a day. Nobody may use the store.
+func (m *Manager) Replace(k Key, from string) error {
+	if err := m.discard(k); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(m.path(k)), 0o700); err != nil {
+		return err
+	}
+	return os.Rename(from, m.path(k))
 }
 
 // Run closes idle stores and does the daily round until ctx is done.
@@ -331,7 +346,7 @@ func (m *Manager) maintain(ctx context.Context, k Key) error {
 	return err
 }
 
-func (m *Manager) maintainMetrics(ctx context.Context, k Key, keep time.Duration) error {
+func (m *Manager) maintainMetrics(ctx context.Context, k Key, keep metrics.Keep) error {
 	ref, err := m.ref(ctx, k, keeping)
 	if errors.Is(err, ErrNoData) {
 		return nil
@@ -339,7 +354,7 @@ func (m *Manager) maintainMetrics(ctx context.Context, k Key, keep time.Duration
 	if err != nil {
 		return err
 	}
-	ref.SetRetention(keep)
+	ref.SetKeep(keep)
 	err = ref.Maintain(ctx)
 	ref.Release()
 	if err != nil {
@@ -393,6 +408,40 @@ func (m *Manager) onDisk() ([]Key, error) {
 		}
 	}
 	return out, nil
+}
+
+// Keys lists the stores that have data.
+func (m *Manager) Keys() ([]Key, error) { return m.onDisk() }
+
+// Snapshot makes a copy of the data of a store in a directory on the same disk, while it is being
+// written. The files that do not change are links, so it is quick and takes little space.
+func (m *Manager) Snapshot(ctx context.Context, k Key, dir string, withLogs bool) (err error) {
+	defer func() {
+		if r := recover(); r != nil { // the engine of logs does not return errors
+			err = fmt.Errorf("panic: %v", r)
+		}
+	}()
+	// Deletion of the project waits for the snapshot, but not for its upload.
+	ref, err := m.ref(ctx, k, keeping)
+	if err == nil {
+		err = ref.Snapshot(ctx, filepath.Join(dir, metricsDir))
+		ref.Release()
+	}
+	if err != nil && !errors.Is(err, ErrNoData) {
+		return err
+	}
+	if !withLogs {
+		return nil
+	}
+	lines, err := m.logRef(ctx, k, keeping)
+	if errors.Is(err, ErrNoData) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer lines.Release()
+	return lines.Snapshot(filepath.Join(dir, logsDir))
 }
 
 func (m *Manager) emptyTrash() error {

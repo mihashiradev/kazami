@@ -22,6 +22,7 @@ const (
 	infoSession = "kazami/v1/session"
 	infoTokens  = "kazami/v1/tokens" //nolint:gosec // a label, not a secret
 	infoCheck   = "kazami/v1/check"
+	infoBackup  = "kazami/v1/backup"
 
 	keySize = 32
 )
@@ -36,6 +37,7 @@ type Keys struct {
 	session []byte
 	tokens  []byte
 	check   []byte
+	backup  []byte
 	// retired token keys, so tokens issued before a key rotation keep working.
 	retired [][]byte
 }
@@ -45,7 +47,7 @@ func Derive(master []byte) (*Keys, error) {
 	if len(master) != keySize {
 		return nil, fmt.Errorf("master key must be %d bytes, got %d", keySize, len(master))
 	}
-	out := map[string][]byte{infoSecrets: nil, infoSession: nil, infoTokens: nil, infoCheck: nil}
+	out := map[string][]byte{infoSecrets: nil, infoSession: nil, infoTokens: nil, infoCheck: nil, infoBackup: nil}
 	for info := range out {
 		key, err := hkdf.Key(sha256.New, master, []byte(hkdfSalt), info, keySize)
 		if err != nil {
@@ -61,7 +63,7 @@ func Derive(master []byte) (*Keys, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := &Keys{secrets: aead, session: out[infoSession], tokens: out[infoTokens], check: out[infoCheck]}
+	k := &Keys{secrets: aead, session: out[infoSession], tokens: out[infoTokens], check: out[infoCheck], backup: out[infoBackup]}
 	sum := sha256.Sum256(k.check)
 	k.id = KeyID(binary.BigEndian.Uint32(sum[:4]))
 	return k, nil

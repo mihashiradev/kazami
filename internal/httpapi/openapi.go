@@ -35,13 +35,16 @@ func OpenAPI() ([]byte, error) {
 		oc.SetTags(rt.tag)
 		oc.SetSummary(rt.summary)
 		switch rt.access {
-		case personal, personalMFA, inOrgPerson:
+		case personal, personalMFA, inOrgPerson, hubOwner:
 			oc.AddSecurity("session")
 		case inOrg, inProject:
 			oc.AddSecurity("session")
 			oc.AddSecurity("token")
 		case tokenOrg:
 			oc.AddSecurity("token")
+		}
+		if rt.access == hubOwner {
+			oc.SetDescription("Only for owners of the first organization of the hub")
 		}
 		if rt.area != "" {
 			oc.SetDescription("Permission: " + string(rt.area) + ":" + rt.level.String())
@@ -52,6 +55,8 @@ func OpenAPI() ([]byte, error) {
 			oc.AddRespStructure(nil, openapi.WithHTTPStatus(http.StatusNoContent))
 		case rt.endpoint.stream:
 			oc.AddRespStructure(rt.endpoint.out, openapi.WithHTTPStatus(http.StatusOK), openapi.WithContentType("text/event-stream"))
+		case rt.endpoint.file != "":
+			oc.AddRespStructure(rt.endpoint.out, openapi.WithHTTPStatus(http.StatusOK), openapi.WithContentType(rt.endpoint.file))
 		default:
 			oc.AddRespStructure(rt.endpoint.out, openapi.WithHTTPStatus(http.StatusOK))
 		}

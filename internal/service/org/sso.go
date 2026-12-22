@@ -47,16 +47,10 @@ type SSO struct {
 
 // SSOOIDC is the connection to an OpenID Connect provider.
 type SSOOIDC struct {
-	Issuer   string    `json:"issuer"`
-	ClientID string    `json:"clientId"`
-	Secret   SecretSet `json:"secret"`
-	Scopes   []string  `json:"scopes"`
-}
-
-// SecretSet tells about a stored secret without showing it.
-type SecretSet struct {
-	Last4 string     `json:"last4"`
-	SetAt *time.Time `json:"setAt" description:"Null when there is no secret"`
+	Issuer   string         `json:"issuer"`
+	ClientID string         `json:"clientId"`
+	Secret   core.SecretSet `json:"secret"`
+	Scopes   []string       `json:"scopes"`
 }
 
 // SSOSAML is the connection to a SAML provider.
@@ -103,7 +97,7 @@ func (s *Service) ssoOf(ctx context.Context, q *db.Queries, row db.SsoSetting) (
 	hub := s.PublicURL.String()
 	out := SSO{
 		Version: row.Version, Enabled: row.Enabled, Protocol: row.Protocol, Provider: row.Provider,
-		OIDC:   SSOOIDC{Issuer: row.Issuer, ClientID: row.ClientID, Secret: SecretSet{row.SecretLast4, core.MillisPtr(row.SecretSetAt)}},
+		OIDC:   SSOOIDC{Issuer: row.Issuer, ClientID: row.ClientID, Secret: core.SecretSet{Last4: row.SecretLast4, SetAt: core.MillisPtr(row.SecretSetAt)}},
 		SAML:   SSOSAML{MetadataURL: row.SamlMetadataUrl, Fingerprint: row.SamlFingerprint},
 		Claims: SSOClaims{Email: row.ClaimEmail, Name: row.ClaimName, Groups: row.ClaimGroups},
 		JIT:    row.Jit, DefaultRole: row.DefaultRole, Enforce: row.Enforce, Mappings: []GroupMapping{},

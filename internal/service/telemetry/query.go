@@ -33,11 +33,13 @@ const (
 	ProjectUnavailable = "projectUnavailable"
 	// DiskFull means that new lines of logs are not stored.
 	DiskFull = "diskFull"
+	// Downsampled means that the beginning of a chart is made of downsampled points.
+	Downsampled = "downsampled"
 )
 
 // Warning tells what may be wrong with an answer that is not an error.
 type Warning struct {
-	Code   string `json:"code" enum:"windowSmall,noMatch,projectUnavailable,diskFull"`
+	Code   string `json:"code" enum:"windowSmall,noMatch,projectUnavailable,diskFull,downsampled"`
 	Detail string `json:"detail" description:"A selector without data or the name of a project whose data cannot be read"`
 }
 
@@ -210,6 +212,9 @@ func (s *Service) evaluate(ctx context.Context, places []place, x *metrics.Expr,
 	out.Kazami = Extra{Unit: x.Unit(), Warnings: []Warning{}}
 	for _, name := range stores.broken {
 		out.Kazami.Warnings = append(out.Kazami.Warnings, Warning{ProjectUnavailable, name})
+	}
+	if res.Downsampled {
+		out.Kazami.Warnings = append(out.Kazami.Warnings, Warning{Code: Downsampled})
 	}
 	if step > 0 && x.SmallWindow(step) {
 		out.Kazami.Warnings = append(out.Kazami.Warnings, Warning{Code: WindowSmall})

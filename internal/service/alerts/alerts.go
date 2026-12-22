@@ -213,6 +213,10 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 	if err != nil {
 		return nil, err
 	}
+	first, err := s.Store.Read().FirstOrg(ctx)
+	if err != nil {
+		return nil, err
+	}
 	o := s.org(m.Org.ID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -234,7 +238,10 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 		out = append(out, one)
 	}
 	if may(m, "", authz.Alerts, authz.Read) {
-		for _, id := range []string{hubDisk, hubStore, hubChannel, hubRule} {
+		for _, id := range []string{hubDisk, hubStore, hubChannel, hubRule, hubBackup} {
+			if id == hubBackup && m.Org.ID != first {
+				continue // not their business
+			}
 			b := builtIn[id]
 			one := Rule{ID: id, BuiltIn: true, RuleInput: RuleInput{Name: b.name, Severity: b.severity, ForMs: b.hold.Milliseconds(), Labels: []Label{}, Enabled: true}, Channels: way(b.labelsOf(nil)).Channels}
 			s.count(o, &one)

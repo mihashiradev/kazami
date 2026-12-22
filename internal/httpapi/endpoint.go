@@ -38,6 +38,7 @@ const (
 	inOrgPerson               // the same, but not a token
 	inProject                 // like inOrg, but the role in the project counts too
 	tokenOrg                  // only an API token, the organization is the one of the token
+	hubOwner                  // a person who takes care of the hub itself: an owner of the first organization
 )
 
 // route is one line of the API: both the handler and the specification come from it.
@@ -63,6 +64,7 @@ type call struct {
 type endpoint struct {
 	in, out any
 	stream  bool
+	file    string // type of the content if the answer is a file
 	serve   func(ctx context.Context, c *call) error
 }
 
@@ -104,6 +106,14 @@ func stream[In, Event any](fn func(ctx context.Context, c *call, in In) error) e
 		}
 		return fn(ctx, c, in)
 	}}
+}
+
+// file makes an endpoint that answers with a file. fn writes the headers itself, but only when it
+// is sure of success.
+func file[In any](kind string, fn func(ctx context.Context, c *call, in In) error) endpoint {
+	e := stream[In, string](fn)
+	e.stream, e.file = false, kind
+	return e
 }
 
 // hasBody reports whether a type has fields that come from the JSON body.

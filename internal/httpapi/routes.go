@@ -10,6 +10,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/live"
@@ -28,6 +29,13 @@ const (
 func (a *api) routes() []route {
 	return []route{
 		{"GET", "/instance", public, "", 0, "instance", "State of the hub", on(a.instance)},
+
+		{"GET", "/instance/status", hubOwner, "", 0, "instance", "Version, sizes and the disk of the hub", on(a.hubStatus)},
+		{"GET", "/instance/backups/settings", hubOwner, "", 0, "instance", "When and where the hub makes backups", on(a.backupSettings)},
+		{"PATCH", "/instance/backups/settings", hubOwner, "", 0, "instance", "Change when and where the hub makes backups", on(a.setBackupSettings)},
+		{"POST", "/instance/backups/test", hubOwner, "", 0, "instance", "Check a bucket; without a secret the stored one is used", on(a.testBackupStorage)},
+		{"GET", "/instance/backups", hubOwner, "", 0, "instance", "Last backups", on(a.backups)},
+		{"POST", "/instance/backups", hubOwner, "", 0, "instance", "Make a backup now", on(a.startBackup)},
 
 		{"GET", "/setup/environment", setupStart, "", 0, "setup", "Check the public address", on(a.environment)},
 		{"POST", "/setup/verify", setupStart, "", 0, "setup", "Enter the setup code", on(a.verify)},
@@ -183,12 +191,16 @@ func (a *api) routes() []route {
 
 		{"GET", "/orgs/{org}/settings/retention", inOrg, authz.Org, authz.Read, "org", "How long data is kept", on(a.retention)},
 		{"PATCH", "/orgs/{org}/settings/retention", inOrg, authz.Org, authz.Write, "org", "Change how long data is kept", on(a.setRetention)},
+		{"GET", "/orgs/{org}/settings/mail", inOrg, authz.Org, authz.Read, "org", "Mail server", on(a.mail)},
+		{"PATCH", "/orgs/{org}/settings/mail", inOrg, authz.Org, authz.Write, "org", "Change the mail server", on(a.setMail)},
+		{"POST", "/orgs/{org}/settings/mail/test", inOrgPerson, authz.Org, authz.Write, "org", "Send a test letter to yourself", on(a.testMail)},
 		{"GET", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Read, "org", "Sign-in rules", on(a.security)},
 		{"PATCH", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Write, "org", "Change sign-in rules", on(a.setSecurity)},
 		{"GET", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Read, "org", "Identity provider", on(a.sso)},
 		{"PATCH", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Write, "org", "Change the identity provider, all rights of an administrator are needed", on(a.setSSO)},
 		{"POST", "/orgs/{org}/settings/sso/test", inOrg, authz.Org, authz.Write, "org", "Check the connection to the identity provider", on(a.testSSO)},
 		{"GET", "/orgs/{org}/audit", inOrg, authz.Org, authz.Read, "org", "Change log", on(a.audit)},
+		{"GET", "/orgs/{org}/audit.csv", inOrg, authz.Org, authz.Read, "org", "Change log as a table", file("text/csv", a.exportAudit)},
 		{"GET", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Read, "org", "API tokens", on(a.tokens)},
 		{"POST", "/orgs/{org}/api-tokens", inOrgPerson, authz.Org, authz.Write, "org", "Create an API token", on(a.createToken)},
 		{"DELETE", "/orgs/{org}/api-tokens/{id}", inOrgPerson, authz.Org, authz.Write, "org", "Revoke an API token", on(a.revokeToken)},
@@ -309,7 +321,7 @@ func (a *api) checkMail(ctx context.Context, c *call, in setup.MailCheckInput) (
 	return checked(c, r, err)
 }
 
-func (a *api) checkStorage(ctx context.Context, c *call, in setup.StorageInput) (checkOut, error) {
+func (a *api) checkStorage(ctx context.Context, c *call, in objstore.StorageInput) (checkOut, error) {
 	r, err := a.Setup.CheckStorage(ctx, in)
 	return checked(c, r, err)
 }
@@ -580,12 +592,20 @@ func (a *api) setSecurity(ctx context.Context, c *call, in setSecurityIn) (org.S
 	return a.Org.SetSecurity(ctx, c.who, c.org, in.IfMatch, in.SecurityPatch)
 }
 
-type auditIn struct {
-	orgPath
-	Actor  string `query:"actor" json:"-" description:"Id of a person or a token"`
-	Action string `query:"action" json:"-"`
+type auditFilter struct {
+	Actor  string `query:"actor" json:"-" description:"Id of a person or a token, or \"system\""`
+	Action string `query:"action" json:"-" description:"One or more actions separated by commas"`
 	From   int64  `query:"from" json:"-" description:"Unix milliseconds"`
 	To     int64  `query:"to" json:"-" description:"Unix milliseconds, not included"`
+}
+
+func (f auditFilter) filter() org.AuditFilter {
+	return org.AuditFilter{Actor: f.Actor, Actions: f.Action, From: f.From, To: f.To}
+}
+
+type auditIn struct {
+	orgPath
+	auditFilter
 	Cursor string `query:"cursor" json:"-"`
 	Limit  int64  `query:"limit" json:"-" minimum:"1" maximum:"200" default:"50"`
 }
@@ -594,9 +614,9 @@ func (a *api) audit(ctx context.Context, c *call, in auditIn) (org.AuditPage, er
 	if in.Limit < 1 {
 		in.Limit = auditPage
 	}
-	return a.Org.ListAudit(ctx, c.org, org.AuditFilter{
-		Actor: in.Actor, Action: in.Action, From: in.From, To: in.To, Cursor: in.Cursor, Limit: min(in.Limit, auditPageMax),
-	})
+	f := in.filter()
+	f.Cursor, f.Limit = in.Cursor, min(in.Limit, auditPageMax)
+	return a.Org.ListAudit(ctx, c.org, f)
 }
 
 func (a *api) tokens(ctx context.Context, c *call, _ orgPath) (list[org.Token], error) {

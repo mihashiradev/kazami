@@ -28,12 +28,15 @@ type AuditRecord struct {
 	Diff       map[string]audit.Change `json:"diff,omitempty"`
 }
 
+const exportPage = 500
+
 // AuditFilter selects records. Zero values do not limit anything.
 type AuditFilter struct {
-	Actor, Action string
-	From, To      int64 // unix milliseconds, To is exclusive
-	Cursor        string
-	Limit         int64
+	Actor    string // id of a person or a token, or "system"
+	Actions  string // separated by commas
+	From, To int64  // unix milliseconds, To is exclusive
+	Cursor   string
+	Limit    int64
 }
 
 // AuditPage is a part of the log, the newest records first.
@@ -51,7 +54,7 @@ func (s *Service) ListAudit(ctx context.Context, m *core.Membership, in AuditFil
 		in.To = math.MaxInt64
 	}
 	rows, err := s.Store.Read().ListAudit(ctx, db.ListAuditParams{
-		OrgID: m.Org.ID, BeforeID: in.Cursor, Actor: in.Actor, Action: in.Action, FromMs: in.From, ToMs: in.To, MaxRows: in.Limit + 1,
+		OrgID: m.Org.ID, BeforeID: in.Cursor, Actor: in.Actor, Actions: in.Actions, FromMs: in.From, ToMs: in.To, MaxRows: in.Limit + 1,
 	})
 	if err != nil {
 		return AuditPage{}, err
@@ -74,4 +77,23 @@ func (s *Service) ListAudit(ctx context.Context, m *core.Membership, in AuditFil
 		page.Items = append(page.Items, rec)
 	}
 	return page, nil
+}
+
+// ExportAudit calls fn for every record of the filter, the newest first.
+func (s *Service) ExportAudit(ctx context.Context, m *core.Membership, in AuditFilter, fn func(AuditRecord) error) error {
+	in.Limit = exportPage
+	for {
+		page, err := s.ListAudit(ctx, m, in)
+		if err != nil {
+			return err
+		}
+		for _, r := range page.Items {
+			if err := fn(r); err != nil {
+				return err
+			}
+		}
+		if in.Cursor = page.NextCursor; in.Cursor == "" {
+			return nil
+		}
+	}
 }
