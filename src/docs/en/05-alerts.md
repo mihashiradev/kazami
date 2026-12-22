@@ -67,7 +67,7 @@ The notification has the line itself and a link: it opens the logs at this place
 
 **Notifications** is where you decide where alerts go and who gets them.
 
-- **Channels** — Telegram, Slack, Discord, email, webhook, PagerDuty and incident.io. Each has its own language of messages. The **Test** button sends a sample message.
+- **Channels** — Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhook, PagerDuty and incident.io. Each has its own language of messages. The **Test** button sends a sample message.
 - **Routes** decide which alert goes to which channel: for example, critical ones from Production go to the Telegram of the people on call, the rest to a shared Slack. An alert is checked from top to bottom and goes to the first route that fits. If none does, it takes the **Default** route.
 - **Log** — what was sent, where and when, for the last 30 days.
 
@@ -83,14 +83,36 @@ If a channel does not answer, the hub keeps trying for 40 minutes. A failing cha
 2. Add the bot to a group, or make it an admin of a channel.
 3. In the notification channel, enter the token and the chat: `@channel_name` or a number like `-1001234567890`.
 
+### Other messengers
+
+| Channel | What you need |
+| --- | --- |
+| Slack, Discord, Mattermost | The address of an incoming webhook from the settings of the channel |
+| Microsoft Teams | An address from Workflows: the template “Send webhook alerts to a channel” |
+| Matrix | The server address, the ID of a room like `!abc:example.com` and the token of a bot. Invite the bot to the room first |
+| ntfy | The server address and a topic. On the public ntfy.sh anybody who knows the name of a topic can read it, so choose a long one |
+| Gotify | The server address and an application token |
+| Pushover | The key of a user or a group and an application token |
+
+In ntfy, Gotify and Pushover critical alerts have a high priority.
+
 ### Webhook
 
 The hub sends a `POST` with JSON for every alert. If a secret is set, the header `X-Kazami-Signature` has `t=<time>,v1=<signature>`: an HMAC-SHA256 of the string `<time>.<body>`. For alerts on logs `alert.line` has the line itself, its time and its source.
 
 ## Messages to you
 
-**Profile → My notifications** — email and Telegram messages that only you get. They are off by default.
+**Profile → My notifications** — email, Telegram messages and notifications on the screen that only you get. They are off by default.
 
 - For Telegram, press **Link**, open the bot and press Start. The organization needs a Telegram channel that is on.
+- **In this browser** — notifications on the screen even when Kazami is closed. They are turned on separately on each device.
 - **Only my projects** leaves out alerts of projects whose team you are not in.
 - **Quiet hours** — only critical alerts come until they end, the others wait.
+
+### On your phone
+
+Open Kazami on the phone and turn on **Profile → My notifications → In this browser**. The **Test** button sends a sample message. On an iPhone or iPad press **Share → Add to Home Screen** first and open Kazami from there: otherwise iOS does not allow notifications. iOS 16.4 or later is needed.
+
+A tap on a notification opens the alert. Signing out of Kazami on a device turns its notifications off too.
+
+> **Important.** The hub needs HTTPS with an ordinary certificate: with `--tls-self-signed` browsers do not turn notifications on. Services of Google, Apple and Mozilla deliver them, so the hub needs access to the internet. The text is encrypted, only your device can read it.

@@ -30,9 +30,11 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
 | **Logs** | Containers, system journals and services in one search, with filters and a live stream | ✅ |
-| **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, email, webhooks, PagerDuty and incident.io | ✅ |
+| **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
+| **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
 | **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
 | **Kazami AI** | An assistant that looks at the same data, shows what it has looked at and changes nothing. Works with your key from Anthropic, OpenAI or Google, or with your own model server | ✅ |
+| **MCP server** | Claude, Cursor and other assistants look at metrics, logs and alerts with a token. They only read | ✅ |
 | **Other sources** | OTLP, Prometheus remote write and syslog. The hub can also read Prometheus targets itself | ✅ |
 | **Teams** | Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML | ✅ |
 | **Backups** | The whole hub to any S3-compatible storage, every day | ✅ |

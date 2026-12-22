@@ -19,6 +19,9 @@
 
 **New**
 
+- An MCP server at `/mcp`: Claude, Cursor and other assistants look at hosts, metrics, logs and alerts with an API token. They cannot change anything, and see logs, secrets and addresses only as the settings of Kazami AI allow.
+- New channels: Microsoft Teams, Mattermost, Matrix, ntfy, Gotify and Pushover.
+- Notifications on a phone or a computer, even when Kazami is closed. Everybody turns them on in the profile for each device. Kazami can be installed on the home screen. The hub needs HTTPS with a certificate that browsers trust.
 - One command installs the hub with an agent for the same server: `install.sh` in the release. It makes the key, asks for the address and prints a link with the setup code. Run it again to update.
 - The hub works without a domain. `--tls-autocert` also gets certificates for IP addresses and renews them every few days, `--tls-self-signed` is for a private network: agents know the hub by the fingerprint of its key (`KAZAMI_HUB_PIN`).
 - A built-in alert tells when the certificate of the hub is not renewed.
