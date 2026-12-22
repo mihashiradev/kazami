@@ -4,7 +4,8 @@ import { RefreshCw } from 'lucide-vue-next'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useTelemetry } from '@/composables/useTelemetry'
-import { localeTag, t } from '@/i18n'
+import { clockSec } from '@/lib/time'
+import { t } from '@/i18n'
 
 // Period and auto-refresh. show: 'all' | 'period' | 'refresh'
 defineProps({ show: { type: String, default: 'all' } })
@@ -18,9 +19,7 @@ const period = computed({
   set: (v) => tel.setPeriod(v),
 })
 
-const time = computed(() =>
-  state.updatedAt.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-)
+const time = computed(() => clockSec(state.updatedAt))
 
 // The icon makes a short turn on each data update
 const spinning = ref(false)

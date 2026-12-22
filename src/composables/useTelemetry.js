@@ -3,19 +3,13 @@ import { HOSTS, METRICS, PERIODS } from '@/data/mock'
 import { lastValue } from '@/lib/format'
 import { hostById } from '@/data/fleetMock'
 import { hash, seeded } from '@/lib/random'
-import { localeTag } from '@/i18n'
+import { clock, weekday } from '@/lib/time'
 
 // The shared telemetry store. For now series are generated locally;
 // once a hub is connected, generate()/tick() are replaced with API requests.
 
 const REFRESH_MS = 5000
 const FLEET_PHASE = 0.9
-// Short days of the week in the interface language, capitalized: Mon, Tue…
-const weekday = new Intl.DateTimeFormat(localeTag(), { weekday: 'short' })
-const dayName = (d) => {
-  const s = weekday.format(d).replace(/\.$/, '')
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
 
 const clamp = (v, metric) => Math.min(metric.max ?? Infinity, Math.max(0, v))
 
@@ -81,9 +75,8 @@ const labels = computed(() => {
   const p = period.value
   const end = state.anchor.getTime()
   return Array.from({ length: p.points }, (_, i) => {
-    const d = new Date(end - (p.points - 1 - i) * p.step * 60000)
-    const time = d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' })
-    return p.key === '7d' ? `${dayName(d)} ${time}` : time
+    const ms = end - (p.points - 1 - i) * p.step * 60000
+    return p.key === '7d' ? `${weekday(ms)} ${clock(ms)}` : clock(ms)
   })
 })
 
