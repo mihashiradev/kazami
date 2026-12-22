@@ -147,6 +147,7 @@ type key struct {
 	id, org, project string
 	host             string // name, only for data of agents
 	source           string // id, for data of sources
+	paid             bool   // the lines have been taken from the limits already
 	agent            bool
 	created          int64
 	store            manager.Key

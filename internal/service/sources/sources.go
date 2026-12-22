@@ -681,7 +681,7 @@ func (s *Service) AddSource(ctx context.Context, who *core.Identity, m *core.Mem
 		}
 		row := db.CreateSourceParams{
 			OrgID: m.Org.ID, ID: sourceID, ProjectID: &in.Project, Kind: in.Kind, Identity: "id:" + sourceID, Name: in.Name, Tags: encode(tags), Resource: "{}",
-			Senders: encode(senders), CreatedAt: now, UpdatedAt: now, Transport: "UDP/TCP 514",
+			Senders: encode(senders), CreatedAt: now, UpdatedAt: now, Transport: "UDP/TCP",
 		}
 		if in.Kind == ingest.KindScrape {
 			row.Transport, row.Addr, row.Resource = "HTTP", hostOf(in.Scrape.URL), encode(map[string]string{"job": in.Name, "instance": hostOf(in.Scrape.URL)})
@@ -874,5 +874,6 @@ func (s *Service) SetSyslogUnknown(ctx context.Context, who *core.Identity, m *c
 	}); err != nil {
 		return Settings{}, err
 	}
+	s.gate.ForgetSenders()
 	return s.GetSettings(ctx, m)
 }

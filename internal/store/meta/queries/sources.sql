@@ -20,6 +20,9 @@ WHERE sources.org_id = ? AND sources.id = ?;
 -- name: CountSources :one
 SELECT count(*) FROM sources WHERE org_id = ?;
 
+-- name: CountUnknownSyslog :one
+SELECT count(*) FROM sources WHERE org_id = ? AND kind = 'syslog' AND project_id IS NULL;
+
 -- name: CreateSource :exec
 INSERT INTO sources (org_id, id, project_id, kind, identity, name, tags, ingest_key, transport, addr, version, resource, senders, first_seen, last_seen, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

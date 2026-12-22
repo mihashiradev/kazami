@@ -257,8 +257,10 @@ func (s *Service) writeLogs(ctx context.Context, proto string, k *key, b LogBatc
 		rejected[NoSource] = refused
 	}
 	total := len(b.Rows) + refused
-	if err := s.allowLines(k, total); err != nil {
-		return nil, err
+	if !k.paid {
+		if err := s.allowLines(k, total); err != nil {
+			return nil, err
+		}
 	}
 	if b.ID == "" {
 		b.ID = id.New()

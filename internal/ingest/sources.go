@@ -8,7 +8,6 @@ import (
 	"maps"
 	"net/http"
 	"net/netip"
-	"path"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/platform/realip"
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -59,9 +59,9 @@ const (
 )
 
 const (
-	sourceCache  = time.Minute
-	maxSources   = 2000 // per organization
-	maxSourceTag = 64
+	sourceCache = time.Minute
+	maxSources  = 2000 // per organization
+	maxPrograms = 10_000
 )
 
 // Rule filters series of a source before they are written.
@@ -174,8 +174,11 @@ func (s *Service) source(ctx context.Context, org, project, keyID, kind, identit
 	if meta.NotFound(err) {
 		err = s.Store.Tx(ctx, func(q *db.Queries) error {
 			n, err := q.CountSources(ctx, org)
-			if err != nil || n >= maxSources {
-				return errors.Join(err, errTooManySources)
+			if err != nil {
+				return err
+			}
+			if n >= maxSources {
+				return errTooManySources
 			}
 			resource, _ := json.Marshal(seen.Resource) // texts always encode
 			at := now.UnixMilli()
@@ -355,12 +358,33 @@ func contains(list []string, s string) bool {
 // Matches reports whether a name fits one of the patterns of drop_metric: * is any text.
 func Matches(patterns []string, name string) bool {
 	for _, p := range patterns {
-		// path.Match knows * and ?, [..]; other characters of PromQL names are plain.
-		if ok, err := path.Match(strings.ReplaceAll(p, "/", ""), name); err == nil && ok {
+		if glob(p, name) {
 			return true
 		}
 	}
 	return false
+}
+
+// glob compares a text with a pattern in which only * is special.
+func glob(pattern, text string) bool {
+	parts := strings.Split(pattern, "*")
+	if len(parts) == 1 {
+		return pattern == text
+	}
+	last := len(parts) - 1
+	text, ok := strings.CutPrefix(text, parts[0])
+	if !ok || len(text) < len(parts[last]) || !strings.HasSuffix(text, parts[last]) {
+		return false
+	}
+	text = text[:len(text)-len(parts[last])]
+	for _, part := range parts[1:last] {
+		i := strings.Index(text, part)
+		if i < 0 {
+			return false
+		}
+		text = text[i+len(part):]
+	}
+	return true
 }
 
 // writeSource writes the metrics of a source.
@@ -439,6 +463,13 @@ func points(b Batch) (n int) {
 // writeLogParts writes the lines of every resource to its source.
 func (s *Service) writeLogParts(ctx context.Context, proto string, k *key, ld plog.Logs, from Seen) (map[metrics.Reason]int, error) {
 	all := map[metrics.Reason]int{}
+	type piece struct {
+		src     *source
+		seen    Seen
+		rows    []logs.Row
+		refused int
+	}
+	var todo []piece
 	for _, rl := range ld.ResourceLogs().All() {
 		one := plog.NewLogs()
 		rl.CopyTo(one.ResourceLogs().AppendEmpty())
@@ -455,7 +486,17 @@ func (s *Service) writeLogParts(ctx context.Context, proto string, k *key, ld pl
 			return nil, busy(err)
 		}
 		rows, refused := fromOTLPLogs(one, "", s.Now())
-		rejected, err := s.writeSourceLogs(ctx, proto, k, src, LogBatch{Rows: rows}, refused, seen)
+		todo = append(todo, piece{src, seen, rows, refused})
+	}
+	// A sender repeats a request that was refused, and nobody can tell its lines from new ones. So
+	// everything that may refuse it comes before the first line is written.
+	if err := s.allowLines(k, ld.LogRecordCount()); err != nil {
+		return nil, err
+	}
+	paid := *k
+	paid.paid = true
+	for _, p := range todo {
+		rejected, err := s.writeSourceLogs(ctx, proto, &paid, p.src, LogBatch{Rows: p.rows}, p.refused, p.seen)
 		if err != nil {
 			return nil, err
 		}
@@ -481,17 +522,30 @@ func (s *Service) writeSourceLogs(ctx context.Context, proto string, k *key, src
 	return rejected, err
 }
 
+// common returns the value of a label that all series of a batch share, empty if they do not. A
+// metric of a database may have a label cluster of its own.
+func common(b Batch, label string) (value string) {
+	for i, one := range b.Series {
+		own := ""
+		for _, l := range one.Labels {
+			if l.Name == label {
+				own = l.Value
+			}
+		}
+		if own == "" || i > 0 && own != value {
+			return ""
+		}
+		value = own
+	}
+	return value
+}
+
 // identityRemote names a program that sends remote write: a Prometheus or an Alloy of a key. The
 // label cluster or prometheus, if a sender adds one to all its series, tells two of them apart.
 func identityRemote(keyID, agent string, b Batch) (identity, name string) {
 	prog, _, _ := strings.Cut(product(agent), "/")
-	for _, one := range b.Series {
-		for _, l := range one.Labels {
-			if l.Name == "cluster" || l.Name == "prometheus" {
-				name = l.Value
-			}
-		}
-		if name != "" {
+	for _, label := range []string{"cluster", "prometheus"} {
+		if name = common(b, label); name != "" {
 			break
 		}
 	}

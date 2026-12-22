@@ -12153,7 +12153,9 @@
               "labels",
               "invalid",
               "native_histogram",
-              "delta"
+              "delta",
+              "no_source",
+              "too_many_sources"
             ],
             "type": "string"
           }

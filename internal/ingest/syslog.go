@@ -31,6 +31,8 @@ const (
 	syslogBatch     = 1000
 	syslogReload    = 30 * time.Second
 	syslogTransport = "syslog"
+	// maxUnknownSyslog is how many senders may wait for a project.
+	maxUnknownSyslog = 200
 )
 
 // sender is a network that a syslog source takes lines from.
@@ -46,6 +48,8 @@ type syslogState struct {
 	loaded  time.Time
 	pending map[string]*pendingLines // by source
 	conns   int
+	// closed means that unknown senders are not accepted until the senders are read again.
+	closed bool
 }
 
 type pendingLines struct {
@@ -59,10 +63,12 @@ type syslogLine struct {
 	host string
 }
 
-var (
-	parse5424 = rfc5424.NewParser(rfc5424.WithBestEffort())
-	parse3164 = rfc3164.NewParser(rfc3164.WithBestEffort(), rfc3164.WithYear(rfc3164.CurrentYear{}))
-)
+// syslogParser reads messages. It has a state, so every connection needs its own.
+type syslogParser struct{ rfc5424, rfc3164 syslog.Machine }
+
+func newSyslogParser() *syslogParser {
+	return &syslogParser{rfc5424.NewParser(rfc5424.WithBestEffort()), rfc3164.NewParser(rfc3164.WithBestEffort(), rfc3164.WithYear(rfc3164.CurrentYear{}))}
+}
 
 // syslogLevels turns the severity of syslog into a level: 0–3 error, 4 warn, 5–6 info, 7 debug.
 var syslogLevels = [8]string{"error", "error", "error", "error", "warn", "info", "info", "debug"}
@@ -70,22 +76,36 @@ var syslogLevels = [8]string{"error", "error", "error", "error", "warn", "info",
 var facilities = []string{"kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron", "authpriv", "ftp", "ntp", "security", "console", "solaris-cron",
 	"local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7"}
 
-// parseSyslog reads one message of RFC 5424 or RFC 3164.
-func parseSyslog(raw []byte, now time.Time) (syslogLine, bool) {
+// plainSyslog cuts the priority off a message that has nothing else of syslog: "<11>text".
+func plainSyslog(raw []byte) (level, text string) {
+	level, text = "info", string(raw)
+	if rest, ok := strings.CutPrefix(text, "<"); ok {
+		if digits, tail, ok := strings.Cut(rest, ">"); ok && len(digits) <= 3 {
+			if n, err := strconv.Atoi(digits); err == nil && n >= 0 && n < 192 {
+				return syslogLevels[n%8], tail
+			}
+		}
+	}
+	return level, text
+}
+
+// parse reads one message of RFC 5424 or RFC 3164.
+func (p *syslogParser) parse(raw []byte, now time.Time) (syslogLine, bool) {
 	raw = bytes.TrimRight(raw, "\r\n\x00")
 	if len(raw) == 0 {
 		return syslogLine{}, false
 	}
 	var base *syslog.Base
+	exact := false
 	if i := bytes.IndexByte(raw, '>'); i > 0 && i < 5 && len(raw) > i+2 && raw[i+1] == '1' && raw[i+2] == ' ' {
-		if m, _ := parse5424.Parse(raw); m != nil {
+		if m, _ := p.rfc5424.Parse(raw); m != nil {
 			if msg, ok := m.(*rfc5424.SyslogMessage); ok {
-				base = &msg.Base
+				base, exact = &msg.Base, true
 			}
 		}
 	}
 	if base == nil {
-		if m, _ := parse3164.Parse(raw); m != nil {
+		if m, _ := p.rfc3164.Parse(raw); m != nil {
 			if msg, ok := m.(*rfc3164.SyslogMessage); ok {
 				base = &msg.Base
 			}
@@ -99,11 +119,14 @@ func parseSyslog(raw []byte, now time.Time) (syslogLine, bool) {
 	}
 	line := syslogLine{row: logs.Row{Time: now, Level: "info"}}
 	if base == nil || base.Message == nil && base.Appname == nil {
-		line.row.Message = clip(string(raw), maxMessage) // not syslog, but a line still
+		level, text := plainSyslog(raw) // hardly syslog, but a line still
+		line.row.Level, line.row.Message = level, clip(strings.TrimSpace(text), maxMessage)
 		line.row.Source = logs.Source{Type: logs.System, Name: syslogTransport}
-		return line, true
+		return line, line.row.Message != ""
 	}
-	if base.Timestamp != nil && !base.Timestamp.IsZero() {
+	// Times of RFC 3164 have no zone and devices write their local one, so the time of arrival is
+	// closer to the truth.
+	if exact && base.Timestamp != nil && !base.Timestamp.IsZero() {
 		line.row.Time = *base.Timestamp
 	}
 	if base.Severity != nil && *base.Severity < 8 {
@@ -156,7 +179,7 @@ func (s *Service) ServeSyslog(ctx context.Context, udp net.PacketConn, tcp net.L
 }
 
 func (s *Service) readUDP(ctx context.Context, conn net.PacketConn) {
-	buf := make([]byte, maxSyslogLine)
+	buf, parser := make([]byte, maxSyslogLine), newSyslogParser()
 	for {
 		n, from, err := conn.ReadFrom(buf)
 		if err != nil {
@@ -169,7 +192,7 @@ func (s *Service) readUDP(ctx context.Context, conn net.PacketConn) {
 		if a, ok := from.(*net.UDPAddr); ok {
 			ip, _ = netip.AddrFromSlice(a.IP)
 		}
-		s.takeSyslog(ctx, ip.Unmap(), "UDP 514", buf[:n])
+		s.takeSyslog(ctx, parser, ip.Unmap(), "UDP", buf[:n])
 	}
 }
 
@@ -212,7 +235,7 @@ func (s *Service) readTCP(ctx context.Context, conn net.Conn) {
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	r := bufio.NewReaderSize(conn, 32<<10)
+	r, parser := bufio.NewReaderSize(conn, 32<<10), newSyslogParser()
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(syslogIdle))
 		first, err := r.Peek(1)
@@ -246,13 +269,13 @@ func (s *Service) readTCP(ctx context.Context, conn net.Conn) {
 			}
 			frame = append([]byte(nil), line...)
 		}
-		s.takeSyslog(ctx, ip.Unmap(), "TCP 514", frame)
+		s.takeSyslog(ctx, parser, ip.Unmap(), "TCP", frame)
 	}
 }
 
 // takeSyslog finds the source of a line and keeps the line until the next write.
-func (s *Service) takeSyslog(ctx context.Context, ip netip.Addr, transport string, raw []byte) {
-	line, ok := parseSyslog(raw, s.Now())
+func (s *Service) takeSyslog(ctx context.Context, parser *syslogParser, ip netip.Addr, transport string, raw []byte) {
+	line, ok := parser.parse(raw, s.Now())
 	if !ok || !ip.IsValid() {
 		return
 	}
@@ -302,16 +325,29 @@ func (s *Service) syslogSource(ctx context.Context, ip netip.Addr, host string) 
 		s.syslog.mu.Unlock()
 		return found.org, found.source, nil
 	}
+	closed := s.syslog.closed
 	s.syslog.mu.Unlock()
-	row, err := s.Store.Read().SyslogOrg(ctx)
-	if meta.NotFound(err) || err == nil && !row.SyslogUnknown {
+	if closed {
 		return "", "", nil
 	}
-	if err != nil {
+	q := s.Store.Read()
+	row, err := q.SyslogOrg(ctx)
+	known := int64(0)
+	if err == nil {
+		known, err = q.CountUnknownSyslog(ctx, row.ID)
+	}
+	if err != nil && !meta.NotFound(err) {
 		return "", "", err
 	}
+	// Anybody can send syslog, also with addresses that are not theirs.
+	if err != nil || !row.SyslogUnknown || known >= maxUnknownSyslog {
+		s.syslog.mu.Lock()
+		s.syslog.closed = true
+		s.syslog.mu.Unlock()
+		return "", "", nil
+	}
 	senders, _ := json.Marshal([]string{netip.PrefixFrom(ip, ip.BitLen()).String()}) // texts always encode
-	src, err := s.source(ctx, row.ID, "", "", KindSyslog, "ip:"+ip.String(), Seen{Name: cmp.Or(host, ip.String()), Transport: "UDP/TCP 514", Addr: ip.String(), Senders: string(senders)})
+	src, err := s.source(ctx, row.ID, "", "", KindSyslog, "ip:"+ip.String(), Seen{Name: cmp.Or(host, ip.String()), Transport: "UDP/TCP", Addr: ip.String(), Senders: string(senders)})
 	if err != nil {
 		return "", "", err
 	}
@@ -352,7 +388,7 @@ func (s *Service) loadSenders(ctx context.Context) error {
 	}
 	s.syslog.mu.Lock()
 	defer s.syslog.mu.Unlock()
-	s.syslog.senders, s.syslog.loaded = list, now
+	s.syslog.senders, s.syslog.loaded, s.syslog.closed = list, now, false
 	return nil
 }
 

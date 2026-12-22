@@ -22,6 +22,17 @@ func (q *Queries) CountSources(ctx context.Context, orgID string) (int64, error)
 	return count, err
 }
 
+const countUnknownSyslog = `-- name: CountUnknownSyslog :one
+SELECT count(*) FROM sources WHERE org_id = ? AND kind = 'syslog' AND project_id IS NULL
+`
+
+func (q *Queries) CountUnknownSyslog(ctx context.Context, orgID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnknownSyslog, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSource = `-- name: CreateSource :exec
 INSERT INTO sources (org_id, id, project_id, kind, identity, name, tags, ingest_key, transport, addr, version, resource, senders, first_seen, last_seen, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

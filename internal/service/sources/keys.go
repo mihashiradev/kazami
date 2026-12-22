@@ -92,7 +92,7 @@ type Key struct {
 type Rejected struct {
 	At     time.Time `json:"at"`
 	Points int       `json:"points"`
-	Reason string    `json:"reason" enum:"too_old,too_new,series_limit,org_series_limit,labels,invalid,native_histogram,delta"`
+	Reason string    `json:"reason" enum:"too_old,too_new,series_limit,org_series_limit,labels,invalid,native_histogram,delta,no_source,too_many_sources"`
 }
 
 func (s *Service) keyOf(r db.IngestKey, creator string) Key {

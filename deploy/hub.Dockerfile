@@ -36,5 +36,5 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=hub /out/kazami-hub /usr/local/bin/kazami-hub
 COPY --from=hub --chown=65532:65532 --chmod=700 /out/data /var/lib/kazami
 VOLUME /var/lib/kazami
-EXPOSE 8080 4317 4318
+EXPOSE 8080 4317 4318 514/tcp 514/udp
 ENTRYPOINT ["/usr/local/bin/kazami-hub"]

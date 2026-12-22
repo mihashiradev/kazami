@@ -222,6 +222,9 @@ func (s *Service) writeRemote(ctx context.Context, r *http.Request, k *key, b Ba
 		identity = last
 	} else {
 		s.src.mu.Lock()
+		if len(s.src.programs) > maxPrograms {
+			clear(s.src.programs) // they come back with the next series
+		}
 		s.src.programs[program] = identity
 		s.src.mu.Unlock()
 	}

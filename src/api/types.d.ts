@@ -7836,7 +7836,7 @@ export interface components {
             at: string;
             points: number;
             /** @enum {string} */
-            reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta";
+            reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
         };
         ReorderIn: {
             /** @description All routes except the default one, the first one is checked first */
