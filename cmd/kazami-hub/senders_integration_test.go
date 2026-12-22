@@ -125,4 +125,19 @@ service:
 			require.Contains(c, hub.query(tc.query, tc.label), tc.want)
 		}, 30*time.Second, 500*time.Millisecond, tc.query)
 	}
+
+	// The hub knows every program by itself.
+	sources := map[string]map[string]any{}
+	for _, one := range hub.api("GET", "/orgs/acme/sources", nil)["items"].([]any) {
+		s := one.(map[string]any)
+		sources[fmt.Sprint(s["project"], " ", s["kind"], " ", s["name"])] = s
+	}
+	for _, name := range []string{"prometheus remote_write prometheus", "alloy remote_write alloy", "collector otlp over-http", "collector otlp over-grpc"} {
+		require.Contains(t, sources, name)
+	}
+	// Two services of one collector may belong to different projects.
+	hub.api("PATCH", "/orgs/acme/sources/"+sources["collector otlp over-grpc"]["id"].(string), map[string]any{"project": "push"})
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		require.Equal(c, map[string]float64{"over-grpc": 1}, hub.query(`count by (job) (count by (job) ({__name__=~"system_memory_usage.*",project="push"}))`, "job"))
+	}, 30*time.Second, 500*time.Millisecond)
 }
