@@ -619,7 +619,7 @@ func TestStarterRulesOfNewOrganizations(t *testing.T) {
 	}
 	b.ok("POST", "/orgs", m{"name": "With", "slug": "with"})
 	require.Len(t, rules("with"), 5)
-	b.ok("POST", "/orgs", m{"name": "Without", "slug": "without", "rules": false})
+	b.ok("POST", "/orgs", m{"name": "Without", "slug": "without", "starters": false})
 	require.Empty(t, rules("without"))
 	noStarters(b)
 	b.ok("POST", "/orgs/acme/alert-rules", ruleInput(nil))

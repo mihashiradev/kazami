@@ -35,6 +35,8 @@ type Error struct {
 	RetryAfter time.Duration
 	// Position is where a query is wrong, in UTF-16 units from the start.
 	Position *int
+	// Query is the letter of the wrong query if there were several.
+	Query string
 }
 
 func (e *Error) Error() string { return e.Code }

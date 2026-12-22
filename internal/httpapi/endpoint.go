@@ -210,10 +210,11 @@ type errorInfo struct {
 	Fields             map[string]string `json:"fields,omitempty"`
 	RequiredPermission string            `json:"requiredPermission,omitempty"`
 	Position           *int              `json:"position,omitempty" description:"Where a query is wrong, in UTF-16 units from the start"`
+	Query              string            `json:"query,omitempty" description:"The letter of the wrong query of a widget: A, B…"`
 }
 
 func errorInfoOf(e *apperr.Error, lang i18n.Lang) errorInfo {
-	info := errorInfo{Code: e.Code, Message: i18n.T(lang, e.Message), RequiredPermission: e.Permission, Position: e.Position}
+	info := errorInfo{Code: e.Code, Message: i18n.T(lang, e.Message), RequiredPermission: e.Permission, Position: e.Position, Query: e.Query}
 	if len(e.Fields) > 0 {
 		info.Fields = make(map[string]string, len(e.Fields))
 		for name, m := range e.Fields {

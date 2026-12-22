@@ -480,6 +480,8 @@ func (s *Service) changed(org string, syslog, scrape bool) {
 // UpdateSource changes a source: binds it, renames, pauses, filters.
 func (s *Service) UpdateSource(ctx context.Context, who *core.Identity, m *core.Membership, version int64, sourceID string, in Patch) (Source, error) {
 	var kind string
+	var from *string
+	moved := false
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		r, err := findSource(ctx, q, m, sourceID)
 		if err != nil {
@@ -510,6 +512,7 @@ func (s *Service) UpdateSource(ctx context.Context, who *core.Identity, m *core.
 			set.ProjectID = in.Project
 		}
 		if old, now := textOf(r.ProjectID), textOf(set.ProjectID); old != now {
+			from, moved = r.ProjectID, true
 			diff["project"] = audit.Change{From: old, To: now}
 		}
 		if in.Name != nil {
@@ -576,6 +579,9 @@ func (s *Service) UpdateSource(ctx context.Context, who *core.Identity, m *core.
 		return Source{}, err
 	}
 	s.changed(m.Org.ID, kind == ingest.KindSyslog, kind == ingest.KindScrape)
+	if moved {
+		s.EndSeries(ctx, m.Org.ID, from, ingest.SourceLabel, sourceID)
+	}
 	return s.GetSource(ctx, m, sourceID)
 }
 

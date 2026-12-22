@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/authz"
@@ -13,6 +14,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 )
 
@@ -139,12 +141,13 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 		if err := q.UpsertBackupSettings(ctx, backup); err != nil {
 			return err
 		}
-		if p.rules {
-			if err := alerts.AddStarters(ctx, q, orgID, i18n.Lang(p.owner.Lang), p.owner.Name, ms); err != nil {
+		if p.starters {
+			lang := i18n.Lang(p.owner.Lang)
+			if err := errors.Join(alerts.AddStarters(ctx, q, orgID, lang, p.owner.Name, ms), dashboards.AddStarters(ctx, q, orgID, lang, p.owner.Name, ms)); err != nil {
 				return err
 			}
 		}
-		if err := q.SetAlertsReady(ctx, orgID); err != nil {
+		if err := errors.Join(q.SetAlertsReady(ctx, orgID), q.SetDashboardsReady(ctx, orgID)); err != nil {
 			return err
 		}
 		done = append(done, "data")

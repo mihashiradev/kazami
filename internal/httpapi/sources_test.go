@@ -74,7 +74,7 @@ func TestSourcesAreFoundAndBound(t *testing.T) {
 	b.do("PATCH", "/orgs/acme/sources/"+id, m{"name": "x"}, "If-Match", "1").fails(412, "version_mismatch")
 	h.wait(time.Second)
 	h.otlpMetrics(key, map[string]map[string]float64{"checkout": {"orders": 4}})
-	require.Equal(t, map[string]string{"": "3", shop: "4"}, values(b, `orders{job="checkout"}`, "project"), "new data goes to the project, the old stays without one")
+	require.Equal(t, map[string]string{shop: "4"}, values(b, `orders{job="checkout"}`, "project"), "new data goes to the project, and nothing is counted twice")
 
 	fams := b.ok("GET", "/orgs/acme/sources/"+id+"/families", nil)
 	f := items(fams)[0]

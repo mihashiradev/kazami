@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -80,7 +81,7 @@ type CreateInput struct {
 	Slug     string `json:"slug,omitempty" description:"Made from the name when empty; cannot be changed later"`
 	Tint     string `json:"tint,omitempty" enum:"blue,green,orange,ink"`
 	CopyFrom string `json:"copyFrom,omitempty" description:"Short name of an organization to take settings from"`
-	Rules    *bool  `json:"rules,omitempty" description:"Add the starter rules of alerts, true by default; a copy gets the rules of the other organization"`
+	Starters *bool  `json:"starters,omitempty" description:"Add the starter dashboards and rules of alerts, true by default; a copy gets those of the other organization"`
 	Switch   bool   `json:"switch,omitempty" description:"Make it the current organization"`
 }
 
@@ -156,11 +157,12 @@ func (s *Service) Create(ctx context.Context, who *core.Identity, in CreateInput
 		}
 		switch {
 		case from != nil:
-			err = errors.Join(alerts.Copy(ctx, q, from.Org.ID, org.ID, now), notify.Copy(ctx, q, from.Org.ID, org.ID, now))
-		case in.Rules == nil || *in.Rules:
-			err = alerts.AddStarters(ctx, q, org.ID, i18n.Lang(who.User.Lang), who.Actor().Name, now)
+			err = errors.Join(alerts.Copy(ctx, q, from.Org.ID, org.ID, now), notify.Copy(ctx, q, from.Org.ID, org.ID, now), dashboards.Copy(ctx, q, from.Org.ID, org.ID, now))
+		case in.Starters == nil || *in.Starters:
+			lang, by := i18n.Lang(who.User.Lang), who.Actor().Name
+			err = errors.Join(alerts.AddStarters(ctx, q, org.ID, lang, by, now), dashboards.AddStarters(ctx, q, org.ID, lang, by, now))
 		}
-		if err := errors.Join(err, q.SetAlertsReady(ctx, org.ID)); err != nil {
+		if err := errors.Join(err, q.SetAlertsReady(ctx, org.ID), q.SetDashboardsReady(ctx, org.ID)); err != nil {
 			return err
 		}
 		if err := q.AddMember(ctx, db.AddMemberParams{OrgID: org.ID, UserID: who.User.ID, RoleID: authz.Owner, JoinedAt: now}); err != nil {

@@ -137,6 +137,17 @@ func (m *Manager) Open(k Key) *Ref {
 	return &Ref{s, l}
 }
 
+// End finishes the series that have a value of a label, see metrics.Store.End. A store that is
+// not open has had no data lately, so there is nothing to finish.
+func (m *Manager) End(ctx context.Context, k Key, name, value string) error {
+	ref := m.Open(k)
+	if ref == nil {
+		return nil
+	}
+	defer ref.Release()
+	return ref.End(ctx, name, value)
+}
+
 // Broken is a store that could not be opened.
 type Broken struct {
 	Key

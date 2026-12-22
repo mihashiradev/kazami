@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
+	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
 
 const (
@@ -232,7 +233,7 @@ func (s *Service) complete(ctx context.Context, m *core.Membership, filter strin
 	failing := map[string]int64{}
 	for _, r := range rows {
 		switch stateOf(r, restarts[spot{r.HostID, r.Name}].Recent) {
-		case stateUnhealthy, stateExited, stateRestarting:
+		case StateUnhealthy, StateExited, StateRestarting:
 			failing[r.HostID]++
 		}
 	}
@@ -319,6 +320,9 @@ func (s *Service) Update(ctx context.Context, who *core.Identity, m *core.Member
 	if err != nil {
 		return Host{}, err
 	}
+	if textOf(h.ProjectID) != textOf(in.Project) {
+		s.EndSeries(ctx, m.Org.ID, h.ProjectID, metrics.HostLabel, h.Name)
+	}
 	for _, topic := range []string{live.Hosts, live.Containers} {
 		s.publish(topic, m.Org.ID, h.ProjectID)
 		s.publish(topic, m.Org.ID, in.Project)
@@ -387,6 +391,7 @@ func (s *Service) Remove(ctx context.Context, who *core.Identity, m *core.Member
 		return s.record(ctx, q, who, h, audit.RemoveHost, nil)
 	})
 	if err == nil {
+		s.EndSeries(ctx, m.Org.ID, h.ProjectID, metrics.HostLabel, h.Name)
 		s.publish(live.Hosts, m.Org.ID, h.ProjectID)
 		s.publish(live.Containers, m.Org.ID, h.ProjectID)
 	}

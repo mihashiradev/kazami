@@ -34,12 +34,12 @@ const (
 
 // States of a container.
 const (
-	stateOK         = "ok"
-	stateUnhealthy  = "unhealthy"
-	stateRestarting = "restarting"
-	stateExited     = "exited"
-	stateStopped    = "stopped"
-	stateSilent     = "silent"
+	StateOK         = "ok"
+	StateUnhealthy  = "unhealthy"
+	StateRestarting = "restarting"
+	StateExited     = "exited"
+	StateStopped    = "stopped"
+	StateSilent     = "silent"
 )
 
 // Kinds of events.
@@ -119,15 +119,15 @@ func failed(c db.Container) bool {
 func stateOf(c db.Container, recentRestarts int64) string {
 	switch {
 	case failed(c):
-		return stateExited
+		return StateExited
 	case c.State == "restarting", c.State == "running" && recentRestarts >= loopRestarts:
-		return stateRestarting
+		return StateRestarting
 	case c.State != "running":
-		return stateStopped
+		return StateStopped
 	case c.Health == "unhealthy":
-		return stateUnhealthy
+		return StateUnhealthy
 	}
-	return stateOK
+	return StateOK
 }
 
 func millisOrNil(ms int64) *int64 {
@@ -296,6 +296,14 @@ func (s *Service) restarts(ctx context.Context, org string) (map[spot]db.CountRe
 
 func blind(h db.Host) bool { return !h.Online || h.DockerVersion == "" }
 
+// StateOf sums up a container of a host by its row alone, without its last restarts.
+func StateOf(h db.Host, r db.Container) string {
+	if blind(h) {
+		return StateSilent
+	}
+	return stateOf(r, 0)
+}
+
 func containerOf(h db.Host, r db.Container, n db.CountRestartsRow) (Container, error) {
 	c := Container{
 		Host: h.Name, Project: h.ProjectID, Name: r.Name, State: stateOf(r, n.Recent), Status: r.State, Health: r.Health, ExitCode: r.ExitCode, OOMKilled: r.OomKilled,
@@ -303,7 +311,7 @@ func containerOf(h db.Host, r db.Container, n db.CountRestartsRow) (Container, e
 		Ports: []Port{}, Networks: []string{}, StartedAt: core.MillisPtr(r.StartedAt), FinishedAt: core.MillisPtr(r.FinishedAt), RemovedAt: core.MillisPtr(r.RemovedAt),
 	}
 	if blind(h) && r.RemovedAt == nil {
-		c.State = stateSilent
+		c.State = StateSilent
 	}
 	if err := json.Unmarshal([]byte(r.Ports), &c.Ports); err != nil {
 		return c, err

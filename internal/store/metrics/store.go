@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/oklog/ulid/v2"
 	"github.com/prometheus/prometheus/model/labels"
+	value64 "github.com/prometheus/prometheus/model/value"
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb"
 	"github.com/prometheus/prometheus/tsdb/chunks"
@@ -181,6 +183,34 @@ func (s *Store) Append(ctx context.Context, series []Series) (map[Reason]int, er
 	}
 	s.unsynced.Store(true)
 	return b.rejected, nil
+}
+
+// End marks the series that have a value of a label as finished: queries stop seeing them at once,
+// not in five minutes. It is for data that goes to another store from now on.
+func (s *Store) End(ctx context.Context, name, value string) error {
+	idx, err := s.db.Head().Index()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = idx.Close() }()
+	p, err := idx.Postings(ctx, name, value)
+	if err != nil {
+		return err
+	}
+	// The last point may have come in this very millisecond.
+	end := []Point{{s.now().UnixMilli() + 1, math.Float64frombits(value64.StaleNaN)}}
+	var list []Series
+	var b labels.ScratchBuilder
+	for p.Next() {
+		if err := idx.Series(p.At(), &b, nil); err == nil { // else it was removed meanwhile
+			list = append(list, Series{Labels: b.Labels(), Points: end})
+		}
+	}
+	if err := p.Err(); err != nil {
+		return err
+	}
+	_, err = s.Append(ctx, list)
+	return err
 }
 
 // Unsynced reports whether there is something for Sync.

@@ -133,7 +133,7 @@ func (s *Service) Range(ctx context.Context, m *core.Membership, query, start, e
 	if err != nil || from.After(to) {
 		f.Add("start", "err.value")
 	}
-	every := parseStep(step)
+	every := ParseStep(step)
 	if every < time.Millisecond {
 		f.Add("step", "err.value")
 	} else if to.Sub(from)/every > maxPoints {
@@ -145,8 +145,8 @@ func (s *Service) Range(ctx context.Context, m *core.Membership, query, start, e
 	return s.run(ctx, m, x, from, to, every)
 }
 
-// parseStep reads seconds or a duration like 30s.
-func parseStep(text string) time.Duration {
+// ParseStep reads seconds or a duration like 30s, 0 if the text is wrong.
+func ParseStep(text string) time.Duration {
 	if sec, err := strconv.ParseFloat(text, 64); err == nil {
 		if sec > 0 && sec < 1e9 {
 			return time.Duration(sec * float64(time.Second)).Round(time.Millisecond)

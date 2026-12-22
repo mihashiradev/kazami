@@ -14,11 +14,13 @@ const (
 	Notifications = "notifications"
 	// Sources are programs that send data and targets that the hub reads.
 	Sources = "sources"
+	// Dashboards are lists and contents of dashboards.
+	Dashboards = "dashboards"
 )
 
 // Event is a change of something in a project.
 type Event struct {
-	Topic   string `json:"topic" enum:",hosts,containers,alerts,notifications,sources" description:"Empty means everything"`
+	Topic   string `json:"topic" enum:",hosts,containers,alerts,notifications,sources,dashboards" description:"Empty means everything"`
 	Project string `json:"project" description:"Empty if the thing belongs to no project"`
 }
 

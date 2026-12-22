@@ -2561,6 +2561,448 @@
         ]
       }
     },
+    "/orgs/{org}/dashboards": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Dashboards the caller may see",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Create a dashboard",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDashboardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/dashboards/render": {
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Read the data of a widget, saved or not",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rendered"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/dashboards/{id}": {
+      "get": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "A dashboard with its widgets",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Delete a dashboard",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Change a dashboard; widgets are replaced as a whole",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDashboardIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/dashboards/{id}/favorite": {
+      "put": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Add a dashboard to my favorites",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "Take a dashboard out of my favorites",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/deliveries": {
       "get": {
         "tags": [
@@ -5873,6 +6315,74 @@
         ]
       }
     },
+    "/orgs/{org}/search": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Find hosts, containers, alerts, dashboards, projects, sources and people",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words; without them the answer is what needs attention: silent hosts and alerts",
+            "schema": {
+              "description": "Words; without them the answer is what needs attention: silent hosts and alerts",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many things of every kind, 6 by default, 20 at most",
+            "schema": {
+              "description": "How many things of every kind, 6 by default, 20 at most",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/settings/retention": {
       "get": {
         "tags": [
@@ -8088,7 +8598,7 @@
       "Answer": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/Data"
+            "$ref": "#/components/schemas/DataType2"
           },
           "kazami": {
             "$ref": "#/components/schemas/Extra"
@@ -8772,6 +9282,63 @@
         ],
         "type": "object"
       },
+      "CreateDashboardIn": {
+        "properties": {
+          "color": {
+            "description": "A word that the UI knows, like navy",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "icon": {
+            "description": "A word that the UI knows, like server",
+            "type": "string"
+          },
+          "project": {
+            "description": "null makes it common for the organization",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "type": "array"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "project",
+          "tags",
+          "icon",
+          "color",
+          "variables",
+          "widgets"
+        ],
+        "type": "object"
+      },
       "CreateIngestKeyIn": {
         "properties": {
           "kind": {
@@ -8811,16 +9378,16 @@
             "minLength": 2,
             "type": "string"
           },
-          "rules": {
-            "description": "Add the starter rules of alerts, true by default; a copy gets the rules of the other organization",
+          "slug": {
+            "description": "Made from the name when empty; cannot be changed later",
+            "type": "string"
+          },
+          "starters": {
+            "description": "Add the starter dashboards and rules of alerts, true by default; a copy gets those of the other organization",
             "type": [
               "null",
               "boolean"
             ]
-          },
-          "slug": {
-            "description": "Made from the name when empty; cannot be changed later",
-            "type": "string"
           },
           "switch": {
             "description": "Make it the current organization",
@@ -9073,26 +9640,118 @@
         ],
         "type": "object"
       },
-      "Data": {
+      "Dashboard": {
         "properties": {
-          "result": {
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "favorite": {
+            "description": "Of the caller, others have their own",
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "project": {
+            "description": "null if everybody in the organization sees it, otherwise only those who see the project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
             "items": {
-              "$ref": "#/components/schemas/Row"
+              "type": "string"
             },
             "type": "array"
           },
-          "resultType": {
-            "enum": [
-              "matrix",
-              "vector",
-              "scalar"
-            ],
+          "title": {
             "type": "string"
+          },
+          "types": {
+            "description": "The type of every widget",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "type": "array"
           }
         },
         "required": [
-          "resultType",
-          "result"
+          "id",
+          "title",
+          "description",
+          "project",
+          "tags",
+          "icon",
+          "color",
+          "favorite",
+          "types",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "variables",
+          "widgets"
+        ],
+        "type": "object"
+      },
+      "Data": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "preset",
+              "promql",
+              "alerts",
+              "logs",
+              "text"
+            ],
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/WidgetType2"
+          },
+          "queries": {
+            "items": {
+              "$ref": "#/components/schemas/Query"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode"
         ],
         "type": "object"
       },
@@ -9122,8 +9781,8 @@
             ],
             "type": "object"
           },
-          "rules": {
-            "description": "Add the starter rules of alerts, true by default",
+          "starters": {
+            "description": "Add the starter dashboards and rules of alerts, true by default",
             "type": [
               "null",
               "boolean"
@@ -9137,6 +9796,29 @@
           "retention",
           "backups",
           "storage"
+        ],
+        "type": "object"
+      },
+      "DataType2": {
+        "properties": {
+          "result": {
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "type": "array"
+          },
+          "resultType": {
+            "enum": [
+              "matrix",
+              "vector",
+              "scalar"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "resultType",
+          "result"
         ],
         "type": "object"
       },
@@ -9625,6 +10307,10 @@
               "integer"
             ]
           },
+          "query": {
+            "description": "The letter of the wrong query of a widget: A, B…",
+            "type": "string"
+          },
           "requiredPermission": {
             "type": "string"
           }
@@ -9724,7 +10410,8 @@
               "containers",
               "alerts",
               "notifications",
-              "sources"
+              "sources",
+              "dashboards"
             ],
             "type": "string"
           }
@@ -10172,6 +10859,94 @@
         ],
         "type": "object"
       },
+      "Info": {
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "favorite": {
+            "description": "Of the caller, others have their own",
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "project": {
+            "description": "null if everybody in the organization sees it, otherwise only those who see the project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "types": {
+            "description": "The type of every widget",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "project",
+          "tags",
+          "icon",
+          "color",
+          "favorite",
+          "types",
+          "createdBy",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "InfoList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Info"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Input": {
         "properties": {
           "ai": {
@@ -10354,6 +11129,88 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/Invite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Item": {
+        "properties": {
+          "color": {
+            "description": "Of a dashboard, or the tint of a project",
+            "type": "string"
+          },
+          "detail": {
+            "description": "OS, image, address, tags or e-mail",
+            "type": "string"
+          },
+          "host": {
+            "description": "For a container and an alert",
+            "type": "string"
+          },
+          "icon": {
+            "description": "Of a dashboard",
+            "type": "string"
+          },
+          "id": {
+            "description": "The id; the name for a host and a container",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "host",
+              "container",
+              "alert",
+              "dashboard",
+              "source",
+              "project",
+              "user"
+            ],
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "state": {
+            "description": "Empty if the thing has no state",
+            "enum": [
+              "",
+              "ok",
+              "warn",
+              "crit",
+              "off"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "detail",
+          "host",
+          "project",
+          "state",
+          "icon",
+          "color"
+        ],
+        "type": "object"
+      },
+      "ItemList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
             },
             "type": "array"
           }
@@ -12135,6 +12992,23 @@
         ],
         "type": "object"
       },
+      "Query": {
+        "properties": {
+          "expr": {
+            "description": "PromQL; $name is a variable of the dashboard, $window a suitable time for rate",
+            "type": "string"
+          },
+          "legend": {
+            "description": "Names of series, like {{host}}",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expr",
+          "legend"
+        ],
+        "type": "object"
+      },
       "Rejected": {
         "properties": {
           "at": {
@@ -12164,6 +13038,77 @@
           "at",
           "points",
           "reason"
+        ],
+        "type": "object"
+      },
+      "RenderIn": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Data"
+          },
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "description": "Unix time in seconds or RFC 3339",
+            "type": "string"
+          },
+          "step": {
+            "description": "Seconds or a duration like 30s",
+            "type": "string"
+          },
+          "vars": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of variables, \"all\" for everything",
+            "type": "object"
+          }
+        },
+        "required": [
+          "data",
+          "start",
+          "end",
+          "step"
+        ],
+        "type": "object"
+      },
+      "Rendered": {
+        "properties": {
+          "queries": {
+            "items": {
+              "$ref": "#/components/schemas/RenderedQuery"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "queries"
+        ],
+        "type": "object"
+      },
+      "RenderedQuery": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Answer"
+          },
+          "expr": {
+            "description": "The query with variables in it, as it can be edited",
+            "type": "string"
+          },
+          "legend": {
+            "type": "string"
+          },
+          "resolved": {
+            "description": "The same query with the values of the variables",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expr",
+          "resolved",
+          "legend",
+          "answer"
         ],
         "type": "object"
       },
@@ -14337,6 +15282,72 @@
         ],
         "type": "object"
       },
+      "UpdateDashboardIn": {
+        "properties": {
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "maxLength": 300,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "icon": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "project": {
+            "description": "Short name of a project, empty to make the dashboard common",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "maxLength": 120,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variables": {
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "widgets": {
+            "description": "All widgets in their order",
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "UpdateHostIn": {
         "properties": {
           "project": {
@@ -14936,6 +15947,38 @@
         ],
         "type": "object"
       },
+      "Variable": {
+        "properties": {
+          "default": {
+            "description": "\"all\", a value, or empty for the first one",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "description": "Where the values come from",
+            "enum": [
+              "host",
+              "project",
+              "container",
+              "service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "source",
+          "default"
+        ],
+        "type": "object"
+      },
       "Verify": {
         "properties": {
           "expiresAt": {
@@ -14988,6 +16031,138 @@
         "required": [
           "routes",
           "channels"
+        ],
+        "type": "object"
+      },
+      "Widget": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Data"
+          },
+          "description": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "h": {
+            "description": "Height in rows",
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 2,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "options": {
+            "additionalProperties": {},
+            "description": "How it looks: units, thresholds, limits; depends on the type",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "timeseries",
+              "stat",
+              "gauge",
+              "bargauge",
+              "table",
+              "pie",
+              "statusgrid",
+              "alerts",
+              "logs",
+              "text"
+            ],
+            "type": "string"
+          },
+          "w": {
+            "description": "Width in columns, there are 12 of them",
+            "format": "int64",
+            "maximum": 12,
+            "minimum": 2,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "description",
+          "w",
+          "h",
+          "data",
+          "options"
+        ],
+        "type": "object"
+      },
+      "WidgetType2": {
+        "properties": {
+          "by": {
+            "description": "The label for the split \"by\"",
+            "enum": [
+              "",
+              "host",
+              "project",
+              "container",
+              "service",
+              "source"
+            ],
+            "type": "string"
+          },
+          "host": {
+            "description": "Name of a host, a variable like $host, \"all\" or empty for all",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "host_cpu",
+              "host_mem",
+              "host_disk",
+              "host_load",
+              "host_net",
+              "host_up",
+              "ctr_cpu",
+              "ctr_mem",
+              "ctr_mem_limit",
+              "ctr_restarts",
+              "ctr_up",
+              "log_errors",
+              "log_levels",
+              "svc_rps",
+              "svc_5xx",
+              "svc_p95"
+            ],
+            "type": "string"
+          },
+          "legend": {
+            "description": "Names of series, like {{host}}",
+            "type": "string"
+          },
+          "project": {
+            "description": "Short name of a project, \"all\" or empty for all",
+            "type": "string"
+          },
+          "split": {
+            "description": "series: as they are; by: group by a label; sum, avg, max: one value",
+            "enum": [
+              "series",
+              "by",
+              "sum",
+              "avg",
+              "max"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project",
+          "host",
+          "split",
+          "by",
+          "legend"
         ],
         "type": "object"
       }

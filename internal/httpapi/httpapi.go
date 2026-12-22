@@ -13,10 +13,12 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
+	"github.com/mihashiradev/kazami/internal/service/search"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
@@ -44,13 +46,15 @@ type Deps struct {
 	Account *account.Service
 	Org     *org.Service
 
-	Alerts    *alerts.Service
-	Notify    *notify.Service
-	Hosts     *hosts.Service
-	Live      *live.Bus
-	Ingest    *ingest.Service
-	Sources   *sources.Service
-	Telemetry *telemetry.Service
+	Alerts     *alerts.Service
+	Notify     *notify.Service
+	Hosts      *hosts.Service
+	Live       *live.Bus
+	Ingest     *ingest.Service
+	Sources    *sources.Service
+	Dashboards *dashboards.Service
+	Search     *search.Service
+	Telemetry  *telemetry.Service
 	// OTLPGRPCAddr is the address of the listener, empty if it is off. Programs are shown its port.
 	OTLPGRPCAddr string
 	// SyslogAddr is the address of syslog, empty if it is off.

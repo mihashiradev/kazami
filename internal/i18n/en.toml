@@ -63,6 +63,39 @@ provider = "The identity provider didn’t answer or gave a wrong answer. Try ag
 tooMany = "Too many attempts. Wait a few minutes."
 unverified = "The provider doesn’t confirm that this email is yours. Verify it there or ask the administrator to add the domain to the allowed ones."
 
+[dashboards.starter]
+alerts = "Active alerts"
+containerLogs = "Errors in container logs"
+containersCpu = "Container CPU"
+containersMemory = "Container memory"
+containersUp = "Containers running"
+cores = "CPU cores"
+cpu = "CPU"
+cpuNow = "CPU by host now"
+disks = "Disk usage"
+errors = "Errors per minute"
+hostLogs = "Errors and warnings"
+load = "Load average"
+maxCpu = "Busiest CPU"
+memory = "Memory"
+network = "Incoming traffic"
+ofLimit = "Memory against the limit"
+online = "Hosts online"
+restarts = "Restarts in an hour"
+unhealthy = "Failing health checks"
+
+[dashboards.starter.containers]
+description = "Load, restarts and errors of containers"
+title = "Containers"
+
+[dashboards.starter.host]
+description = "One machine in detail: choose it at the top"
+title = "Host"
+
+[dashboards.starter.hosts]
+description = "What is going on across all machines"
+title = "All hosts"
+
 [err]
 badRequest = "The request is malformed"
 challenge = "The time to enter the code is over. Sign in again."
@@ -73,6 +106,7 @@ confirmName = "The name doesn’t match"
 confirmRetention = "Data older than the new term will be deleted. Confirm the change."
 credentials = "Wrong email or password"
 csrf = "The request was refused: it didn’t come from a Kazami page. Reload the page."
+dashVars = "Check the variables: a name consists of Latin letters, digits and “_” and is unique; “window” is taken"
 domains = "Enter domains like company.com"
 emails = "Check these addresses: {list}"
 forbidden = "You don’t have permission to do this"

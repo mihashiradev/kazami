@@ -187,6 +187,29 @@ type ContainerEvent struct {
 	Detail   string
 }
 
+type Dashboard struct {
+	OrgID       string
+	ID          string
+	ProjectID   *string
+	Title       string
+	Description string
+	Tags        string
+	Icon        string
+	Color       string
+	Variables   string
+	Widgets     string
+	CreatedBy   string
+	CreatedAt   int64
+	UpdatedAt   int64
+	Version     int64
+}
+
+type DashboardFavorite struct {
+	UserID      string
+	OrgID       string
+	DashboardID string
+}
+
 type Delivery struct {
 	ID        string
 	OrgID     string
@@ -326,21 +349,22 @@ type NotifyState struct {
 }
 
 type Org struct {
-	ID            string
-	Slug          string
-	Name          string
-	Tint          string
-	Timezone      string
-	WeekStart     int64
-	TimeFormat    string
-	ContactEmail  string
-	CopiedFrom    *string
-	State         string
-	CreatedAt     int64
-	UpdatedAt     int64
-	Version       int64
-	AlertsReady   bool
-	SyslogUnknown bool
+	ID              string
+	Slug            string
+	Name            string
+	Tint            string
+	Timezone        string
+	WeekStart       int64
+	TimeFormat      string
+	ContactEmail    string
+	CopiedFrom      *string
+	State           string
+	CreatedAt       int64
+	UpdatedAt       int64
+	Version         int64
+	AlertsReady     bool
+	SyslogUnknown   bool
+	DashboardsReady bool
 }
 
 type OrgMember struct {

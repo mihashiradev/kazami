@@ -81,6 +81,9 @@ const (
 	RejectSource       = "rejectSource"
 	RestoreSources     = "restoreSources"
 	SourcesSettings    = "sourcesSettings"
+	CreateDashboard    = "createDashboard"
+	UpdateDashboard    = "updateDashboard"
+	RemoveDashboard    = "removeDashboard"
 )
 
 // Kinds of actors.

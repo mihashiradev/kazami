@@ -337,3 +337,17 @@ func TestSync(t *testing.T) {
 		require.False(t, s.Unsynced())
 	}
 }
+
+func TestEndedSeriesAreGoneAtOnce(t *testing.T) {
+	c := newClock()
+	s := open(t, t.TempDir(), options(c))
+	write(t, s, one(c.t, 1, "__name__", "up", "host", "a"), one(c.t, 2, "__name__", "load", "host", "a"), one(c.t, 3, "__name__", "up", "host", "b"))
+	require.NoError(t, s.End(t.Context(), "host", "a"))
+	src := []Source{{Project: "p", Store: s}}
+	e := engine()
+	at := c.t.Add(time.Second)
+	require.Equal(t, map[string]float64{`{__name__="up", host="b"}`: 3}, query(t, e, src, `{host=~".+"}`, at))
+	require.Len(t, query(t, e, src, `last_over_time({host="a"}[1m])`, at), 2)
+	write(t, s, one(at, 4, "__name__", "up", "host", "a"))
+	require.Equal(t, map[string]float64{`{__name__="up", host="a"}`: 4}, query(t, e, src, `up{host="a"}`, at), "it may come back")
+}

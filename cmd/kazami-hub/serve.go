@@ -22,10 +22,12 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/service/org"
+	"github.com/mihashiradev/kazami/internal/service/search"
 	"github.com/mihashiradev/kazami/internal/service/setup"
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
@@ -110,7 +112,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
-	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx)); err != nil {
+	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
+	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx)); err != nil {
 		return err
 	}
 
@@ -128,6 +131,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Notify:         notifySvc,
 		Ingest:         ingestSvc,
 		Sources:        sources.New(c, ingestSvc, bus),
+		Dashboards:     dashboardsSvc,
+		Search:         search.New(c, alertsSvc, dashboardsSvc),
 		Telemetry:      telemetrySvc,
 		Live:           bus,
 		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,
