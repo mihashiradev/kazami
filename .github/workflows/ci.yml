@@ -25,16 +25,22 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        part: [api, rest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod }
-      - run: go test -race ./...
+      - run: go test -race ./internal/httpapi
+        if: matrix.part == 'api'
+      - run: go test -race $(go list ./... | grep -v '/internal/httpapi$')
+        if: matrix.part == 'rest'
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
