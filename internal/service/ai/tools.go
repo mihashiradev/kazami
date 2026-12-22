@@ -326,7 +326,7 @@ func (s *Service) toolRange(ctx context.Context, r *run, in struct{ Query, From,
 		return "", step, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "From %s to %s, a point every %s, unit: %s, series: %d. \"-\" means no data.\n", r.at(from), r.at(to), every, a.Kazami.Unit, len(a.Data.Result))
+	fmt.Fprintf(&b, "From %s to %s, a point every %s, unit: %s, series: %d. \"-\" means no data. Peaks between points are not seen: max_over_time finds them.\n", r.at(from), r.at(to), every, a.Kazami.Unit, len(a.Data.Result))
 	for i, row := range a.Data.Result {
 		if i == maxSeries {
 			fmt.Fprintf(&b, "… and %d more, narrow the query or use topk\n", len(a.Data.Result)-i)
@@ -644,6 +644,9 @@ func (s *Service) toolContainer(ctx context.Context, r *run, in containerArgs) (
 		c.LastLine = ""
 	}
 	text, err := r.describe(c)
+	if c.Status == "running" {
+		text = "It is running, so exitCode and oomKilled say nothing about earlier failures: container_events lists them.\n" + text
+	}
 	return text, step, err
 }
 
@@ -838,7 +841,7 @@ func (s *Service) toolChart(ctx context.Context, r *run, in struct {
 		Threshold: in.Threshold, ThresholdLabel: in.Label,
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "The chart is shown, unit: %s.", a.Kazami.Unit)
+	fmt.Fprintf(&b, "The chart is shown, unit: %s, a point every %s. Shorter peaks may be missing on it, that does not make other findings wrong.", a.Kazami.Unit, every)
 	if len(rows) > chartLines {
 		fmt.Fprintf(&b, " Only %d of %d lines fit.", chartLines, len(rows))
 		rows = rows[:chartLines]

@@ -77,7 +77,7 @@ var (
 	reTable   = regexp.MustCompile(`^\s*\|(.+)\|\s*$`)
 	reRuler   = regexp.MustCompile(`^[\s|:-]+$`)
 	reLink    = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
-	reBare    = regexp.MustCompile(`^(?:\*{3,}|-{3,}|_{3,})$`)
+	reBare    = regexp.MustCompile(`^(?:[-*+•_#` + "`" + `]+|\d{1,3}[.)])$`)
 )
 
 // plainLinks leaves only the text of links: the model must not lead people to other sites.

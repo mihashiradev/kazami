@@ -69,6 +69,13 @@ func first(rows []MetricRow) *Link {
 	return rows[0].Link
 }
 
+// The last line is still being written: its mark alone is not a text.
+func TestParseUnfinished(t *testing.T) {
+	for _, end := range []string{"-", "*", "2.", "##", "`", "``"} {
+		require.Equal(t, []Block{{Type: "text", Text: "Do this:"}}, parse("Do this:\n\n"+end, testLinks), end)
+	}
+}
+
 func TestLinks(t *testing.T) {
 	for ref, want := range map[string]string{
 		"host:web-01": "/hosts/web-01", "host:../x": "", "container:a/b/c": "", "container:a": "", "alerts": "/alerts", "hosts": "/hosts",
