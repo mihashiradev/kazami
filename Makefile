@@ -1,5 +1,4 @@
 # Kazami build. Needs Go 1.27+ and Node 22+.
-# "make e2e" appears with the stage that needs it.
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -16,7 +15,7 @@ GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub agent image agent-image smoke generate sqlc proto openapi rbac test integration lint vuln check
+.PHONY: all ui hub agent image agent-image smoke generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
 
 all: ui hub agent
 
@@ -62,6 +61,19 @@ test:
 # Starts containers with the docker command.
 integration:
 	go test -count=1 -tags integration ./...
+
+# A real hub and agent in a real browser. "npx playwright install chromium" once, or E2E_CHANNEL=chrome.
+# E2E_DOCKER=1 adds the log of a container.
+e2e: hub agent
+	npx playwright test -c e2e
+
+# Twice the expected load by default: make loadgen LOAD="--hosts 100 --series 200000 --duration 1m"
+loadgen:
+	sh deploy/load.sh $(LOAD)
+
+# Archives of a release without publishing: make release-files VERSION=1.0.0
+release-files:
+	sh deploy/release.sh $(VERSION)
 
 lint:
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION) run

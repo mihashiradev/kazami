@@ -1,0 +1,7 @@
+{$KAZAMI_PUBLIC_URL} {
+	# The hub compresses what is worth it and sets the security headers itself.
+	reverse_proxy hub:8080 {
+		# Answers of Kazami AI, lines of logs and events come one by one.
+		flush_interval -1
+	}
+}

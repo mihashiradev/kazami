@@ -11,3 +11,10 @@ node_modules
 # Data and environment of a local hub
 /data/
 .env
+
+# End-to-end test reports
+/test-results/
+
+# Release files and load reports
+/dist/
+/load/

@@ -1,0 +1,46 @@
+# Kazami with Caddy, which gets a certificate for the domain by itself.
+#   1. Point the domain to this machine and open ports 80 and 443.
+#   2. Next to this file make .env:
+#        KAZAMI_SECRET_KEY=   # openssl rand -base64 32 — keep a copy somewhere else, backups need it
+#        KAZAMI_PUBLIC_URL=https://hub.example.com
+#   3. docker compose up -d, then docker compose logs hub: the setup code is there.
+name: kazami
+
+services:
+  hub:
+    image: ghcr.io/mihashiradev/kazami-hub:1
+    restart: unless-stopped
+    environment:
+      KAZAMI_SECRET_KEY: ${KAZAMI_SECRET_KEY:?see the top of docker-compose.yml}
+      KAZAMI_PUBLIC_URL: ${KAZAMI_PUBLIC_URL:?see the top of docker-compose.yml}
+    volumes:
+      - kazami-data:/var/lib/kazami
+    # OTLP and syslog from other machines. These ports have no TLS: do not open them to the internet,
+    # programs can send OTLP to https://<domain>/otlp instead. Remove the lines you do not need.
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "514:514/udp"
+      - "514:514/tcp"
+    # Writing everything to the disk after a stop may take a while.
+    stop_grace_period: 2m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      KAZAMI_PUBLIC_URL: ${KAZAMI_PUBLIC_URL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+
+volumes:
+  kazami-data:
+  caddy-data:
