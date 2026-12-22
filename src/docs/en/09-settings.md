@@ -1,6 +1,6 @@
 ---
 title: Settings and access
-description: Users, roles, SSO sign-in, interface language, backups.
+description: Users, roles, SSO sign-in, mail, data retention, backups and the change log.
 ---
 
 Organization settings are available to admins and the owner: **Settings** at the bottom of the left menu.
@@ -13,6 +13,8 @@ Organization settings are available to admins and the owner: **Settings** at the
 - **Language** — Russian, Ukrainian or English. It's a personal setting and applies in this browser.
 - **Time** — time zone, first day of the week, time format.
 - **Overview** — which home page layout you see.
+- **Mail server** — invitations, password resets and notifications are sent through it. Save the settings and click **Send a test email**. If you change the server address, the password has to be entered again.
+- **Hub** — the version and the addresses for agents and programs. Hub owners also see how much space the data takes and how much is free on the disk.
 
 ## Users and roles
 
@@ -37,11 +39,58 @@ In **Roles and permissions** you can create a custom role and choose **No access
 
 ## Security
 
-Password length, required second factor, session length and IP access. This is also where you'll find the change log: who changed what in the settings.
+Password length, required second factor, session length and IP access. This is also where you set how long to keep the change log.
 
-## Data and backups
+## Change log
 
-- **Retention** — how many days to keep metrics and logs.
-- **Backups** — the schedule and how many copies to keep. Copies are stored in S3: AWS, Cloudflare R2 or any S3-compatible storage (MinIO, Backblaze B2, Wasabi and others).
+The **Audit log** page shows who changed what in the organization, as well as sign-ins and refused sign-ins. Filter the records by person, topic and period. Changes of settings show the old and the new value. **Download CSV** exports what you have filtered.
 
-The **Test connection** button checks storage access step by step: endpoint, keys, bucket, write, read and delete.
+## Data
+
+- **Retention** — how many days to keep metrics and logs. A project can have its own retention period.
+- **Downsample old metrics** — points older than the chosen term are replaced with averages over 5 minutes or an hour. Charts for months load faster and take several times less space. Maximums are kept separately, so `max_over_time` still shows short spikes.
+
+In new organizations downsampling is on, after 7 days with a step of 5 minutes. In organizations that existed before the update you have to turn it on yourself.
+
+> **Important.** The original points cannot be brought back after downsampling. That's why the hub asks you to confirm turning it on and choosing a shorter term.
+
+## Backups
+
+A backup is a copy of the whole hub: the settings, metrics and logs of all organizations. It is managed by the owners of the organization that was created first.
+
+1. Fill in **Backup storage**: Amazon S3, Cloudflare R2 or any S3-compatible storage (MinIO, Backblaze B2, Wasabi and others).
+2. Click **Test connection**. The hub checks the endpoint, keys, bucket, write, read and delete step by step. Then click **Save**.
+3. Turn on **Make backups**, choose the time and how many copies to keep.
+
+The hub sends only what is not in the storage yet, so the second backup and the ones after it are quick. Still, every copy is complete: you don't need the others to restore it. If space is tight, choose a copy without logs or with settings only.
+
+The hub tries a failed backup again in 15 minutes. If that fails too, hub owners get an email and **There is no fresh backup of the hub** appears in **Alerts**.
+
+> **Important.** Backups are encrypted with `KAZAMI_SECRET_KEY` from the environment of the hub. Keep a copy of the key away from the hub and from the backups. They cannot be opened without it.
+
+### Restore the hub
+
+The new machine needs the same key, access to the storage and an empty data directory:
+
+```bash
+export KAZAMI_SECRET_KEY=… KAZAMI_PUBLIC_URL=https://hub.example.com
+export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…
+kazami-hub restore --from s3://kazami-backups/hub --endpoint https://s3.example.com
+```
+
+For Amazon S3 use `--region` instead of `--endpoint`. Then start the hub as usual. Everyone has to sign in again. If the old hub is still running, stop it, otherwise both will send notifications.
+
+Useful options:
+
+| Option | What it does |
+| --- | --- |
+| `--list` | Shows which backups there are. |
+| `--verify-only` | Downloads and checks a backup without changing anything. |
+| `--backup` | Takes the given backup instead of the latest. |
+| `--project acme/shop` | Brings back the data of one project on a stopped hub. |
+
+Check a backup with `--verify-only` at least once a month.
+
+### Backup without S3
+
+`kazami-hub backup --to /mnt/backup` copies the hub to a directory, for example on another disk. The hub has to be stopped for that. Restore it with the same command: `kazami-hub restore --from /mnt/backup`.

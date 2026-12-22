@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Stage 10: data settings, backups, change log
+
+- Backups of the whole hub to Amazon S3, Cloudflare R2 or any S3-compatible storage, every day or on Sundays: settings, metrics and logs, without logs, or settings only. Only new files are sent, still every backup is complete. Everything is encrypted with a key made from `KAZAMI_SECRET_KEY`. **Keep a copy of the key away from the hub: a backup cannot be opened without it.**
+- `kazami-hub restore` brings the hub back on a clean machine from a bucket or a directory, or only one project. `--verify-only` checks a backup without changing anything. `kazami-hub backup --to` makes one in a directory.
+- A failed backup is tried again in 15 minutes. Then the owners get an email and the built-in alert "There is no fresh backup of the hub" fires.
+- Backups and the state of the hub are managed by the owners of the organization that was created first.
+- Downsampling: metrics older than 7 days are kept as averages over 5 minutes or an hour, maximums separately. **It is on in new organizations and off in those that exist already.** The original points cannot be brought back, so the hub asks for a confirmation.
+- The mail server of an organization can be changed in the settings and tested. A new server address needs the password again.
+- The change log has a page of its own with filters by person, topic and period, old and new values of settings and a CSV export.
+- The settings show the addresses of the hub, how much space the data takes and how much is free.
+
 ### Stage 9: dashboards, overview, search
 
 - Dashboards live on the hub: graphs, numbers, gauges, tables, top lists, logs, alerts and text, with a wizard that shows the data before a widget is saved. Every change is saved at once. When somebody else has changed the dashboard meanwhile, their version stays and the page says so.

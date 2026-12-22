@@ -25,7 +25,7 @@ Check three things: the alert is actually **firing**, not **pending**; **Silence
 
 ### How long is data kept?
 
-As long as set in **Settings → Data and backups → Retention**. A project can have its own retention period.
+As long as set in **Settings → Data and backups → Retention**. A project can have its own retention period. If old metrics are downsampled, a chart for months shows averages instead of every point: a warning under the chart says so.
 
 ### How do I change the interface language?
 
