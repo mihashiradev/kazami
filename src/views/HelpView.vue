@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
+  Download,
   FolderKanban,
   LayoutGrid,
   Rocket,
@@ -37,6 +38,7 @@ const ICONS = {
   projects: FolderKanban,
   ai: Sparkles,
   settings: Settings,
+  install: Download,
   faq: CircleHelp,
 }
 const iconOf = (slug) => ICONS[slug] ?? BookOpen

@@ -14,7 +14,7 @@ Organization settings are available to admins and the owner: **Settings** at the
 - **Time** — time zone, first day of the week, time format.
 - **Overview** — which home page layout you see.
 - **Mail server** — invitations, password resets and notifications are sent through it. Save the settings and click **Send a test email**. If you change the server address, the password has to be entered again.
-- **Hub** — the version and the addresses for agents and programs. Hub owners also see how much space the data takes and how much is free on the disk.
+- **Hub** — the version and the addresses for agents and programs. Hub owners also see how much space the data takes and how much is free on the disk, learn about new versions and change the detail of the log. How to update is in [Installing and updating the hub](install).
 
 ## Users and roles
 

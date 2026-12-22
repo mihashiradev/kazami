@@ -23,6 +23,10 @@ Then see what the agent itself says: `docker logs kazami-agent`. The reason is t
 
 Check three things: the alert is actually **firing**, not **pending**; **Silence** isn't turned on for it; and the route in **Notifications** leads to the right channel. The **Test** button on the channel shows whether messages get through.
 
+### How do I update Kazami?
+
+The hub tells about a new version in **Settings → General**. What to do next is in [Installing and updating the hub](install#updating).
+
 ### How long is data kept?
 
 As long as set in **Settings → Data and backups → Retention**. A project can have its own retention period. If old metrics are downsampled, a chart for months shows averages instead of every point: a warning under the chart says so.

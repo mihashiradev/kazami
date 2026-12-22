@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+### Stage 12: before 1.0
+
+**Read before updating**
+
+- Everybody who signs in through SSO has to do it once more.
+- An organization that allows only SSO accepts only its own identity provider: being signed in through the provider of another organization is not enough.
+- After a password change the link with SSO has to be confirmed again.
+- The mail server of the organization that was created first is changed only by its owners: the hub sends its own letters through it.
+- In other organizations the address of a syslog device is set by the owners of the hub. A network that is too wide needs rights in the whole organization.
+- People who manage only a project can no longer invite people from outside the organization.
+- A key of one project cannot take over a host that works in another project.
+- Requests with more than a million points, labels or lines and histograms with more than 500 buckets are refused. The step of a query is at least a second.
+- Syslog devices that the hub does not know are disconnected when unknown sources are turned off.
+
+**New**
+
+- The hub gets a certificate from Let's Encrypt itself with `--tls-autocert`, no reverse proxy is needed.
+- Once a day the hub asks GitHub whether there is a new version and shows it to its owners. It says nothing about itself. `--no-update-check` turns this off.
+- The owners of the hub change how detailed its log is without a restart.
+- A built-in alert tells when the hub refuses data of a key.
+- `--deny-networks` lists the networks that the hub must not connect to.
+- Metrics of the hub itself: time of requests, notifications, tokens of Kazami AI and the last good backup. On `--metrics-addr` there are also profiles for the same machine.
+- The help has a page about installing, updating and moving the hub. `deploy/docker-compose.yml` starts the hub with Caddy.
+- An error on the page has the number of the request, which is in the log of the hub too.
+
+**Better**
+
+- Checked with twice the load of the goals: 1000 hosts, 20 000 containers, 2 million series and 104 GB of logs a day.
+- The preview of a rule shows the data of this moment, not of the last full minute.
+- The interface loads only the language that is used, and has no demo data in it.
+- Pages tell the browser to use HTTPS only and not to open inside of other sites.
+
 ### Stage 11: Kazami AI
 
 - Kazami AI answers questions about hosts, containers, metrics, logs and alerts. It looks at the data itself, shows what it has looked at and draws graphs that can be put on a dashboard. It only reads and sees only what the person asking may see.

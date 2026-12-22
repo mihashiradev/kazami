@@ -70,7 +70,7 @@ the Russian one is shown.
 
 ## A new article
 
-Create a file in `ru/` with the next number, for example `11-backups.md`, and it appears in the contents at once.
+Create a file in `ru/` with the next number, for example `12-traces.md`, and it appears in the contents at once.
 You can choose its icon in the contents in `src/views/HelpView.vue` (the `ICONS` dictionary, by the address of the article).
 
 ## Screenshots
