@@ -25,7 +25,7 @@ export function useAddHost() {
     hub: computed(() => ({ url: INSTANCE.publicUrl, ...INSTANCE.endpoints })),
     // The hub takes OTLP/gRPC on its own port without TLS, while HTTP goes through the main address
     grpcTls: false,
-    sourceTags: false, // source tags will appear together with the list of sources
+    sourceTags: false, // source tags are set when linking: before the first data the source does not exist yet
     /** Projects that a host or source can be added to */
     projects: (source) => projects.value.filter((p) => may(areaOf(source), p.id, 'write')),
     /** Whether adding without a project is allowed */

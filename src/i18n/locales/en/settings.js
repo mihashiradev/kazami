@@ -543,6 +543,12 @@ export default {
     updateRoute: 'changed a notification route',
     removeRoute: 'deleted a notification route',
     moveRoutes: 'changed the order of notification routes',
+    createSource: 'connected a source',
+    updateSource: 'changed a source',
+    removeSource: 'deleted a source',
+    rejectSource: 'rejected a source',
+    restoreSources: 'restored rejected sources',
+    sourcesSettings: 'changed the settings of sources',
   },
 
   // Demo seed data

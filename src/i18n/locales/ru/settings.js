@@ -543,6 +543,12 @@ export default {
     updateRoute: 'изменил маршрут уведомлений',
     removeRoute: 'удалил маршрут уведомлений',
     moveRoutes: 'поменял порядок маршрутов',
+    createSource: 'подключил источник',
+    updateSource: 'изменил источник',
+    removeSource: 'удалил источник',
+    rejectSource: 'отказался от источника',
+    restoreSources: 'вернул отклонённые источники',
+    sourcesSettings: 'изменил настройки источников',
   },
 
   // Initial demo data

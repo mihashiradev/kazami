@@ -167,7 +167,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
         <span>{{ t('sources.activeSeries') }}</span>
         <b class="tnum">{{ seriesText(src.totals.value.series) }}</b>
         <small v-if="unboundSeries" class="sstat__note is-warn tnum">{{ t('sources.list.fromUnbound', { n: seriesText(unboundSeries) }) }}</small>
-        <small v-else class="sstat__note">{{ t('sources.list.allBound') }}</small>
+        <small v-else-if="src.sources.value.length && src.sources.value.every((s) => s.project)" class="sstat__note">{{ t('sources.list.allBound') }}</small>
       </div>
       <RouterLink to="/hosts" class="sstat sstat--link">
         <span><Server :size="13" /> {{ t('sources.list.agents') }}</span>

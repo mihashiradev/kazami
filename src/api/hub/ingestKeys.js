@@ -4,6 +4,7 @@ import { api } from '../client'
 import { useAuth } from './auth'
 import { INSTANCE } from './instance'
 import { useProjects } from './projects'
+import { sourceList, sourcesByKey } from './sourceList'
 import { can } from '@/lib/rbac'
 import { t } from '@/i18n'
 
@@ -19,6 +20,7 @@ export const signals = ['metrics', 'logs']
 
 export function useIngestKeys() {
   const { projects } = useProjects()
+  sourceList.use()
   const everywhere = computed(() => auth.allowed('sources', 'write'))
   const keyOf = (k) => ({
     ...k,
@@ -26,12 +28,12 @@ export function useIngestKeys() {
     lastUsedAt: ms(k.lastUsedAt),
     revoked: !!k.revokedAt,
     rejected: k.rejected && { ...k.rejected, at: ms(k.rejected.at) },
-    sources: null, // the list of sources will appear together with them
   })
   const keys = ref(/** @type {ReturnType<typeof keyOf>[]} */ ([]))
 
   return {
-    keys,
+    /** An agent key is about hosts, it has no sources */
+    keys: computed(() => keys.value.map((k) => ({ ...k, sources: k.kind === 'agent' ? null : (sourcesByKey.value[k.id] ?? []) }))),
     /** Projects that a key can be issued for */
     projects: computed(() => projects.value.filter((p) => can({ perms: p.permissions }, 'sources', 'write'))),
     /** Whether a key without a project can be issued */
@@ -41,8 +43,8 @@ export function useIngestKeys() {
       const area = key.kind === 'agent' ? 'hosts' : 'sources'
       return key.project ? can({ perms: projects.value.find((p) => p.id === key.project)?.permissions }, area, 'write') : auth.allowed(area, 'write')
     },
-    hint: t('sources.tokens.hintNow'),
-    noProjectHint: t('sources.tokenModal.noProjectHintNow'),
+    hint: t('sources.tokens.hint'),
+    noProjectHint: t('sources.tokenModal.noProjectHint'),
 
     async load() {
       keys.value = (await api('get', '/orgs/{org}/ingest-keys', { params: { org: org() } })).items.map(keyOf)

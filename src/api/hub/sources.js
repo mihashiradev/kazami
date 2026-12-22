@@ -1,14 +1,14 @@
 // @ts-check
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { api } from '../client'
-import { mayAnywhere, mayIn } from './alertList'
+import { mayIn } from './alertList'
 import { useAuth } from './auth'
 import { hosts } from './fleet'
 import { INSTANCE } from './instance'
 import { useIngestKeys } from './ingestKeys'
-import { useList } from './list'
 import { useMetrics } from './metrics'
 import { useProjects } from './projects'
+import { sourceList as list } from './sourceList'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { axisLabels, sleep } from '@/lib/time'
 
@@ -20,8 +20,6 @@ const { projects } = useProjects()
 const params = () => ({ org: auth.org.value?.slug ?? '' })
 const at = (id) => ({ ...params(), id })
 const MIN = 60_000
-
-const list = useList(['sources'], async (org) => (mayAnywhere('sources', 'read') ? (await api('get', '/orgs/{org}/sources', { params: { org } })).items : []))
 
 // Ingest rate for the selected period: the hub itself counts points and lines of each source
 const rateData = shallowRef({ times: /** @type {number[]} */ ([]), points: /** @type {Record<string, (number | null)[]>} */ ({}), lines: /** @type {Record<string, (number | null)[]>} */ ({}) })

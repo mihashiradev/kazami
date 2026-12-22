@@ -201,7 +201,7 @@ async function drop() {
           <UiLetterBadge :letter="project.letter" :tint="project.tint" size="xs" />
           {{ project.name }} ·
         </template>
-        {{ s.addr }} · {{ s.version }} · {{ t('sources.since', { date: date(s.firstSeen) }) }} · {{ lastSeen(s) }}
+        {{ [s.addr, s.version].filter(Boolean).join(' · ') }} · {{ t('sources.since', { date: date(s.firstSeen) }) }} · {{ lastSeen(s) }}
       </p>
       <div v-if="s.tags.length" class="src__tags"><UiTag v-for="tag in s.tags" :key="tag" :tag="tag" /></div>
 
@@ -412,8 +412,10 @@ async function drop() {
             <template v-else>{{ t('sources.view.noToken') }}</template>
           </dd>
         </template>
-        <dt>{{ s.kind === 'scrape' ? t('sources.view.exporter') : t('sources.view.sender') }}</dt>
-        <dd>{{ s.version }}</dd>
+        <template v-if="s.version">
+          <dt>{{ s.kind === 'scrape' ? t('sources.view.exporter') : t('sources.view.sender') }}</dt>
+          <dd>{{ s.version }}</dd>
+        </template>
         <dt>{{ s.kind === 'scrape' ? t('sources.view.targetAddr') : t('sources.view.senderAddr') }}</dt>
         <dd class="tnum">{{ s.addr }}</dd>
       </dl>
