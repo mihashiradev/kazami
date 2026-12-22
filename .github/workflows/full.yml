@@ -1,0 +1,104 @@
+# Everything that can be checked: race detector, browser, containers, images, other platforms.
+# It is slow, so it runs only for a release tag or by hand (Actions -> Full -> Run workflow).
+# The quick checks of every push are in ci.yml.
+#
+# Three jobs on purpose: every job is billed separately and compiles the same dependencies again.
+# Each one keeps its own cache of the Go compiler, because the builds differ (race detector,
+# other platforms). With one common cache, as setup-go makes it, only the first job to finish is
+# saved. The cache is renewed when go.sum changes.
+name: Full
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # What can be checked without running the program.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-check-${{ hashFiles('go.sum') }}
+          restore-keys: go-check-
+      - run: npm ci
+      - run: npm run i18n:check
+      - run: npm run docs:check
+      - run: npm run types:check
+      - run: npm run build
+      - run: npm run build:demo
+      - run: go mod tidy -diff
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with: { version: v2.16.0 }
+      - run: make vuln
+      - run: make generate
+      - name: Generated files must be committed, builds must not change tracked files
+        run: git diff --exit-code
+      # The other jobs build for linux/amd64.
+      - name: Other platforms
+        env: { CGO_ENABLED: "0" }
+        run: |
+          GOOS=linux GOARCH=arm64 go build ./...
+          GOOS=linux GOARCH=arm GOARM=7 go build ./...
+          GOOS=windows GOARCH=amd64 go build ./...
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ hashFiles('go.sum') }}
+          restore-keys: go-test-
+      - run: make test
+
+  # The real programs: in a browser, with containers and as images.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-app-${{ hashFiles('go.sum') }}
+          restore-keys: go-app-
+      - run: make ui
+      - run: npx playwright install --with-deps chromium
+      - run: make e2e
+        env: { E2E_DOCKER: "1" }
+      - run: make integration
+      - run: make image
+      - run: make agent-image
+      - run: make smoke
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: e2e, path: test-results, retention-days: 7, if-no-files-found: ignore }

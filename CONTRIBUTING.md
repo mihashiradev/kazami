@@ -57,6 +57,8 @@ Commit messages are in English and follow [Conventional Commits](https://www.con
 | `make generate` | You changed SQL, the protocol, the API or the table of rights. Commit the result. Needs Docker |
 | `make loadgen` | You changed how data is received or stored. See [deploy/load.sh](deploy/load.sh) |
 
+A push runs only the quick checks (`ci.yml`). The race detector, `make e2e`, `make integration` and the images are checked by `full.yml`: for a release tag, or by hand in Actions → Full → Run workflow.
+
 ### Code and texts
 
 - Comments, logs and errors in Go are in English.
@@ -74,6 +76,6 @@ For maintainers:
 
 1. Rename "Unreleased" in `CHANGELOG.md` to `## 1.0.0` and push it.
 2. Push the tag: `git tag v1.0.0 && git push origin v1.0.0`. It builds the archives and the images, signs them and makes a draft of the release.
-3. Read the draft on GitHub and publish it. Hubs learn about the version within a day.
+3. Wait until the Full workflow of the tag is green, then read the draft on GitHub and publish it. Hubs learn about the version within a day.
 
 The images are pushed to the registry at step 2 and are private until the packages are made public.

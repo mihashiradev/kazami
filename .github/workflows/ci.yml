@@ -1,7 +1,5 @@
-# Three jobs on purpose: every job is billed separately and compiles the same dependencies again.
-# Each one keeps its own cache of the Go compiler, because the builds differ (race detector,
-# other platforms). With one common cache, as setup-go makes it, only the first job to finish is
-# saved. The cache is renewed when go.sum changes.
+# Quick checks of every push. The slow ones (race detector, browser, containers, images, other
+# platforms) are in full.yml: they run for a release tag or by hand.
 name: CI
 on:
   push:
@@ -19,85 +17,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What can be checked without running the program.
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod, cache: false }
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
-          path: |
+          path: &go-cache |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-check-${{ hashFiles('go.sum') }}
-          restore-keys: go-check-
+          key: go-lint-${{ hashFiles('go.sum') }}
+          restore-keys: go-lint-
       - run: npm ci
       - run: npm run i18n:check
       - run: npm run docs:check
       - run: npm run types:check
       - run: npm run build
-      - run: npm run build:demo
-      - run: go mod tidy -diff
       - uses: golangci/golangci-lint-action@v10.0.0
+        id: lint
         with: { version: v2.16.0 }
-      - run: make vuln
-      - run: make generate
-      - name: Generated files must be committed, builds must not change tracked files
-        run: git diff --exit-code
-      # The other jobs build for linux/amd64.
-      - name: Other platforms
-        env: { CGO_ENABLED: "0" }
-        run: |
-          GOOS=linux GOARCH=arm64 go build ./...
-          GOOS=linux GOARCH=arm GOARM=7 go build ./...
-          GOOS=windows GOARCH=amd64 go build ./...
+      # Saved even when the linter finds something, or the next run would compile everything again.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.lint.outcome != 'skipped' && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: *go-cache
+          key: go-lint-${{ hashFiles('go.sum') }}
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with: { go-version-file: go.mod, cache: false }
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-test-${{ hashFiles('go.sum') }}
-          restore-keys: go-test-
-      - run: make test
-
-  # The real programs: in a browser, with containers and as images.
-  app:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with: { go-version-file: go.mod, cache: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - uses: actions/cache@v6
+          path: *go-cache
+          key: go-quick-${{ hashFiles('go.sum') }}
+          restore-keys: go-quick-
+      - run: go test ./...
+        id: test
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && steps.cache.outputs.cache-hit != 'true' }}
         with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-app-${{ hashFiles('go.sum') }}
-          restore-keys: go-app-
-      - run: make ui
-      - run: npx playwright install --with-deps chromium
-      - run: make e2e
-        env: { E2E_DOCKER: "1" }
-      - run: make integration
-      - run: make image
-      - run: make agent-image
-      - run: make smoke
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with: { name: e2e, path: test-results, retention-days: 7, if-no-files-found: ignore }
+          path: *go-cache
+          key: go-quick-${{ hashFiles('go.sum') }}
