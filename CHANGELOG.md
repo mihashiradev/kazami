@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Stage 11: Kazami AI
+
+- Kazami AI answers questions about hosts, containers, metrics, logs and alerts. It looks at the data itself, shows what it has looked at and draws graphs that can be put on a dashboard. It only reads and sees only what the person asking may see.
+- An answer is written on the hub: the page can be closed and opened again. An answer can be stopped, a failed one repeated.
+- Models of Anthropic, OpenAI and Google, or a server of your own with an OpenAI-compatible API (Ollama, vLLM, LM Studio). The key is checked before it is saved. A second, fast model may answer simple questions. **Models chosen in the setup of an earlier version were replaced by their successors.**
+- Passwords, tokens and keys in logs are hidden before anything is sent to a provider, and IP addresses are replaced by names. Logs can be left out completely.
+- Limits: $50 a month for an organization and 50 questions a day for a person, both can be changed. **When the budget of the month is used up, owners and admins can still ask, everybody else has to wait for the next month.**
+- With Anthropic, another model of the same provider answers when the chosen one refuses.
+- Chats are personal and are deleted 90 days after the last message.
+- "Ask AI" on the card of an alert opens a chat with a question about it.
+- The right to view Kazami AI is enough to ask questions, so viewers can do it too.
+
 ### Stage 10: data settings, backups, change log
 
 - Backups of the whole hub to Amazon S3, Cloudflare R2 or any S3-compatible storage, every day or on Sundays: settings, metrics and logs, without logs, or settings only. Only new files are sent, still every backup is complete. Everything is encrypted with a key made from `KAZAMI_SECRET_KEY`. **Keep a copy of the key away from the hub: a backup cannot be opened without it.**
