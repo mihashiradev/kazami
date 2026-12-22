@@ -1,12 +1,13 @@
 # A tag like v1.0.0 makes a release: archives, images for three platforms, lists of components and
 # signatures. The release on GitHub stays a draft until a person publishes it.
-# Without a tag the same steps run as a rehearsal and publish nothing.
+# Without a tag the same steps run as a rehearsal and publish nothing: when the way of building
+# changes, or by hand. Start it by hand before the first tag after an update of dependencies.
 name: Release
 on:
   push:
     tags: ["v*"]
     branches: [main]
-    paths: [.github/workflows/release.yml, "deploy/**", go.mod, package-lock.json]
+    paths: [.github/workflows/release.yml, deploy/release.sh, "deploy/*.Dockerfile"]
   workflow_dispatch:
 
 permissions:

@@ -61,6 +61,7 @@ Commit messages are in English and follow [Conventional Commits](https://www.con
 
 - Comments, logs and errors in Go are in English.
 - A text people see must exist in English, Ukrainian and Russian. `npm run i18n:check` and `npm run docs:check` show what is missing.
+- To add a language, open an issue first. The texts are in `src/i18n/locales/`, `src/docs/` and `internal/i18n/`; take English as the original.
 - A change that users notice needs a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 
 ## License of contributions

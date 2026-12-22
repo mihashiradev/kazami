@@ -13,7 +13,7 @@ Self-hosted: one container for the hub, one small container for every machine.
 ![Go](https://img.shields.io/badge/Go-1.27+-2b5da3)
 ![Vue](https://img.shields.io/badge/Vue-3-3d9a5f)
 
-[Install](#install) · [Screenshots](#screenshots) · [Help](src/docs/en/01-start.md) · [API](api/openapi.json) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Install](#install) · [Features](#what-it-does) · [Languages](#languages) · [Screenshots](#screenshots) · [Help](src/docs/en/01-start.md) · [API](api/openapi.json) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -21,17 +21,44 @@ Self-hosted: one container for the hub, one small container for every machine.
 
 ## What it does
 
-- **Hosts and containers.** The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports.
-- **Metrics.** PromQL over all your projects, with a catalog of metrics and ready-made examples.
-- **Logs.** Containers, system journals and services in one search with filters and a live stream.
-- **Alerts.** Rules in PromQL, silences and routes to Telegram, Slack, Discord, email, webhooks, PagerDuty and incident.io.
-- **Dashboards.** Graphs, gauges, tables, logs and text, built with a wizard.
-- **Kazami AI.** An assistant that looks at the same data, shows what it has looked at and changes nothing. You connect your own model provider.
-- **Other sources.** OTLP, Prometheus remote write and syslog. The hub can also read Prometheus targets itself.
-- **Teams.** Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML.
-- **Backups.** The whole hub to any S3-compatible storage, every day.
+Metrics, logs and settings are stored inside the hub, no database is needed next to it.
 
-Metrics, logs and settings are stored inside the hub, no database is needed next to it. The interface is in English, Ukrainian and Russian.
+✅ ready · 🗓️ planned
+
+| Feature | What you get | Status |
+| --- | --- | :---: |
+| **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports | ✅ |
+| **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
+| **Logs** | Containers, system journals and services in one search, with filters and a live stream | ✅ |
+| **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, email, webhooks, PagerDuty and incident.io | ✅ |
+| **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
+| **Kazami AI** | An assistant that looks at the same data, shows what it has looked at and changes nothing. Works with your key from Anthropic, OpenAI or Google, or with your own model server | ✅ |
+| **Other sources** | OTLP, Prometheus remote write and syslog. The hub can also read Prometheus targets itself | ✅ |
+| **Teams** | Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML | ✅ |
+| **Backups** | The whole hub to any S3-compatible storage, every day | ✅ |
+| **Traces** | The path of a request through services, with its logs next to it | 🗓️ 1.1 |
+| **Logs from files** | The agent reads files by a mask, not only containers and the journal | 🗓️ 1.1 |
+| **Top processes** | What takes the processor and memory of a host | 🗓️ 1.1 |
+| **Import and export of dashboards** | Dashboards as JSON files | 🗓️ 1.1 |
+| **Kubernetes** | The agent on every node and a Helm chart for the hub | 🗓️ later |
+| **SCIM** | People are added and turned off by your identity provider | 🗓️ later |
+
+## Languages
+
+| Language | Interface | Help |
+| --- | :---: | :---: |
+| English | ✅ | ✅ |
+| Ukrainian · Українська | ✅ | ✅ |
+| Russian · Русский | ✅ | ✅ |
+| German · Deutsch | 🗓️ | 🗓️ |
+| French · Français | 🗓️ | 🗓️ |
+| Spanish · Español | 🗓️ | 🗓️ |
+| Italian · Italiano | 🗓️ | 🗓️ |
+| Portuguese · Português | 🗓️ | 🗓️ |
+| Polish · Polski | 🗓️ | 🗓️ |
+| Dutch · Nederlands | 🗓️ | 🗓️ |
+
+Want to help with a translation? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Screenshots
 

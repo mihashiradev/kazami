@@ -58,9 +58,12 @@ rbac:
 test:
 	CGO_ENABLED=1 go test -race ./...
 
-# Starts containers with the docker command.
+# Starts containers with the docker command. Runs only the tests of *_integration_test.go, "make test" runs the rest.
+INTEGRATION = $(shell git ls-files -co --exclude-standard "*_integration_test.go")
 integration:
-	go test -count=1 -tags integration ./...
+	go test -count=1 -tags integration \
+	  -run "^($$(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' $(INTEGRATION) | paste -sd '|' -))\$$" \
+	  $(addprefix ./,$(sort $(dir $(INTEGRATION))))
 
 # A real hub and agent in a real browser. "npx playwright install chromium" once, or E2E_CHANNEL=chrome.
 # E2E_DOCKER=1 adds the log of a container.
