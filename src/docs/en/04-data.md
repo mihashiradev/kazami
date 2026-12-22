@@ -56,3 +56,23 @@ A dashboard is your own page of charts for a specific task: "Postgres on db-01",
 3. Pick a ready-made metric for the widget or write PromQL. Labels and units are set automatically.
 
 The star adds a dashboard to **Favorites** — it then appears in the left menu.
+
+### Ready-made dashboards
+
+Every organization already has three dashboards built on agent data: **All hosts**, **Host** and **Containers**. You can change or delete them, and deleted ones do not come back. The setup wizard and the new organization form let you go without them.
+
+### Choosing a host above a dashboard
+
+In **Properties and variables**, add a variable such as **Host**. A list appears above the dashboard, and widget queries use it as `host=~"$host"`. The chosen value goes into the page address, so you can send the link to a colleague.
+
+### Who sees a dashboard
+
+A dashboard without a project is visible to everyone who may see dashboards in the organization. With a **Project**, only people with access to that project see it. The data in widgets is always limited by the rights of the person looking, so two people may see different hosts on the same dashboard.
+
+### When two people edit a dashboard
+
+Changes are saved at once. If a colleague changed the dashboard before you, your last change is not written: Kazami shows the fresh version and tells you so. Make the change again on top of it.
+
+## Search across Kazami
+
+<kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Mac) finds hosts, containers, alerts, dashboards, sources, projects, people, settings sections and help articles. Search by part of a name, an IP address, a container image or a tag. Results include only what you have access to.

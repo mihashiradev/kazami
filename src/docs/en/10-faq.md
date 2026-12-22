@@ -7,7 +7,7 @@ description: Short answers to common questions.
 
 | Keys | Action |
 | --- | --- |
-| <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>⌘</kbd> <kbd>K</kbd> | Search hosts, containers, alerts and sections |
+| <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>⌘</kbd> <kbd>K</kbd> | Search hosts, containers, alerts, dashboards, sections and help |
 | <kbd>/</kbd> | Also opens search when the cursor isn't in an input field |
 | <kbd>Esc</kbd> | Close a dialog, a menu or log line details |
 

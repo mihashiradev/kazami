@@ -7,7 +7,7 @@ description: The home page: three layouts and how to build your own set of widge
 
 ## Three Overview layouts
 
-Pick a layout in **Settings → General → Overview**. It's a personal setting: each user has their own.
+Pick a layout in **Settings → General → Overview**. It's a personal setting: each user has their own. If you can't see the organization settings, your profile has the same choice.
 
 | Layout | Best for |
 | --- | --- |
@@ -32,6 +32,6 @@ At the top is the status line: **All systems normal**, **Running with warnings**
 1. Choose the **Custom** layout and click **Customize** at the top of the page.
 2. **Add widget** opens the catalog: a metric as a number or chart, top hosts, a host map, a single host or project, log errors, links, a note.
 3. In edit mode, each widget has a size (S, M, L, XL), arrows to reorder it, settings and a delete button. You can also drag widgets by their handle.
-4. Click **Done** to save the layout.
+4. Every change is saved at once, and you get the same layout on another computer. **Done** closes edit mode.
 
 Removed something by mistake? An undo button appears at the bottom. **Reset** brings back the default set.

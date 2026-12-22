@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Stage 9: dashboards, overview, search
+
+- Dashboards live on the hub: graphs, numbers, gauges, tables, top lists, logs, alerts and text, with a wizard that shows the data before a widget is saved. Every change is saved at once. When somebody else has changed the dashboard meanwhile, their version stays and the page says so.
+- A dashboard belongs to the whole organization or to one project. The data in widgets is always limited by the rights of the person looking.
+- Variables such as the host above a dashboard are checked and escaped by the hub.
+- Every organization gets three ready-made dashboards, also those that exist already: all hosts, one host, containers. The setup wizard and the form of a new organization let you go without them and the ready-made rules. **The field `rules` of `POST /orgs` and of the setup is now called `starters`.**
+- Favorite dashboards, the layout of the overview and the ways to view lists are personal and kept on the hub, so they are the same on every computer. Choices made earlier in the browser start from the defaults.
+- All three kinds of the overview and the overview of a project work with data of the hub.
+- Search with Ctrl K finds hosts, containers, alerts, dashboards, sources, projects and people by a part of the name, an IP, an image or a tag, and only what the person may see.
+- A host or a source that was moved to another project or deleted is counted once right away; before, its old data was counted for 5 more minutes.
+- People without the right to add hosts no longer see the button on the page of a project.
+
 ### Stage 8: sources
 
 - The hub recognizes programs that send data: a service for OTLP, a Prometheus or an Alloy for remote write, an address for syslog. With a key of a project they belong to it at once, otherwise they wait as unknown sources.
