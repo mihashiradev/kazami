@@ -91,3 +91,12 @@ func (n Net) Client() *http.Client {
 		},
 	}
 }
+
+// Streaming returns an HTTP client for answers that come for minutes: only the connection has a
+// time limit, the rest is up to the context. It does not follow redirects, because they could take
+// a key in a header to somebody else.
+func (n Net) Streaming() *http.Client {
+	t := n.Transport()
+	t.ResponseHeaderTimeout = 0
+	return &http.Client{Transport: t, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}

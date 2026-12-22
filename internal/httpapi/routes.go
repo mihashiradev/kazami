@@ -10,8 +10,10 @@ import (
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/llm"
 	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/live"
 	"github.com/mihashiradev/kazami/internal/service/org"
@@ -138,6 +140,15 @@ func (a *api) routes() []route {
 		{"DELETE", "/orgs/{org}/dashboards/{id}", inOrg, "", 0, "dashboards", "Delete a dashboard", on(a.deleteDashboard)},
 		{"PUT", "/orgs/{org}/dashboards/{id}/favorite", inOrgPerson, "", 0, "dashboards", "Add a dashboard to my favorites", on(a.addFavorite)},
 		{"DELETE", "/orgs/{org}/dashboards/{id}/favorite", inOrgPerson, "", 0, "dashboards", "Take a dashboard out of my favorites", on(a.removeFavorite)},
+		{"GET", "/orgs/{org}/ai", inOrgPerson, authz.AI, authz.Read, "ai", "Whether Kazami AI is on and how many questions are left for today", on(a.aiStatus)},
+		{"GET", "/orgs/{org}/ai/chats", inOrgPerson, authz.AI, authz.Read, "ai", "My chats, the newest first", on(a.aiChats)},
+		{"POST", "/orgs/{org}/ai/messages", inOrgPerson, authz.AI, authz.Read, "ai", "Ask a question; the answer is written in the background, watch its events", on(a.askAI)},
+		{"GET", "/orgs/{org}/ai/chats/{id}", inOrgPerson, authz.AI, authz.Read, "ai", "A chat with its messages", on(a.aiChat)},
+		{"PATCH", "/orgs/{org}/ai/chats/{id}", inOrgPerson, authz.AI, authz.Read, "ai", "Rename a chat", on(a.renameAIChat)},
+		{"DELETE", "/orgs/{org}/ai/chats/{id}", inOrgPerson, authz.AI, authz.Read, "ai", "Delete a chat", on(a.deleteAIChat)},
+		{"POST", "/orgs/{org}/ai/chats/{id}/stop", inOrgPerson, authz.AI, authz.Read, "ai", "Stop the answer, what is written stays", on(a.stopAI)},
+		{"GET", "/orgs/{org}/ai/chats/{id}/messages/{message}/events", inOrgPerson, authz.AI, authz.Read, "ai", "The state of an answer and then its changes until it is ready", stream[answerPath, ai.Update](a.watchAI)},
+
 		{"GET", "/orgs/{org}/search", inOrg, "", 0, "org", "Find hosts, containers, alerts, dashboards, projects, sources and people", on(a.search)},
 		{"GET", "/orgs/{org}/presets", inOrg, "", 0, "metrics", "Queries behind the graphs of the UI", on(a.presets)},
 		{"GET", "/orgs/{org}/events", inOrg, "", 0, "org", "What to read again; the first event and events without a topic mean everything", stream[orgPath, live.Event](a.events)},
@@ -194,6 +205,12 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/settings/mail", inOrg, authz.Org, authz.Read, "org", "Mail server", on(a.mail)},
 		{"PATCH", "/orgs/{org}/settings/mail", inOrg, authz.Org, authz.Write, "org", "Change the mail server", on(a.setMail)},
 		{"POST", "/orgs/{org}/settings/mail/test", inOrgPerson, authz.Org, authz.Write, "org", "Send a test letter to yourself", on(a.testMail)},
+		{"GET", "/orgs/{org}/settings/ai", inOrg, authz.Org, authz.Read, "org", "Settings of Kazami AI", on(a.aiSettings)},
+		{"PATCH", "/orgs/{org}/settings/ai", inOrg, authz.Org, authz.Write, "org", "Change the settings of Kazami AI", on(a.setAI)},
+		{"GET", "/orgs/{org}/settings/ai/models", inOrg, authz.Org, authz.Read, "org", "Models of the connected providers", on(a.aiModels)},
+		{"PUT", "/orgs/{org}/settings/ai/providers/{provider}", inOrg, authz.Org, authz.Write, "org", "Connect a provider of models or change its key", on(a.connectAI)},
+		{"POST", "/orgs/{org}/settings/ai/providers/{provider}/check", inOrg, authz.Org, authz.Write, "org", "Check the saved key of a provider", on(a.checkAIKey)},
+		{"DELETE", "/orgs/{org}/settings/ai/providers/{provider}", inOrg, authz.Org, authz.Write, "org", "Disconnect a provider of models", on(a.disconnectAI)},
 		{"GET", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Read, "org", "Sign-in rules", on(a.security)},
 		{"PATCH", "/orgs/{org}/settings/security", inOrg, authz.Org, authz.Write, "org", "Change sign-in rules", on(a.setSecurity)},
 		{"GET", "/orgs/{org}/settings/sso", inOrg, authz.Org, authz.Read, "org", "Identity provider", on(a.sso)},
@@ -326,9 +343,15 @@ func (a *api) checkStorage(ctx context.Context, c *call, in objstore.StorageInpu
 	return checked(c, r, err)
 }
 
-func (a *api) checkAI(ctx context.Context, c *call, in setup.LLMInput) (checkOut, error) {
-	r, err := a.Setup.CheckAI(ctx, in)
-	return checked(c, r, err)
+type aiCheckOut struct {
+	checkOut
+	Models []llm.Model `json:"models" description:"What a server of one's own has. Empty for the others: their models are known"`
+}
+
+func (a *api) checkAI(ctx context.Context, c *call, in setup.LLMInput) (aiCheckOut, error) {
+	r, models, err := a.Setup.CheckAI(ctx, in)
+	out, err := checked(c, r, err)
+	return aiCheckOut{out, models}, err
 }
 
 type applyEvent struct {

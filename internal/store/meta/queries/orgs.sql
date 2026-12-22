@@ -79,7 +79,8 @@ AS INTEGER) AS shut_out;
 -- name: ListMemberships :many
 SELECT sqlc.embed(orgs), sqlc.embed(roles), sqlc.embed(security_settings),
        sso_settings.enabled AS sso_enabled, sso_settings.enforce AS sso_enforce, sso_settings.domains AS sso_domains,
-       EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = orgs.id AND sso_identities.user_id = org_members.user_id) AS sso_linked
+       EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = orgs.id AND sso_identities.user_id = org_members.user_id) AS sso_linked,
+       EXISTS (SELECT 1 FROM ai_settings WHERE ai_settings.org_id = orgs.id AND ai_settings.enabled = 1) AS ai_enabled
 FROM org_members
 JOIN orgs ON orgs.id = org_members.org_id
 JOIN roles ON roles.id = org_members.role_id

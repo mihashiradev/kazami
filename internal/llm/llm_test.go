@@ -17,11 +17,13 @@ func TestValidate(t *testing.T) {
 		in   Access
 		want string // the key of the only problem
 	}{
-		{Access{Provider: Anthropic, Model: "claude-opus-5-5", Key: "sk-ant-aaaaaaaaaaaaaaaaaaaa"}, ""},
-		{Access{Provider: Anthropic, Model: "claude-opus-5-5"}, "settings.ai.keyEmpty"},
-		{Access{Provider: OpenAI, Model: "gpt-5", Key: "sk-aaaa aaaaaaaaaaaaaaaaaa"}, "settings.ai.keySpaces"},
-		{Access{Provider: Google, Model: "gemini", Key: "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}, "settings.ai.keyPrefix"},
-		{Access{Provider: OpenAI, Model: "gpt-5", Key: "sk-a"}, "settings.ai.keyShort"},
+		{Access{Provider: Anthropic, Model: "claude-opus-5-6", Key: "sk-ant-aaaaaaaaaaaaaaaaaaaa"}, ""},
+		{Access{Provider: Anthropic, Model: "claude-opus-5-6"}, "settings.ai.keyEmpty"},
+		{Access{Provider: OpenAI, Model: "gpt-6.2-sol", Key: "sk-aaaa aaaaaaaaaaaaaaaaaa"}, "settings.ai.keySpaces"},
+		{Access{Provider: Google, Model: "gemini-helium", Key: "AQ.aaaaaaaaaaaaaaaaaaaaaaaa"}, ""},
+		{Access{Provider: Anthropic, Model: "claude-opus-5-6", Key: "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}, "settings.ai.keyPrefix"},
+		{Access{Provider: OpenAI, Model: "gpt-5", Key: "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}, "err.value"},
+		{Access{Provider: OpenAI, Model: "gpt-6-luna", Key: "sk-a"}, "settings.ai.keyShort"},
 		{Access{Provider: Local, Model: "llama3:8b", BaseURL: "http://ollama:11434/v1/"}, ""},
 		{Access{Provider: Local, Model: "llama3", BaseURL: "ollama"}, "setup.ai.baseUrlErr"},
 		{Access{Provider: "other"}, "err.value"},
@@ -66,7 +68,10 @@ func TestCheck(t *testing.T) {
 		{Access{Provider: Local, BaseURL: srv.URL, Model: "qwen"}, "llm.fail.model"},
 		{Access{Provider: Local, BaseURL: srv.URL + "/x", Model: "qwen"}, "llm.fail.key"},
 	} {
-		r := tc.in.check(t.Context(), net, srv.URL)
+		if tc.in.Provider != Local {
+			tc.in.Endpoint = srv.URL
+		}
+		r := tc.in.Check(t.Context(), net)
 		if tc.want == "" {
 			require.True(t, r.OK(), "%+v: %+v", tc.in, r.Err)
 			continue

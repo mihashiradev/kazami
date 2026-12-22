@@ -19,6 +19,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -115,7 +116,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path()})
-	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx)); err != nil {
+	searchSvc := search.New(c, alertsSvc, dashboardsSvc)
+	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Search: searchSvc})
+	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {
 		return err
 	}
 
@@ -135,7 +138,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Ingest:         ingestSvc,
 		Sources:        sources.New(c, ingestSvc, bus),
 		Dashboards:     dashboardsSvc,
-		Search:         search.New(c, alertsSvc, dashboardsSvc),
+		Search:         searchSvc,
+		AI:             aiSvc,
 		Telemetry:      telemetrySvc,
 		Live:           bus,
 		OTLPGRPCAddr:   cfg.OTLPGRPCAddr,

@@ -57,7 +57,7 @@ func Memberships(ctx context.Context, q *db.Queries, user db.User, ip netip.Addr
 		}
 		out = append(out, Membership{
 			Org: r.Org, Role: r.Role, Security: r.SecuritySetting, Perms: perms, Projects: byOrg[r.Org.ID],
-			IPAllowed: InAllowlist(list, ip),
+			IPAllowed: InAllowlist(list, ip), AI: r.AiEnabled,
 			// The owner always has a way in, even when the identity provider is down.
 			PasswordBlocked: blocked && r.Role.ID != authz.Owner,
 		})

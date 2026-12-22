@@ -1594,6 +1594,431 @@
         ]
       }
     },
+    "/orgs/{org}/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Whether Kazami AI is on and how many questions are left for today",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ai/chats": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "My chats, the newest first",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ai/chats/{id}": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "A chat with its messages",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Thread"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Delete a chat",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Rename a chat",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameChatIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ai/chats/{id}/messages/{message}/events": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "The state of an answer and then its changes until it is ready",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "message",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Update"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ai/chats/{id}/stop": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Stop the answer, what is written stays",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/ai/messages": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Ask a question; the answer is written in the background, watch its events",
+        "description": "Permission: ai:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asked"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/alert-events": {
       "get": {
         "tags": [
@@ -6716,6 +7141,378 @@
         ]
       }
     },
+    "/orgs/{org}/settings/ai": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Settings of Kazami AI",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Change the settings of Kazami AI",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The version that was read; the change is refused if it is not the last one",
+            "schema": {
+              "description": "The version that was read; the change is refused if it is not the last one",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAIIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/ai/models": {
+      "get": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Models of the connected providers",
+        "description": "Permission: org:read",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/ai/providers/{provider}": {
+      "put": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Connect a provider of models or change its key",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "google",
+                "local"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectAIIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Disconnect a provider of models",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "google",
+                "local"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/settings/ai/providers/{provider}/check": {
+      "post": {
+        "tags": [
+          "org"
+        ],
+        "summary": "Check the saved key of a provider",
+        "description": "Permission: org:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "google",
+                "local"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsType2"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/settings/mail": {
       "get": {
         "tags": [
@@ -8638,7 +9435,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Check"
+                  "$ref": "#/components/schemas/AiCheck"
                 }
               }
             }
@@ -8972,6 +9769,35 @@
         ],
         "type": "object"
       },
+      "AiCheck": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "models": {
+            "description": "What a server of one's own has. Empty for the others: their models are known",
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            },
+            "type": "array"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "steps",
+          "models"
+        ],
+        "type": "object"
+      },
       "Alert": {
         "properties": {
           "ack": {
@@ -9153,6 +9979,81 @@
         },
         "required": [
           "type"
+        ],
+        "type": "object"
+      },
+      "AreaRow": {
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn",
+              "crit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "status",
+          "rating",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AskIn": {
+        "properties": {
+          "chat": {
+            "description": "Empty for a new chat",
+            "type": "string"
+          },
+          "period": {
+            "description": "What time to look at",
+            "enum": [
+              "",
+              "1h",
+              "6h",
+              "24h",
+              "7d"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "@name mentions a host, a container or a service",
+            "maxLength": 4000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "Asked": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Message"
+          },
+          "chat": {
+            "$ref": "#/components/schemas/Chat"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Message"
+          }
+        },
+        "required": [
+          "chat",
+          "question",
+          "answer"
         ],
         "type": "object"
       },
@@ -9398,6 +10299,83 @@
         ],
         "type": "object"
       },
+      "Block": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaRow"
+            },
+            "type": "array"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/Chart"
+            },
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricRow"
+            },
+            "type": "array"
+          },
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/NextStep"
+            },
+            "type": "array"
+          },
+          "ordered": {
+            "description": "The points are numbered",
+            "type": "boolean"
+          },
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The only markup is **bold** and code in backquotes",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "charts",
+              "metrics",
+              "heading",
+              "bullets",
+              "verdict",
+              "text",
+              "code",
+              "next"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "BlockUpdate": {
+        "properties": {
+          "block": {
+            "$ref": "#/components/schemas/Block"
+          },
+          "index": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index",
+          "block"
+        ],
+        "type": "object"
+      },
       "Catalog": {
         "properties": {
           "items": {
@@ -9561,6 +10539,80 @@
             "format": "date-time",
             "type": "string"
           },
+          "legend": {
+            "description": "Names of series, like {{host}}",
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ChartLine"
+            },
+            "type": "array"
+          },
+          "stepMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "threshold": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "thresholdLabel": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "description": "As in kazami.unit of an answer of a query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "query",
+          "legend",
+          "unit",
+          "from",
+          "stepMs",
+          "series",
+          "threshold",
+          "thresholdLabel"
+        ],
+        "type": "object"
+      },
+      "ChartLine": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": [
+                "null",
+                "number"
+              ]
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "type": "object"
+      },
+      "ChartType2": {
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
           "stepMs": {
             "format": "int64",
             "type": "integer"
@@ -9579,6 +10631,46 @@
           "from",
           "stepMs",
           "values"
+        ],
+        "type": "object"
+      },
+      "Chat": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the last question was asked",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ChatList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Chat"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -9668,6 +10760,24 @@
           "url": {
             "description": "Webhook: the address",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConnectAIIn": {
+        "properties": {
+          "baseUrl": {
+            "description": "Only for a server of your own",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "key": {
+            "description": "Never returned. Without it the old key stays, unless the address changes",
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "type": "object"
@@ -10481,6 +11591,25 @@
         ],
         "type": "object"
       },
+      "DataType3": {
+        "properties": {
+          "maskSecrets": {
+            "type": "boolean"
+          },
+          "sendIps": {
+            "type": "boolean"
+          },
+          "sendLogs": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sendLogs",
+          "maskSecrets",
+          "sendIps"
+        ],
+        "type": "object"
+      },
       "DeleteOrgIn": {
         "properties": {
           "name": {
@@ -10651,6 +11780,10 @@
       },
       "Details": {
         "properties": {
+          "ai": {
+            "description": "Kazami AI is on",
+            "type": "boolean"
+          },
           "contactEmail": {
             "type": "string"
           },
@@ -10727,6 +11860,7 @@
           "role",
           "roleName",
           "permissions",
+          "ai",
           "version",
           "contactEmail"
         ],
@@ -10745,7 +11879,7 @@
             "type": "array"
           },
           "chart": {
-            "$ref": "#/components/schemas/Chart",
+            "$ref": "#/components/schemas/ChartType2",
             "description": "null for alerts of the hub itself"
           },
           "events": {
@@ -12129,6 +13263,42 @@
         ],
         "type": "object"
       },
+      "Limits": {
+        "properties": {
+          "monthlyUsd": {
+            "description": "When it is spent, only owners and administrators may ask",
+            "format": "int64",
+            "type": "integer"
+          },
+          "perUserDaily": {
+            "description": "Questions of one person a day",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "monthlyUsd",
+          "perUserDaily"
+        ],
+        "type": "object"
+      },
+      "Link": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "query": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "LogFacets": {
         "properties": {
           "host": {
@@ -12871,6 +14041,79 @@
         ],
         "type": "object"
       },
+      "Message": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/Block"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reasoning": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "thinking",
+              "answering",
+              "done",
+              "stopped",
+              "error"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepType2"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "Of a question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status",
+          "text",
+          "reasoning",
+          "steps",
+          "blocks",
+          "model",
+          "createdAt",
+          "finishedAt"
+        ],
+        "type": "object"
+      },
       "Metadata": {
         "properties": {
           "data": {
@@ -12932,6 +14175,38 @@
           "unit",
           "help",
           "series"
+        ],
+        "type": "object"
+      },
+      "MetricRow": {
+        "properties": {
+          "change": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "tone": {
+            "enum": [
+              "good",
+              "bad",
+              "neutral"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "change",
+          "tone",
+          "link"
         ],
         "type": "object"
       },
@@ -13007,6 +14282,108 @@
         "required": [
           "challenge",
           "code"
+        ],
+        "type": "object"
+      },
+      "Model": {
+        "properties": {
+          "fast": {
+            "description": "The first choice for short tasks",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inputUsd": {
+            "description": "Price of a million tokens, 0 for a server of your own",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outputUsd": {
+            "format": "double",
+            "type": "number"
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "google",
+              "local"
+            ],
+            "type": "string"
+          },
+          "quality": {
+            "description": "How well it investigates incidents",
+            "enum": [
+              "high",
+              "mid",
+              "low"
+            ],
+            "type": "string"
+          },
+          "recommended": {
+            "description": "The first choice among the models of its provider",
+            "type": "boolean"
+          },
+          "speed": {
+            "enum": [
+              "slower",
+              "fast",
+              "veryFast",
+              "gpu"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "id",
+          "name",
+          "quality",
+          "speed",
+          "recommended",
+          "fast",
+          "inputUsd",
+          "outputUsd"
+        ],
+        "type": "object"
+      },
+      "ModelList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ModelRef": {
+        "properties": {
+          "id": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "google",
+              "local"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "id"
         ],
         "type": "object"
       },
@@ -13161,6 +14538,23 @@
         ],
         "type": "object"
       },
+      "NextStep": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "Notify": {
         "properties": {
           "email": {
@@ -13237,6 +14631,10 @@
       },
       "OrgInfo": {
         "properties": {
+          "ai": {
+            "description": "Kazami AI is on",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -13305,7 +14703,8 @@
           "createdAt",
           "role",
           "roleName",
-          "permissions"
+          "permissions",
+          "ai"
         ],
         "type": "object"
       },
@@ -13858,6 +15257,58 @@
         ],
         "type": "object"
       },
+      "ProviderState": {
+        "properties": {
+          "addedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "addedBy": {
+            "description": "Empty if the person is gone",
+            "type": "string"
+          },
+          "baseUrl": {
+            "description": "Only for a server of your own",
+            "type": "string"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "google",
+              "local"
+            ],
+            "type": "string"
+          },
+          "key": {
+            "$ref": "#/components/schemas/SecretSet"
+          },
+          "ok": {
+            "description": "The last check went well",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "baseUrl",
+          "key",
+          "addedBy",
+          "addedAt",
+          "ok",
+          "checkedAt"
+        ],
+        "type": "object"
+      },
       "Query": {
         "properties": {
           "expr": {
@@ -13904,6 +15355,18 @@
           "at",
           "points",
           "reason"
+        ],
+        "type": "object"
+      },
+      "RenameChatIn": {
+        "properties": {
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
         ],
         "type": "object"
       },
@@ -15093,6 +16556,57 @@
         ],
         "type": "object"
       },
+      "SetAIIn": {
+        "properties": {
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "fastModel": {
+            "$ref": "#/components/schemas/ModelRef"
+          },
+          "maskSecrets": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelRef"
+          },
+          "monthlyUsd": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "perUserDaily": {
+            "maximum": 100000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "sendIps": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "sendLogs": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SetBackupsIn": {
         "properties": {
           "contents": {
@@ -15467,6 +16981,51 @@
         ],
         "type": "object"
       },
+      "SettingsType2": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DataType3"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "fastModel": {
+            "$ref": "#/components/schemas/ModelRef",
+            "description": "For titles of chats and simple questions"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelRef"
+          },
+          "providers": {
+            "description": "Only connected ones",
+            "items": {
+              "$ref": "#/components/schemas/ProviderState"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/Spent"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "enabled",
+          "model",
+          "fastModel",
+          "providers",
+          "data",
+          "limits",
+          "usage"
+        ],
+        "type": "object"
+      },
       "SigninInput": {
         "properties": {
           "clientId": {
@@ -15762,6 +17321,28 @@
         ],
         "type": "object"
       },
+      "Spent": {
+        "properties": {
+          "monthUsd": {
+            "format": "double",
+            "type": "number"
+          },
+          "requests": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "topUser": {
+            "description": "Who asks the most, may be empty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthUsd",
+          "requests",
+          "topUser"
+        ],
+        "type": "object"
+      },
       "StartedLink": {
         "properties": {
           "expiresAt": {
@@ -15775,6 +17356,33 @@
         "required": [
           "url",
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "budget": {
+            "description": "false if the money of the month is spent and the caller may not ask",
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "left": {
+            "description": "How many questions the caller may ask today",
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "$ref": "#/components/schemas/Model",
+            "description": "null if no model is connected"
+          }
+        },
+        "required": [
+          "enabled",
+          "model",
+          "left",
+          "budget"
         ],
         "type": "object"
       },
@@ -15795,6 +17403,41 @@
           "id",
           "ok",
           "ms"
+        ],
+        "type": "object"
+      },
+      "StepType2": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "metrics",
+              "catalog",
+              "logs",
+              "histogram",
+              "hosts",
+              "host",
+              "containers",
+              "container",
+              "events",
+              "alerts",
+              "history",
+              "search",
+              "chart"
+            ],
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "text": {
+            "description": "The query or the name of what was looked at, may be empty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "link"
         ],
         "type": "object"
       },
@@ -15972,6 +17615,10 @@
       },
       "Summary": {
         "properties": {
+          "ai": {
+            "description": "Kazami AI is on",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -16050,6 +17697,7 @@
           "role",
           "roleName",
           "permissions",
+          "ai",
           "members",
           "ipAllowed"
         ],
@@ -16248,6 +17896,39 @@
         ],
         "type": "object"
       },
+      "Thread": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Message"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the last question was asked",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ],
+        "type": "object"
+      },
       "Token": {
         "properties": {
           "createdAt": {
@@ -16317,6 +17998,61 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Update": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockUpdate"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": "string"
+          },
+          "first": {
+            "description": "It holds everything so far: whatever the page had is out of date",
+            "type": "boolean"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reasoning": {
+            "description": "To add at the end",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "thinking",
+              "answering",
+              "done",
+              "stopped",
+              "error"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "description": "To add at the end",
+            "items": {
+              "$ref": "#/components/schemas/StepType2"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "New title of the chat",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many blocks there are now, the rest has to go",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "model",
+          "total"
         ],
         "type": "object"
       },

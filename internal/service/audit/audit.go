@@ -92,6 +92,11 @@ const (
 	StorageSecret      = "storageSecret"
 	StorageTested      = "storageTested"
 	StorageFailed      = "storageFailed"
+	AIChanged          = "aiChanged"
+	AddLLMKey          = "addLlmKey"
+	RemoveLLMKey       = "removeLlmKey"
+	SetModel           = "setModel"
+	SetFastModel       = "setFastModel"
 )
 
 // Kinds of actors.

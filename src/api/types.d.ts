@@ -1718,6 +1718,382 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orgs/{org}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether Kazami AI is on and how many questions are left for today
+         * @description Permission: ai:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Status"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ai/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My chats, the newest first
+         * @description Permission: ai:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChatList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ai/chats/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A chat with its messages
+         * @description Permission: ai:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Thread"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a chat
+         * @description Permission: ai:read
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename a chat
+         * @description Permission: ai:read
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RenameChatIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/ai/chats/{id}/messages/{message}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of an answer and then its changes until it is ready
+         * @description Permission: ai:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    message: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["Update"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ai/chats/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the answer, what is written stays
+         * @description Permission: ai:read
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/ai/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question; the answer is written in the background, watch its events
+         * @description Permission: ai:read
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["AskIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Asked"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/alert-events": {
         parameters: {
             query?: never;
@@ -5589,6 +5965,288 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings of Kazami AI
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the settings of Kazami AI
+         * @description Permission: org:write
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SetAIIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/settings/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models of the connected providers
+         * @description Permission: org:read
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModelList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/settings/ai/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Connect a provider of models or change its key
+         * @description Permission: org:write
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    provider: "anthropic" | "openai" | "google" | "local";
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ConnectAIIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Disconnect a provider of models
+         * @description Permission: org:write
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    provider: "anthropic" | "openai" | "google" | "local";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/settings/ai/providers/{provider}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the saved key of a provider
+         * @description Permission: org:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    provider: "anthropic" | "openai" | "google" | "local";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SettingsType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/settings/mail": {
         parameters: {
             query?: never;
@@ -7147,7 +7805,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Check"];
+                        "application/json": components["schemas"]["AiCheck"];
                     };
                 };
                 default: {
@@ -7443,6 +8101,13 @@ export interface components {
             senders?: string[];
             tags?: string[];
         };
+        AiCheck: {
+            error?: string;
+            /** @description What a server of one's own has. Empty for the others: their models are known */
+            models: components["schemas"]["Model"][];
+            ok: boolean;
+            steps: components["schemas"]["Step"][];
+        };
         Alert: {
             ack: components["schemas"]["Ack"];
             /** @description Ids of the channels where it goes */
@@ -7498,6 +8163,29 @@ export interface components {
             task?: "encrypt" | "org" | "owner" | "signin" | "mail" | "data" | "ai";
             /** @enum {string} */
             type: "task" | "done" | "failed";
+        };
+        AreaRow: {
+            area: string;
+            rating: string;
+            reason: string;
+            /** @enum {string} */
+            status: "ok" | "warn" | "crit";
+        };
+        AskIn: {
+            /** @description Empty for a new chat */
+            chat?: string;
+            /**
+             * @description What time to look at
+             * @enum {string}
+             */
+            period?: "" | "1h" | "6h" | "24h" | "7d";
+            /** @description @name mentions a host, a container or a service */
+            text: string;
+        };
+        Asked: {
+            answer: components["schemas"]["Message"];
+            chat: components["schemas"]["Chat"];
+            question: components["schemas"]["Message"];
         };
         AuditPage: {
             items: components["schemas"]["AuditRecord"][];
@@ -7587,6 +8275,24 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        Block: {
+            areas?: components["schemas"]["AreaRow"][];
+            charts?: components["schemas"]["Chart"][];
+            metrics?: components["schemas"]["MetricRow"][];
+            next?: components["schemas"]["NextStep"][];
+            /** @description The points are numbered */
+            ordered?: boolean;
+            points?: string[];
+            /** @description The only markup is **bold** and code in backquotes */
+            text?: string;
+            title?: string;
+            /** @enum {string} */
+            type: "charts" | "metrics" | "heading" | "bullets" | "verdict" | "text" | "code" | "next";
+        };
+        BlockUpdate: {
+            block: components["schemas"]["Block"];
+            index: number;
+        };
         Catalog: {
             items: components["schemas"]["Metric"][];
             /** @description There are more metrics than fit into the answer */
@@ -7640,9 +8346,42 @@ export interface components {
         Chart: {
             /** Format: date-time */
             from: string;
+            /** @description Names of series, like {{host}} */
+            legend: string;
+            query: string;
+            series: components["schemas"]["ChartLine"][];
+            /** Format: int64 */
+            stepMs: number;
+            threshold: null | number;
+            thresholdLabel: string;
+            title: string;
+            /** @description As in kazami.unit of an answer of a query */
+            unit: string;
+        };
+        ChartLine: {
+            name: string;
+            values: (null | number)[];
+        };
+        ChartType2: {
+            /** Format: date-time */
+            from: string;
             /** Format: int64 */
             stepMs: number;
             values: (null | number)[];
+        };
+        Chat: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            title: string;
+            /**
+             * Format: date-time
+             * @description When the last question was asked
+             */
+            updatedAt: string;
+        };
+        ChatList: {
+            items: components["schemas"]["Chat"][];
         };
         Check: {
             error?: string;
@@ -7672,6 +8411,12 @@ export interface components {
             to?: string;
             /** @description Webhook: the address */
             url?: string;
+        };
+        ConnectAIIn: {
+            /** @description Only for a server of your own */
+            baseUrl?: string;
+            /** @description Never returned. Without it the old key stays, unless the address changes */
+            key?: null | string;
         };
         Container: {
             /** @description Project of Docker Compose */
@@ -7914,6 +8659,11 @@ export interface components {
             /** @enum {string} */
             resultType: "matrix" | "vector" | "scalar";
         };
+        DataType3: {
+            maskSecrets: boolean;
+            sendIps: boolean;
+            sendLogs: boolean;
+        };
         DeleteOrgIn: {
             /** @description Exact name of what is deleted */
             name: string;
@@ -7965,6 +8715,8 @@ export interface components {
             unit: string;
         };
         Details: {
+            /** @description Kazami AI is on */
+            ai: boolean;
             contactEmail: string;
             /** Format: date-time */
             createdAt: string;
@@ -7998,7 +8750,7 @@ export interface components {
             /** @description Ids of the channels where it goes */
             channels: string[];
             /** @description null for alerts of the hub itself */
-            chart: components["schemas"]["Chart"];
+            chart: components["schemas"]["ChartType2"];
             /** @description The newest first */
             events: components["schemas"]["EventType3"][];
             /** Format: date-time */
@@ -8420,6 +9172,24 @@ export interface components {
             key: string;
             value: string;
         };
+        Limits: {
+            /**
+             * Format: int64
+             * @description When it is spent, only owners and administrators may ask
+             */
+            monthlyUsd: number;
+            /**
+             * Format: int64
+             * @description Questions of one person a day
+             */
+            perUserDaily: number;
+        };
+        Link: {
+            path: string;
+            query?: {
+                [key: string]: string;
+            };
+        };
         LogFacets: {
             host: components["schemas"]["Facet"];
             level: components["schemas"]["Facet"];
@@ -8628,6 +9398,24 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "admin" | "editor" | "viewer";
         };
+        Message: {
+            blocks: components["schemas"]["Block"][];
+            /** Format: date-time */
+            createdAt: string;
+            error?: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            id: string;
+            model: string;
+            reasoning: string;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            /** @enum {string} */
+            status: "thinking" | "answering" | "done" | "stopped" | "error";
+            steps: components["schemas"]["StepType2"][];
+            /** @description Of a question */
+            text: string;
+        };
         Metadata: {
             data: {
                 [key: string]: components["schemas"]["Description"][];
@@ -8645,6 +9433,14 @@ export interface components {
             type: "counter" | "gauge" | "histogram" | "gaugehistogram" | "summary" | "info" | "stateset" | "unknown";
             /** @description As in kazami.unit of an answer */
             unit: string;
+        };
+        MetricRow: {
+            change: string;
+            label: string;
+            link: components["schemas"]["Link"];
+            /** @enum {string} */
+            tone: "good" | "bad" | "neutral";
+            value: string;
         };
         Metrics: {
             /** @description Temperature of the processor */
@@ -8666,6 +9462,38 @@ export interface components {
             code: string;
             /** @description Connect the account of the identity provider */
             link?: boolean;
+        };
+        Model: {
+            /** @description The first choice for short tasks */
+            fast: boolean;
+            id: string;
+            /**
+             * Format: double
+             * @description Price of a million tokens, 0 for a server of your own
+             */
+            inputUsd: number;
+            name: string;
+            /** Format: double */
+            outputUsd: number;
+            /** @enum {string} */
+            provider: "anthropic" | "openai" | "google" | "local";
+            /**
+             * @description How well it investigates incidents
+             * @enum {string}
+             */
+            quality: "high" | "mid" | "low";
+            /** @description The first choice among the models of its provider */
+            recommended: boolean;
+            /** @enum {string} */
+            speed: "slower" | "fast" | "veryFast" | "gpu";
+        };
+        ModelList: {
+            items: components["schemas"]["Model"][];
+        };
+        ModelRef: {
+            id: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai" | "google" | "local";
         };
         NewKey: {
             /** Format: date-time */
@@ -8709,6 +9537,11 @@ export interface components {
             scope: "read" | "write" | "admin";
             token: string;
         };
+        NextStep: {
+            label: string;
+            link?: components["schemas"]["Link"];
+            question?: string;
+        };
         Notify: {
             email: boolean;
             onlyMine: boolean;
@@ -8726,6 +9559,8 @@ export interface components {
             telegram?: null | boolean;
         };
         OrgInfo: {
+            /** @description Kazami AI is on */
+            ai: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;
@@ -8907,6 +9742,22 @@ export interface components {
             status: "success";
             truncated: boolean;
         };
+        ProviderState: {
+            /** Format: date-time */
+            addedAt: string;
+            /** @description Empty if the person is gone */
+            addedBy: string;
+            /** @description Only for a server of your own */
+            baseUrl: string;
+            /** Format: date-time */
+            checkedAt: null | string;
+            error?: string;
+            /** @enum {string} */
+            id: "anthropic" | "openai" | "google" | "local";
+            key: components["schemas"]["SecretSet"];
+            /** @description The last check went well */
+            ok: boolean;
+        };
         Query: {
             /** @description PromQL; $name is a variable of the dashboard, $window a suitable time for rate */
             expr: string;
@@ -8919,6 +9770,9 @@ export interface components {
             points: number;
             /** @enum {string} */
             reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
+        };
+        RenameChatIn: {
+            title: string;
         };
         RenderIn: {
             data: components["schemas"]["Data"];
@@ -9303,6 +10157,16 @@ export interface components {
         SessionInfoList: {
             items: components["schemas"]["SessionInfo"][];
         };
+        SetAIIn: {
+            enabled?: null | boolean;
+            fastModel?: components["schemas"]["ModelRef"];
+            maskSecrets?: null | boolean;
+            model?: components["schemas"]["ModelRef"];
+            monthlyUsd?: null | number;
+            perUserDaily?: null | number;
+            sendIps?: null | boolean;
+            sendLogs?: null | boolean;
+        };
         SetBackupsIn: {
             /** @enum {null|string} */
             contents?: "all" | "no_logs" | "settings" | null;
@@ -9378,6 +10242,19 @@ export interface components {
             syslogHere: boolean;
             /** @description Accept syslog from unknown addresses as unknown sources */
             syslogUnknown: boolean;
+        };
+        SettingsType2: {
+            data: components["schemas"]["DataType3"];
+            enabled: boolean;
+            /** @description For titles of chats and simple questions */
+            fastModel: components["schemas"]["ModelRef"];
+            limits: components["schemas"]["Limits"];
+            model: components["schemas"]["ModelRef"];
+            /** @description Only connected ones */
+            providers: components["schemas"]["ProviderState"][];
+            usage: components["schemas"]["Spent"];
+            /** Format: int64 */
+            version: number;
         };
         SigninInput: {
             clientId: string;
@@ -9459,16 +10336,43 @@ export interface components {
         SourceSettingsIn: {
             syslogUnknown: boolean;
         };
+        Spent: {
+            /** Format: double */
+            monthUsd: number;
+            /** Format: int64 */
+            requests: number;
+            /** @description Who asks the most, may be empty */
+            topUser: string;
+        };
         StartedLink: {
             /** Format: date-time */
             expiresAt: string;
             url: string;
+        };
+        Status: {
+            /** @description false if the money of the month is spent and the caller may not ask */
+            budget: boolean;
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description How many questions the caller may ask today
+             */
+            left: number;
+            /** @description null if no model is connected */
+            model: components["schemas"]["Model"];
         };
         Step: {
             id: string;
             /** Format: int64 */
             ms: number;
             ok: boolean;
+        };
+        StepType2: {
+            /** @enum {string} */
+            kind: "metrics" | "catalog" | "logs" | "histogram" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "search" | "chart";
+            link: components["schemas"]["Link"];
+            /** @description The query or the name of what was looked at, may be empty */
+            text: string;
         };
         Storage: {
             accessKeyId: string;
@@ -9523,6 +10427,8 @@ export interface components {
             ok: boolean;
         };
         Summary: {
+            /** @description Kazami AI is on */
+            ai: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;
@@ -9611,6 +10517,18 @@ export interface components {
             latencyMs: number;
             ok: boolean;
         };
+        Thread: {
+            /** Format: date-time */
+            createdAt: string;
+            id: string;
+            messages: components["schemas"]["Message"][];
+            title: string;
+            /**
+             * Format: date-time
+             * @description When the last question was asked
+             */
+            updatedAt: string;
+        };
         Token: {
             /** Format: date-time */
             createdAt: string;
@@ -9629,6 +10547,23 @@ export interface components {
         };
         TokenList: {
             items: components["schemas"]["Token"][];
+        };
+        Update: {
+            blocks?: components["schemas"]["BlockUpdate"][];
+            error?: string;
+            /** @description It holds everything so far: whatever the page had is out of date */
+            first?: boolean;
+            model: string;
+            /** @description To add at the end */
+            reasoning?: string;
+            /** @enum {string} */
+            status: "thinking" | "answering" | "done" | "stopped" | "error";
+            /** @description To add at the end */
+            steps?: components["schemas"]["StepType2"][];
+            /** @description New title of the chat */
+            title?: string;
+            /** @description How many blocks there are now, the rest has to go */
+            total: number;
         };
         UpdateChannelIn: {
             config: components["schemas"]["Config"];

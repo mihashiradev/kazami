@@ -1,5 +1,5 @@
-// Package llm knows the providers of language models. For now it only validates and
-// checks keys; the chat appears together with Kazami AI.
+// Package llm talks to language models of several providers in the same way and knows what they
+// can do and cost.
 package llm
 
 import (
@@ -32,16 +32,19 @@ const (
 )
 
 type provider struct {
-	name, keyPrefix, fastModel, baseURL string
+	name, keyPrefix, baseURL string
 }
 
-// It repeats src/data/llm.js.
+// The names and prefixes repeat src/data/llm.js. Keys of Google have no common prefix any more.
 var providers = map[string]provider{
-	Anthropic: {"Anthropic", "sk-ant-", "claude-haiku-5-5", "https://api.anthropic.com"},
-	OpenAI:    {"OpenAI", "sk-", "gpt-5-mini", "https://api.openai.com"},
-	Google:    {"Google", "AIza", "gemini-2.5-flash", "https://generativelanguage.googleapis.com"},
+	Anthropic: {"Anthropic", "sk-ant-", "https://api.anthropic.com"},
+	OpenAI:    {"OpenAI", "sk-", "https://api.openai.com"},
+	Google:    {"Google", "", "https://generativelanguage.googleapis.com"},
 	Local:     {},
 }
+
+// Providers lists the ids in the order of the UI.
+var Providers = []string{Anthropic, OpenAI, Google, Local}
 
 var (
 	reModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$`)
@@ -54,18 +57,43 @@ type Access struct {
 	BaseURL  string // only for local servers
 	Key      string
 	Model    string
+	// Endpoint is used instead of the address of a provider. For tests.
+	Endpoint string
+}
+
+func (a Access) endpoint() string {
+	if a.Endpoint != "" {
+		return a.Endpoint
+	}
+	if a.Provider == Local {
+		return strings.TrimSuffix(a.BaseURL, "/v1") // people copy it with and without
+	}
+	return providers[a.Provider].baseURL
 }
 
 // FastModel is the default model for small tasks. A local server may have only one model.
 func (a Access) FastModel() string {
-	if m := providers[a.Provider].fastModel; m != "" {
-		return m
+	for _, m := range Models(a.Provider) {
+		if m.Fast {
+			return m.ID
+		}
 	}
 	return a.Model
 }
 
 // Validate normalizes the fields and reports problems with the texts of the UI.
 func (a *Access) Validate(f apperr.Fields) {
+	a.ValidateKey(f)
+	if _, ok := providers[a.Provider]; !ok {
+		return
+	}
+	if _, known := Known(a.Provider, a.Model); !known && (a.Provider != Local || !reModel.MatchString(a.Model)) {
+		f.Add("model", "err.value")
+	}
+}
+
+// ValidateKey is Validate without the model.
+func (a *Access) ValidateKey(f apperr.Fields) {
 	a.Key, a.BaseURL, a.Model = strings.TrimSpace(a.Key), strings.TrimRight(strings.TrimSpace(a.BaseURL), "/"), strings.TrimSpace(a.Model)
 	p, ok := providers[a.Provider]
 	if !ok {
@@ -91,21 +119,26 @@ func (a *Access) Validate(f apperr.Fields) {
 	case len(a.Key) < minKey, len(a.Key) > 512:
 		f.Add("key", "settings.ai.keyShort")
 	}
-	if !reModel.MatchString(a.Model) {
-		f.Add("model", "err.value")
-	}
 }
 
-// Check asks the provider for the chosen model. It proves that the key works and the
-// model is available, and it costs nothing, unlike a completion.
+// Check asks the provider for the chosen model, or for the list if there is none. It proves that
+// the key works and the model is available, and it costs nothing, unlike a completion.
 func (a Access) Check(ctx context.Context, n safenet.Net) check.Result {
-	return a.check(ctx, n, providers[a.Provider].baseURL)
+	r, _ := a.Ask(ctx, n)
+	return r
 }
 
-func (a Access) check(ctx context.Context, n safenet.Net, base string) check.Result {
-	var r check.Result
-	header := http.Header{}
-	path := "/v1/models/" + url.PathEscape(a.Model)
+// List asks a server of one's own what models it has.
+func (a Access) List(ctx context.Context, n safenet.Net) ([]string, check.Result) {
+	a.Model = ""
+	r, list := a.Ask(ctx, n)
+	return list, r
+}
+
+// Ask is Check that also tells what models a server of one's own has.
+func (a Access) Ask(ctx context.Context, n safenet.Net) (r check.Result, models []string) {
+	base, header := a.endpoint(), http.Header{}
+	path := strings.TrimSuffix("/v1/models/"+url.PathEscape(a.Model), "/")
 	switch a.Provider {
 	case Anthropic:
 		header.Set("X-Api-Key", a.Key)
@@ -114,10 +147,10 @@ func (a Access) check(ctx context.Context, n safenet.Net, base string) check.Res
 		header.Set("Authorization", "Bearer "+a.Key)
 	case Google:
 		header.Set("X-Goog-Api-Key", a.Key)
-		path = "/v1beta/models/" + url.PathEscape(a.Model)
+		path = strings.TrimSuffix("/v1beta/models/"+url.PathEscape(a.Model), "/")
 	case Local:
 		// Ollama and vLLM differ in how they answer about one model, but both have a list.
-		base, path = strings.TrimSuffix(a.BaseURL, "/v1"), "/v1/models"
+		path = "/v1/models"
 		if a.Key != "" {
 			header.Set("Authorization", "Bearer "+a.Key)
 		}
@@ -152,7 +185,7 @@ func (a Access) check(ctx context.Context, n safenet.Net, base string) check.Res
 		return check.Fail("llm.fail.status", "status", resp.StatusCode)
 	})
 	if a.Provider != Local {
-		return r
+		return r, nil
 	}
 	r.Do("model", func() *apperr.Msg {
 		var list struct {
@@ -163,12 +196,17 @@ func (a Access) check(ctx context.Context, n safenet.Net, base string) check.Res
 		if err := json.Unmarshal(body, &list); err != nil {
 			return check.Fail("llm.fail.api")
 		}
+		found := a.Model == ""
 		for _, m := range list.Data {
-			if m.ID == a.Model || strings.TrimSuffix(m.ID, ":latest") == a.Model {
-				return nil
+			if Chats(m.ID) {
+				models = append(models, m.ID)
 			}
+			found = found || m.ID == a.Model || strings.TrimSuffix(m.ID, ":latest") == a.Model
 		}
-		return check.Fail("llm.fail.model", "model", a.Model)
+		if !found {
+			return check.Fail("llm.fail.model", "model", a.Model)
+		}
+		return nil
 	})
-	return r
+	return r, models
 }

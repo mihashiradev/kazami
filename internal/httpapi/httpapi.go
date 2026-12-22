@@ -10,6 +10,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -56,6 +57,7 @@ type Deps struct {
 	Sources    *sources.Service
 	Dashboards *dashboards.Service
 	Search     *search.Service
+	AI         *ai.Service
 	Telemetry  *telemetry.Service
 	// OTLPGRPCAddr is the address of the listener, empty if it is off. Programs are shown its port.
 	OTLPGRPCAddr string

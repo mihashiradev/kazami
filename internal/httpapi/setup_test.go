@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/mihashiradev/kazami/internal/llm/llmtest"
 )
 
 func TestSetup(t *testing.T) {
@@ -44,7 +46,7 @@ func TestSetup(t *testing.T) {
 	bad["org"].(m)["slug"] = "A"
 	bad["owner"].(m)["password"] = "short"
 	bad["mail"].(m)["port"] = 0
-	bad["ai"] = m{"enabled": true, "provider": "anthropic", "model": "claude", "key": "nope"}
+	bad["ai"] = m{"enabled": true, "provider": "anthropic", "model": "claude-opus-5-6", "key": "nope"}
 	fields := b.do("POST", "/setup/apply", bad).fails(422, "validation_failed").at("error", "fields").(m)
 	require.Len(t, fields, 4, "%v", fields)
 	for _, name := range []string{"org.slug", "owner.password", "mail.port", "ai.key"} {
@@ -112,7 +114,7 @@ func TestSetupStoresSecretsEncrypted(t *testing.T) {
 		"clientSecret": "sso-secret-1", "domains": []string{"Example.com"}, "jit": true, "defaultRole": "editor"}
 	in["data"] = m{"retention": m{"metrics": 7, "logs": 7}, "backups": true, "storage": m{"provider": "s3", "endpoint": "http://127.0.0.1:9",
 		"region": "us-east-1", "bucket": "backups", "pathStyle": true, "accessKeyId": "minio", "secret": "storage-secret"}}
-	in["ai"] = m{"enabled": true, "provider": "openai", "model": "gpt-5", "key": "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}
+	in["ai"] = m{"enabled": true, "provider": "openai", "model": "gpt-6.2-sol", "key": "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}
 	require.Contains(t, b.ok("POST", "/setup/apply", in).text, `"task":"ai"`)
 
 	server, on, err := h.deps.MailServer(t.Context(), "")
@@ -177,4 +179,16 @@ func TestSetupChecks(t *testing.T) {
 	b.do("POST", "/setup/check/storage", m{"provider": "aws"}).fails(422, "validation_failed")
 	res = b.ok("POST", "/setup/check/ai", m{"provider": "local", "baseUrl": "http://127.0.0.1:1/v1", "model": "llama3"})
 	require.Equal(t, false, res.at("ok"))
+	require.Empty(t, res.at("models"))
+
+	// A server of one's own tells what it has, and only then the model is chosen
+	own := m{"provider": "local", "baseUrl": h.llm.URL + "/v1", "key": llmtest.Key, "model": ""}
+	res = b.ok("POST", "/setup/check/ai", own)
+	require.Equal(t, true, res.at("ok"))
+	require.Equal(t, "qwen3:32b", res.at("models").([]any)[0].(m)["id"])
+	require.Equal(t, "low", res.at("models").([]any)[1].(m)["quality"])
+	own["model"] = "gone:7b"
+	res = b.ok("POST", "/setup/check/ai", own)
+	require.Equal(t, false, res.at("ok"))
+	b.do("POST", "/setup/check/ai", m{"provider": "openai", "key": llmtest.Key, "model": ""}).fails(422, "validation_failed")
 }

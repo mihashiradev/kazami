@@ -59,6 +59,8 @@ type Membership struct {
 	IPAllowed bool
 	// PasswordBlocked means that the organization lets this person in only through SSO.
 	PasswordBlocked bool
+	// AI is false when Kazami AI is turned off.
+	AI bool
 }
 
 // IsOwner reports whether the caller owns the organization.
@@ -87,6 +89,7 @@ type OrgInfo struct {
 	Role        string            `json:"role" description:"Id of the role of the caller"`
 	RoleName    string            `json:"roleName" description:"Name of the role; for built-in roles it is the id"`
 	Permissions map[string]string `json:"permissions" description:"Level by area: none, read or write"`
+	AI          bool              `json:"ai" description:"Kazami AI is on"`
 }
 
 // Info describes the organization to its member.
@@ -94,6 +97,7 @@ func (m *Membership) Info() OrgInfo {
 	return OrgInfo{
 		ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone, WeekStart: m.Org.WeekStart,
 		TimeFormat: m.Org.TimeFormat, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
+		AI: m.AI,
 	}
 }
 

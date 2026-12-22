@@ -1,6 +1,21 @@
 # Texts the hub sends to people. Keys that also exist in the UI have the same text there,
 # npm run i18n:check compares them.
 
+[ai]
+budget = "The organization has spent ${usd} on Kazami AI this month. From now on only owners and admins can ask."
+busy = "Your other questions are still being answered: {n} at a time at most"
+daily = "No questions left for today: {n} a day at most"
+empty = "The model said nothing. Try again."
+failed = "It didn’t work because of an error in the hub. See its log for details."
+interrupted = "The hub restarted and the answer was interrupted. Ask again."
+keyAgain = "The address has changed, enter the key again"
+noModel = "No model is chosen for Kazami AI. An administrator can choose one in the settings."
+notConnected = "Connect this provider first"
+off = "Kazami AI is off. An administrator can turn it on in the settings."
+refused = "The model declined to answer this question. Try wording it differently."
+slow = "The model took too long. Try again or make the question narrower."
+tooLong = "The answer did not fit. Make the question narrower."
+
 [alerts.builtin.backup]
 name = "There is no fresh backup of the hub"
 summary = "The last backup failed or was not made in time. Settings → Data has the reason."
@@ -176,9 +191,15 @@ value = "This value is not allowed"
 
 [llm.fail]
 api = "There is no OpenAI-compatible API at this address"
+busy = "The provider is overloaded. Try again in a minute."
+credits = "The account at the provider has run out of credit"
+cut = "The model’s answer was cut off. Try again."
 key = "The provider didn’t accept the key"
 limit = "The provider is limiting requests. Try again later."
+long = "The chat has become too long for this model. Start a new one."
 model = "Model {model} is not available with this key"
+rejected = "The provider rejected the request: {text}"
+retention = "Model {model} does not work with the data retention settings at the provider. Choose another model."
 status = "The provider answered with error {status}"
 
 [mail]

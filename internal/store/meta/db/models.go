@@ -8,6 +8,31 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 )
 
+type AiChat struct {
+	ID        string
+	OrgID     string
+	UserID    string
+	Title     string
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+type AiMessage struct {
+	ID         string
+	ChatID     string
+	Role       string
+	Status     string
+	Text       string
+	Reasoning  string
+	Steps      string
+	Blocks     string
+	Model      string
+	Usage      string
+	Error      *string
+	CreatedAt  int64
+	FinishedAt *int64
+}
+
 type AiProvider struct {
 	ID          string
 	OrgID       string
@@ -19,6 +44,8 @@ type AiProvider struct {
 	AddedBy     *string
 	UpdatedAt   int64
 	Version     int64
+	CheckedAt   *int64
+	Error       *string
 }
 
 type AiSetting struct {
@@ -30,6 +57,19 @@ type AiSetting struct {
 	FastModelID   string
 	UpdatedAt     int64
 	Version       int64
+	SendLogs      bool
+	MaskSecrets   bool
+	SendIps       bool
+	MonthlyUsd    int64
+	PerUserDaily  int64
+}
+
+type AiUsage struct {
+	OrgID    string
+	UserID   string
+	Day      string
+	Usd      float64
+	Requests int64
 }
 
 type Alert struct {

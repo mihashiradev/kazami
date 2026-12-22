@@ -16,6 +16,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/llm"
 	"github.com/mihashiradev/kazami/internal/mail"
 	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/platform/limiter"
@@ -206,11 +207,21 @@ func (s *Service) CheckStorage(ctx context.Context, in objstore.StorageInput) (c
 	return t.Check(ctx, s.Net), nil
 }
 
-// CheckAI tries a key of a model provider.
-func (s *Service) CheckAI(ctx context.Context, in LLMInput) (check.Result, error) {
-	a, f := in.access(), apperr.Fields{}
-	if a.Validate(f); len(f) > 0 {
-		return check.Result{}, f.Err()
+// CheckAI tries a key of a model provider. For a server of one's own the model may be empty: it
+// is chosen from the returned list.
+func (s *Service) CheckAI(ctx context.Context, in LLMInput) (check.Result, []llm.Model, error) {
+	a, f, models := in.access(), apperr.Fields{}, []llm.Model{}
+	if in.Provider == llm.Local && in.Model == "" {
+		a.ValidateKey(f)
+	} else {
+		a.Validate(f)
 	}
-	return a.Check(ctx, s.Net), nil
+	if len(f) > 0 {
+		return check.Result{}, models, f.Err()
+	}
+	r, names := a.Ask(ctx, s.Net)
+	for _, name := range names {
+		models = append(models, llm.LocalModel(name))
+	}
+	return r, models, nil
 }

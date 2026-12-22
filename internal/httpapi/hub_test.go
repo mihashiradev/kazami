@@ -24,10 +24,12 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/ingest"
+	"github.com/mihashiradev/kazami/internal/llm/llmtest"
 	"github.com/mihashiradev/kazami/internal/mail/mailtest"
 	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/service/account"
+	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -58,6 +60,7 @@ type hub struct {
 	h     http.Handler
 	deps  Deps
 	mail  *mailtest.Server
+	llm   *llmtest.Server
 	log   *lockedBuffer
 	jobs  sync.WaitGroup
 	mu    sync.Mutex
@@ -118,7 +121,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	require.NoError(t, err)
 	require.NoError(t, store.BindKey(t.Context(), keys))
 
-	h := &hub{t: t, path: path, log: &lockedBuffer{}, mail: mailtest.New(t)}
+	h := &hub{t: t, path: path, log: &lockedBuffer{}, mail: mailtest.New(t), llm: llmtest.New(t, nil)}
 	t.Cleanup(func() {
 		h.jobs.Wait()
 		require.NoError(t, h.deps.Stores.Close(context.Background()))
@@ -146,8 +149,9 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	ns := notify.New(c, bus)
 	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk})
 	ds := dashboards.New(c, tel, bus)
+	find := search.New(c, al, ds)
 	h.deps = Deps{
-		Dashboards: ds, Search: search.New(c, al, ds),
+		Dashboards: ds, Search: find, AI: ai.New(c, ai.Options{Telemetry: tel, Hosts: hs, Alerts: al, Search: find, Endpoint: h.llm.URL}),
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Instance: instance.New(c, instance.Options{Dir: filepath.Dir(path), Disk: h.disk}), Account: account.New(c, a), Org: org.New(c, in),
 		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",

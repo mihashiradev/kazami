@@ -33,6 +33,9 @@ sql:
           - { column: "orgs.alerts_ready", go_type: bool }
           - { column: "orgs.dashboards_ready", go_type: bool }
           - { column: "orgs.syslog_unknown", go_type: bool }
+          - { column: "ai_settings.send_logs", go_type: bool }
+          - { column: "ai_settings.mask_secrets", go_type: bool }
+          - { column: "ai_settings.send_ips", go_type: bool }
           # Sealed values. Add new ones here and to meta.sealedColumns, so a key rotation covers them.
           - { column: "users.mfa_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "users.mfa_pending_secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }

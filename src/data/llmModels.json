@@ -1,0 +1,101 @@
+[
+  {
+    "provider": "anthropic",
+    "id": "claude-opus-5-6",
+    "name": "Claude Opus 5.6",
+    "quality": "high",
+    "speed": "slower",
+    "recommended": false,
+    "fast": false,
+    "inputUsd": 4,
+    "outputUsd": 20
+  },
+  {
+    "provider": "anthropic",
+    "id": "claude-sonnet-5-6",
+    "name": "Claude Sonnet 5.6",
+    "quality": "high",
+    "speed": "fast",
+    "recommended": true,
+    "fast": false,
+    "inputUsd": 2,
+    "outputUsd": 10
+  },
+  {
+    "provider": "anthropic",
+    "id": "claude-haiku-5-5",
+    "name": "Claude Haiku 5.5",
+    "quality": "mid",
+    "speed": "veryFast",
+    "recommended": false,
+    "fast": true,
+    "inputUsd": 0.1,
+    "outputUsd": 0.5
+  },
+  {
+    "provider": "openai",
+    "id": "gpt-6.3-astra",
+    "name": "GPT-6.3 Astra",
+    "quality": "high",
+    "speed": "slower",
+    "recommended": false,
+    "fast": false,
+    "inputUsd": 8,
+    "outputUsd": 40
+  },
+  {
+    "provider": "openai",
+    "id": "gpt-6.2-sol",
+    "name": "GPT-6.2 Sol",
+    "quality": "high",
+    "speed": "fast",
+    "recommended": true,
+    "fast": false,
+    "inputUsd": 2,
+    "outputUsd": 10
+  },
+  {
+    "provider": "openai",
+    "id": "gpt-6-luna",
+    "name": "GPT-6 Luna",
+    "quality": "mid",
+    "speed": "veryFast",
+    "recommended": false,
+    "fast": true,
+    "inputUsd": 0.1,
+    "outputUsd": 0.5
+  },
+  {
+    "provider": "google",
+    "id": "gemini-4-carbon",
+    "name": "Gemini 4 Carbon",
+    "quality": "high",
+    "speed": "slower",
+    "recommended": true,
+    "fast": false,
+    "inputUsd": 4,
+    "outputUsd": 20
+  },
+  {
+    "provider": "google",
+    "id": "gemini-helium",
+    "name": "Gemini Helium",
+    "quality": "mid",
+    "speed": "fast",
+    "recommended": false,
+    "fast": false,
+    "inputUsd": 1.5,
+    "outputUsd": 7.5
+  },
+  {
+    "provider": "google",
+    "id": "gemini-3.5-flash-lite",
+    "name": "Gemini 3.5 Flash-Lite",
+    "quality": "mid",
+    "speed": "veryFast",
+    "recommended": false,
+    "fast": true,
+    "inputUsd": 0.3,
+    "outputUsd": 2.5
+  }
+]
