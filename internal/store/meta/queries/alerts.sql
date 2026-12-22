@@ -12,12 +12,12 @@ SELECT alert_rules.* FROM alert_rules JOIN orgs ON orgs.id = alert_rules.org_id
 WHERE alert_rules.enabled = 1 AND orgs.state = 'active' ORDER BY alert_rules.org_id, alert_rules.id;
 
 -- name: CreateAlertRule :exec
-INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, kind, log)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpdateAlertRule :exec
 UPDATE alert_rules SET project_id = ?, name = ?, query = ?, op = ?, threshold = ?, for_ms = ?, severity = ?, summary = ?, labels = ?, enabled = ?,
-    updated_at = ?, last_error = '', version = version + 1 WHERE org_id = ? AND id = ?;
+    kind = ?, log = ?, updated_at = ?, last_error = '', version = version + 1 WHERE org_id = ? AND id = ?;
 
 -- name: DeleteAlertRule :exec
 DELETE FROM alert_rules WHERE org_id = ? AND id = ?;
@@ -29,7 +29,7 @@ UPDATE alert_rules SET last_eval_at = ?, last_error = ? WHERE org_id = ? AND id 
 SELECT * FROM alerts;
 
 -- name: PutAlert :exec
-INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (org_id, id) DO UPDATE SET state = excluded.state, since = excluded.since, fired_at = excluded.fired_at, value = excluded.value;
 
 -- name: AckAlert :exec

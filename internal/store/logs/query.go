@@ -71,6 +71,9 @@ type Line struct {
 	Batch string
 }
 
+// LineID names a line of a batch.
+func LineID(batch string, number int) string { return batch + "-" + strconv.Itoa(number) }
+
 func (l Line) before(o Line) int {
 	return cmp.Or(l.Time.Compare(o.Time), strings.Compare(l.Batch, o.Batch), cmp.Compare(l.Number, o.Number))
 }

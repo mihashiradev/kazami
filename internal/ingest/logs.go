@@ -315,6 +315,7 @@ func (s *Service) writeLogs(ctx context.Context, proto string, k *key, b LogBatc
 			return nil, err
 		}
 		s.Tail.Publish(k.store.String(), b.ID, rows)
+		s.Watch.See(k.org, k.project, b.ID, rows, now)
 		s.addCounts(k, rows)
 	}
 	s.countLines(proto, k, total, rejected)

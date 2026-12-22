@@ -268,3 +268,32 @@ func TestValidate(t *testing.T) {
 	}
 	require.True(t, webAddress((&url.URL{Scheme: "https", Host: "x.example.com"}).String()))
 }
+
+func TestLinesOfLogs(t *testing.T) {
+	s, sender := newServices(t)
+	a := alert("a")
+	a.Name, a.Summary, a.Value, a.Unit = "Database", "Database", 12, "none"
+	a.Line = &alerting.Line{ID: "b-1", Time: at, Type: "container", Host: "web", Name: "api", Project: "shop", Text: "GET <b> 503 ``` @here"}
+	msg := Message{Kind: alerting.KindFired, Org: "acme", At: at, Hub: "https://hub", Alerts: []alerting.Alert{a}}
+	link := "https://hub/logs?at=2026-05-04T12%3A30%3A00Z&from=1777897200000&host=web&line=b-1&name=api&org=acme&project=shop&to=1777898100000&type=container"
+	send := func(kind string) string {
+		require.NoError(t, sender.Send(t.Context(), Channel{Type: kind, Lang: i18n.EN, Secret: s.URL, Config: Config{Chat: "1"}}, msg, nil))
+		got := s.take()
+		require.Len(t, got, 1)
+		var b strings.Builder
+		e := json.NewEncoder(&b)
+		e.SetEscapeHTML(false)
+		require.NoError(t, e.Encode(got[0].body))
+		return b.String()
+	}
+	one := send(Telegram)
+	require.Contains(t, one, `Lines found: 12\n<blockquote>GET &lt;b&gt; 503`)
+	require.Contains(t, one, strings.ReplaceAll(link, "&", "&amp;"))
+	require.Contains(t, send(Slack), link)
+	require.Contains(t, send(Discord), "```\\nGET <b> 503 ''' @here\\n```")
+
+	msg.Alerts = append(msg.Alerts, a)
+	for _, kind := range []string{Telegram, Slack, Discord} {
+		require.Equal(t, 2, strings.Count(strings.ReplaceAll(send(kind), "&amp;", "&"), link), "every alert has its own link: %s", kind)
+	}
+}

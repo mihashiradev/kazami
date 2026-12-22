@@ -2377,6 +2377,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/alert-rules/preview-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which lines of the last 6 hours a rule on logs would find */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["PreviewLogRuleIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogPreview"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/alert-rules/{id}": {
         parameters: {
             query?: never;
@@ -8214,6 +8265,8 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+            /** @description The line that has raised an alert on logs, null for other alerts and for those who may not read logs */
+            line: components["schemas"]["Line"];
             name: string;
             project: null | string;
             rule: string;
@@ -8496,6 +8549,23 @@ export interface components {
             /** @description Shown only once */
             recoveryCodes: string[];
         };
+        Cond: {
+            host: string[];
+            /** @description Empty means any, as in the other filters */
+            level: ("error" | "warn" | "info" | "debug")[];
+            /** @description Names of containers and services */
+            name: string[];
+            type: ("container" | "system" | "service")[];
+            /**
+             * Format: int64
+             * @description The time in which the lines are counted
+             */
+            windowMs: number;
+            /** @description Lines with any of these are left out */
+            without: string[];
+            /** @description Words and phrases, any of them is enough. * is one character, 5** is 500 and 502, a separate * is any word */
+            words: string[];
+        };
         Config: {
             /** @description Slack and Discord: a caption for people */
             channel?: string;
@@ -8672,22 +8742,31 @@ export interface components {
              * @description How long the condition has to hold
              */
             forMs: number;
+            /**
+             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @enum {string}
+             */
+            kind?: "metric" | "log";
             labels: components["schemas"]["Label"][];
+            log?: components["schemas"]["Cond"];
             name: string;
             /**
-             * @description Empty means that any data is an alert
+             * @description Empty means that any data is an alert. Always >= for a rule on logs
              * @enum {string}
              */
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL */
+            /** @description PromQL, empty for a rule on logs */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** @description Text of the message, with places like {{host}} and {{value}} */
             summary: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description For a rule on logs, how many lines of one source are an alert
+             */
             threshold: number;
         };
         CreateSilenceIn: {
@@ -8857,6 +8936,8 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+            /** @description The line that has raised an alert on logs, null for other alerts and for those who may not read logs */
+            line: components["schemas"]["Line"];
             name: string;
             op: string;
             project: null | string;
@@ -8983,6 +9064,7 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
+            /** @description What a person has written, or the line that has raised an alert on logs */
             note: string;
             project: null | string;
             rule: string;
@@ -9283,6 +9365,20 @@ export interface components {
              */
             perUserDaily: number;
         };
+        Line: {
+            host: string;
+            id: string;
+            /** @enum {string} */
+            level: "error" | "warn" | "info" | "debug";
+            name: string;
+            /** @description Empty if there is none */
+            project: string;
+            text: string;
+            /** Format: date-time */
+            time: string;
+            /** @enum {string} */
+            type: "container" | "system" | "service";
+        };
         Link: {
             path: string;
             query?: {
@@ -9382,6 +9478,20 @@ export interface components {
             /** @description What to highlight */
             terms: components["schemas"]["Term"][];
             warnings: components["schemas"]["Warning"][];
+        };
+        LogPreview: {
+            /** @description How many lines fit, over time */
+            counts: number[];
+            /** Format: date-time */
+            from: string;
+            /** @description The last ones */
+            lines: components["schemas"]["LogLine"][];
+            /** @description The same words in the language of the search in logs */
+            query: string;
+            /** Format: int64 */
+            stepMs: number;
+            /** Format: int64 */
+            total: number;
         };
         Login: {
             /** @description Send it back to /auth/mfa with the code */
@@ -9777,6 +9887,10 @@ export interface components {
             };
             values: (null | number)[];
         };
+        PreviewLogRuleIn: {
+            log: components["schemas"]["Cond"];
+            project?: null | string;
+        };
         PreviewRuleIn: {
             /** Format: int64 */
             forMs: number;
@@ -10025,26 +10139,35 @@ export interface components {
              */
             forMs: number;
             id: string;
+            /**
+             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @enum {string}
+             */
+            kind?: "metric" | "log";
             labels: components["schemas"]["Label"][];
             lastError: string;
             /** Format: date-time */
             lastEvalAt: null | string;
+            log?: components["schemas"]["Cond"];
             name: string;
             /**
-             * @description Empty means that any data is an alert
+             * @description Empty means that any data is an alert. Always >= for a rule on logs
              * @enum {string}
              */
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             pending: number;
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL */
+            /** @description PromQL, empty for a rule on logs */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** @description Text of the message, with places like {{host}} and {{value}} */
             summary: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description For a rule on logs, how many lines of one source are an alert
+             */
             threshold: number;
             /** Format: int64 */
             version: number;
@@ -10779,22 +10902,31 @@ export interface components {
              * @description How long the condition has to hold
              */
             forMs: number;
+            /**
+             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @enum {string}
+             */
+            kind?: "metric" | "log";
             labels: components["schemas"]["Label"][];
+            log?: components["schemas"]["Cond"];
             name: string;
             /**
-             * @description Empty means that any data is an alert
+             * @description Empty means that any data is an alert. Always >= for a rule on logs
              * @enum {string}
              */
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL */
+            /** @description PromQL, empty for a rule on logs */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** @description Text of the message, with places like {{host}} and {{value}} */
             summary: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description For a rule on logs, how many lines of one source are an alert
+             */
             threshold: number;
         };
         UpdateSilenceIn: {

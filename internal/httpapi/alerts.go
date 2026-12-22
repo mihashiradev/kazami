@@ -52,6 +52,15 @@ func (a *api) previewAlertRule(ctx context.Context, c *call, in previewRuleIn) (
 	return a.Alerts.Preview(ctx, c.org, in.PreviewInput)
 }
 
+type previewLogRuleIn struct {
+	orgPath
+	alerts.LogPreviewInput
+}
+
+func (a *api) previewLogRule(ctx context.Context, c *call, in previewLogRuleIn) (alerts.LogPreview, error) {
+	return a.Alerts.PreviewLogs(ctx, c.org, in.LogPreviewInput)
+}
+
 // ——— Alerts ———
 
 func (a *api) alerts(ctx context.Context, c *call, _ orgPath) (list[alerts.Alert], error) {

@@ -20,6 +20,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
@@ -128,6 +129,8 @@ type Service struct {
 	syslog  syslogState
 	// Tail shows new lines to open pages.
 	Tail *logs.Tail
+	// Watch compares new lines with the rules of alerts.
+	Watch *logwatch.Watcher
 
 	mu         sync.Mutex
 	keys       map[string]*key // by the text of the key
@@ -187,7 +190,7 @@ type Options struct {
 func New(c *core.Core, o Options) *Service {
 	slots, parts := budget(o.Memory)
 	s := &Service{
-		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
+		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), Watch: logwatch.New(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
 		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},

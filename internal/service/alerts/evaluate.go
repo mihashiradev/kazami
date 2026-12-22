@@ -15,6 +15,7 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"github.com/mihashiradev/kazami/internal/alerting"
+	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/notify"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/instance"
@@ -72,6 +73,7 @@ type working struct {
 	hold                                 time.Duration
 	unit                                 string
 	labels                               map[string]string
+	log                                  *logwatch.Cond // nil for rules on metrics
 	alerts                               map[string]*alerting.Instance
 	acks                                 map[string]*Ack
 }
@@ -118,6 +120,11 @@ func workingOf(r db.AlertRule) (*working, error) {
 	if w.summary == "" {
 		w.summary = r.Name
 	}
+	if r.Kind == KindLog {
+		if err := json.Unmarshal([]byte(r.Log), &w.log); err != nil {
+			return nil, err
+		}
+	}
 	return w, json.Unmarshal([]byte(r.Labels), &w.labels)
 }
 
@@ -128,12 +135,19 @@ func (s *Service) Load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	watched := map[string][]logwatch.Rule{}
 	for _, r := range rules {
 		w, err := workingOf(r)
 		if err != nil {
 			return err
 		}
 		s.org(r.OrgID).rules[r.ID] = w
+		if w.log != nil {
+			watched[r.OrgID] = append(watched[r.OrgID], w.watch())
+		}
+	}
+	for org, list := range watched {
+		s.lines.Set(org, list)
 	}
 	rows, err := q.ListAlerts(ctx)
 	if err != nil {
@@ -156,6 +170,11 @@ func (s *Service) Load(ctx context.Context) error {
 		}
 		if r.FiredAt != nil {
 			i.FiredAt = time.UnixMilli(*r.FiredAt)
+		}
+		if r.Line != "" {
+			if err := json.Unmarshal([]byte(r.Line), &i.Line); err != nil {
+				return err
+			}
 		}
 		w.alerts[i.ID] = i
 		if r.AckedBy != nil && r.AckedAt != nil {
@@ -364,22 +383,27 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 	var save changes
 	alive := map[string]bool{}
 	failing := []alerting.Sample{}
-	for _, r := range rows {
-		if !r.Enabled {
-			continue
-		}
-		alive[r.ID] = true
-		w, err := workingOf(r)
-		if err != nil {
+	rows = slices.DeleteFunc(rows, func(r db.AlertRule) bool { return !r.Enabled })
+	working, watched := make([]*working, len(rows)), []logwatch.Rule{}
+	for i, r := range rows {
+		if working[i], err = workingOf(r); err != nil {
 			return err
 		}
+		if working[i].log != nil {
+			watched = append(watched, working[i].watch())
+		}
+	}
+	s.lines.Set(org, watched)
+	for i, r := range rows {
+		alive[r.ID] = true
+		w := working[i]
 		if was := o.rules[r.ID]; was != nil {
 			w.alerts, w.acks, w.unit = was.alerts, was.acks, was.unit
 		}
 		o.rules[r.ID] = w
 		text := r.LastError
 		if only == "" || only == r.ID {
-			step, err := s.step(ctx, w, src.of(w.project), now)
+			step, err := s.stepOf(ctx, org, w, src, now)
 			if err != nil && ctx.Err() != nil {
 				return err
 			}
@@ -505,6 +529,9 @@ func (s *Service) apply(org string, w *working, step alerting.Step, now time.Tim
 	}
 	for _, i := range step.Fired {
 		event(EventFired, i)
+		if i.Line != nil {
+			save.events[len(save.events)-1].Note = i.Line.Text
+		}
 	}
 	for _, i := range step.Resolved {
 		event(EventResolved, i)
@@ -518,6 +545,10 @@ func putOf(org, rule string, i *alerting.Instance) db.PutAlertParams {
 	if !i.FiredAt.IsZero() {
 		at := i.FiredAt.UnixMilli()
 		p.FiredAt = &at
+	}
+	if i.Line != nil {
+		line, _ := json.Marshal(i.Line) // it always encodes
+		p.Line = string(line)
 	}
 	return p
 }
@@ -581,7 +612,7 @@ func (o *orgState) firing() []alerting.Alert {
 			all := w.labelsOf(i.Series)
 			out = append(out, alerting.Alert{
 				ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Project: all[alerting.LabelProject], Labels: all, Summary: w.summary,
-				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil,
+				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil, Line: i.Line,
 			})
 		}
 	}

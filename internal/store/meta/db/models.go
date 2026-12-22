@@ -84,6 +84,7 @@ type Alert struct {
 	AckedBy *string
 	AckedAt *int64
 	AckNote string
+	Line    string
 }
 
 type AlertEvent struct {
@@ -120,6 +121,8 @@ type AlertRule struct {
 	Version    int64
 	LastEvalAt *int64
 	LastError  string
+	Kind       string
+	Log        string
 }
 
 type ApiToken struct {

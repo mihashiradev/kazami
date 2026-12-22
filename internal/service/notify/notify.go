@@ -341,7 +341,8 @@ func (s *Service) people(ctx context.Context, q *db.Queries, org string, now tim
 				if want.OnlyMine && !mine {
 					return true
 				}
-				return !perms.With(authz.ProjectRole(role)).Allow(authz.Alerts, authz.Read)
+				allowed := perms.With(authz.ProjectRole(role))
+				return !allowed.Allow(authz.Alerts, authz.Read) || a.Line != nil && !allowed.Allow(authz.Telemetry, authz.Read)
 			},
 			Wait: func(a alerting.Alert) bool { return quiet && a.Severity != alerting.Critical },
 		}

@@ -57,6 +57,7 @@ type Alert struct {
 	Series   map[string]string `json:"-"`
 	FiredAt  time.Time         `json:"firedAt"`
 	Acked    bool              `json:"-"`
+	Line     *Line             `json:"line,omitempty"` // only for rules on logs
 }
 
 // Target is where messages go: a channel or a person.

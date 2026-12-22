@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	send "github.com/mihashiradev/kazami/internal/notify"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/notify"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // restartAlerts replaces the services of alerts by new ones, which know only what is in the database.
@@ -31,7 +33,7 @@ func (h *hub) restartAlerts() {
 	h.deps.Notify = notify.New(h.deps.Core, h.deps.Live)
 	h.deps.Notify.Sender = sender
 	h.deps.Alerts = alerts.New(h.deps.Core, alerts.Options{
-		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path), Disk: h.disk, Refusals: h.deps.Ingest.Refusals,
+		Telemetry: h.deps.Telemetry, Notify: h.deps.Notify, Bus: h.deps.Live, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(h.path), Disk: h.disk, Refusals: h.deps.Ingest.Refusals, Lines: h.deps.Ingest.Watch,
 	})
 	require.NoError(h.t, h.deps.Alerts.Load(context.Background()))
 	h.h = New(h.deps)
@@ -706,4 +708,97 @@ func TestFullDiskOfHub(t *testing.T) {
 		h.evaluate()
 	}
 	require.Empty(t, items(b.ok("GET", "/orgs/acme/alerts", nil)))
+}
+
+func logRule(change m) m {
+	cond := m{"words": []string{" connection  refused", "5**"}, "without": []string{}, "level": []string{}, "type": []string{}, "host": []string{}, "name": []string{}, "windowMs": 300_000}
+	for k, v := range change {
+		cond[k] = v
+	}
+	return m{
+		"name": "Database", "project": nil, "kind": "log", "query": "", "op": "", "threshold": 2, "forMs": 0, "severity": "critical", "summary": "", "labels": []m{}, "enabled": true, "log": cond,
+	}
+}
+
+// Words in a log become an alert with the line and a link to the place in the log.
+func TestAlertOnLogs(t *testing.T) {
+	h, b := ready(t)
+	noStarters(b)
+	hook := newHook(t)
+	b.hookFor(hook.URL)
+	shop := newProject(b, "Shop")
+	_, key := newAgentKey(b, "agent", shop)
+	h.reported(key, &agentproto.Report{HostId: "h1", Hostname: "web-01"})
+	h.agentLogs(key, "B1", h.now(), "api", "error Connection refused before the rule", "info took 512ms")
+	h.flushLogs()
+
+	seen := b.ok("POST", "/orgs/acme/alert-rules/preview-logs", m{"log": logRule(nil)["log"]})
+	require.InDelta(t, 1, seen.at("total"), 0)
+	require.Equal(t, "Connection refused before the rule", seen.at("lines").([]any)[0].(m)["message"])
+	require.Equal(t, []string{"Connection refused before the rule"}, h.messages(b, m{"query": seen.at("query")}))
+
+	r := b.ok("POST", "/orgs/acme/alert-rules", logRule(nil))
+	rule := r.at("id").(string)
+	require.Equal(t, "log", r.at("kind"))
+	require.Equal(t, ">=", r.at("op"))
+	require.Equal(t, []any{"connection refused", "5**"}, r.at("log", "words"))
+	h.evaluate()
+	require.Empty(t, own(b), "only new lines count")
+
+	h.wait(30 * time.Second)
+	at := h.now()
+	h.agentLogs(key, "B2", at, "api", "info ok", "error Connection refused by db")
+	h.agentLogs(key, "B2", at, "api", "info ok", "error Connection refused by db") // sent again
+	h.evaluate()
+	require.Empty(t, own(b), "one line is not enough")
+	h.agentLogs(key, "B3", at, "api", "error GET /pay 503")
+	h.agentLogs(key, "B4", at, "other", "error GET /pay 503")
+	h.evaluate()
+	list := own(b)
+	require.Len(t, list, 1)
+	require.Equal(t, "firing", list[0]["status"])
+	require.InDelta(t, 2, list[0]["value"], 0)
+	require.Equal(t, m{"host": "web-01", "container": "api", "project": shop, "alertname": "Database", "severity": "critical"}, list[0]["labels"])
+	line := list[0]["line"].(m)
+	require.Equal(t, "GET /pay 503", line["text"])
+	hook.mu.Lock()
+	require.Len(t, hook.got, 1)
+	got := hook.got[0].Alert
+	hook.mu.Unlock()
+	require.Equal(t, "GET /pay 503", got.Line.Text)
+	link, err := url.Parse(got.URL)
+	require.NoError(t, err)
+	require.Equal(t, "/logs", link.Path)
+	q := link.Query()
+	require.Equal(t, line["id"], q.Get("line"))
+
+	h.flushLogs()
+	near := b.ok("GET", "/orgs/acme/logs/context?"+url.Values{"project": {q.Get("project")}, "type": {q.Get("type")}, "host": {q.Get("host")}, "name": {q.Get("name")}, "id": {q.Get("line")}, "time": {q.Get("at")}}.Encode(), nil)
+	require.Contains(t, near.text, "GET /pay 503", "the link leads to the line")
+	hook.take()
+
+	// The hub forgets the counts when it restarts, and does not take this for good news.
+	h.restartAlerts()
+	h.deps.Ingest.Watch.Set(h.value("SELECT id FROM orgs"), nil)
+	h.evaluate()
+	require.Equal(t, "GET /pay 503", own(b)[0]["line"].(m)["text"])
+	require.Empty(t, hook.take())
+	require.Nil(t, b.ok("GET", "/orgs/acme/alerts/"+list[0]["id"].(string), nil).at("chart"))
+
+	h.wait(6 * time.Minute)
+	h.evaluate()
+	require.Empty(t, own(b))
+	require.Equal(t, []string{"resolved web-01"}, hook.take())
+	events := items(b.ok("GET", "/orgs/acme/alert-events", nil))
+	require.Equal(t, "GET /pay 503", events[1]["note"])
+
+	b.do("POST", "/orgs/acme/alert-rules", logRule(m{"words": []string{" * "}})).fails(422, "validation_failed")
+	b.do("POST", "/orgs/acme/alert-rules", logRule(m{"windowMs": 1})).fails(422, "validation_failed")
+	off := logRule(nil)
+	off["enabled"] = false
+	b.ok("PUT", "/orgs/acme/alert-rules/"+rule, off)
+	h.evaluate()
+	h.agentLogs(key, "B5", h.now(), "api", "error 503", "error 503")
+	h.evaluate()
+	require.Empty(t, own(b))
 }

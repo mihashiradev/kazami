@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ const KindTest = "test"
 const (
 	maxItems  = 10  // alerts in one message, the rest is a number
 	maxText   = 400 // characters of one text
+	maxLine   = 600 // characters of a line of a log
 	maxLabels = 8
 )
 
@@ -36,7 +38,11 @@ type Message struct {
 const BuiltIn = "hub-"
 
 // item is one alert in the form for people.
-type item struct{ Title, Text, Labels string }
+type item struct {
+	Title, Text, Labels string
+	Line                string // of a log
+	URL                 string // of its own, only if there are more alerts in the message
+}
 
 // card is a message in the form for people.
 type card struct {
@@ -110,10 +116,34 @@ func lasted(d time.Duration, lang i18n.Lang) string {
 
 func (m Message) link(a *alerting.Alert) string {
 	q := url.Values{"org": {m.Org}}
+	if a != nil && a.Line != nil && m.Kind != KindTest {
+		return m.Hub + "/logs?" + situation(q, a.Line).Encode()
+	}
 	if a != nil && m.Kind != KindTest {
 		q.Set("alert", a.ID)
 	}
 	return m.Hub + "/alerts?" + q.Encode()
+}
+
+// How much of a log is shown around the line that has raised an alert.
+const (
+	before = 10 * time.Minute
+	after  = 5 * time.Minute
+)
+
+// situation opens the log around a line with the line chosen. The UI makes the same links, see
+// src/lib/alerting.js.
+func situation(q url.Values, l *alerting.Line) url.Values {
+	ms := func(t time.Time) string { return strconv.FormatInt(t.UnixMilli(), 10) }
+	for name, v := range map[string]string{
+		"type": l.Type, "host": l.Host, "name": l.Name, "project": l.Project, "line": l.ID, "at": l.Time.UTC().Format(time.RFC3339Nano),
+		"from": ms(l.Time.Add(-before)), "to": ms(l.Time.Add(after)),
+	} {
+		if v != "" {
+			q.Set(name, v)
+		}
+	}
+	return q
 }
 
 // card makes the texts of a message.
@@ -143,6 +173,15 @@ func (m Message) card(lang i18n.Lang) card {
 			i.Text = t("lasted", "time", lasted(m.At.Sub(a.FiredAt), lang))
 		} else {
 			i.Text = short(Summary(a, lang), maxText)
+			if a.Line != nil {
+				if a.Summary == a.Name { // the rule has no text of its own
+					i.Text = t("lines", "n", alerting.FormatValue(a.Value, a.Unit, string(lang)))
+				}
+				i.Line = short(a.Line.Text, maxLine/min(len(m.Alerts), 3))
+			}
+		}
+		if a.Line != nil && len(m.Alerts) > 1 {
+			i.URL = m.link(&a)
 		}
 		c.Items = append(c.Items, i)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/ingest"
+	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
@@ -63,6 +64,7 @@ type Service struct {
 	dir       string
 	disk      func(dir string) (diskusage.Usage, error)
 	refusals  func(org string, since time.Time) []ingest.Refusal
+	lines     *logwatch.Watcher
 	started   time.Time
 
 	mu   sync.Mutex
@@ -86,6 +88,8 @@ type Options struct {
 	Memory int64
 	// Refusals tells whose data the hub does not take.
 	Refusals func(org string, since time.Time) []ingest.Refusal
+	// Lines compares new lines of logs with the rules.
+	Lines *logwatch.Watcher
 }
 
 const queriesAtOnce = 4
@@ -98,9 +102,12 @@ func New(c *core.Core, o Options) *Service {
 	if o.Refusals == nil {
 		o.Refusals = func(string, time.Time) []ingest.Refusal { return nil }
 	}
+	if o.Lines == nil {
+		o.Lines = logwatch.New()
+	}
 	s := &Service{
 		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals,
-		started: c.Now(), orgs: map[string]*orgState{},
+		lines: o.Lines, started: c.Now(), orgs: map[string]*orgState{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
 		}),
@@ -152,14 +159,17 @@ type Label struct {
 type RuleInput struct {
 	Name      string  `json:"name" maxLength:"120"`
 	Project   *string `json:"project" description:"The rule sees only the data of this project; null means the whole organization"`
-	Query     string  `json:"query" description:"PromQL"`
-	Op        string  `json:"op" enum:",>,>=,<,<=,==,!=" description:"Empty means that any data is an alert"`
-	Threshold float64 `json:"threshold"`
+	Kind      string  `json:"kind,omitempty" enum:"metric,log" description:"What the rule looks at: metrics, if it is empty, or new lines of logs"`
+	Query     string  `json:"query" description:"PromQL, empty for a rule on logs"`
+	Op        string  `json:"op" enum:",>,>=,<,<=,==,!=" description:"Empty means that any data is an alert. Always >= for a rule on logs"`
+	Threshold float64 `json:"threshold" description:"For a rule on logs, how many lines of one source are an alert"`
 	ForMs     int64   `json:"forMs" description:"How long the condition has to hold"`
 	Severity  string  `json:"severity" enum:"critical,warning,info"`
 	Summary   string  `json:"summary" maxLength:"500" description:"Text of the message, with places like {{host}} and {{value}}"`
 	Labels    []Label `json:"labels"`
 	Enabled   bool    `json:"enabled"`
+	// Log is only for rules on logs.
+	Log *logwatch.Cond `json:"log,omitempty"`
 }
 
 // Rule is a rule with its state.
@@ -181,12 +191,18 @@ func ruleOf(r db.AlertRule) (Rule, error) {
 	out := Rule{
 		RuleInput: RuleInput{
 			Name: r.Name, Project: r.ProjectID, Query: r.Query, Op: r.Op, Threshold: r.Threshold, ForMs: r.ForMs, Severity: r.Severity, Summary: r.Summary, Labels: []Label{}, Enabled: r.Enabled,
+			Kind: r.Kind,
 		},
 		ID: r.ID, CreatedBy: r.CreatedBy, CreatedAt: core.MillisPtr(&r.CreatedAt), Version: r.Version, LastEvalAt: core.MillisPtr(r.LastEvalAt), LastError: r.LastError, Channels: []string{},
 	}
 	set := map[string]string{}
 	if err := json.Unmarshal([]byte(r.Labels), &set); err != nil {
 		return out, err
+	}
+	if r.Kind == KindLog {
+		if err := json.Unmarshal([]byte(r.Log), &out.Log); err != nil {
+			return out, err
+		}
 	}
 	for k, v := range set {
 		out.Labels = append(out.Labels, Label{k, v})
@@ -250,7 +266,7 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 				continue // not their business
 			}
 			b := builtIn[id]
-			one := Rule{ID: id, BuiltIn: true, RuleInput: RuleInput{Name: b.name, Severity: b.severity, ForMs: b.hold.Milliseconds(), Labels: []Label{}, Enabled: true}, Channels: way(b.labelsOf(nil)).Channels}
+			one := Rule{ID: id, BuiltIn: true, RuleInput: RuleInput{Name: b.name, Kind: KindMetric, Severity: b.severity, ForMs: b.hold.Milliseconds(), Labels: []Label{}, Enabled: true}, Channels: way(b.labelsOf(nil)).Channels}
 			s.count(o, &one)
 			out = append(out, one)
 		}
@@ -261,8 +277,19 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 var reLabel = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,63}$`)
 
 // check validates the form. The query runs once, so that a wrong one is not saved.
-func (s *Service) checkRule(ctx context.Context, m *core.Membership, in *RuleInput) (labels string, err error) {
+func (s *Service) checkRule(ctx context.Context, m *core.Membership, in *RuleInput) (labels, log string, err error) {
 	f := apperr.Fields{}
+	in.Kind = cmp.Or(in.Kind, KindMetric)
+	switch in.Kind {
+	case KindLog:
+		if log, err = checkLog(m, in, f); err != nil {
+			return "", "", err
+		}
+	case KindMetric:
+		in.Log = nil
+	default:
+		f.Add("kind", "err.value")
+	}
 	if in.Name = strings.Join(strings.Fields(in.Name), " "); !valid.Text(in.Name, 1, nameMax) {
 		f.Add("name", "err.name", "n", nameMax)
 	}
@@ -292,18 +319,20 @@ func (s *Service) checkRule(ctx context.Context, m *core.Membership, in *RuleInp
 		set[l.Key] = l.Value
 	}
 	if err := f.Err(); err != nil {
-		return "", err
+		return "", "", err
 	}
-	if _, err := s.telemetry.Instant(ctx, m, in.Query, ""); err != nil {
-		return "", err
-	}
-	if in.Op != "" {
-		if _, err := s.telemetry.Instant(ctx, m, alerting.Condition(in.Query, in.Op, in.Threshold), ""); err != nil {
-			return "", err
+	if in.Kind == KindMetric {
+		if _, err := s.telemetry.Instant(ctx, m, in.Query, ""); err != nil {
+			return "", "", err
+		}
+		if in.Op != "" {
+			if _, err := s.telemetry.Instant(ctx, m, alerting.Condition(in.Query, in.Op, in.Threshold), ""); err != nil {
+				return "", "", err
+			}
 		}
 	}
 	raw, err := json.Marshal(set)
-	return string(raw), err
+	return string(raw), log, err
 }
 
 func (s *Service) auditOf(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, action, kind, targetID, name, project string, diff map[string]audit.Change) error {
@@ -332,7 +361,7 @@ func (s *Service) CreateRule(ctx context.Context, who *core.Identity, m *core.Me
 	if !may(m, textOf(in.Project), authz.Alerts, authz.Write) {
 		return Rule{}, forbidden(authz.Alerts, authz.Write)
 	}
-	labels, err := s.checkRule(ctx, m, &in)
+	labels, log, err := s.checkRule(ctx, m, &in)
 	if err != nil {
 		return Rule{}, err
 	}
@@ -351,6 +380,7 @@ func (s *Service) CreateRule(ctx context.Context, who *core.Identity, m *core.Me
 		if err := q.CreateAlertRule(ctx, db.CreateAlertRuleParams{
 			OrgID: m.Org.ID, ID: ruleID, ProjectID: in.Project, Name: in.Name, Query: in.Query, Op: in.Op, Threshold: in.Threshold, ForMs: in.ForMs, Severity: in.Severity,
 			Summary: in.Summary, Labels: labels, Enabled: in.Enabled, CreatedBy: who.Actor().Name, CreatedAt: now, UpdatedAt: now,
+			Kind: in.Kind, Log: log,
 		}); err != nil {
 			return err
 		}
@@ -390,7 +420,7 @@ func (s *Service) UpdateRule(ctx context.Context, who *core.Identity, m *core.Me
 	if !may(m, textOf(in.Project), authz.Alerts, authz.Write) {
 		return Rule{}, forbidden(authz.Alerts, authz.Write)
 	}
-	labels, err := s.checkRule(ctx, m, &in)
+	labels, log, err := s.checkRule(ctx, m, &in)
 	if err != nil {
 		return Rule{}, err
 	}
@@ -409,6 +439,7 @@ func (s *Service) UpdateRule(ctx context.Context, who *core.Identity, m *core.Me
 		for name, v := range map[string][2]any{
 			"name": {old.Name, in.Name}, "project": {textOf(old.ProjectID), textOf(in.Project)}, "query": {old.Query, in.Query}, "op": {old.Op, in.Op}, "threshold": {old.Threshold, in.Threshold},
 			"forMs": {old.ForMs, in.ForMs}, "severity": {old.Severity, in.Severity}, "summary": {old.Summary, in.Summary}, "labels": {old.Labels, labels}, "enabled": {old.Enabled, in.Enabled},
+			"kind": {old.Kind, in.Kind}, "log": {old.Log, log},
 		} {
 			if v[0] != v[1] {
 				diff[name] = audit.Change{From: v[0], To: v[1]}
@@ -420,6 +451,7 @@ func (s *Service) UpdateRule(ctx context.Context, who *core.Identity, m *core.Me
 		if err := q.UpdateAlertRule(ctx, db.UpdateAlertRuleParams{
 			OrgID: m.Org.ID, ID: ruleID, ProjectID: in.Project, Name: in.Name, Query: in.Query, Op: in.Op, Threshold: in.Threshold, ForMs: in.ForMs, Severity: in.Severity,
 			Summary: in.Summary, Labels: labels, Enabled: in.Enabled, UpdatedAt: s.Now().UnixMilli(),
+			Kind: in.Kind, Log: log,
 		}); err != nil {
 			return err
 		}
@@ -507,6 +539,7 @@ type Alert struct {
 	Ack      *Ack              `json:"ack"`
 	Silence  *string           `json:"silence" description:"Id of the silence that mutes it"`
 	Channels []string          `json:"channels" description:"Ids of the channels where it goes"`
+	Line     *alerting.Line    `json:"line" description:"The line that has raised an alert on logs, null for other alerts and for those who may not read logs"`
 }
 
 func (s *Service) alertOf(w *working, i *alerting.Instance, silenced func(map[string]string) string, way func(map[string]string) notify.Way) Alert {
@@ -514,6 +547,7 @@ func (s *Service) alertOf(w *working, i *alerting.Instance, silenced func(map[st
 	a := Alert{
 		ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Summary: w.summary, Labels: all, State: i.State, Status: i.State, Since: i.Since.UTC(),
 		Value: finite(i.Value), Unit: cmp.Or(w.unit, "none"), Ack: w.acks[i.ID], Channels: way(all).Channels,
+		Line: i.Line,
 	}
 	if w.id == hubChannel { // it does not get the news about itself
 		a.Channels = slices.DeleteFunc(a.Channels, func(c string) bool { return c == all[notify.LabelOfChannelID] })
@@ -557,6 +591,9 @@ func (s *Service) list(ctx context.Context, m *core.Membership, fits func(*alert
 				continue
 			}
 			if a := s.alertOf(w, i, silenced, way); may(m, textOf(a.Project), authz.Alerts, authz.Read) {
+				if !may(m, textOf(a.Project), authz.Telemetry, authz.Read) {
+					a.Line = nil
+				}
 				out = append(out, a)
 			}
 		}
@@ -604,7 +641,7 @@ func (s *Service) Get(ctx context.Context, m *core.Membership, alertID string) (
 	if err != nil {
 		return d, err
 	}
-	if d.Events, err = eventsOf(rows); err != nil {
+	if d.Events, err = eventsOf(m, rows); err != nil {
 		return d, err
 	}
 	o := s.org(m.Org.ID)
@@ -728,15 +765,18 @@ type Event struct {
 	Value   *float64          `json:"value"`
 	Unit    string            `json:"unit"`
 	By      string            `json:"by" description:"Empty if it happened by itself"`
-	Note    string            `json:"note"`
+	Note    string            `json:"note" description:"What a person has written, or the line that has raised an alert on logs"`
 }
 
-func eventsOf(rows []db.AlertEvent) ([]Event, error) {
+func eventsOf(m *core.Membership, rows []db.AlertEvent) ([]Event, error) {
 	out := []Event{}
 	for _, r := range rows {
 		e := Event{ID: r.ID, At: core.Millis(r.At), Kind: r.Kind, Alert: r.AlertID, Rule: r.RuleID, Project: r.ProjectID, Value: r.Value, Unit: r.Unit, By: r.ByName, Note: r.Note}
 		if err := json.Unmarshal([]byte(r.Labels), &e.Labels); err != nil {
 			return nil, err
+		}
+		if e.Kind == EventFired && !may(m, textOf(e.Project), authz.Telemetry, authz.Read) {
+			e.Note = "" // it is a line of a log
 		}
 		out = append(out, e)
 	}
@@ -772,7 +812,7 @@ func (s *Service) Events(ctx context.Context, m *core.Membership, f EventFilter)
 		if err != nil {
 			return out, err
 		}
-		list, err := eventsOf(rows)
+		list, err := eventsOf(m, rows)
 		if err != nil {
 			return out, err
 		}

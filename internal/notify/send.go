@@ -177,10 +177,17 @@ func (s Sender) telegram(ctx context.Context, c Channel, m Message) error {
 	for _, i := range card.Items {
 		b.WriteString("\n")
 		if i.Title != "" {
-			fmt.Fprintf(&b, "<b>%s</b>\n", html.EscapeString(i.Title))
+			title := html.EscapeString(i.Title)
+			if i.URL != "" {
+				title = fmt.Sprintf("<a href=\"%s\">%s</a>", html.EscapeString(i.URL), title)
+			}
+			fmt.Fprintf(&b, "<b>%s</b>\n", title)
 		}
 		if i.Text != "" {
 			b.WriteString(html.EscapeString(i.Text) + "\n")
+		}
+		if i.Line != "" {
+			fmt.Fprintf(&b, "<blockquote>%s</blockquote>\n", html.EscapeString(i.Line))
 		}
 		if i.Labels != "" {
 			fmt.Fprintf(&b, "<code>%s</code>\n", html.EscapeString(short(i.Labels, 250)))
@@ -267,10 +274,17 @@ func slackBody(c card) any {
 	for _, i := range c.Items {
 		body := text(i.Text)
 		if i.Title != "" {
-			body["text"] = "*" + slackText.Replace(i.Title) + "*\n" + slackText.Replace(i.Text)
+			title := slackText.Replace(i.Title)
+			if i.URL != "" {
+				title = "<" + i.URL + "|" + strings.ReplaceAll(title, "|", "/") + ">"
+			}
+			body["text"] = "*" + title + "*\n" + slackText.Replace(i.Text)
 		}
 		if i.Title != "" || i.Text != "" {
 			blocks = append(blocks, object{"type": "section", "text": body})
+		}
+		if i.Line != "" { // plain text has no mentions and no markup
+			blocks = append(blocks, object{"type": "section", "text": object{"type": "plain_text", "text": i.Line, "emoji": false}})
 		}
 		if i.Labels != "" {
 			blocks = append(blocks, small(i.Labels))
@@ -296,10 +310,17 @@ func discordBody(c card) any {
 	var b strings.Builder
 	for _, i := range c.Items {
 		if i.Title != "" {
-			b.WriteString("**" + discordText.Replace(i.Title) + "**\n")
+			title := discordText.Replace(i.Title)
+			if i.URL != "" {
+				title = "[" + title + "](" + i.URL + ")"
+			}
+			b.WriteString("**" + title + "**\n")
 		}
 		if i.Text != "" {
 			b.WriteString(discordText.Replace(i.Text) + "\n")
+		}
+		if i.Line != "" {
+			b.WriteString("```\n" + strings.ReplaceAll(i.Line, "```", "'''") + "\n```\n")
 		}
 		if i.Labels != "" {
 			b.WriteString("-# " + discordText.Replace(short(i.Labels, 250)) + "\n")
@@ -331,7 +352,7 @@ func (s Sender) email(ctx context.Context, c Channel, m Message, post Post) erro
 		}
 	}
 	for _, i := range card.Items {
-		add(i.Title, i.Text, i.Labels)
+		add(i.Title, i.Text, i.Line, i.Labels)
 	}
 	add(card.More)
 	if err := mail.Send(ctx, s.Net, *post, letter); err != nil {
@@ -363,6 +384,7 @@ type HookAlert struct {
 	StartsAt  time.Time         `json:"startsAt"`
 	EndsAt    *time.Time        `json:"endsAt,omitempty"`
 	URL       string            `json:"url"`
+	Line      *alerting.Line    `json:"line,omitempty"` // of a log, for alerts on logs
 }
 
 // Sign makes the signature of a webhook.
@@ -378,7 +400,7 @@ func (s Sender) webhook(ctx context.Context, c Channel, m Message, a alerting.Al
 	body := HookBody{Version: 1, Kind: m.Kind, Org: m.Org, Project: a.Project, Alert: HookAlert{
 		Key: a.ID, Rule: a.Rule, Name: Name(a, c.Lang), Severity: a.Severity, State: "firing", Value: a.Value,
 		ValueText: alerting.FormatValue(a.Value, a.Unit, string(c.Lang)), Summary: Summary(a, c.Lang),
-		Labels: a.Labels, StartsAt: a.FiredAt.UTC(), URL: m.link(&a),
+		Labels: a.Labels, StartsAt: a.FiredAt.UTC(), URL: m.link(&a), Line: a.Line,
 	}}
 	if m.Kind == alerting.KindResolved {
 		at := m.At.UTC()
@@ -402,7 +424,7 @@ func (s Sender) pagerDuty(ctx context.Context, c Channel, m Message, a alerting.
 		if open {
 			body["event_action"], body["client"], body["client_url"] = "trigger", "Kazami", m.link(&a)
 			body["payload"] = object{
-				"summary": short(Name(a, c.Lang)+": "+Summary(a, c.Lang), 1000), "source": cmp.Or(a.Labels["host"], a.Labels["service"], m.Org),
+				"summary": short(Name(a, c.Lang)+": "+withLine(Summary(a, c.Lang), a), 1000), "source": cmp.Or(a.Labels["host"], a.Labels["service"], m.Org),
 				"severity": a.Severity, "timestamp": a.FiredAt.UTC().Format(time.RFC3339), "custom_details": a.Labels,
 			}
 		}
@@ -418,10 +440,18 @@ func (s Sender) incidentIO(ctx context.Context, c Channel, m Message, a alerting
 			status = "firing"
 		}
 		_, err := s.post(ctx, c.Lang, s.IncidentIO+"/v2/alert_events/http/"+url.PathEscape(c.Config.Source), object{
-			"title": Name(a, c.Lang), "description": Summary(a, c.Lang), "deduplication_key": a.ID, "status": status, "source_url": m.link(&a), "metadata": a.Labels,
+			"title": Name(a, c.Lang), "description": withLine(Summary(a, c.Lang), a), "deduplication_key": a.ID, "status": status, "source_url": m.link(&a), "metadata": a.Labels,
 		}, map[string]string{"Authorization": "Bearer " + c.Secret})
 		return err
 	})
+}
+
+// withLine adds the line of a log to the text of an alert.
+func withLine(text string, a alerting.Alert) string {
+	if a.Line == nil {
+		return text
+	}
+	return text + "\n" + a.Line.Text
 }
 
 // incident opens or closes an incident. A test does both, so that nothing stays open.

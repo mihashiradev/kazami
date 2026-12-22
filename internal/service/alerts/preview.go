@@ -157,7 +157,7 @@ func AddStarters(ctx context.Context, q *db.Queries, org string, lang i18n.Lang,
 		t := func(what string) string { return i18n.T(lang, apperr.M("alerts.starter."+r.key+"."+what)) }
 		errs = append(errs, q.CreateAlertRule(ctx, db.CreateAlertRuleParams{
 			OrgID: org, ID: id.New(), Name: t("name"), Query: r.query, Op: r.op, Threshold: r.threshold, ForMs: r.hold.Milliseconds(), Severity: r.severity,
-			Summary: t("summary"), Labels: "{}", Enabled: true, CreatedBy: by, CreatedAt: now + int64(len(starters)-i), UpdatedAt: now,
+			Summary: t("summary"), Labels: "{}", Enabled: true, Kind: KindMetric, CreatedBy: by, CreatedAt: now + int64(len(starters)-i), UpdatedAt: now,
 		}))
 	}
 	return errors.Join(errs...)
@@ -192,7 +192,7 @@ func Copy(ctx context.Context, q *db.Queries, from, to string, now int64) error 
 		}
 		errs = append(errs, q.CreateAlertRule(ctx, db.CreateAlertRuleParams{
 			OrgID: to, ID: id.New(), Name: r.Name, Query: r.Query, Op: r.Op, Threshold: r.Threshold, ForMs: r.ForMs, Severity: r.Severity, Summary: r.Summary, Labels: r.Labels,
-			Enabled: r.Enabled, CreatedBy: r.CreatedBy, CreatedAt: now, UpdatedAt: now,
+			Enabled: r.Enabled, CreatedBy: r.CreatedBy, CreatedAt: now, UpdatedAt: now, Kind: r.Kind, Log: r.Log,
 		}))
 	}
 	return errors.Join(errs...)

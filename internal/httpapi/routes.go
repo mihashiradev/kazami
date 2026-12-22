@@ -179,6 +179,7 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/alert-rules", inOrg, "", 0, "alerts", "Rules of alerts", on(a.alertRules)},
 		{"POST", "/orgs/{org}/alert-rules", inOrg, "", 0, "alerts", "Create a rule", on(a.createAlertRule)},
 		{"POST", "/orgs/{org}/alert-rules/preview", inOrg, "", 0, "alerts", "What a rule would have done in the last 6 hours", on(a.previewAlertRule)},
+		{"POST", "/orgs/{org}/alert-rules/preview-logs", inOrg, "", 0, "alerts", "Which lines of the last 6 hours a rule on logs would find", on(a.previewLogRule)},
 		{"PUT", "/orgs/{org}/alert-rules/{id}", inOrg, "", 0, "alerts", "Change a rule", on(a.updateAlertRule)},
 		{"DELETE", "/orgs/{org}/alert-rules/{id}", inOrg, "", 0, "alerts", "Delete a rule, its alerts end without messages", on(a.deleteAlertRule)},
 		{"GET", "/orgs/{org}/silences", inOrg, "", 0, "alerts", "Silences", on(a.silences)},

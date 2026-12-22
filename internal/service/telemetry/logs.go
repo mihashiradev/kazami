@@ -215,7 +215,7 @@ func everywhere(ctx context.Context, stores []logStore, fn func(ctx context.Cont
 
 func lineOf(project string, l logs.Line) LogLine {
 	out := LogLine{
-		ID: l.Batch + "-" + strconv.Itoa(l.Number), Time: l.Time, Level: l.Level, Message: l.Message, Type: l.Type, Host: l.Host, Name: l.Name,
+		ID: logs.LineID(l.Batch, l.Number), Time: l.Time, Level: l.Level, Message: l.Message, Type: l.Type, Host: l.Host, Name: l.Name,
 		TraceID: l.TraceID, SpanID: l.SpanID, Attrs: make(map[string]string, len(l.Attrs)),
 	}
 	if project != "" {

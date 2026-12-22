@@ -36,6 +36,7 @@ func Condition(query, op string, threshold float64) string {
 type Sample struct {
 	Labels map[string]string
 	Value  float64
+	Line   *Line // only for rules on logs
 }
 
 // Instance is an alert of one series.
@@ -46,7 +47,8 @@ type Instance struct {
 	Since   time.Time // when the condition became true
 	FiredAt time.Time // zero while it is pending
 	Value   float64
-	Missing int // evaluations without data in a row
+	Missing int   // evaluations without data in a row
+	Line    *Line // the line that has raised it, only for rules on logs
 }
 
 // InstanceID names the alert of a series. It does not change while the rule and the labels stay
@@ -88,7 +90,7 @@ func Advance(rule string, old map[string]*Instance, samples []Sample, noData map
 		if out.Now[id] != nil {
 			continue
 		}
-		i := &Instance{ID: id, Series: s.Labels, State: Pending, Since: now}
+		i := &Instance{ID: id, Series: s.Labels, State: Pending, Since: now, Line: s.Line}
 		if was := old[id]; was != nil {
 			copied := *was
 			i = &copied
