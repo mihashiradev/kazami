@@ -156,6 +156,7 @@ const runCmd = computed(() =>
     '  -v kazami-agent:/var/lib/kazami-agent \\',
     `  -e KAZAMI_HUB=${HUB.value.url} \\`,
     `  -e KAZAMI_TOKEN=${token.value} \\`,
+    ...(HUB.value.pin ? [`  -e KAZAMI_HUB_PIN=${HUB.value.pin} \\`] : []),
     `  -e KAZAMI_HOSTNAME=${nameValue.value} \\`,
     ...(tags.value.length ? [`  -e KAZAMI_TAGS=${tagsEnv.value} \\`] : []),
     `  ${HUB.value.agentImage}`,
@@ -181,6 +182,7 @@ const composeYaml = computed(() =>
     '    environment:',
     `      KAZAMI_HUB: ${HUB.value.url}`,
     `      KAZAMI_TOKEN: ${token.value}`,
+    ...(HUB.value.pin ? [`      KAZAMI_HUB_PIN: ${HUB.value.pin}`] : []),
     `      KAZAMI_HOSTNAME: ${nameValue.value}`,
     ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
     '',
@@ -202,12 +204,16 @@ const otlpFields = computed(() => [
   { key: t('hosts.wizard.attributes'), value: resourceAttrs.value },
 ])
 
+// The hub signed its certificate itself: programs need its file, the fingerprint is enough for the agent
+const ownCert = computed(() => !!HUB.value.pin && protocol.value !== 'grpc')
+
 const otlpEnv = computed(() =>
   [
     `OTEL_EXPORTER_OTLP_ENDPOINT=${protocol.value === 'grpc' ? `${api.grpcTls ? 'https' : 'http'}://${HUB.value.otlpGrpc}` : HUB.value.otlpHttp}`,
     `OTEL_EXPORTER_OTLP_PROTOCOL=${protocol.value === 'grpc' ? 'grpc' : 'http/protobuf'}`,
     `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${token.value}`,
     `OTEL_RESOURCE_ATTRIBUTES=${resourceAttrs.value}`,
+    ...(ownCert.value ? ['OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/kazami/hub.crt'] : []),
   ].join('\n'),
 )
 
@@ -218,6 +224,7 @@ const collectorYaml = computed(() =>
     `  ${protocol.value === 'grpc' ? 'otlp' : 'otlphttp'}/kazami:`,
     `    endpoint: ${endpoint.value}`,
     ...(protocol.value === 'grpc' && !api.grpcTls ? ['    tls:', '      insecure: true'] : []),
+    ...(ownCert.value ? ['    tls:', '      ca_file: /etc/kazami/hub.crt'] : []),
     '    headers:',
     `      Authorization: Bearer ${token.value}`,
     '',
@@ -380,6 +387,10 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   title=".env"
                 />
                 <UiCodeBlock v-else :code="collectorYaml" lang="yaml" title="otel-collector.yaml" />
+                <i18n-t v-if="ownCert" keypath="hosts.wizard.ownCert" tag="p" class="wizard__lead">
+                  <template #file><code>hub.crt</code></template>
+                  <template #path><code>/var/lib/kazami/certs/hub.crt</code></template>
+                </i18n-t>
               </template>
 
               <p class="wizard__note">

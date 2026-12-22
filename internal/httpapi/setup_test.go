@@ -12,7 +12,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/llm/llmtest"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 func TestSetup(t *testing.T) {
@@ -26,8 +28,7 @@ func TestSetup(t *testing.T) {
 	b.do("GET", "/me", nil).fails(409, "setup_required")
 	b.do("POST", "/auth/login", m{"email": ownerEmail, "password": "x"}).fails(409, "setup_required")
 	b.do("GET", "/hosts", nil).fails(409, "setup_required")
-	b.do("POST", "/setup/apply", setupInput(h)).fails(401, "setup_token")
-	b.do("POST", "/setup/check/ai", m{}).fails(401, "setup_token")
+	b.do("POST", "/setup/apply", setupInput()).fails(401, "setup_token")
 
 	// The code from the log opens the wizard.
 	logged := regexp.MustCompile(`setup code: ([0-9A-Z]{4}-[0-9A-Z]{4})`).FindStringSubmatch(h.log.String())
@@ -42,25 +43,24 @@ func TestSetup(t *testing.T) {
 	require.Equal(t, "/api/v1/setup", cookie.Path)
 
 	// Every mistake comes back at once with the path of its field, and nothing is written.
-	bad := setupInput(h)
+	bad := setupInput()
 	bad["org"].(m)["slug"] = "A"
 	bad["owner"].(m)["password"] = "short"
-	bad["mail"].(m)["port"] = 0
-	bad["ai"] = m{"enabled": true, "provider": "anthropic", "model": "claude-opus-5-6", "key": "nope"}
+	bad["owner"].(m)["email"] = "nobody"
 	fields := b.do("POST", "/setup/apply", bad).fails(422, "validation_failed").at("error", "fields").(m)
-	require.Len(t, fields, 4, "%v", fields)
-	for _, name := range []string{"org.slug", "owner.password", "mail.port", "ai.key"} {
+	require.Len(t, fields, 3, "%v", fields)
+	for _, name := range []string{"org.slug", "owner.password", "owner.email"} {
 		require.Contains(t, fields, name)
 	}
 	b.do("GET", "/me", nil).fails(409, "setup_required")
 
-	res = b.ok("POST", "/setup/apply", setupInput(h))
+	res = b.ok("POST", "/setup/apply", setupInput())
 	require.Equal(t, "text/event-stream", res.header.Get("Content-Type"))
 	var tasks []string
 	for _, e := range regexp.MustCompile(`"task":"(\w+)"`).FindAllStringSubmatch(res.text, -1) {
 		tasks = append(tasks, e[1])
 	}
-	require.Equal(t, []string{"encrypt", "org", "owner", "signin", "mail", "data"}, tasks)
+	require.Equal(t, []string{"org", "owner", "data"}, tasks)
 	require.True(t, strings.HasSuffix(res.text, "data: {\"type\":\"done\"}\n\n"), res.text)
 
 	me := b.signedIn()
@@ -70,10 +70,10 @@ func TestSetup(t *testing.T) {
 
 	inst = b.ok("GET", "/instance", nil)
 	require.Equal(t, true, inst.at("configured"))
-	require.Equal(t, true, inst.at("passwordReset"))
+	require.Equal(t, false, inst.at("passwordReset"), "there is no mail yet")
 	require.Empty(t, inst.at("secretKey", "fingerprint"))
 	b.do("POST", "/setup/verify", m{"code": logged[1]}).fails(409, "already_configured")
-	b.do("POST", "/setup/apply", setupInput(h)).fails(409, "already_configured")
+	b.do("POST", "/setup/apply", setupInput()).fails(409, "already_configured")
 	require.Error(t, func() error { _, err := h.deps.Setup.NewCode(t.Context()); return err }())
 
 	log := b.ok("GET", "/orgs/acme/audit", nil).at("items").([]any)
@@ -100,22 +100,41 @@ func TestSetupCodeLimits(t *testing.T) {
 	other.do("POST", "/setup/verify", m{"code": code}).fails(422, "validation_failed")
 	other.ok("POST", "/setup/verify", m{"code": h.setupCode()})
 	h.wait(3 * time.Hour)
-	other.do("POST", "/setup/apply", setupInput(h)).fails(401, "setup_token")
+	other.do("POST", "/setup/apply", setupInput()).fails(401, "setup_token")
 }
 
-func TestSetupStoresSecretsEncrypted(t *testing.T) {
-	h := newHub(t)
+// An agent that was installed together with the hub waits for the setup and works right after it.
+func TestSetupWithAgent(t *testing.T) {
+	token := crypto.NewToken(crypto.TokenIngest)
+	h := newHub(t, func(d *Deps) { d.AgentToken = token })
 	b := h.client()
+	require.Equal(t, true, b.ok("GET", "/instance", nil).at("localAgent"))
+	report := func() *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", agentproto.PathReport, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		h.h.ServeHTTP(w, r)
+		return w
+	}
+	early := report()
+	require.Equal(t, 409, early.Code)
+	require.NotEmpty(t, early.Header().Get("Retry-After"))
 	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
-	in := setupInput(h)
+	require.Contains(t, b.ok("POST", "/setup/apply", setupInput()).text, `"task":"agent"`)
+	b.signedIn()
+	require.Contains(t, b.ok("GET", "/orgs/acme/ingest-keys", nil).text, "Сервер хаба")
+	require.NotContains(t, []int{401, 409}, report().Code, "the key is accepted, only the report is empty")
+}
+
+func TestSecretsAreStoredEncrypted(t *testing.T) {
+	h, b := ready(t)
 	h.mail.User, h.mail.Password = "robot", "mail-password"
-	in["mail"].(m)["user"], in["mail"].(m)["password"] = "robot", "mail-password"
-	in["signin"] = m{"sso": true, "provider": "keycloak", "issuer": "https://id.example.com/realms/a", "clientId": "kazami",
-		"clientSecret": "sso-secret-1", "domains": []string{"Example.com"}, "jit": true, "defaultRole": "editor"}
-	in["data"] = m{"retention": m{"metrics": 7, "logs": 7}, "backups": true, "storage": m{"provider": "s3", "endpoint": "http://127.0.0.1:9",
-		"region": "us-east-1", "bucket": "backups", "pathStyle": true, "accessKeyId": "minio", "secret": "storage-secret"}}
-	in["ai"] = m{"enabled": true, "provider": "openai", "model": "gpt-6.2-sol", "key": "sk-aaaaaaaaaaaaaaaaaaaaaaaa"}
-	require.Contains(t, b.ok("POST", "/setup/apply", in).text, `"task":"ai"`)
+	b.ok("PATCH", "/orgs/acme/settings/mail", m{"user": "robot", "password": "mail-password"})
+	b.ok("PATCH", "/orgs/acme/settings/sso", m{"enabled": true, "provider": "keycloak", "issuer": "https://id.example.com/realms/a", "clientId": "kazami",
+		"secret": "sso-secret-1", "domains": []string{"Example.com"}, "jit": true, "defaultRole": "editor"})
+	b.ok("PATCH", "/instance/backups/settings", m{"enabled": true, "storage": m{"provider": "s3", "endpoint": "http://127.0.0.1:9",
+		"region": "us-east-1", "bucket": "backups", "pathStyle": true, "accessKeyId": "minio", "secret": "storage-secret"}})
+	b.ok("PUT", "/orgs/acme/settings/ai/providers/anthropic", m{"key": llmtest.Key})
 
 	server, on, err := h.deps.MailServer(t.Context(), "")
 	require.NoError(t, err)
@@ -128,7 +147,7 @@ func TestSetupStoresSecretsEncrypted(t *testing.T) {
 	require.NoError(t, h.deps.Store.Close(t.Context()), "moves everything into the main file")
 	raw, err := os.ReadFile(h.path)
 	require.NoError(t, err)
-	for _, secret := range []string{"mail-password", "sso-secret-1", "storage-secret", "sk-aaaaaaa", ownerPassword} {
+	for _, secret := range []string{"mail-password", "sso-secret-1", "storage-secret", llmtest.Key, ownerPassword} {
 		require.NotContains(t, string(raw), secret)
 	}
 }
@@ -153,42 +172,4 @@ func TestPublicAddressCheck(t *testing.T) {
 	defer tls.Close()
 	require.Equal(t, "tls_error", check(tls.URL))
 	require.Equal(t, "unreachable", check("http://127.0.0.1:1"))
-}
-
-func TestSetupChecks(t *testing.T) {
-	h := newHub(t)
-	b := h.client()
-	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
-
-	server := m{"host": "127.0.0.1", "port": h.mail.Port, "security": "none", "from": "kazami@example.com", "to": ownerEmail}
-	res := b.ok("POST", "/setup/check/mail", server, "Accept-Language", "ru")
-	require.Equal(t, true, res.at("ok"), res.text)
-	letter := h.mail.Next()
-	require.Equal(t, "Kazami: почта работает", letter.Subject)
-	require.Equal(t, ownerEmail, letter.To)
-	require.Contains(t, letter.HTML, "Почта работает")
-
-	server["port"] = 1
-	res = b.ok("POST", "/setup/check/mail", server)
-	require.Equal(t, false, res.at("ok"))
-	require.Contains(t, res.at("error"), "refused the connection")
-
-	server["to"] = "nobody"
-	b.do("POST", "/setup/check/mail", server).fails(422, "validation_failed")
-	b.do("POST", "/setup/check/sso", m{"provider": "okta"}).fails(422, "validation_failed")
-	b.do("POST", "/setup/check/storage", m{"provider": "aws"}).fails(422, "validation_failed")
-	res = b.ok("POST", "/setup/check/ai", m{"provider": "local", "baseUrl": "http://127.0.0.1:1/v1", "model": "llama3"})
-	require.Equal(t, false, res.at("ok"))
-	require.Empty(t, res.at("models"))
-
-	// A server of one's own tells what it has, and only then the model is chosen
-	own := m{"provider": "local", "baseUrl": h.llm.URL + "/v1", "key": llmtest.Key, "model": ""}
-	res = b.ok("POST", "/setup/check/ai", own)
-	require.Equal(t, true, res.at("ok"))
-	require.Equal(t, "qwen3:32b", res.at("models").([]any)[0].(m)["id"])
-	require.Equal(t, "low", res.at("models").([]any)[1].(m)["quality"])
-	own["model"] = "gone:7b"
-	res = b.ok("POST", "/setup/check/ai", own)
-	require.Equal(t, false, res.at("ok"))
-	b.do("POST", "/setup/check/ai", m{"provider": "openai", "key": llmtest.Key, "model": ""}).fails(422, "validation_failed")
 }

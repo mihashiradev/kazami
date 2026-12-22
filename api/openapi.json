@@ -9537,162 +9537,6 @@
         }
       }
     },
-    "/setup/check/ai": {
-      "post": {
-        "tags": [
-          "setup"
-        ],
-        "summary": "Check a model provider",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LLMInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiCheck"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/setup/check/mail": {
-      "post": {
-        "tags": [
-          "setup"
-        ],
-        "summary": "Send a test letter",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MailCheckInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Check"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/setup/check/sso": {
-      "post": {
-        "tags": [
-          "setup"
-        ],
-        "summary": "Check an identity provider",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SSOInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Check"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/setup/check/storage": {
-      "post": {
-        "tags": [
-          "setup"
-        ],
-        "summary": "Check a bucket",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StorageInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Check"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/setup/environment": {
       "get": {
         "tags": [
@@ -9765,37 +9609,6 @@
   },
   "components": {
     "schemas": {
-      "AIInput": {
-        "properties": {
-          "baseUrl": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "key": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "provider": {
-            "enum": [
-              "anthropic",
-              "openai",
-              "google",
-              "local"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "enabled",
-          "provider",
-          "model"
-        ],
-        "type": "object"
-      },
       "AcceptIn": {
         "properties": {
           "name": {
@@ -9899,35 +9712,6 @@
           "kind",
           "name",
           "project"
-        ],
-        "type": "object"
-      },
-      "AiCheck": {
-        "properties": {
-          "error": {
-            "type": "string"
-          },
-          "models": {
-            "description": "What a server of one's own has. Empty for the others: their models are known",
-            "items": {
-              "$ref": "#/components/schemas/Model"
-            },
-            "type": "array"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/Step"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "ok",
-          "steps",
-          "models"
         ],
         "type": "object"
       },
@@ -10096,13 +9880,10 @@
           "task": {
             "description": "The task that has finished",
             "enum": [
-              "encrypt",
               "org",
               "owner",
-              "signin",
-              "mail",
               "data",
-              "ai"
+              "agent"
             ],
             "type": "string"
           },
@@ -11744,50 +11525,6 @@
         ],
         "type": "object"
       },
-      "DataInput": {
-        "properties": {
-          "backups": {
-            "type": "boolean"
-          },
-          "retention": {
-            "properties": {
-              "logs": {
-                "format": "int64",
-                "maximum": 3650,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "metrics": {
-                "format": "int64",
-                "maximum": 3650,
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "metrics",
-              "logs"
-            ],
-            "type": "object"
-          },
-          "starters": {
-            "description": "Add the starter dashboards and rules of alerts, true by default",
-            "type": [
-              "null",
-              "boolean"
-            ]
-          },
-          "storage": {
-            "$ref": "#/components/schemas/StorageInput"
-          }
-        },
-        "required": [
-          "retention",
-          "backups",
-          "storage"
-        ],
-        "type": "object"
-      },
       "DataType2": {
         "properties": {
           "result": {
@@ -12312,6 +12049,10 @@
             "description": "Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it",
             "type": "string"
           },
+          "pin": {
+            "description": "Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub",
+            "type": "string"
+          },
           "remoteWrite": {
             "description": "Prometheus remote write 1.0",
             "type": "string"
@@ -12326,7 +12067,8 @@
           "otlpHttp",
           "otlpGrpc",
           "syslog",
-          "agentImage"
+          "agentImage",
+          "pin"
         ],
         "type": "object"
       },
@@ -13083,32 +12825,16 @@
       },
       "Input": {
         "properties": {
-          "ai": {
-            "$ref": "#/components/schemas/AIInput"
-          },
-          "data": {
-            "$ref": "#/components/schemas/DataInput"
-          },
-          "mail": {
-            "$ref": "#/components/schemas/MailInput"
-          },
           "org": {
             "$ref": "#/components/schemas/OrgInput"
           },
           "owner": {
             "$ref": "#/components/schemas/OwnerInput"
-          },
-          "signin": {
-            "$ref": "#/components/schemas/SigninInput"
           }
         },
         "required": [
           "org",
-          "owner",
-          "signin",
-          "mail",
-          "data",
-          "ai"
+          "owner"
         ],
         "type": "object"
       },
@@ -13119,6 +12845,10 @@
           },
           "endpoints": {
             "$ref": "#/components/schemas/Endpoints"
+          },
+          "localAgent": {
+            "description": "An agent runs next to the hub and starts to send data once the setup is finished",
+            "type": "boolean"
           },
           "passwordReset": {
             "description": "Mail works, so a forgotten password can be reset",
@@ -13140,6 +12870,7 @@
           "publicUrl",
           "secretKey",
           "passwordReset",
+          "localAgent",
           "endpoints"
         ],
         "type": "object"
@@ -13458,33 +13189,6 @@
           "name",
           "prefix",
           "revoked"
-        ],
-        "type": "object"
-      },
-      "LLMInput": {
-        "properties": {
-          "baseUrl": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "provider": {
-            "enum": [
-              "anthropic",
-              "openai",
-              "google",
-              "local"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider",
-          "model"
         ],
         "type": "object"
       },
@@ -14041,90 +13745,6 @@
           "enabled",
           "required",
           "recoveryLeft"
-        ],
-        "type": "object"
-      },
-      "MailCheckInput": {
-        "properties": {
-          "from": {
-            "type": "string"
-          },
-          "host": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          },
-          "port": {
-            "maximum": 65535,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "security": {
-            "enum": [
-              "starttls",
-              "tls",
-              "none"
-            ],
-            "type": "string"
-          },
-          "to": {
-            "type": "string"
-          },
-          "user": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "host",
-          "port",
-          "security",
-          "user",
-          "password",
-          "from",
-          "to"
-        ],
-        "type": "object"
-      },
-      "MailInput": {
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "from": {
-            "type": "string"
-          },
-          "host": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          },
-          "port": {
-            "maximum": 65535,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "security": {
-            "enum": [
-              "starttls",
-              "tls",
-              "none"
-            ],
-            "type": "string"
-          },
-          "user": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "enabled",
-          "host",
-          "port",
-          "security",
-          "user",
-          "password",
-          "from"
         ],
         "type": "object"
       },
@@ -16415,37 +16035,6 @@
         ],
         "type": "object"
       },
-      "SSOInput": {
-        "properties": {
-          "clientId": {
-            "type": "string"
-          },
-          "clientSecret": {
-            "type": "string"
-          },
-          "issuer": {
-            "type": "string"
-          },
-          "provider": {
-            "enum": [
-              "keycloak",
-              "okta",
-              "entra",
-              "google",
-              "authentik",
-              "other"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "provider",
-          "issuer",
-          "clientId",
-          "clientSecret"
-        ],
-        "type": "object"
-      },
       "SSOOIDC": {
         "properties": {
           "clientId": {
@@ -17428,61 +17017,6 @@
           "data",
           "limits",
           "usage"
-        ],
-        "type": "object"
-      },
-      "SigninInput": {
-        "properties": {
-          "clientId": {
-            "type": "string"
-          },
-          "clientSecret": {
-            "type": "string"
-          },
-          "defaultRole": {
-            "enum": [
-              "admin",
-              "editor",
-              "viewer"
-            ],
-            "type": "string"
-          },
-          "domains": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "issuer": {
-            "type": "string"
-          },
-          "jit": {
-            "type": "boolean"
-          },
-          "provider": {
-            "enum": [
-              "keycloak",
-              "okta",
-              "entra",
-              "google",
-              "authentik",
-              "other"
-            ],
-            "type": "string"
-          },
-          "sso": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sso",
-          "provider",
-          "issuer",
-          "clientId",
-          "clientSecret",
-          "domains",
-          "jit",
-          "defaultRole"
         ],
         "type": "object"
       },

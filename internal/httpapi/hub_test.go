@@ -186,19 +186,16 @@ func (h *hub) value(query string) string {
 
 type m = map[string]any
 
-func setupInput(h *hub) m {
-	in := m{
-		"org":    m{"name": "Acme", "slug": "acme", "timezone": "Europe/Kyiv", "timeFormat": "24"},
-		"owner":  m{"name": "Olha", "email": ownerEmail, "password": ownerPassword, "lang": "uk"},
-		"signin": m{"sso": false},
-		"mail":   m{"enabled": false},
-		"data":   m{"retention": m{"metrics": 30, "logs": 14}, "backups": false},
-		"ai":     m{"enabled": false},
+func setupInput() m {
+	return m{
+		"org":   m{"name": "Acme", "slug": "acme", "timezone": "Europe/Kyiv", "timeFormat": "24"},
+		"owner": m{"name": "Olha", "email": ownerEmail, "password": ownerPassword, "lang": "uk"},
 	}
-	if h.mail != nil {
-		in["mail"] = m{"enabled": true, "host": "127.0.0.1", "port": h.mail.Port, "security": "none", "from": "kazami@example.com"}
-	}
-	return in
+}
+
+// mailOn connects the fake mail server.
+func (h *hub) mailOn(b *client) {
+	b.ok("PATCH", "/orgs/acme/settings/mail", m{"enabled": true, "host": "127.0.0.1", "port": h.mail.Port, "security": "none", "from": "kazami@example.com"})
 }
 
 // ready is a configured hub and the browser of its owner.
@@ -207,10 +204,11 @@ func ready(t *testing.T, change ...func(*Deps)) (*hub, *client) {
 	h := newHub(t, change...)
 	b := h.client()
 	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
-	res := b.do("POST", "/setup/apply", setupInput(h))
+	res := b.do("POST", "/setup/apply", setupInput())
 	require.Equal(t, 200, res.code, res.text)
 	require.Contains(t, res.text, `"type":"done"`)
 	b.signedIn()
+	h.mailOn(b)
 	return h, b
 }
 

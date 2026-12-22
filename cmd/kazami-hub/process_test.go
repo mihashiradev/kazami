@@ -133,10 +133,8 @@ func (p *process) setUp() {
 	p.t.Helper()
 	p.api("POST", "/setup/verify", map[string]any{"code": p.code})
 	p.api("POST", "/setup/apply", map[string]any{
-		"org":    map[string]any{"name": "Acme", "slug": "acme", "timezone": "UTC", "timeFormat": "24"},
-		"owner":  map[string]any{"name": "Owner", "email": "owner@example.com", "password": "owner-password-1", "lang": "en"},
-		"signin": map[string]any{"sso": false}, "mail": map[string]any{"enabled": false}, "ai": map[string]any{"enabled": false},
-		"data": map[string]any{"retention": map[string]any{"metrics": 30, "logs": 14}, "backups": false},
+		"org":   map[string]any{"name": "Acme", "slug": "acme", "timezone": "UTC", "timeFormat": "24"},
+		"owner": map[string]any{"name": "Owner", "email": "owner@example.com", "password": "owner-password-1", "lang": "en"},
 	})
 	p.signIn()
 }

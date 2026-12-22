@@ -69,16 +69,14 @@ func TestInvites(t *testing.T) {
 
 func TestInviteWithoutMail(t *testing.T) {
 	h := newHub(t)
-	mail := h.mail
-	h.mail = nil // the wizard is finished without mail
 	b := h.client()
 	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
-	b.ok("POST", "/setup/apply", setupInput(h))
+	b.ok("POST", "/setup/apply", setupInput())
 	b.signedIn()
 	item := b.ok("POST", "/orgs/acme/invites", m{"emails": []string{"ann@example.com"}, "role": "viewer"}).at("items").([]any)[0].(m)
 	require.Equal(t, false, item["sent"])
 	require.Contains(t, item["url"], "https://hub.example.com/invite/kz_inv_")
-	require.True(t, mail.Empty())
+	require.True(t, h.mail.Empty())
 
 	b.ok("DELETE", "/orgs/acme/invites/"+item["id"].(string), nil)
 	h.client().do("GET", strings.TrimPrefix(item["url"].(string), "https://hub.example.com/invite"), nil)
@@ -198,7 +196,7 @@ func TestAuditPages(t *testing.T) {
 			break
 		}
 	}
-	require.Len(t, seen, 6)
+	require.Len(t, seen, 7, "the setup, the mail server and the tokens")
 	require.IsDecreasing(t, seen)
 	b.do("GET", "/orgs/acme/audit?limit=many", nil).fails(422, "validation_failed")
 }
@@ -253,7 +251,7 @@ func TestHousekeeping(t *testing.T) {
 	require.NoError(t, h.deps.Auth.Clean(t.Context()))
 	require.Equal(t, "0", h.value("SELECT count(*) FROM sessions"))
 	require.Equal(t, "0", h.value("SELECT count(*) FROM password_resets"))
-	require.Equal(t, "1", h.value("SELECT count(*) FROM audit_log"))
+	require.Equal(t, "2", h.value("SELECT count(*) FROM audit_log"))
 	h.wait(2 * 24 * time.Hour)
 	require.NoError(t, h.deps.Auth.Clean(t.Context()))
 	require.Equal(t, "0", h.value("SELECT count(*) FROM audit_log"))

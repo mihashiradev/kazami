@@ -10,8 +10,6 @@ import (
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/i18n"
-	"github.com/mihashiradev/kazami/internal/llm"
-	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/auth"
@@ -43,10 +41,6 @@ func (a *api) routes() []route {
 
 		{"GET", "/setup/environment", setupStart, "", 0, "setup", "Check the public address", on(a.environment)},
 		{"POST", "/setup/verify", setupStart, "", 0, "setup", "Enter the setup code", on(a.verify)},
-		{"POST", "/setup/check/sso", setupToken, "", 0, "setup", "Check an identity provider", on(a.checkSSO)},
-		{"POST", "/setup/check/mail", setupToken, "", 0, "setup", "Send a test letter", on(a.checkMail)},
-		{"POST", "/setup/check/storage", setupToken, "", 0, "setup", "Check a bucket", on(a.checkStorage)},
-		{"POST", "/setup/check/ai", setupToken, "", 0, "setup", "Check a model provider", on(a.checkAI)},
 		{"POST", "/setup/apply", setupToken, "", 0, "setup", "Finish the setup", stream[setup.Input, applyEvent](a.apply)},
 
 		{"POST", "/auth/login", anonymous, "", 0, "auth", "Sign in with a password", on(a.login)},
@@ -240,6 +234,7 @@ type instanceOut struct {
 	PublicURL     string    `json:"publicUrl"`
 	SecretKey     secretKey `json:"secretKey"`
 	PasswordReset bool      `json:"passwordReset" description:"Mail works, so a forgotten password can be reset"`
+	LocalAgent    bool      `json:"localAgent" description:"An agent runs next to the hub and starts to send data once the setup is finished"`
 	Endpoints     endpoints `json:"endpoints"`
 }
 
@@ -249,10 +244,11 @@ type endpoints struct {
 	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
 	Syslog      string `json:"syslog" description:"Host and port of syslog over UDP and TCP, empty if it is off"`
 	AgentImage  string `json:"agentImage" description:"Container image of the agent"`
+	Pin         string `json:"pin" description:"Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub"`
 }
 
 func (a *api) endpoints() endpoints {
-	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage}
+	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage, Pin: a.OwnPin}
 	if _, port, err := net.SplitHostPort(a.OTLPGRPCAddr); err == nil {
 		out.OTLPGRPC = net.JoinHostPort(a.PublicURL.Hostname(), port)
 	}
@@ -271,7 +267,7 @@ type secretKey struct {
 func (a *api) instance(ctx context.Context, _ *call, _ none) (instanceOut, error) {
 	out := instanceOut{
 		Configured: a.Setup.Configured(), Version: version.Version, PublicURL: a.PublicURL.String(),
-		SecretKey: secretKey{Set: true, Bits: 256}, Endpoints: a.endpoints(),
+		SecretKey: secretKey{Set: true, Bits: 256}, LocalAgent: a.AgentToken != "", Endpoints: a.endpoints(),
 	}
 	if !out.Configured {
 		out.SecretKey.Fingerprint = a.Keys.Fingerprint()
@@ -331,35 +327,9 @@ func checked(c *call, r check.Result, err error) (checkOut, error) {
 	return out, err
 }
 
-func (a *api) checkSSO(ctx context.Context, c *call, in setup.SSOInput) (checkOut, error) {
-	r, err := a.Setup.CheckSSO(ctx, in)
-	return checked(c, r, err)
-}
-
-func (a *api) checkMail(ctx context.Context, c *call, in setup.MailCheckInput) (checkOut, error) {
-	r, err := a.Setup.CheckMail(ctx, c.client.Lang, in)
-	return checked(c, r, err)
-}
-
-func (a *api) checkStorage(ctx context.Context, c *call, in objstore.StorageInput) (checkOut, error) {
-	r, err := a.Setup.CheckStorage(ctx, in)
-	return checked(c, r, err)
-}
-
-type aiCheckOut struct {
-	checkOut
-	Models []llm.Model `json:"models" description:"What a server of one's own has. Empty for the others: their models are known"`
-}
-
-func (a *api) checkAI(ctx context.Context, c *call, in setup.LLMInput) (aiCheckOut, error) {
-	r, models, err := a.Setup.CheckAI(ctx, in)
-	out, err := checked(c, r, err)
-	return aiCheckOut{out, models}, err
-}
-
 type applyEvent struct {
 	Type  string     `json:"type" enum:"task,done,failed"`
-	Task  string     `json:"task,omitempty" enum:"encrypt,org,owner,signin,mail,data,ai" description:"The task that has finished"`
+	Task  string     `json:"task,omitempty" enum:"org,owner,data,agent" description:"The task that has finished"`
 	Error *errorInfo `json:"error,omitempty"`
 }
 

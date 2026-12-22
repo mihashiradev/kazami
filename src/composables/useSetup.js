@@ -1,29 +1,20 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { setupBackend } from '@backend/setup'
 import { INSTANCE } from '@/data/instance'
-import { keyError } from '@/data/llm'
-import { emptyStorage, validate as validateStorage } from '@/data/s3'
 import { isSlug, slugify } from '@/lib/slug'
 import { localTz } from '@/lib/timezones'
 import { t } from '@/i18n'
 
-// The first setup wizard: a draft of all settings, checks by step and applying.
+// The first setup wizard: only what the hub cannot start without. The rest is in the settings,
+// the to-do list is on the "Overview".
 // The draft lives in sessionStorage (it survives a language change, which reloads the page),
 // secrets only in memory: they never get into browser storage.
 
-export const STEPS = ['welcome', 'org', 'owner', 'signin', 'mail', 'data', 'ai', 'finish']
+export const STEPS = ['welcome', 'org', 'owner', 'finish']
 export const PASSWORD_MIN = 12
 
 const DRAFT_KEY = 'kazami:setup:draft'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
-
-// Backup storage for a new installation
-function freshStorage() {
-  const s = emptyStorage()
-  for (const p of ['aws', 'r2', 's3']) Object.assign(s[p], { bucket: 'kazami-backups', secret: null })
-  return { ...s, lastTest: null }
-}
 
 function fresh() {
   return {
@@ -32,10 +23,6 @@ function fresh() {
     verified: false,
     org: { name: '', slug: '', slugEdited: false, timezone: localTz, timeFormat: '24' },
     owner: { name: '', email: '' },
-    signin: { sso: false, provider: 'keycloak', issuer: '', clientId: 'kazami', domains: [], jit: true, defaultRole: 'viewer', test: null },
-    mail: { enabled: true, host: '', port: 587, security: 'starttls', user: '', from: '', test: null },
-    data: { retention: { metrics: 30, logs: 14 }, starters: true, backups: false, storage: freshStorage(), test: null },
-    ai: { enabled: false, provider: 'anthropic', baseUrl: '', model: 'claude-sonnet-5-6', models: [], test: null },
   }
 }
 
@@ -51,11 +38,13 @@ function load() {
 
 const draft = reactive(load())
 // Secrets only in memory
-const secrets = reactive({ code: '', password: '', password2: '', ssoSecret: '', smtpPassword: '', s3Secret: '', aiKey: '' })
+const secrets = reactive({ code: '', password: '', password2: '' })
 // Errors returned by the hub: { step: { field: text } }. They live until the first edit
 const refused = reactive({})
-const FIELD = { clientSecret: 'secret' } // fields that are named differently in the form
 const ownerName = ref('')
+const verifying = ref(false)
+/** The agent next to the hub is already sending data: "Overview" waits for it rather than asking to connect a host */
+export const waitingFirstHost = ref(false)
 // On which steps "Next" has already been pressed: from then on errors are shown
 const shown = reactive({})
 
@@ -72,30 +61,9 @@ watch(
 )
 
 watch(
-  () => [draft.org, draft.owner, draft.signin, draft.mail, draft.data, draft.ai, secrets],
+  () => [draft.org, draft.owner, secrets],
   () => Object.keys(refused).forEach((k) => delete refused[k]),
   { deep: true },
-)
-
-// If the fields were changed after the check, the result is stale
-watch(
-  () => [draft.signin.issuer, draft.signin.clientId, draft.signin.provider, secrets.ssoSecret],
-  () => draft.signin.test?.state !== 'running' && (draft.signin.test = null),
-)
-watch(
-  () => [draft.mail.host, draft.mail.port, draft.mail.security, draft.mail.user, draft.mail.from, secrets.smtpPassword],
-  () => draft.mail.test?.state !== 'running' && (draft.mail.test = null),
-)
-watch(
-  () => [JSON.stringify(draft.data.storage), secrets.s3Secret],
-  () => draft.data.test?.state !== 'running' && (draft.data.test = null),
-)
-watch(
-  () => [draft.ai.provider, draft.ai.baseUrl, secrets.aiKey],
-  () => {
-    if (draft.ai.test?.state !== 'running') draft.ai.test = null
-    if (draft.ai.provider === 'local') Object.assign(draft.ai, { model: '', models: [] }) // the server itself will name the models
-  },
 )
 
 /** Password strength 0…4: length, variety of characters */
@@ -109,8 +77,6 @@ export function strength(p) {
   if (kinds === 4 || p.length >= 24) score++
   return p.length < 8 ? Math.min(score, 1) : Math.max(1, score)
 }
-
-export const ssoRedirect = () => `${INSTANCE.publicUrl.replace(/\/$/, '')}/auth/oidc/callback`
 
 // ——— Errors by step: { field: text } ———
 function errorsOf(step) {
@@ -127,30 +93,8 @@ function errorsOf(step) {
     if (!EMAIL.test(d.owner.email.trim())) e.email = t('setup.owner.emailErr')
     if (secrets.password.length < PASSWORD_MIN) e.password = t('setup.owner.passwordErr', { n: PASSWORD_MIN })
     else if (secrets.password2 !== secrets.password) e.password2 = t('setup.owner.password2Err')
-  } else if (step === 'signin' && d.signin.sso) {
-    if (!/^https:\/\/[^\s/]+/.test(d.signin.issuer.trim())) e.issuer = t('setup.signin.issuerErr')
-    if (!d.signin.clientId.trim()) e.clientId = t('setup.signin.clientIdErr')
-    if (secrets.ssoSecret.trim().length < 8) e.secret = t('setup.signin.secretErr')
-  } else if (step === 'mail' && d.mail.enabled) {
-    if (!HOST.test(d.mail.host.trim())) e.host = t('smtp.hostErr')
-    const port = Number(d.mail.port)
-    if (!Number.isInteger(port) || port < 1 || port > 65535) e.port = t('smtp.portErr')
-    if (!EMAIL.test(d.mail.from.trim())) e.from = t('smtp.fromErr')
-    if (d.mail.user.trim() && !secrets.smtpPassword) e.password = t('smtp.passwordErr')
-  } else if (step === 'data' && d.data.backups) {
-    Object.assign(e, storageErrors())
-  } else if (step === 'ai' && d.ai.enabled) {
-    const err = keyError(d.ai.provider, secrets.aiKey)
-    if (err) e.key = err
-    if (d.ai.provider === 'local' && !/^https?:\/\/\S+/.test(d.ai.baseUrl.trim())) e.baseUrl = t('setup.ai.baseUrlErr')
-    if (!d.ai.model) e.model = t('setup.ai.modelErr')
   }
   return e
-}
-
-// Storage checks are the same as in the settings
-function storageErrors() {
-  return validateStorage(draft.data.storage, secrets.s3Secret.trim())
 }
 
 // The first step with errors (-1 — all filled in). You cannot go past it
@@ -188,39 +132,10 @@ export function useSetup() {
     draft.reached = Math.max(draft.reached, draft.step)
     return true
   }
-  /** Skip an optional step: turn it off and move on */
-  function skip() {
-    const s = step.value
-    if (s === 'signin') draft.signin.sso = false
-    if (s === 'mail') draft.mail.enabled = false
-    if (s === 'data') draft.data.backups = false
-    if (s === 'ai') draft.ai.enabled = false
-    shown[s] = false
-    return next()
-  }
-
   // The slug follows the name until it is edited by hand
   function setName(v) {
     draft.org.name = v
     if (!draft.org.slugEdited) draft.org.slug = slugify(v)
-  }
-
-  // ——— Connection checks ———
-  /** Check a step's settings: the fields first, then the service itself */
-  async function test() {
-    const section = step.value
-    shown[section] = true
-    const { model, ...fields } = errors.value // the models of your own server will be known after the check
-    const wrong = Object.values(fields)[0]
-    if (wrong) return (draft[section].test = { state: 'fail', error: wrong })
-    draft[section].test = { state: 'running' }
-    try {
-      const error = await setupBackend.check(section, draft, secrets)
-      draft[section].test = error ? { state: 'fail', error } : { state: 'ok', at: Date.now() }
-    } catch (e) {
-      draft[section].test = { state: 'fail', error: e.text ?? String(e) }
-      if (e.code === 'setup_token') askCodeAgain(e)
-    }
   }
 
   // ——— Setup code ———
@@ -232,6 +147,7 @@ export function useSetup() {
   async function verifyCode() {
     shown.welcome = true
     if (secrets.code.replace('-', '').length !== 8) return false
+    verifying.value = true
     try {
       await setupBackend.verify(secrets.code)
       draft.verified = true
@@ -239,22 +155,22 @@ export function useSetup() {
     } catch (e) {
       refused.welcome = { code: e.text ?? String(e) }
       return false
+    } finally {
+      verifying.value = false
     }
+  }
+  /** A code from a link (/setup#XXXX-XXXX) confirms itself */
+  function openWith(hash) {
+    const code = formatCode(hash)
+    if (draft.verified || code.length !== 9) return
+    draft.step = 0
+    secrets.code = code
+    verifyCode()
   }
 
   // ——— Applying ———
   /** Tasks the hub will run, in order of execution */
-  const tasks = computed(() =>
-    [
-      { id: 'encrypt', on: true },
-      { id: 'org', on: true },
-      { id: 'owner', on: true },
-      { id: 'signin', on: true },
-      { id: 'mail', on: draft.mail.enabled },
-      { id: 'data', on: true },
-      { id: 'ai', on: draft.ai.enabled },
-    ].filter((x) => x.on),
-  )
+  const tasks = ['org', 'owner', 'data', ...(INSTANCE.localAgent ? ['agent'] : [])]
 
   const failure = ref('')
   const doneTasks = reactive(new Set())
@@ -264,6 +180,7 @@ export function useSetup() {
     doneTasks.clear()
     try {
       ownerName.value = await setupBackend.apply(draft, secrets, (id) => doneTasks.add(id))
+      waitingFirstHost.value = INSTANCE.localAgent
       return true
     } catch (e) {
       showFailure(e)
@@ -274,7 +191,7 @@ export function useSetup() {
     if (e.code === 'setup_token') return askCodeAgain(e)
     for (const [field, text] of Object.entries(e.fields ?? {})) {
       const [s, name] = field.split('.')
-      ;(refused[s] ??= {})[FIELD[name] ?? name] = text
+      ;(refused[s] ??= {})[name] = text
     }
     // The hub did not accept a field: go back to its step
     const bad = STEPS.findIndex((s) => refused[s])
@@ -303,5 +220,5 @@ export function useSetup() {
     }
   }
 
-  return { draft, secrets, step, errors, err, go, next, skip, setName, formatCode, verifyCode, test, tasks, doneTasks, failure, apply, ownerName, clear }
+  return { draft, secrets, step, errors, err, go, next, setName, formatCode, verifying, verifyCode, openWith, tasks, doneTasks, failure, apply, ownerName, clear }
 }

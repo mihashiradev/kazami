@@ -24,8 +24,7 @@ import (
 )
 
 const applyBody = `{"org":{"name":"Acme","slug":"acme","timezone":"UTC","timeFormat":"24"},
-"owner":{"name":"Olha","email":"owner@example.com","password":"correct horse battery","lang":"en"},
-"signin":{"sso":false},"mail":{"enabled":false},"data":{"retention":{"metrics":30,"logs":14},"backups":false},"ai":{"enabled":false}}`
+"owner":{"name":"Olha","email":"owner@example.com","password":"correct horse battery","lang":"en"}}`
 
 // testHub is a hub that works in this process, with the browser of its owner.
 type testHub struct {

@@ -270,6 +270,7 @@ export default {
     addedBy: 'added by {name} {ago}',
     checked: 'checked {ago}',
     connect: 'Connect',
+    baseUrl: 'Server URL',
     baseUrlError: 'Enter the server URL: http://host:port/v1',
     modelTitle: 'Model',
     modelDescription: 'The main model runs chats and investigations. It matters most for how far you can trust the answers.',

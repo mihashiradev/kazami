@@ -1,5 +1,5 @@
-// Package setup is the first-run wizard: the setup code, connection checks and the
-// creation of the first organization with its owner.
+// Package setup is the first-run wizard: the setup code, the check of the public address and
+// the creation of the first organization with its owner.
 package setup
 
 import (
@@ -15,16 +15,11 @@ import (
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/crypto"
-	"github.com/mihashiradev/kazami/internal/i18n"
-	"github.com/mihashiradev/kazami/internal/llm"
-	"github.com/mihashiradev/kazami/internal/mail"
-	"github.com/mihashiradev/kazami/internal/objstore"
 	"github.com/mihashiradev/kazami/internal/platform/limiter"
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
-	"github.com/mihashiradev/kazami/internal/valid"
 )
 
 const (
@@ -69,9 +64,13 @@ func (s *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.Log.Info("setup code: " + code + " (valid 24h), open " + s.Link("/setup"))
+	s.Log.Info("setup code: " + code + " (valid 24h), open " + Link(s.Core, code))
 	return nil
 }
+
+// Link opens the wizard with the code. The part after # stays in the browser, so the code does
+// not get into logs of proxies.
+func Link(c *core.Core, code string) string { return c.Link("/setup#" + code) }
 
 // NewCode replaces the setup code. Only its hash is stored, so the old one cannot be shown again.
 func (s *Service) NewCode(ctx context.Context) (string, error) {
@@ -138,7 +137,7 @@ const (
 func (s *Service) CheckPublicURL(ctx context.Context) string {
 	n := s.Net
 	// The address comes from the environment, not from the browser.
-	n.AllowLoopback, n.Timeout = true, selfTimeout
+	n.AllowLoopback, n.Timeout, n.RootCAs = true, selfTimeout, s.OwnRoots
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.Link("/healthz"), nil)
 	if err != nil {
 		return URLUnreachable
@@ -159,69 +158,4 @@ func (s *Service) CheckPublicURL(ctx context.Context) string {
 		return URLMismatch
 	}
 	return URLOk
-}
-
-// CheckSSO tries an OpenID Connect provider.
-func (s *Service) CheckSSO(ctx context.Context, in SSOInput) (check.Result, error) {
-	o, f := in.oidc(), apperr.Fields{}
-	if o.Validate(f); len(f) > 0 {
-		return check.Result{}, f.Err()
-	}
-	return o.Check(ctx, s.Net), nil
-}
-
-// MailCheckInput is a mail server and the address for a test letter.
-type MailCheckInput struct {
-	MailServerInput
-	To string `json:"to"`
-}
-
-// CheckMail sends a test letter.
-func (s *Service) CheckMail(ctx context.Context, lang i18n.Lang, in MailCheckInput) (check.Result, error) {
-	server, f := in.server(), apperr.Fields{}
-	server.Validate(f)
-	to := valid.NormEmail(in.To)
-	if !valid.Email(to) {
-		f.Add("to", "setup.owner.emailErr")
-	}
-	if len(f) > 0 {
-		return check.Result{}, f.Err()
-	}
-	var r check.Result
-	r.Do("send", func() *apperr.Msg {
-		if err := mail.Send(ctx, s.Net, server, mail.Test(to, lang, s.PublicURL.Host)); err != nil {
-			s.Log.DebugContext(ctx, "test letter failed", "error", err)
-			return mail.Reason(err)
-		}
-		return nil
-	})
-	return r, nil
-}
-
-// CheckStorage tries a bucket.
-func (s *Service) CheckStorage(ctx context.Context, in objstore.StorageInput) (check.Result, error) {
-	t, f := in.Target(), apperr.Fields{}
-	if t.Validate(f); len(f) > 0 {
-		return check.Result{}, f.Err()
-	}
-	return t.Check(ctx, s.Net), nil
-}
-
-// CheckAI tries a key of a model provider. For a server of one's own the model may be empty: it
-// is chosen from the returned list.
-func (s *Service) CheckAI(ctx context.Context, in LLMInput) (check.Result, []llm.Model, error) {
-	a, f, models := in.access(), apperr.Fields{}, []llm.Model{}
-	if in.Provider == llm.Local && in.Model == "" {
-		a.ValidateKey(f)
-	} else {
-		a.Validate(f)
-	}
-	if len(f) > 0 {
-		return check.Result{}, models, f.Err()
-	}
-	r, names := a.Ask(ctx, s.Net)
-	for _, name := range names {
-		models = append(models, llm.LocalModel(name))
-	}
-	return r, models, nil
 }

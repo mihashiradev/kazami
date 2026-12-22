@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Check, CircleAlert, FlaskConical } from 'lucide-vue-next'
 import KazamiLogo from '@/components/brand/KazamiLogo.vue'
 import SetupSummary from '@/components/setup/SetupSummary.vue'
@@ -7,10 +8,6 @@ import UiButton from '@/components/ui/UiButton.vue'
 import StepWelcome from '@/components/setup/steps/StepWelcome.vue'
 import StepOrg from '@/components/setup/steps/StepOrg.vue'
 import StepOwner from '@/components/setup/steps/StepOwner.vue'
-import StepSignin from '@/components/setup/steps/StepSignin.vue'
-import StepMail from '@/components/setup/steps/StepMail.vue'
-import StepData from '@/components/setup/steps/StepData.vue'
-import StepAi from '@/components/setup/steps/StepAi.vue'
 import StepFinish from '@/components/setup/steps/StepFinish.vue'
 import { STEPS, useSetup } from '@/composables/useSetup'
 import { DEMO } from '@/data/instance'
@@ -21,7 +18,15 @@ import { t } from '@/i18n'
 const setup = useSetup()
 const { draft } = setup
 
-const VIEWS = { welcome: StepWelcome, org: StepOrg, owner: StepOwner, signin: StepSignin, mail: StepMail, data: StepData, ai: StepAi, finish: StepFinish }
+// Do not leave the code from the link in the URL: it would end up in the browser history
+const route = useRoute()
+const router = useRouter()
+if (route.hash) {
+  setup.openWith(route.hash)
+  router.replace({ hash: '' })
+}
+
+const VIEWS = { welcome: StepWelcome, org: StepOrg, owner: StepOwner, finish: StepFinish }
 const step = computed(() => STEPS[draft.step])
 const phase = ref('review') // on the last step: review | applying | done
 
@@ -35,15 +40,6 @@ watch(
     nextTick(() => main.value?.scrollTo({ top: 0, behavior: 'smooth' }))
   },
 )
-
-// The optional part of a step can be skipped: the button is visible when it is on
-const OPTIONAL = {
-  signin: () => draft.signin.sso,
-  mail: () => draft.mail.enabled,
-  data: () => draft.data.backups,
-  ai: () => draft.ai.enabled,
-}
-const canSkip = computed(() => OPTIONAL[step.value]?.() ?? false)
 
 const shake = ref(false)
 const invalid = ref(false)
@@ -120,7 +116,6 @@ const locked = computed(() => phase.value !== 'review')
         <Transition name="su-err">
           <span v-if="invalid" class="setup__err"><CircleAlert :size="14" />{{ t('setup.fixErrors') }}</span>
         </Transition>
-        <UiButton v-if="canSkip" variant="quiet" @click="setup.skip()">{{ t('setup.skip') }}</UiButton>
         <UiButton v-if="step !== 'finish'" variant="primary" class="setup__next" :class="{ 'is-shake': shake }" @click="next" @animationend="shake = false">
           {{ t('setup.next') }}<ArrowRight />
         </UiButton>

@@ -7,7 +7,8 @@ export const INSTANCE = reactive({
   publicUrl: '',
   version: '',
   secretKey: { set: false, bits: 0, fingerprint: '' },
-  endpoints: { remoteWrite: '', otlpHttp: '', otlpGrpc: '', agentImage: '' }, // where programs send data
+  endpoints: { remoteWrite: '', otlpHttp: '', otlpGrpc: '', agentImage: '', pin: '' }, // where programs send data
+  localAgent: false, // an agent sits next to the hub and waits for setup to finish
   passwordReset: false, // mail is set up, the password can be reset by email
 })
 

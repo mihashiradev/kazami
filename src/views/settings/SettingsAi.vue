@@ -150,7 +150,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
                 v-model.trim="cards[p.id].baseUrl"
                 class="k-input is-mono"
                 placeholder="http://gpu-01:11434/v1"
-                :aria-label="t('setup.ai.baseUrl')"
+                :aria-label="t('settings.ai.baseUrl')"
                 spellcheck="false"
                 autocomplete="off"
               />

@@ -35,7 +35,7 @@ func newCore(cfg config.Config, store *meta.Store, keys *crypto.Keys, log *slog.
 	host := cfg.PublicURL.Hostname()
 	ip, _ := netip.ParseAddr(host)
 	return &core.Core{
-		Store: store, Keys: keys, Log: log, PublicURL: cfg.PublicURL, Now: time.Now,
+		Store: store, Keys: keys, Log: log, PublicURL: cfg.PublicURL, AgentToken: cfg.AgentToken, Now: time.Now,
 		// A hub on localhost is a trial on one machine: its mail server and storage are there too.
 		Net: safenet.Net{AllowLoopback: host == "localhost" || ip.IsLoopback(), Timeout: netTimeout, Deny: cfg.DenyNetworks},
 	}
@@ -113,7 +113,7 @@ func setupCode() tool {
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "%s\n\nOpen %s and enter the code. It is valid for 24 hours, older codes no longer work.\n", code, c.Link("/setup"))
+		_, err = fmt.Fprintf(out, "%s\n\nOpen %s . The code is valid for 24 hours, older codes no longer work.\n", code, setup.Link(c, code))
 		return err
 	}}
 }

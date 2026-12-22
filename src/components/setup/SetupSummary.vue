@@ -3,8 +3,6 @@ import { computed } from 'vue'
 import { Lock } from 'lucide-vue-next'
 import { STEPS, useSetup } from '@/composables/useSetup'
 import { ENV, INSTANCE } from '@/data/instance'
-import { PROVIDERS } from '@/data/s3'
-import { modelName } from '@/data/llm'
 import { t } from '@/i18n'
 
 // Setup summary: what is already set. Rows of steps not reached yet are pale;
@@ -12,41 +10,13 @@ import { t } from '@/i18n'
 const { draft } = useSetup()
 const reached = (id) => draft.reached >= STEPS.indexOf(id)
 
-const SSO_NAMES = { keycloak: 'Keycloak', okta: 'Okta', entra: 'Entra ID', google: 'Google', authentik: 'authentik', other: 'OIDC' }
-const days = (n) => t('settings.daysShort', { n })
-
 const rows = computed(() => {
   const d = draft
-  const off = t('setup.summary.off')
   return [
     { id: 'address', label: t('setup.summary.address'), value: INSTANCE.publicUrl.replace(/^https?:\/\//, ''), sub: ENV.url, env: true },
     { id: 'key', label: t('setup.summary.key'), value: `AES-256 · ${INSTANCE.secretKey.fingerprint}`, sub: ENV.key, env: true },
     { id: 'org', step: 'org', typed: true, label: t('setup.summary.org'), value: d.org.name.trim(), sub: d.org.slug && `${d.org.slug} · ${d.org.timezone}` },
     { id: 'owner', step: 'owner', typed: true, label: t('setup.summary.owner'), value: d.owner.name.trim(), sub: d.owner.email.trim() },
-    {
-      id: 'signin',
-      step: 'signin',
-      label: t('setup.summary.signin'),
-      value: d.signin.sso ? t('setup.summary.passwordSso', { provider: SSO_NAMES[d.signin.provider] }) : t('setup.summary.passwordOnly'),
-      sub: d.signin.sso && d.signin.domains.length ? d.signin.domains.join(', ') : '',
-    },
-    { id: 'mail', step: 'mail', label: t('setup.summary.mail'), value: d.mail.enabled ? d.mail.host : off, typed: d.mail.enabled, sub: d.mail.enabled && d.mail.from, off: !d.mail.enabled },
-    {
-      id: 'retention',
-      step: 'data',
-      label: t('setup.summary.retention'),
-      value: t('setup.summary.retentionValue', { m: days(d.data.retention.metrics), l: days(d.data.retention.logs) }),
-    },
-    { id: 'starters', step: 'data', label: t('setup.summary.starters'), value: d.data.starters ? t('setup.summary.startersOn') : off, off: !d.data.starters },
-    {
-      id: 'backups',
-      step: 'data',
-      label: t('setup.summary.backups'),
-      value: d.data.backups ? PROVIDERS.find((p) => p.id === d.data.storage.provider)?.name : off,
-      sub: d.data.backups && d.data.storage[d.data.storage.provider].bucket,
-      off: !d.data.backups,
-    },
-    { id: 'ai', step: 'ai', label: t('setup.summary.ai'), value: d.ai.enabled ? modelName(d.ai.provider, d.ai.model) : off, off: !d.ai.enabled },
   ].map((r) => {
     const pending = r.step && !reached(r.step)
     // Text fields are not redrawn on every letter, only when a row gets filled or turns on
@@ -60,7 +30,7 @@ const rows = computed(() => {
   <section class="sum">
     <h2>{{ t('setup.summary.title') }}</h2>
     <ul class="sum__list">
-      <li v-for="(r, i) in rows" :key="r.id" class="sum__row" :class="{ 'is-pending': r.pending, 'is-off': r.off, 'is-env': r.env }" :style="{ '--i': i }">
+      <li v-for="(r, i) in rows" :key="r.id" class="sum__row" :class="{ 'is-pending': r.pending, 'is-env': r.env }" :style="{ '--i': i }">
         <span class="sum__label">{{ r.label }}</span>
         <span class="sum__value">
           <Transition name="sum-val" mode="out-in">

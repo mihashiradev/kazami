@@ -7923,198 +7923,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/setup/check/ai": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check a model provider */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["LLMInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiCheck"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorBody"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/setup/check/mail": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send a test letter */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["MailCheckInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Check"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorBody"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/setup/check/sso": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check an identity provider */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["SSOInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Check"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorBody"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/setup/check/storage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check a bucket */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["StorageInput"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Check"];
-                    };
-                };
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorBody"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/setup/environment": {
         parameters: {
             query?: never;
@@ -8211,14 +8019,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AIInput: {
-            baseUrl?: string;
-            enabled: boolean;
-            key?: string;
-            model: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai" | "google" | "local";
-        };
         AcceptIn: {
             name: string;
             password: string;
@@ -8247,13 +8047,6 @@ export interface components {
             /** @description Syslog: addresses or networks of the senders */
             senders?: string[];
             tags?: string[];
-        };
-        AiCheck: {
-            error?: string;
-            /** @description What a server of one's own has. Empty for the others: their models are known */
-            models: components["schemas"]["Model"][];
-            ok: boolean;
-            steps: components["schemas"]["Step"][];
         };
         Alert: {
             ack: components["schemas"]["Ack"];
@@ -8309,7 +8102,7 @@ export interface components {
              * @description The task that has finished
              * @enum {string}
              */
-            task?: "encrypt" | "org" | "owner" | "signin" | "mail" | "data" | "ai";
+            task?: "org" | "owner" | "data" | "agent";
             /** @enum {string} */
             type: "task" | "done" | "failed";
         };
@@ -8817,18 +8610,6 @@ export interface components {
             preset?: components["schemas"]["WidgetType2"];
             queries?: components["schemas"]["Query"][];
         };
-        DataInput: {
-            backups: boolean;
-            retention: {
-                /** Format: int64 */
-                logs: number;
-                /** Format: int64 */
-                metrics: number;
-            };
-            /** @description Add the starter dashboards and rules of alerts, true by default */
-            starters?: null | boolean;
-            storage: components["schemas"]["StorageInput"];
-        };
         DataType2: {
             result: components["schemas"]["Row"][];
             /** @enum {string} */
@@ -8993,6 +8774,8 @@ export interface components {
             otlpGrpc: string;
             /** @description Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it */
             otlpHttp: string;
+            /** @description Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub */
+            pin: string;
             /** @description Prometheus remote write 1.0 */
             remoteWrite: string;
             /** @description Host and port of syslog over UDP and TCP, empty if it is off */
@@ -9234,16 +9017,14 @@ export interface components {
             items: components["schemas"]["Info"][];
         };
         Input: {
-            ai: components["schemas"]["AIInput"];
-            data: components["schemas"]["DataInput"];
-            mail: components["schemas"]["MailInput"];
             org: components["schemas"]["OrgInput"];
             owner: components["schemas"]["OwnerInput"];
-            signin: components["schemas"]["SigninInput"];
         };
         Instance: {
             configured: boolean;
             endpoints: components["schemas"]["Endpoints"];
+            /** @description An agent runs next to the hub and starts to send data once the setup is finished */
+            localAgent: boolean;
             /** @description Mail works, so a forgotten password can be reset */
             passwordReset: boolean;
             publicUrl: string;
@@ -9341,13 +9122,6 @@ export interface components {
             name: string;
             prefix: string;
             revoked: boolean;
-        };
-        LLMInput: {
-            baseUrl?: string;
-            key?: string;
-            model: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai" | "google" | "local";
         };
         Label: {
             key: string;
@@ -9514,26 +9288,6 @@ export interface components {
             recoveryLeft: number;
             /** @description A security policy of an organization demands it */
             required: boolean;
-        };
-        MailCheckInput: {
-            from: string;
-            host: string;
-            password: string;
-            port: number;
-            /** @enum {string} */
-            security: "starttls" | "tls" | "none";
-            to: string;
-            user: string;
-        };
-        MailInput: {
-            enabled: boolean;
-            from: string;
-            host: string;
-            password: string;
-            port: number;
-            /** @enum {string} */
-            security: "starttls" | "tls" | "none";
-            user: string;
         };
         MailSettings: {
             enabled: boolean;
@@ -10218,13 +9972,6 @@ export interface components {
              */
             ways: "none" | "one" | "many";
         };
-        SSOInput: {
-            clientId: string;
-            clientSecret: string;
-            issuer: string;
-            /** @enum {string} */
-            provider: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other";
-        };
         SSOOIDC: {
             clientId: string;
             issuer: string;
@@ -10489,18 +10236,6 @@ export interface components {
             usage: components["schemas"]["Spent"];
             /** Format: int64 */
             version: number;
-        };
-        SigninInput: {
-            clientId: string;
-            clientSecret: string;
-            /** @enum {string} */
-            defaultRole: "admin" | "editor" | "viewer";
-            domains: string[];
-            issuer: string;
-            jit: boolean;
-            /** @enum {string} */
-            provider: "keycloak" | "okta" | "entra" | "google" | "authentik" | "other";
-            sso: boolean;
         };
         Silence: {
             author: string;

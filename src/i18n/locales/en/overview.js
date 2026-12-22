@@ -224,6 +224,22 @@ export default {
       allOk: 'All hosts are fine',
     },
   },
+  waiting: {
+    title: 'Waiting for the data of this server',
+    text: 'The agent runs next to the hub and is about to send its first readings. The page updates itself.',
+  },
+  next: {
+    title: 'What else to set up',
+    count: '{n} of {total}',
+    hide: 'Hide',
+    done: 'Done',
+    hosts: { title: 'Other servers', text: 'One command for each' },
+    channel: { title: 'Where to send alerts', text: 'Telegram, Slack, email, webhook' },
+    mail: { title: 'Mail server', text: 'Invitations and password reset' },
+    backups: { title: 'Backups of the hub', text: 'Every night to S3' },
+    sso: { title: 'Sign-in with SSO', text: 'Keycloak, Okta, Entra ID, Google' },
+    ai: { title: 'Kazami AI', text: 'Needs a key or your own model' },
+  },
   empty: {
     title: 'Connect your first host',
     text: 'Load, containers, alerts and log errors will show up here as soon as an agent sends its first data.',

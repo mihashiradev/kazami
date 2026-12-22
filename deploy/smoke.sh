@@ -57,9 +57,7 @@ code=$(docker logs "$name" 2>&1 | sed -n 's/.*setup code: \([0-9A-Z-]*\).*/\1/p'
 [ -n "$code" ] || fail "no setup code in the log"
 api POST /setup/verify "{\"code\":\"$code\"}" | grep -q expiresAt || fail "setup code"
 api POST /setup/apply '{"org":{"name":"Smoke","slug":"smoke","timezone":"UTC","timeFormat":"24"},
-  "owner":{"name":"Owner","email":"owner@example.com","password":"'$password'","lang":"en"},
-  "signin":{"sso":false},"mail":{"enabled":false},"ai":{"enabled":false},
-  "data":{"retention":{"metrics":30,"logs":14},"backups":false}}' | grep -q '"type":"done"' || fail "setup"
+  "owner":{"name":"Owner","email":"owner@example.com","password":"'$password'","lang":"en"}}' | grep -q '"type":"done"' || fail "setup"
 api GET /me | grep -q '"owner@example.com"' || fail "the owner is not signed in after the setup"
 
 # Metrics: a key, one point over OTLP, a query. The point must survive kill -9.

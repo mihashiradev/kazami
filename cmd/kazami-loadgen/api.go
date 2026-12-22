@@ -71,10 +71,8 @@ func prepare(ctx context.Context, o options) ([]place, *api, error) {
 	}
 	first := "load-1"
 	if err := a.call(ctx, "POST", "/setup/apply", m{
-		"org":    m{"name": "Load 1", "slug": first, "timezone": "UTC", "timeFormat": "24"},
-		"owner":  m{"name": "Load", "email": "load@example.com", "password": rand.Text(), "lang": "en"},
-		"signin": m{"sso": false}, "mail": m{"enabled": false}, "ai": m{"enabled": false},
-		"data": m{"retention": m{"metrics": 30, "logs": 14}, "backups": false},
+		"org":   m{"name": "Load 1", "slug": first, "timezone": "UTC", "timeFormat": "24"},
+		"owner": m{"name": "Load", "email": "load@example.com", "password": rand.Text(), "lang": "en"},
 	}, nil); err != nil && !strings.Contains(err.Error(), "invalid character") { // the answer is a stream of events
 		return nil, nil, err
 	}

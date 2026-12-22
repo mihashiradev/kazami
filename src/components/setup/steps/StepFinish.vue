@@ -6,7 +6,7 @@ import KazamiMarkDraw from '@/components/brand/KazamiMarkDraw.vue'
 import SetupSummary from '@/components/setup/SetupSummary.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useSetup } from '@/composables/useSetup'
-import { ENV } from '@/data/instance'
+import { INSTANCE } from '@/data/instance'
 import { pages } from '@backend/pages'
 import { t } from '@/i18n'
 
@@ -20,9 +20,11 @@ const phase = ref('review') // review | applying | done
 
 const labelOf = (id) =>
   t(`setup.finish.tasks.${id}`, { name: draft.org.name.trim(), email: draft.owner.email.trim() })
-const doneCount = computed(() => setup.tasks.value.filter((x) => doneTasks.has(x.id)).length)
-const progress = computed(() => doneCount.value / setup.tasks.value.length)
+const doneCount = computed(() => setup.tasks.filter((id) => doneTasks.has(id)).length)
+const progress = computed(() => doneCount.value / setup.tasks.length)
 const canAddHost = !!pages.hosts
+// The agent next to the hub is already running: the first host will appear by itself
+const doneText = !canAddHost ? 'doneTextPlain' : INSTANCE.localAgent ? 'doneTextAgent' : 'doneText'
 
 async function start() {
   phase.value = 'applying'
@@ -44,9 +46,7 @@ function leave(path) {
       <div v-if="phase !== 'done'" key="run" class="su-step">
         <header class="su-head">
           <h1>{{ t('setup.finish.title') }}</h1>
-          <i18n-t keypath="setup.finish.lead" tag="p" class="su-lead">
-            <template #env><code>{{ ENV.key }}</code></template>
-          </i18n-t>
+          <p class="su-lead">{{ t('setup.finish.lead') }}</p>
         </header>
 
         <div class="su-card su-only-narrow"><SetupSummary /></div>
@@ -54,7 +54,7 @@ function leave(path) {
         <div class="su-card">
           <div class="bar" :style="{ '--p': progress }"><i /></div>
           <ol class="tasks">
-            <li v-for="(task, i) in setup.tasks.value" :key="task.id" class="task" :class="{ 'is-done': i < doneCount, 'is-run': phase === 'applying' && i === doneCount }">
+            <li v-for="(task, i) in setup.tasks" :key="task" class="task" :class="{ 'is-done': i < doneCount, 'is-run': phase === 'applying' && i === doneCount }">
               <span class="task__dot">
                 <Transition name="task" mode="out-in">
                   <Check v-if="i < doneCount" key="ok" :size="13" :stroke-width="3" />
@@ -62,7 +62,7 @@ function leave(path) {
                   <span v-else key="n" class="tnum">{{ i + 1 }}</span>
                 </Transition>
               </span>
-              <span class="task__label">{{ labelOf(task.id) }}</span>
+              <span class="task__label">{{ labelOf(task) }}</span>
             </li>
           </ol>
           <p v-if="failure" class="su-warn" role="alert"><CircleAlert :size="15" />{{ failure }}</p>
@@ -82,10 +82,10 @@ function leave(path) {
           <KazamiMarkDraw :delay="0.05" />
         </span>
         <h1>{{ t('setup.finish.doneTitle') }}</h1>
-        <p class="su-lead">{{ t(canAddHost ? 'setup.finish.doneText' : 'setup.finish.doneTextPlain', { name: ownerName }) }}</p>
+        <p class="su-lead">{{ t(`setup.finish.${doneText}`, { name: ownerName }) }}</p>
         <div class="done__actions">
-          <UiButton v-if="canAddHost" variant="primary" @click="leave({ path: '/hosts', query: { add: '1' } })"><Server />{{ t('setup.finish.addHost') }}</UiButton>
-          <UiButton :variant="canAddHost ? 'ghost' : 'primary'" @click="leave('/')">{{ t('setup.finish.openOverview') }}<ArrowRight /></UiButton>
+          <UiButton v-if="canAddHost && !INSTANCE.localAgent" variant="primary" @click="leave({ path: '/hosts', query: { add: '1' } })"><Server />{{ t('setup.finish.addHost') }}</UiButton>
+          <UiButton :variant="canAddHost && !INSTANCE.localAgent ? 'ghost' : 'primary'" @click="leave('/')">{{ t('setup.finish.openOverview') }}<ArrowRight /></UiButton>
         </div>
       </div>
     </Transition>

@@ -169,6 +169,7 @@ export default {
     runAgent: 'Run the agent on the host',
     runLead: 'Run on {host}. The agent needs read access to the host and Docker.',
     composeLead: 'Add the service to {file} and run {cmd}.',
+    ownCert: 'The hub has signed its certificate itself, so the program needs the file {file}. On the server of the hub it is {path}.',
     otlpLead: 'Enter these details in your Collector or SDK. Any OTLP client will work.',
     format: 'Format',
     tokenNote: 'The token is shown once and only works for the {project} project.',

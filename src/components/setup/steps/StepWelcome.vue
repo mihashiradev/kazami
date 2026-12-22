@@ -13,7 +13,7 @@ import { LOCALES, locale, setLocale, t } from '@/i18n'
 
 // Start: what the hub took from the environment, the setup code from the log and the interface language
 const setup = useSetup()
-const { draft, secrets } = setup
+const { draft, secrets, verifying } = setup
 
 const env = ref(null) // the hub's response: { url, version } → { ok, text }
 const ENV_ROWS = computed(() => [
@@ -40,16 +40,13 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => clearTimeout(timer))
 
-const verifying = ref(false)
 function onCode(e) {
   secrets.code = setup.formatCode(e.target.value)
   e.target.value = secrets.code
 }
 async function verify() {
   if (draft.verified) return setup.next()
-  verifying.value = true
   await setup.verifyCode()
-  verifying.value = false
 }
 const codeError = () => {
   const e = setup.err('code')
@@ -94,7 +91,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
     <div class="su-card">
       <h2><ShieldCheck :size="16" />{{ t('setup.welcome.codeTitle') }}</h2>
       <p class="su-muted">{{ t('setup.welcome.codeText') }}</p>
-      <UiCodeBlock :code="SETUP_LOG_CMD" lang="shell" title="bash" />
+      <UiCodeBlock v-if="!draft.verified" :code="SETUP_LOG_CMD" lang="shell" title="bash" />
       <div class="code">
         <SetupField :label="t('setup.welcome.codeLabel')" :error="codeError()" :hint="draft.verified ? '' : t(DEMO ? 'setup.welcome.codeDemo' : 'setup.welcome.codeAgain')">
           <input

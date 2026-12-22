@@ -1,7 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Check, PenLine, Server, Sun, Sunrise, Moon } from 'lucide-vue-next'
+import { Check, LoaderCircle, PenLine, Server, Sun, Sunrise, Moon } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { Controls } from '@backend/controls'
@@ -10,13 +10,21 @@ import { useFleetState } from '@/composables/useFleetState'
 import OverviewClassic from '@/components/overview/OverviewClassic.vue'
 import OverviewSimple from '@/components/overview/OverviewSimple.vue'
 import OverviewCustom from '@/components/overview/OverviewCustom.vue'
+import NextSteps from '@/components/overview/NextSteps.vue'
 import { useOverview } from '@/composables/useOverview'
 import { useAuth } from '@/composables/useAuth'
+import { waitingFirstHost } from '@/composables/useSetup'
 import { t } from '@/i18n'
 
 const ov = useOverview()
 const { ready, failed, rows, canAdd } = useFleetState()
 const auth = useAuth()
+// Right after the wizard the agent next to the hub is about to send the first data. If it is silent, the usual empty page
+const waiting = computed(() => waitingFirstHost.value && !rows.value.length)
+if (waitingFirstHost.value) {
+  const timer = setTimeout(() => (waitingFirstHost.value = false), 90_000)
+  onBeforeUnmount(() => clearTimeout(timer))
+}
 const firstName = computed(() => (auth.user.value?.name ?? '').split(' ')[0])
 
 const greeting = computed(() => {
@@ -62,11 +70,18 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
 
     <p v-if="prefsFailed" class="ov-note" role="alert">{{ t('overview.notSaved', { error: prefsFailed }) }}</p>
 
+    <NextSteps v-if="ready && !waiting" :key="auth.org.value?.id" :hosts="rows.length" />
+
     <div v-if="!ready && failed" class="ov-empty" role="alert">
       <h2>{{ t('overview.failed') }}</h2>
       <p>{{ failed }}</p>
     </div>
     <div v-else-if="!ready" class="ov-wait" aria-busy="true" />
+    <div v-else-if="waiting && mode !== 'custom'" class="ov-empty" aria-live="polite">
+      <LoaderCircle :size="28" class="ov-spin" />
+      <h2>{{ t('overview.waiting.title') }}</h2>
+      <p>{{ t('overview.waiting.text') }}</p>
+    </div>
     <div v-else-if="!rows.length && mode !== 'custom'" class="ov-empty">
       <Server :size="28" />
       <h2>{{ t('overview.empty.title') }}</h2>
@@ -174,6 +189,16 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
   padding: 72px 20px;
   text-align: center;
   color: var(--color-slate-gray);
+}
+
+.ov-spin {
+  animation: ov-spin 1.1s linear infinite;
+}
+
+@keyframes ov-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .ov-empty h2 {
