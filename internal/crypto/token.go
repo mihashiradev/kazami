@@ -36,6 +36,12 @@ const (
 // NewToken returns a random token of about 190 bits.
 func NewToken(kind TokenKind) string { return string(kind) + randomString(base62, tokenLength) }
 
+// ValidToken reports whether a value has the form of a token of this kind.
+func ValidToken(kind TokenKind, value string) bool {
+	rest, ok := strings.CutPrefix(value, string(kind))
+	return ok && len(rest) == tokenLength && strings.Trim(rest, base62) == ""
+}
+
 // TokenPrefix is the open part of a token, shown in lists.
 func TokenPrefix(token string) string { return token[:min(len(token), prefixLength)] }
 

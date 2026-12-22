@@ -45,7 +45,10 @@ func Open(path string) (*Dir, error) {
 func (d *Dir) MetaDB() string { return filepath.Join(d.path, "meta.db") }
 
 // Certs is where the certificate of the hub is.
-func (d *Dir) Certs() string { return filepath.Join(d.path, "certs") }
+func (d *Dir) Certs() string { return Certs(d.path) }
+
+// Certs is the same for a directory that another process may have open.
+func Certs(dir string) string { return filepath.Join(dir, "certs") }
 
 // Path is the absolute path of the directory.
 func (d *Dir) Path() string { return d.path }

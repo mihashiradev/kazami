@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"log/slog"
 	"net/netip"
@@ -30,7 +31,12 @@ type Core struct {
 	Log       *slog.Logger
 	Net       safenet.Net
 	PublicURL *url.URL
-	Now       func() time.Time
+	// OwnPin and OwnRoots belong to a hub that signs its certificate itself: how agents recognize it.
+	OwnPin   string
+	OwnRoots *x509.CertPool
+	// AgentToken is the key of an agent that was installed together with the hub.
+	AgentToken string
+	Now        func() time.Time
 	// Go runs a job in the background; the hub waits for it on shutdown.
 	Go func(name string, job func(ctx context.Context) error)
 }

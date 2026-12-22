@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -46,6 +47,10 @@ type HubOptions struct {
 	Token, HostID string
 	Insecure      bool
 	CAFile        string
+	// Pin is the key of a hub that signs its certificate itself.
+	Pin string
+	// Connect replaces the host and port of URL for connections; the certificate is still the one of URL.
+	Connect string
 }
 
 // NewHub prepares the connection.
@@ -65,14 +70,31 @@ func NewHub(o HubOptions) (*Hub, error) {
 		}
 		conf.RootCAs = pool
 	}
+	if o.Pin != "" {
+		// The key is known, so neither the name nor an authority matters.
+		conf.InsecureSkipVerify = true //nolint:gosec // VerifyConnection below compares the key with the pin
+		conf.VerifyConnection = func(s tls.ConnectionState) error {
+			if !agentproto.SamePin(o.Pin, s.PeerCertificates[0].RawSubjectPublicKeyInfo) {
+				return errors.New("its certificate has another key than KAZAMI_HUB_PIN: this is not the hub, or its data was lost")
+			}
+			return nil
+		}
+	}
+	transport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment, TLSClientConfig: conf, ForceAttemptHTTP2: true,
+		MaxIdleConnsPerHost: 3, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
+	}
+	if o.Connect != "" {
+		transport.Proxy = nil
+		transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, o.Connect)
+		}
+	}
 	return &Hub{
 		base: strings.TrimRight(o.URL.String(), "/"), token: o.Token, hostID: o.HostID,
 		http: &http.Client{
-			Timeout: requestTimeout,
-			Transport: &http.Transport{
-				Proxy: http.ProxyFromEnvironment, TLSClientConfig: conf, ForceAttemptHTTP2: true,
-				MaxIdleConnsPerHost: 3, IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
-			},
+			Timeout:   requestTimeout,
+			Transport: transport,
 			// A redirect would turn POST into GET.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},

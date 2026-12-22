@@ -1,92 +1,122 @@
-// Package autotls gets and renews the certificate of the hub from Let's Encrypt, for a hub that
-// works without a reverse proxy.
+// Package autotls gives the hub a certificate when it works without a reverse proxy: from Let's
+// Encrypt for a domain or an address of the internet, or one of its own for a private network.
 package autotls
 
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
-
-	"golang.org/x/crypto/acme"
-	"golang.org/x/crypto/acme/autocert"
 )
 
 // A failure repeats with every connection; one line in this time is enough to see it.
 const complainEvery = 10 * time.Minute
 
-// TLS keeps the certificate of one host.
+var errNotYet = errors.New("there is no certificate yet")
+
+// source gets certificates.
+type source interface {
+	config() *tls.Config
+	certificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error)
+	// challenges answers the checks of the authority over plain HTTP and leaves the rest to next.
+	challenges(next http.Handler) http.Handler
+	run(ctx context.Context, t *TLS) error
+}
+
+// TLS keeps the certificate of one address.
 type TLS struct {
+	base string // https://host[:port]
 	host string
 	log  *slog.Logger
-	m    *autocert.Manager
+	src  source
+	leaf atomic.Pointer[x509.Certificate]
 
 	mu         sync.Mutex
 	complained time.Time
 }
 
-// New prepares certificates for a host. They are kept in dir. An empty directory means Let's Encrypt.
-func New(host, dir, directory string, log *slog.Logger) *TLS {
-	m := &autocert.Manager{Prompt: autocert.AcceptTOS, Cache: autocert.DirCache(dir), HostPolicy: autocert.HostWhitelist(host)}
-	if directory != "" {
-		m.Client = &acme.Client{DirectoryURL: directory}
+// New prepares certificates from a public authority for the address of the hub. They are kept in
+// dir. An empty directory means Let's Encrypt.
+func New(public *url.URL, dir, directory string, log *slog.Logger) *TLS {
+	t := &TLS{base: "https://" + public.Host, host: public.Hostname(), log: log}
+	if ip, err := netip.ParseAddr(t.host); err == nil {
+		t.src = newByIP(ip, dir, directory)
+	} else {
+		t.src = newByName(t.host, dir, directory)
 	}
-	return &TLS{host: host, log: log, m: m}
+	return t
 }
 
-// Config is for the HTTPS listener. It also answers one of the checks of Let's Encrypt.
+// Config is for the HTTPS listener.
 func (t *TLS) Config() *tls.Config {
-	cfg := t.m.TLSConfig()
+	cfg := t.src.config()
 	cfg.MinVersion = tls.VersionTLS12
 	cfg.GetCertificate = t.certificate
 	return cfg
 }
 
 func (t *TLS) certificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-	cert, err := t.m.GetCertificate(hello)
+	cert, err := t.src.certificate(hello)
+	if err == nil && cert.Leaf != nil && (hello.ServerName == t.host || hello.ServerName == "") {
+		t.leaf.Store(cert.Leaf)
+	}
 	// Scanners ask for other names all the time, that is not a problem of the owner.
-	if err != nil && hello.ServerName == t.host {
-		t.mu.Lock()
-		defer t.mu.Unlock()
-		if time.Since(t.complained) > complainEvery {
-			t.complained = time.Now()
-			t.log.Error("no certificate: the domain must lead to this hub, and ports 80 and 443 must be open to the internet", "host", t.host, "error", err)
-		}
+	if err != nil && !errors.Is(err, errNotYet) && hello.ServerName == t.host {
+		t.complain(err)
 	}
 	return cert, err
 }
 
-// Obtain gets the certificate before the first visitor comes.
-func (t *TLS) Obtain(context.Context) error {
-	hello := &tls.ClientHelloInfo{ServerName: t.host, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}}
-	cert, err := t.certificate(hello)
-	if err != nil {
-		return nil //nolint:nilerr // it is in the log; the next connection tries again
+func (t *TLS) complain(err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if time.Since(t.complained) > complainEvery {
+		t.complained = time.Now()
+		t.log.Error("no certificate: the address must lead to this hub, and ports 80 and 443 must be open to the internet", "host", t.host, "error", err)
 	}
-	if cert.Leaf == nil {
-		return errors.New("a certificate without its contents")
-	}
-	t.log.Info("the certificate is ready", "host", t.host, "expires", cert.Leaf.NotAfter)
-	return nil
 }
 
-// Redirect is for the HTTP listener: checks of Let's Encrypt and of the state of the hub are
+// Run gets the certificate before the first visitor comes, and renews the ones that are not
+// renewed on a visit.
+func (t *TLS) Run(ctx context.Context) error { return t.src.run(ctx, t) }
+
+func (t *TLS) ready(leaf *x509.Certificate) {
+	t.leaf.Store(leaf)
+	t.log.Info("the certificate is ready", "host", t.host, "expires", leaf.NotAfter)
+}
+
+// Overdue reports that the certificate ends soon although it should have been renewed long ago,
+// with the days left. Without any certificate the hub does not know: the log tells why.
+func (t *TLS) Overdue(now time.Time) (days float64, overdue bool) {
+	leaf := t.leaf.Load()
+	if leaf == nil {
+		return 0, false
+	}
+	left := leaf.NotAfter.Sub(now)
+	return max(0, left.Hours()/24), left < leaf.NotAfter.Sub(leaf.NotBefore)/4
+}
+
+// Redirect is for the HTTP listener: checks of the authority and of the state of the hub are
 // answered, everything else goes to HTTPS.
 func (t *TLS) Redirect(hub http.Handler) http.Handler {
-	return t.m.HTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return t.src.challenges(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 			hub.ServeHTTP(w, r)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			// A program that sends a key over plain HTTP must notice it.
-			http.Error(w, "use https://"+t.host, http.StatusBadRequest)
+			http.Error(w, "use "+t.base, http.StatusBadRequest)
 			return
 		}
 		// The host of the request is not used: it may be anything.
-		http.Redirect(w, r, "https://"+t.host+r.URL.RequestURI(), http.StatusMovedPermanently) //nolint:gosec // the host is ours
+		http.Redirect(w, r, t.base+r.URL.RequestURI(), http.StatusMovedPermanently) //nolint:gosec // the host is ours
 	}))
 }

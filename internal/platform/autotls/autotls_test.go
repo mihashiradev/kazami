@@ -14,7 +14,7 @@ import (
 
 func TestRedirect(t *testing.T) {
 	hub := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("hub")) })
-	h := New("hub.example.com", t.TempDir(), "", slog.New(slog.DiscardHandler)).Redirect(hub)
+	h := New(address(t, "https://hub.example.com"), t.TempDir(), "", slog.New(slog.DiscardHandler)).Redirect(hub)
 	do := func(method, target string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(method, target, nil))
@@ -40,9 +40,9 @@ func TestFailureIsLoggedOnce(t *testing.T) {
 	ca := httptest.NewServer(http.NotFoundHandler())
 	defer ca.Close()
 	var log bytes.Buffer
-	a := New("hub.example.com", t.TempDir(), ca.URL, slog.New(slog.NewTextHandler(&log, nil)))
-	require.NoError(t, a.Obtain(t.Context()))
-	require.NoError(t, a.Obtain(t.Context()))
+	a := New(address(t, "https://hub.example.com"), t.TempDir(), ca.URL, slog.New(slog.NewTextHandler(&log, nil)))
+	require.NoError(t, a.src.(*byName).check(a))
+	require.NoError(t, a.src.(*byName).check(a))
 	require.Equal(t, 1, strings.Count(log.String(), "no certificate"))
 
 	_, err := a.certificate(&tls.ClientHelloInfo{ServerName: "other.example.com"})

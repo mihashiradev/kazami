@@ -60,12 +60,29 @@ func TestAutocert(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "10.0.0.0/8", cfg.TrustedProxies.String())
 	require.Equal(t, "192.168.0.0/16,fd00::/8", cfg.DenyNetworks.String())
-	for _, url := range []string{"https://hub.example.com:8443", "https://10.0.0.5", "https://hub", "http://localhost", "http://hub.local"} {
+	for _, url := range []string{"https://hub.example.com:8443", "https://10.0.0.5", "https://hub", "http://localhost", "http://hub.local", "https://100.64.1.2", "https://[fd00::1]"} {
 		_, err := Load(Serve, []string{"--tls-autocert"}, env(key, url), io.Discard, nil)
 		require.ErrorContains(t, err, "--tls-autocert", url)
 	}
+	for _, url := range []string{"https://203.0.113.7", "https://[2001:db8::7]"} {
+		_, err := Load(Serve, []string{"--tls-autocert"}, env(key, url), io.Discard, nil)
+		require.NoError(t, err, url)
+	}
 	_, err = Load(Serve, []string{"--tls-autocert", "--http-addr="}, env(key, "https://hub.example.com"), io.Discard, nil)
 	require.Error(t, err)
+}
+
+func TestSelfSigned(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(rawKey)
+	for _, url := range []string{"https://192.168.1.5", "https://nas.local:8443", "https://hub"} {
+		cfg, err := Load(Serve, []string{"--tls-self-signed", "--http-addr="}, env(key, url), io.Discard, nil)
+		require.NoError(t, err, url)
+		require.Empty(t, cfg.TrustedProxies)
+	}
+	_, err := Load(Serve, []string{"--tls-self-signed"}, env(key, "http://nas.local"), io.Discard, nil)
+	require.ErrorContains(t, err, "https://")
+	_, err = Load(Serve, []string{"--tls-self-signed", "--tls-autocert"}, env(key, "https://hub.example.com"), io.Discard, nil)
+	require.ErrorContains(t, err, "exclude")
 }
 
 func TestLoadReportsAllEnvironmentProblems(t *testing.T) {

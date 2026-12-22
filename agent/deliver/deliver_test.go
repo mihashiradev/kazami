@@ -347,7 +347,10 @@ func TestHubOverTLS(t *testing.T) {
 
 	file := filepath.Join(t.TempDir(), "ca.pem")
 	require.NoError(t, os.WriteFile(file, pemOf(srv), 0o600))
-	for _, o := range []HubOptions{{URL: at, Insecure: true}, {URL: at, CAFile: file}} {
+	pin := agentproto.Pin(srv.Certificate().RawSubjectPublicKeyInfo)
+	require.True(t, agentproto.ValidPin(pin))
+	elsewhere := &url.URL{Scheme: "https", Host: "192.0.2.1"} // nobody answers there
+	for _, o := range []HubOptions{{URL: at, Insecure: true}, {URL: at, CAFile: file}, {URL: at, Pin: pin}, {URL: elsewhere, Pin: pin, Connect: at.Host}} {
 		hub, err = NewHub(o)
 		require.NoError(t, err)
 		_, err = hub.Post(t.Context(), "/x", "snappy", nil)
@@ -358,6 +361,11 @@ func TestHubOverTLS(t *testing.T) {
 		require.ErrorContains(t, err, "https://other.example.com")
 		require.True(t, refused(StatusOf(err)))
 	}
+	hub, err = NewHub(HubOptions{URL: at, Pin: agentproto.Pin([]byte("another key"))})
+	require.NoError(t, err)
+	_, err = hub.Post(t.Context(), "/x", "snappy", nil)
+	require.ErrorContains(t, err, "KAZAMI_HUB_PIN")
+
 	require.NoError(t, os.WriteFile(file, []byte("nothing"), 0o600))
 	_, err = NewHub(HubOptions{URL: at, CAFile: file})
 	require.Error(t, err)

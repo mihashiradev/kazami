@@ -20,6 +20,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/authz"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/logwatch"
+	"github.com/mihashiradev/kazami/internal/platform/autotls"
 	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
@@ -65,6 +66,7 @@ type Service struct {
 	disk      func(dir string) (diskusage.Usage, error)
 	refusals  func(org string, since time.Time) []ingest.Refusal
 	lines     *logwatch.Watcher
+	cert      *autotls.TLS
 	started   time.Time
 
 	mu   sync.Mutex
@@ -90,6 +92,8 @@ type Options struct {
 	Refusals func(org string, since time.Time) []ingest.Refusal
 	// Lines compares new lines of logs with the rules.
 	Lines *logwatch.Watcher
+	// Certificate is the one that the hub renews itself, nil behind a reverse proxy.
+	Certificate *autotls.TLS
 }
 
 const queriesAtOnce = 4
@@ -107,7 +111,7 @@ func New(c *core.Core, o Options) *Service {
 	}
 	s := &Service{
 		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals,
-		lines: o.Lines, started: c.Now(), orgs: map[string]*orgState{},
+		lines: o.Lines, cert: o.Certificate, started: c.Now(), orgs: map[string]*orgState{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
 		}),
@@ -261,8 +265,8 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 		out = append(out, one)
 	}
 	if may(m, "", authz.Alerts, authz.Read) {
-		for _, id := range []string{hubDisk, hubStore, hubIngest, hubChannel, hubRule, hubBackup} {
-			if id == hubBackup && m.Org.ID != first {
+		for _, id := range []string{hubDisk, hubStore, hubIngest, hubChannel, hubRule, hubBackup, hubCert} {
+			if (id == hubBackup || id == hubCert) && m.Org.ID != first || id == hubCert && s.cert == nil {
 				continue // not their business
 			}
 			b := builtIn[id]

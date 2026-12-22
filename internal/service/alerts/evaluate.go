@@ -49,6 +49,7 @@ const (
 	hubRule    = notify.BuiltIn + "rule"
 	hubBackup  = notify.BuiltIn + "backup"
 	hubIngest  = notify.BuiltIn + "ingest"
+	hubCert    = notify.BuiltIn + "cert"
 )
 
 // Senders send every 15-60 seconds, so a problem that goes on is seen within this time.
@@ -61,7 +62,8 @@ var builtIn = map[string]working{
 	hubStore:   {name: "HubStoreBroken", severity: alerting.Critical, unit: "none"},
 	hubChannel: {name: "HubChannelFailing", severity: alerting.Warning, unit: "none", hold: time.Minute},
 	hubRule:    {name: "HubRuleFailing", severity: alerting.Warning, unit: "none", hold: 5 * time.Minute},
-	hubBackup:  {name: "HubBackupFailing", severity: alerting.Critical, unit: "none", hold: 2 * time.Minute}, // a hub that has just started makes the missed one
+	hubBackup:  {name: "HubBackupFailing", severity: alerting.Critical, unit: "none", hold: 2 * time.Minute},   // a hub that has just started makes the missed one
+	hubCert:    {name: "HubCertificateEnds", severity: alerting.Critical, unit: "none", hold: 2 * time.Minute}, // a hub that was off for long renews it now
 	hubIngest:  {name: "HubRefusesData", severity: alerting.Warning, unit: "none", hold: 5 * time.Minute},
 }
 
@@ -470,7 +472,7 @@ func (s *Service) hubSamples(ctx context.Context, q *db.Queries, org string, dis
 		}
 		out[hubStore] = append(out[hubStore], alerting.Sample{Labels: l})
 	}
-	// Backups are the business of the owners of the first organization.
+	// Backups and the certificate are the business of the owners of the first organization.
 	if first, err := q.FirstOrg(ctx); err != nil {
 		return nil, err
 	} else if first == org {
@@ -478,6 +480,11 @@ func (s *Service) hubSamples(ctx context.Context, q *db.Queries, org string, dis
 			return nil, err
 		} else if late {
 			out[hubBackup] = []alerting.Sample{{Labels: map[string]string{}}}
+		}
+		if s.cert != nil {
+			if days, overdue := s.cert.Overdue(s.Now()); overdue {
+				out[hubCert] = []alerting.Sample{{Labels: map[string]string{}, Value: days}}
+			}
 		}
 	}
 	if refused := s.refusals(org, s.Now().Add(-refusedLately)); len(refused) > 0 {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // Config is how the agent was started.
@@ -25,10 +27,14 @@ type Config struct {
 	Tags     []string
 
 	// Replay is for how long accepted data is kept, to repeat it if the hub crashes.
-	Replay       time.Duration
-	BufferBytes  int64
-	Insecure     bool
-	CAFile       string
+	Replay      time.Duration
+	BufferBytes int64
+	Insecure    bool
+	CAFile      string
+	// Pin is the key of a hub that signs its certificate itself.
+	Pin string
+	// Connect is where to connect instead of the address of the hub, for an agent next to it.
+	Connect      string
 	LogLevel     slog.Level
 	DockerSocket string
 	// HostRoot is where the root of the machine is mounted.
@@ -52,6 +58,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	c := Config{
 		Token: get("TOKEN", ""), Hostname: get("HOSTNAME", ""), Project: get("PROJECT", ""), CAFile: get("CA_FILE", ""),
+		Pin: get("HUB_PIN", ""), Connect: get("HUB_CONNECT", ""),
 		DockerSocket: get("DOCKER_SOCKET", "/var/run/docker.sock"), HostRoot: get("HOST_ROOT", defaultRoot()), StateDir: get("STATE_DIR", "/var/lib/kazami-agent"),
 	}
 	var err error
@@ -68,6 +75,14 @@ func Load(getenv func(string) string) (Config, error) {
 		bad("TOKEN", "is not set: get a key in Kazami → Hosts → Add host")
 	case !strings.HasPrefix(c.Token, string(crypto.TokenIngest)):
 		bad("TOKEN", "must start with %s", crypto.TokenIngest)
+	}
+	if c.Pin != "" && !agentproto.ValidPin(c.Pin) {
+		bad("HUB_PIN", "must look like %s…, copy it from Kazami → Hosts → Add host", agentproto.PinPrefix)
+	}
+	if c.Connect != "" {
+		if _, _, err := net.SplitHostPort(c.Connect); err != nil {
+			bad("HUB_CONNECT", "must be an address like 127.0.0.1:443")
+		}
 	}
 	for tag := range strings.SplitSeq(get("TAGS", ""), ",") {
 		if tag = strings.TrimSpace(tag); tag != "" {

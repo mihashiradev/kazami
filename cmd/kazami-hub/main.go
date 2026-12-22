@@ -15,6 +15,8 @@ import (
 	"syscall"
 
 	"github.com/mihashiradev/kazami/internal/config"
+	"github.com/mihashiradev/kazami/internal/platform/autotls"
+	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/version"
 )
 
@@ -29,6 +31,7 @@ const usage = `Usage: kazami-hub [command] [flags]
 Commands:
   serve         run the hub (default)
   setup-code    issue a new code for the first-run wizard
+  tls-pin       print the key of --tls-self-signed for KAZAMI_HUB_PIN of agents
   reset-owner   print a one-time link that sets a new password for an owner
   rotate-key    encrypt all secrets with a new KAZAMI_SECRET_KEY (stop the hub first)
   backup        copy all data to a directory (stop the hub first)
@@ -52,6 +55,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return runServe(args, getenv, stdout, stderr)
 	case "setup-code":
 		return runTool(command, args, getenv, stdout, stderr, setupCode())
+	case "tls-pin":
+		return runTLSPin(args, getenv, stdout, stderr)
 	case "reset-owner":
 		return runTool(command, args, getenv, stdout, stderr, resetOwner())
 	case "rotate-key":
@@ -71,6 +76,24 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		_, _ = fmt.Fprintf(stderr, "kazami-hub: unknown command %q\n\n%s", command, usage)
 		return exitUsage
 	}
+}
+
+func runTLSPin(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	cfg, err := config.Load("tls-pin", args, getenv, stderr, nil)
+	if errors.Is(err, flag.ErrHelp) {
+		return exitOK
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "kazami-hub: %v\n", err)
+		return exitUsage
+	}
+	pin, err := autotls.OwnPin(datadir.Certs(cfg.DataDir))
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "kazami-hub: start the hub with --tls-self-signed first: %v\n", err)
+		return exitError
+	}
+	_, _ = fmt.Fprintln(stdout, pin)
+	return exitOK
 }
 
 func runServe(args []string, getenv func(string) string, stdout, stderr io.Writer) int {

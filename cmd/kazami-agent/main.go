@@ -41,6 +41,8 @@ The agent is set up by environment variables:
   KAZAMI_TAGS       tags, separated by commas
   KAZAMI_BUFFER_MB  size of the buffer on the disk for the time when the hub is away, 256
   KAZAMI_REPLAY_WINDOW         for how long accepted data is repeated after a crash of the hub, 30s
+  KAZAMI_HUB_PIN               key of a hub that signs its certificate itself, the wizard shows it
+  KAZAMI_HUB_CONNECT           where to connect instead of KAZAMI_HUB, for an agent next to the hub
   KAZAMI_CA_FILE               certificates of your own authority
   KAZAMI_INSECURE_SKIP_VERIFY  true turns off the check of the certificate, only for tests
   KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL

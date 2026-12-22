@@ -20,6 +20,10 @@ tooLong = "The answer did not fit. Make the question narrower."
 name = "There is no fresh backup of the hub"
 summary = "The last backup failed or was not made in time. Settings → Data has the reason."
 
+[alerts.builtin.cert]
+name = "The certificate of the hub is not renewed"
+summary = "Days left: {{value}}. After that browsers and agents will not trust the hub. Ports 80 and 443 must be open to the internet, the log of the hub has the reason."
+
 [alerts.builtin.channel]
 name = "A channel does not deliver"
 summary = "The last message to the channel “{{channel}}” was not delivered."
@@ -369,6 +373,9 @@ noOwner = "The owner role can’t be given through SSO"
 onlyWay = "Passwords are turned off in Security, so SSO is the only way in. Turn passwords on first."
 secretAgain = "The provider address has changed, enter the secret again"
 samlHttps = "SAML works only with a public address on https://"
+
+[setup]
+agentKey = "The server of the hub"
 
 [setup.ai]
 baseUrlErr = "The URL must start with http:// or https://"

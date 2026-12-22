@@ -98,6 +98,16 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	c := newCore(cfg, db, keys, log)
 	c.Go = func(name string, job func(context.Context) error) { sup.Go(name, job) }
 	c.Stores = stores
+	var secure *autotls.TLS
+	switch {
+	case cfg.Autocert:
+		secure = autotls.New(cfg.PublicURL, dir.Certs(), cfg.ACMEDirectory, log)
+	case cfg.SelfSigned:
+		if secure, err = autotls.NewOwn(cfg.PublicURL, dir.Certs(), log); err != nil {
+			return err
+		}
+		c.OwnPin, c.OwnRoots = secure.Pin(), secure.Roots()
+	}
 	registry := newRegistry(stores)
 
 	authSvc := auth.New(c)
@@ -114,7 +124,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus})
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
-	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch})
+	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc)
@@ -162,10 +172,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 			log.Warn("some requests did not finish in time", "error", err)
 		}
 	}
-	var secure *autotls.TLS
 	plain := handler
-	if cfg.Autocert {
-		secure = autotls.New(cfg.PublicURL.Hostname(), dir.Certs(), cfg.ACMEDirectory, log)
+	if secure != nil {
 		plain = secure.Redirect(handler)
 	}
 	if err := errors.Join(
@@ -182,7 +190,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 			drain()
 			return err
 		}
-		sup.Go("certificate", secure.Obtain)
+		sup.Go("certificate", secure.Run)
 	}
 	sup.Go("housekeeping", authSvc.Housekeeping)
 	sup.Go("stores", stores.Run)

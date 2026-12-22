@@ -22,24 +22,24 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/dockertest"
 )
 
-// Pebble is the test authority of Let's Encrypt. It visits the hub like the real one does.
-func TestPebble(t *testing.T) {
+// startPebble runs the test authority of Let's Encrypt. It visits the hub like the real one does.
+func startPebble(t *testing.T, plain, secure net.Listener) (directory string, insecure *http.Client) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the container must see the ports of this process")
 	}
-	const host = "hub.example.com"
-	plain, secure, api := listenLocal(t), listenLocal(t), listenLocal(t)
+	api := listenLocal(t)
 	apiAddr := api.Addr().String()
 	require.NoError(t, api.Close())
 	config := filepath.Join(t.TempDir(), "config.json")
 	require.NoError(t, os.WriteFile(config, fmt.Appendf(nil, `{"pebble":{"listenAddress":%q,"certificate":"test/certs/localhost/cert.pem","privateKey":"test/certs/localhost/key.pem",
-		"httpPort":%d,"tlsPort":%d,"ocspResponderURL":""}}`, apiAddr, portOf(plain), portOf(secure)), 0o644))
-	dockertest.Start(t, "ghcr.io/letsencrypt/pebble:2.10.3", []string{"--network", "host", "--add-host", host + ":127.0.0.1", "-e", "PEBBLE_VA_NOSLEEP=1",
+		"httpPort":%d,"tlsPort":%d,"ocspResponderURL":"",
+		"profiles":{"classic":{"description":"","validityPeriod":7776000},"shortlived":{"description":"","validityPeriod":576000}}}}`, apiAddr, portOf(plain), portOf(secure)), 0o644))
+	dockertest.Start(t, "ghcr.io/letsencrypt/pebble:2.10.3", []string{"--network", "host", "--add-host", pebbleHost + ":127.0.0.1", "-e", "PEBBLE_VA_NOSLEEP=1",
 		"-v", config + ":/config.json:ro"}, "-config", "/config.json")
 
 	// Pebble has a certificate of its own authority.
-	directory := "https://" + apiAddr + "/dir"
-	insecure := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	directory = "https://" + apiAddr + "/dir"
+	insecure = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
 	require.Eventually(t, func() bool {
 		resp, err := insecure.Get(directory)
 		if err != nil {
@@ -48,19 +48,68 @@ func TestPebble(t *testing.T) {
 		_ = resp.Body.Close()
 		return resp.StatusCode == http.StatusOK
 	}, 30*time.Second, 200*time.Millisecond)
+	return directory, insecure
+}
 
-	dir := t.TempDir()
+const pebbleHost = "hub.example.com"
+
+func serveBoth(t *testing.T, a *TLS, plain, secure net.Listener) {
 	hub := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "hub") })
-	a := New(host, dir, directory, slog.New(slog.NewTextHandler(t.Output(), nil)))
-	a.m.Client.HTTPClient = insecure
 	for _, s := range []struct {
 		srv *http.Server
 		ln  net.Listener
-	}{{&http.Server{Handler: a.Redirect(hub)}, plain}, {&http.Server{Handler: hub, TLSConfig: a.Config()}, tls.NewListener(secure, a.Config())}} {
+	}{{&http.Server{Handler: a.Redirect(hub)}, plain}, {&http.Server{Handler: hub}, tls.NewListener(secure, a.Config())}} {
 		go func() { _ = s.srv.Serve(s.ln) }()
 		t.Cleanup(func() { _ = s.srv.Close() })
 	}
-	require.NoError(t, a.Obtain(t.Context()))
+}
+
+func TestPebbleAddress(t *testing.T) {
+	plain, secure := listenLocal(t), listenLocal(t)
+	directory, insecure := startPebble(t, plain, secure)
+	dir := t.TempDir()
+	a := New(address(t, "https://127.0.0.1"), dir, directory, slog.New(slog.NewTextHandler(t.Output(), nil)))
+	a.src.(*byIP).client.HTTPClient = insecure
+	serveBoth(t, a, plain, secure)
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error)
+	go func() { done <- a.Run(ctx) }()
+	require.Eventually(t, func() bool { return a.leaf.Load() != nil }, 30*time.Second, 50*time.Millisecond)
+	resp, err := insecure.Get("https://" + secure.Addr().String())
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	leaf := resp.TLS.PeerCertificates[0]
+	require.NoError(t, leaf.VerifyHostname("127.0.0.1"))
+	require.Contains(t, leaf.Issuer.CommonName, "Pebble")
+	require.InDelta(t, 160, leaf.NotAfter.Sub(leaf.NotBefore).Hours(), 1)
+	stop()
+	require.NoError(t, <-done)
+
+	// The next certificate comes from the same account, when a third of the life is left.
+	require.InDelta(t, 106, renewIn(leaf, time.Now()).Hours(), 2)
+	again := New(address(t, "https://127.0.0.1"), dir, directory, slog.New(slog.DiscardHandler)).src.(*byIP)
+	again.client.HTTPClient = insecure
+	again.answers = a.src.(*byIP).answers // the running listener answers for both
+	saved, err := again.load()
+	require.NoError(t, err)
+	require.Equal(t, leaf.SerialNumber, saved.Leaf.SerialNumber)
+	renewed, err := again.issue(t.Context())
+	require.NoError(t, err)
+	require.NotEqual(t, leaf.SerialNumber, renewed.Leaf.SerialNumber)
+	saved, err = again.load()
+	require.NoError(t, err)
+	require.Equal(t, renewed.Leaf.SerialNumber, saved.Leaf.SerialNumber)
+}
+
+func TestPebble(t *testing.T) {
+	const host = pebbleHost
+	plain, secure := listenLocal(t), listenLocal(t)
+	directory, insecure := startPebble(t, plain, secure)
+	dir := t.TempDir()
+	a := New(address(t, "https://"+host), dir, directory, slog.New(slog.NewTextHandler(t.Output(), nil)))
+	a.src.(*byName).m.Client.HTTPClient = insecure
+	serveBoth(t, a, plain, secure)
+	require.NoError(t, a.src.(*byName).check(a))
 
 	client := &http.Client{Transport: &http.Transport{
 		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
@@ -76,7 +125,8 @@ func TestPebble(t *testing.T) {
 
 	// A restarted hub uses the certificate it has: nobody answers at this address.
 	var log bytes.Buffer
-	require.NoError(t, New(host, dir, "http://127.0.0.1:1/dir", slog.New(slog.NewTextHandler(&log, nil))).Obtain(t.Context()))
+	again := New(address(t, "https://"+host), dir, "http://127.0.0.1:1/dir", slog.New(slog.NewTextHandler(&log, nil)))
+	require.NoError(t, again.src.(*byName).check(again))
 	require.Contains(t, log.String(), "the certificate is ready")
 	files, err := filepath.Glob(filepath.Join(dir, host+"*"))
 	require.NoError(t, err)

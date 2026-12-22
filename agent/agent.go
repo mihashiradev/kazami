@@ -81,7 +81,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if a.id, err = hostID(filepath.Join(conf.StateDir, "host-id"), host.MachineID(), host.Hostname()); err != nil {
 		log.Warn("the state is not saved: mount a volume to "+conf.StateDir, "error", err)
 	}
-	if a.hub, err = deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, HostID: a.id, Insecure: conf.Insecure, CAFile: conf.CAFile}); err != nil {
+	if a.hub, err = deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, HostID: a.id, Insecure: conf.Insecure, CAFile: conf.CAFile, Pin: conf.Pin, Connect: conf.Connect}); err != nil {
 		return err
 	}
 	// When the place ends, old logs go first: alerts need metrics.

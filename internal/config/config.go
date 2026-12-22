@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/platform/memlimit"
 )
 
@@ -21,6 +22,8 @@ import (
 const (
 	EnvSecretKey = "KAZAMI_SECRET_KEY" //nolint:gosec // a variable name, not a key
 	EnvPublicURL = "KAZAMI_PUBLIC_URL"
+	// EnvAgentToken is a key made before the setup, for an agent that is installed together with the hub.
+	EnvAgentToken = "KAZAMI_AGENT_TOKEN" //nolint:gosec // a variable name
 )
 
 const secretKeySize = 32
@@ -60,7 +63,10 @@ type Config struct {
 	// NoUpdateCheck forbids asking about new versions.
 	NoUpdateCheck bool
 	// Autocert makes the hub get its own certificate; the UI is then on HTTPSAddr.
-	Autocert                 bool
+	Autocert   bool
+	AgentToken string
+	// SelfSigned does the same with a certificate that the hub signs itself.
+	SelfSigned               bool
 	HTTPSAddr, ACMEDirectory string
 }
 
@@ -114,8 +120,9 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 	fs.StringVar(&cfg.DataDir, "data-dir", "/var/lib/kazami", "directory for all hub data")
 	if command == Serve {
 		fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
-		fs.BoolVar(&cfg.Autocert, "tls-autocert", false, "get a certificate from Let's Encrypt and accept its terms; for a hub without a reverse proxy, ports 80 and 443 must lead to --http-addr and --https-addr")
-		fs.StringVar(&cfg.HTTPSAddr, "https-addr", ":443", "address of the UI and API with --tls-autocert; --http-addr then only redirects to it")
+		fs.BoolVar(&cfg.Autocert, "tls-autocert", false, "get a certificate from Let's Encrypt for the domain or the address of the hub and accept its terms; for a hub without a reverse proxy, ports 80 and 443 must lead to --http-addr and --https-addr")
+		fs.BoolVar(&cfg.SelfSigned, "tls-self-signed", false, "use a certificate that the hub signs itself, for a private network; browsers warn about it")
+		fs.StringVar(&cfg.HTTPSAddr, "https-addr", ":443", "address of the UI and API with --tls-autocert or --tls-self-signed; --http-addr then only redirects to it")
 		fs.StringVar(&cfg.ACMEDirectory, "acme-directory", "", "another certificate authority with the ACME protocol for --tls-autocert")
 		fs.StringVar(&cfg.OTLPGRPCAddr, "otlp-grpc-addr", ":4317", "address of the OTLP/gRPC listener, empty to turn it off")
 		fs.StringVar(&cfg.OTLPHTTPAddr, "otlp-http-addr", ":4318", "address of the OTLP/HTTP listener, empty to turn it off")
@@ -126,7 +133,7 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		fs.Var(&cfg.MemoryLimit, "memory-limit", "memory the hub may use: a share like 80%, a size like 2GiB, or 0 for no limit")
 		fs.TextVar(cfg.LogLevel, "log-level", new(slog.LevelVar), "log level: debug, info, warn or error")
 		fs.BoolVar(&cfg.NoUpdateCheck, "no-update-check", false, "never ask GitHub about new versions of Kazami")
-		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed; none with --tls-autocert")
+		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed; none with --tls-autocert and --tls-self-signed")
 		fs.Var(&cfg.DenyNetworks, "deny-networks", "networks that the hub must not connect to for webhooks, targets, mail and so on, in addition to link-local addresses")
 	}
 	if extra != nil {
@@ -148,30 +155,54 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 	if err := errors.Join(keyErr, urlErr); err != nil {
 		return Config{}, err
 	}
-	if cfg.Autocert {
+	if cfg.AgentToken = getenv(EnvAgentToken); cfg.AgentToken != "" && !crypto.ValidToken(crypto.TokenIngest, cfg.AgentToken) {
+		return Config{}, fmt.Errorf("%s must be %s and 32 Latin letters and digits", EnvAgentToken, crypto.TokenIngest)
+	}
+	if cfg.OwnTLS() {
 		// There is no proxy, so everybody who writes this header lies.
 		chosen := false
 		fs.Visit(func(f *flag.Flag) { chosen = chosen || f.Name == "trusted-proxies" })
 		if !chosen {
 			cfg.TrustedProxies = nil
 		}
-		if err := cfg.checkAutocert(); err != nil {
+		if err := cfg.checkTLS(); err != nil {
 			return Config{}, err
 		}
 	}
 	return cfg, nil
 }
 
-// A public authority gives certificates only to domains, and checks them on the standard ports.
-func (c Config) checkAutocert() error {
+// OwnTLS reports whether people connect to the hub itself and not to a reverse proxy.
+func (c Config) OwnTLS() bool { return c.Autocert || c.SelfSigned }
+
+func (c Config) checkTLS() error {
 	host := c.PublicURL.Hostname()
-	if c.PublicURL.Scheme != "https" || c.PublicURL.Port() != "" || net.ParseIP(host) != nil || !strings.Contains(host, ".") {
-		return fmt.Errorf("--tls-autocert needs %s like https://hub.example.com: a domain name without a port", EnvPublicURL)
-	}
-	if c.HTTPAddr == "" || c.HTTPSAddr == "" {
+	switch {
+	case c.Autocert && c.SelfSigned:
+		return errors.New("--tls-autocert and --tls-self-signed exclude each other")
+	case c.PublicURL.Scheme != "https":
+		return fmt.Errorf("--tls-autocert and --tls-self-signed need %s that starts with https://", EnvPublicURL)
+	case c.HTTPSAddr == "":
+		return errors.New("a hub with its own certificate needs --https-addr")
+	case c.SelfSigned:
+		return nil
+	case c.HTTPAddr == "":
 		return errors.New("--tls-autocert needs both --http-addr and --https-addr")
 	}
+	// A public authority gives certificates only to what is seen from the internet, and checks it
+	// on the standard ports.
+	ip, err := netip.ParseAddr(host)
+	if c.PublicURL.Port() != "" || err == nil && !publicIP(ip) || err != nil && !strings.Contains(host, ".") {
+		return fmt.Errorf("--tls-autocert needs %s like https://hub.example.com or https://203.0.113.7: a domain or an address of the internet, without a port. In a private network use --tls-self-signed", EnvPublicURL)
+	}
 	return nil
+}
+
+var sharedNetwork = netip.MustParsePrefix("100.64.0.0/10")
+
+func publicIP(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !sharedNetwork.Contains(ip)
 }
 
 // InsecureURL reports whether the public address has no TLS.
