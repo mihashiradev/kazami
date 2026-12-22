@@ -431,6 +431,9 @@ func (s *Service) Logout(ctx context.Context, who *core.Identity) error {
 		if _, err := q.DeleteSession(ctx, db.DeleteSessionParams{ID: who.Session.ID, UserID: who.User.ID}); err != nil {
 			return err
 		}
+		if err := q.DeletePushOfSession(ctx, db.DeletePushOfSessionParams{SessionID: who.Session.ID, UserID: who.User.ID}); err != nil {
+			return err
+		}
 		return s.Audit(ctx, q, who.Orgs, audit.Entry{Actor: who.Actor(), Action: audit.Logout})
 	})
 }

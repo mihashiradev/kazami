@@ -21,6 +21,8 @@ func TestHandler(t *testing.T) {
 		"favicon.svg":          {Data: []byte("<svg/>")},
 		"assets/app-1a2b.js":   {Data: []byte("app()")},
 		"docs/img/en/host.jpg": {Data: []byte("jpg")},
+		"sw.js":                {Data: []byte("push()")},
+		"manifest.webmanifest": {Data: []byte("{}")},
 	})
 	const immutable = "public, max-age=31536000, immutable"
 
@@ -37,6 +39,8 @@ func TestHandler(t *testing.T) {
 		{"/favicon.svg", "<svg/>", "public, max-age=3600", 200},
 		{"/docs/img/en/host.jpg", "jpg", "public, max-age=3600", 200},
 		{"/assets/app-1a2b.js", "app()", immutable, 200},
+		{"/sw.js", "push()", "no-cache", 200},
+		{"/manifest.webmanifest", "{}", "no-cache", 200},
 		{"/assets/old-9z.js", "404 page not found\n", "no-store", 404},
 	} {
 		rec := get(h, http.MethodGet, tc.target)
@@ -47,6 +51,8 @@ func TestHandler(t *testing.T) {
 
 	require.Contains(t, get(h, http.MethodGet, "/").Header().Get("Content-Type"), "text/html")
 	require.Contains(t, get(h, http.MethodGet, "/assets/app-1a2b.js").Header().Get("Content-Type"), "javascript")
+	require.Contains(t, get(h, http.MethodGet, "/sw.js").Header().Get("Content-Type"), "javascript")
+	require.Equal(t, "application/manifest+json", get(h, http.MethodGet, "/manifest.webmanifest").Header().Get("Content-Type"))
 	require.Equal(t, http.StatusOK, get(h, http.MethodHead, "/").Code)
 	require.Equal(t, http.StatusMethodNotAllowed, get(h, http.MethodPost, "/").Code)
 }

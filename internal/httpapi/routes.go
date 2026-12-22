@@ -72,6 +72,10 @@ func (a *api) routes() []route {
 		{"GET", "/me/telegram", personal, "", 0, "me", "Chats with the bots of my organizations", on(a.telegramLinks)},
 		{"POST", "/me/telegram/{org}", personal, "", 0, "me", "Get a link to the bot; it works for 15 minutes", on(a.startTelegram)},
 		{"DELETE", "/me/telegram/{org}", personal, "", 0, "me", "Forget the chat", on(a.unlinkTelegram)},
+		{"GET", "/me/push", personal, "", 0, "me", "Browsers and phones that get my alerts", on(a.pushState)},
+		{"POST", "/me/push", personal, "", 0, "me", "Send my alerts to this browser", on(a.addPush)},
+		{"DELETE", "/me/push/{id}", personal, "", 0, "me", "Stop sending alerts to a device", on(a.removePush)},
+		{"POST", "/me/push/{id}/test", personal, "", 0, "me", "Send a test message to a device", on(a.testPush)},
 
 		{"GET", "/orgs", personal, "", 0, "org", "My organizations", on(a.orgs)},
 		{"POST", "/orgs", personal, "", 0, "org", "Create an organization", on(a.createOrg)},

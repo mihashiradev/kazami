@@ -261,3 +261,19 @@ func (a *api) startTelegram(ctx context.Context, c *call, in telegramIn) (notify
 func (a *api) unlinkTelegram(ctx context.Context, c *call, in telegramIn) (empty, error) {
 	return empty{}, a.Notify.UnlinkTelegram(ctx, c.who, in.Org)
 }
+
+func (a *api) pushState(ctx context.Context, c *call, _ none) (notify.PushState, error) {
+	return a.Notify.PushState(ctx, c.who)
+}
+
+func (a *api) addPush(ctx context.Context, c *call, in notify.Subscription) (notify.PushDevice, error) {
+	return a.Notify.AddPush(ctx, c.who, in)
+}
+
+func (a *api) removePush(ctx context.Context, c *call, in idPath) (empty, error) {
+	return empty{}, a.Notify.RemovePush(ctx, c.who, in.ID)
+}
+
+func (a *api) testPush(ctx context.Context, c *call, in idPath) (notify.TestResult, error) {
+	return a.Notify.TestPush(ctx, c.who, in.ID)
+}

@@ -27,6 +27,8 @@ var sealedColumns = []sealedColumn{
 	{"backup_settings", "secret", "id"},
 	{"ai_providers", "api_key", "id"},
 	{"channels", "secret", "id"},
+	{"instance", "push_key", "id"},
+	{"push_devices", "subscription", "id"},
 	{"scrape_targets", "secret", "source_id"},
 	{"retired_keys", "token_key", "key_id"},
 }

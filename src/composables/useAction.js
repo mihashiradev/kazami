@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-const textOf = (e) => e.text ?? String(e)
+const textOf = (e) => e.text ?? (e.message || String(e))
 
 /** An action with a request: busy while it runs, a failure as text in error and by field in fields */
 export function useAction() {

@@ -352,6 +352,7 @@ type Instance struct {
 	SetupCodeHash      []byte
 	SetupCodeExpiresAt *int64
 	Uid                string
+	PushKey            crypto.Secret
 }
 
 type Invite struct {
@@ -474,6 +475,18 @@ type ProjectMember struct {
 	UserID    string
 	Role      string
 	CreatedAt int64
+}
+
+type PushDevice struct {
+	ID           string
+	UserID       string
+	EndpointHash string
+	Subscription crypto.Secret
+	SessionID    string
+	Device       string
+	CreatedAt    int64
+	LastAt       *int64
+	LastError    string
 }
 
 type RetiredKey struct {

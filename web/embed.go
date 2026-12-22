@@ -40,11 +40,18 @@ func handler(files fs.FS) http.Handler {
 		}
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 		if info, err := fs.Stat(files, name); err == nil && !info.IsDir() && name != "index.html" && name != ".gitkeep" {
-			if strings.HasPrefix(name, "assets/") {
+			switch {
+			case strings.HasPrefix(name, "assets/"):
 				// Vite puts a content hash into these names.
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-			} else {
+			case name == "sw.js" || name == "manifest.webmanifest":
+				// An installed application learns about a new version from them.
+				w.Header().Set("Cache-Control", "no-cache")
+			default:
 				w.Header().Set("Cache-Control", "public, max-age=3600")
+			}
+			if name == "manifest.webmanifest" {
+				w.Header().Set("Content-Type", "application/manifest+json") // the table of types does not have it
 			}
 			static.ServeHTTP(w, r)
 			return

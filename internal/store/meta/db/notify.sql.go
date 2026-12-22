@@ -48,6 +48,33 @@ func (q *Queries) AddDelivery(ctx context.Context, arg AddDeliveryParams) error 
 	return err
 }
 
+const addPushDevice = `-- name: AddPushDevice :exec
+INSERT INTO push_devices (id, user_id, endpoint_hash, subscription, session_id, device, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type AddPushDeviceParams struct {
+	ID           string
+	UserID       string
+	EndpointHash string
+	Subscription crypto.Secret
+	SessionID    string
+	Device       string
+	CreatedAt    int64
+}
+
+func (q *Queries) AddPushDevice(ctx context.Context, arg AddPushDeviceParams) error {
+	_, err := q.db.ExecContext(ctx, addPushDevice,
+		arg.ID,
+		arg.UserID,
+		arg.EndpointHash,
+		arg.Subscription,
+		arg.SessionID,
+		arg.Device,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const countDeliveries = `-- name: CountDeliveries :many
 SELECT target, status, count(*) AS n FROM deliveries WHERE org_id = ? AND target NOT LIKE 'user:%' GROUP BY target, status
 `
@@ -141,6 +168,79 @@ func (q *Queries) DeleteOldDeliveries(ctx context.Context, at int64) error {
 	return err
 }
 
+const deletePush = `-- name: DeletePush :exec
+DELETE FROM push_devices WHERE id = ?
+`
+
+func (q *Queries) DeletePush(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deletePush, id)
+	return err
+}
+
+const deletePushDevice = `-- name: DeletePushDevice :execrows
+DELETE FROM push_devices WHERE id = ? AND user_id = ?
+`
+
+type DeletePushDeviceParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) DeletePushDevice(ctx context.Context, arg DeletePushDeviceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deletePushDevice, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deletePushEndpoint = `-- name: DeletePushEndpoint :exec
+DELETE FROM push_devices WHERE endpoint_hash = ?
+`
+
+// The browser belongs to somebody else now.
+func (q *Queries) DeletePushEndpoint(ctx context.Context, endpointHash string) error {
+	_, err := q.db.ExecContext(ctx, deletePushEndpoint, endpointHash)
+	return err
+}
+
+const deletePushOfOtherSessions = `-- name: DeletePushOfOtherSessions :exec
+DELETE FROM push_devices WHERE user_id = ? AND session_id <> ?2
+`
+
+type DeletePushOfOtherSessionsParams struct {
+	UserID string
+	KeepID string
+}
+
+func (q *Queries) DeletePushOfOtherSessions(ctx context.Context, arg DeletePushOfOtherSessionsParams) error {
+	_, err := q.db.ExecContext(ctx, deletePushOfOtherSessions, arg.UserID, arg.KeepID)
+	return err
+}
+
+const deletePushOfSession = `-- name: DeletePushOfSession :exec
+DELETE FROM push_devices WHERE session_id = ? AND user_id = ?
+`
+
+type DeletePushOfSessionParams struct {
+	SessionID string
+	UserID    string
+}
+
+func (q *Queries) DeletePushOfSession(ctx context.Context, arg DeletePushOfSessionParams) error {
+	_, err := q.db.ExecContext(ctx, deletePushOfSession, arg.SessionID, arg.UserID)
+	return err
+}
+
+const deletePushOfUser = `-- name: DeletePushOfUser :exec
+DELETE FROM push_devices WHERE user_id = ?
+`
+
+func (q *Queries) DeletePushOfUser(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deletePushOfUser, userID)
+	return err
+}
+
 const deleteRoute = `-- name: DeleteRoute :exec
 DELETE FROM routes WHERE org_id = ? AND id = ?
 `
@@ -224,6 +324,32 @@ func (q *Queries) GetNotifyState(ctx context.Context, orgID string) (string, err
 	var state string
 	err := row.Scan(&state)
 	return state, err
+}
+
+const getPushDevice = `-- name: GetPushDevice :one
+SELECT id, user_id, endpoint_hash, subscription, session_id, device, created_at, last_at, last_error FROM push_devices WHERE id = ? AND user_id = ?
+`
+
+type GetPushDeviceParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) GetPushDevice(ctx context.Context, arg GetPushDeviceParams) (PushDevice, error) {
+	row := q.db.QueryRowContext(ctx, getPushDevice, arg.ID, arg.UserID)
+	var i PushDevice
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.EndpointHash,
+		&i.Subscription,
+		&i.SessionID,
+		&i.Device,
+		&i.CreatedAt,
+		&i.LastAt,
+		&i.LastError,
+	)
+	return i, err
 }
 
 const getRoute = `-- name: GetRoute :one
@@ -363,15 +489,16 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 const listPeopleToNotify = `-- name: ListPeopleToNotify :many
 SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, user_prefs.value AS notify, user_telegram.chat_id, user_telegram.channel_id
 FROM org_members JOIN users ON users.id = org_members.user_id JOIN roles ON roles.id = org_members.role_id
-JOIN user_prefs ON user_prefs.user_id = users.id AND user_prefs.key = 'notify'
+LEFT JOIN user_prefs ON user_prefs.user_id = users.id AND user_prefs.key = 'notify'
 LEFT JOIN user_telegram ON user_telegram.org_id = org_members.org_id AND user_telegram.user_id = users.id
 WHERE org_members.org_id = ? AND org_members.status = 'active' AND users.status = 'active'
+  AND (user_prefs.value IS NOT NULL OR EXISTS (SELECT 1 FROM push_devices WHERE push_devices.user_id = users.id))
 `
 
 type ListPeopleToNotifyRow struct {
 	User      User
 	Role      Role
-	Notify    string
+	Notify    *string
 	ChatID    *int64
 	ChannelID *string
 }
@@ -421,6 +548,76 @@ func (q *Queries) ListPeopleToNotify(ctx context.Context, orgID string) ([]ListP
 			&i.ChatID,
 			&i.ChannelID,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPushDevices = `-- name: ListPushDevices :many
+SELECT id, user_id, endpoint_hash, subscription, session_id, device, created_at, last_at, last_error FROM push_devices WHERE user_id = ? ORDER BY created_at, id
+`
+
+func (q *Queries) ListPushDevices(ctx context.Context, userID string) ([]PushDevice, error) {
+	rows, err := q.db.QueryContext(ctx, listPushDevices, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PushDevice{}
+	for rows.Next() {
+		var i PushDevice
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.EndpointHash,
+			&i.Subscription,
+			&i.SessionID,
+			&i.Device,
+			&i.CreatedAt,
+			&i.LastAt,
+			&i.LastError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPushDevicesOfOrg = `-- name: ListPushDevicesOfOrg :many
+SELECT push_devices.id, push_devices.user_id FROM push_devices JOIN org_members ON org_members.user_id = push_devices.user_id
+WHERE org_members.org_id = ? AND org_members.status = 'active' ORDER BY push_devices.created_at, push_devices.id
+`
+
+type ListPushDevicesOfOrgRow struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) ListPushDevicesOfOrg(ctx context.Context, orgID string) ([]ListPushDevicesOfOrgRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPushDevicesOfOrg, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPushDevicesOfOrgRow{}
+	for rows.Next() {
+		var i ListPushDevicesOfOrgRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -640,6 +837,27 @@ func (q *Queries) PutTelegramLink(ctx context.Context, arg PutTelegramLinkParams
 	return err
 }
 
+const renewPushDevice = `-- name: RenewPushDevice :exec
+UPDATE push_devices SET subscription = ?, session_id = ?, device = ? WHERE id = ?
+`
+
+type RenewPushDeviceParams struct {
+	Subscription crypto.Secret
+	SessionID    string
+	Device       string
+	ID           string
+}
+
+func (q *Queries) RenewPushDevice(ctx context.Context, arg RenewPushDeviceParams) error {
+	_, err := q.db.ExecContext(ctx, renewPushDevice,
+		arg.Subscription,
+		arg.SessionID,
+		arg.Device,
+		arg.ID,
+	)
+	return err
+}
+
 const setChannelResult = `-- name: SetChannelResult :exec
 UPDATE channels SET last_at = ?, last_error = ? WHERE org_id = ? AND id = ?
 `
@@ -697,6 +915,30 @@ type SetNotifyStateParams struct {
 
 func (q *Queries) SetNotifyState(ctx context.Context, arg SetNotifyStateParams) error {
 	_, err := q.db.ExecContext(ctx, setNotifyState, arg.OrgID, arg.State)
+	return err
+}
+
+const setPushKey = `-- name: SetPushKey :exec
+UPDATE instance SET push_key = ? WHERE id = 1
+`
+
+func (q *Queries) SetPushKey(ctx context.Context, pushKey crypto.Secret) error {
+	_, err := q.db.ExecContext(ctx, setPushKey, pushKey)
+	return err
+}
+
+const setPushResult = `-- name: SetPushResult :exec
+UPDATE push_devices SET last_at = ?, last_error = ? WHERE id = ?
+`
+
+type SetPushResultParams struct {
+	LastAt    *int64
+	LastError string
+	ID        string
+}
+
+func (q *Queries) SetPushResult(ctx context.Context, arg SetPushResultParams) error {
+	_, err := q.db.ExecContext(ctx, setPushResult, arg.LastAt, arg.LastError, arg.ID)
 	return err
 }
 

@@ -58,6 +58,8 @@ type Error struct {
 	// Final means that there is no use to try again.
 	Final bool
 	After time.Duration // how long the service asks to wait
+	// Gone means that the address does not exist any more and never will.
+	Gone bool
 }
 
 func (e *Error) Error() string { return e.Text }
@@ -99,6 +101,8 @@ func (s Sender) Send(ctx context.Context, c Channel, m Message, post Post) error
 		return s.gotify(ctx, c, m)
 	case Pushover:
 		return s.pushover(ctx, c, m)
+	case Push:
+		return s.push(ctx, c, m)
 	case Email:
 		return s.email(ctx, c, m, post)
 	case Webhook:
@@ -147,7 +151,7 @@ func (s Sender) do(client *http.Client, lang i18n.Lang, req *http.Request) ([]by
 	if res.StatusCode/100 == 2 {
 		return answer, nil
 	}
-	e := &Error{Text: fmt.Sprintf("%d %s", res.StatusCode, http.StatusText(res.StatusCode))}
+	e := &Error{Text: fmt.Sprintf("%d %s", res.StatusCode, http.StatusText(res.StatusCode)), Gone: res.StatusCode == http.StatusGone || res.StatusCode == http.StatusNotFound}
 	if words := reason(answer); words != "" {
 		e.Text += ": " + words
 	}

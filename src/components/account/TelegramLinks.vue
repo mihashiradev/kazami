@@ -28,68 +28,22 @@ async function link(l) {
   <SettingRow :label="t('profile.notify.telegram')" :hint="linked ? '' : t('profile.notify.telegramNone')">
     <UiSwitch v-model="on" :disabled="!linked && !on" />
   </SettingRow>
-  <ul v-if="links.length" class="tglinks">
+  <ul v-if="links.length" class="devlinks">
     <li v-for="l in links" :key="l.org">
-      <span class="tglinks__text">
+      <span class="devlinks__text">
         <b>{{ l.orgName }}</b>
         <small>{{ stateOf(l) }}</small>
       </span>
       <template v-if="waiting?.org === l.org">
         <UiButton as="a" :href="waiting.url" target="_blank" rel="noopener noreferrer" variant="primary" size="sm"><ExternalLink />{{ t('profile.notify.tgOpen') }}</UiButton>
         <UiButton variant="quiet" size="sm" @click="cancel">{{ t('common.cancel') }}</UiButton>
-        <small class="tglinks__wait">{{ t('profile.notify.tgWait') }}</small>
+        <small class="devlinks__wait">{{ t('profile.notify.tgWait') }}</small>
       </template>
       <UiButton v-else-if="l.linked" variant="quiet" size="sm" :disabled="busy" @click="run(() => unlink(l.org))">{{ t('profile.notify.tgUnlink') }}</UiButton>
       <UiButton v-else-if="l.ready" variant="ghost" size="sm" :disabled="busy" @click="link(l)">{{ t('profile.notify.tgLink') }}</UiButton>
     </li>
   </ul>
-  <p v-if="error || failed" class="tglinks__err" role="alert">{{ error || failed }}</p>
+  <p v-if="error || failed" class="devlinks__err" role="alert">{{ error || failed }}</p>
 </template>
 
-<style scoped>
-.tglinks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 12px 14px;
-  list-style: none;
-  border-radius: 12px;
-  background: var(--color-fog-white);
-}
-
-.tglinks li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.tglinks__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 160px;
-  font-size: 13px;
-}
-
-.tglinks b {
-  font-weight: 500;
-}
-
-.tglinks small {
-  font-size: 12px;
-  color: var(--color-slate-gray);
-}
-
-.tglinks__wait {
-  flex-basis: 100%;
-}
-
-.tglinks__err {
-  margin-bottom: 10px;
-  font-size: 12.5px;
-  color: var(--status-crit);
-}
-</style>
+<style scoped src="./devlinks.css"></style>

@@ -43,6 +43,8 @@ sql:
           - { column: "mail_settings.password", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "backup_settings.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "ai_providers.api_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "instance.push_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
+          - { column: "push_devices.subscription", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "channels.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "scrape_targets.secret", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }
           - { column: "retired_keys.token_key", go_type: github.com/mihashiradev/kazami/internal/crypto.Secret }

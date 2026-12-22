@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -190,7 +191,7 @@ func endUselessSessions(ctx context.Context, q *db.Queries, userID string) error
 	if err != nil || len(left) > 0 {
 		return err
 	}
-	return q.DeleteUserSessions(ctx, userID)
+	return errors.Join(q.DeleteUserSessions(ctx, userID), q.DeletePushOfUser(ctx, userID))
 }
 
 func (s *Service) auditUser(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, action string, u db.User, params map[string]any) error {
@@ -269,7 +270,7 @@ func (s *Service) ResetMFA(ctx context.Context, who *core.Identity, m *core.Memb
 		if err := q.DisableMFA(ctx, db.DisableMFAParams{UpdatedAt: s.Now().UnixMilli(), ID: userID}); err != nil {
 			return err
 		}
-		if err := q.DeleteUserSessions(ctx, userID); err != nil {
+		if err := errors.Join(q.DeleteUserSessions(ctx, userID), q.DeletePushOfUser(ctx, userID)); err != nil {
 			return err
 		}
 		return s.auditUser(ctx, q, who, m, audit.ResetMFA, row.User, nil)

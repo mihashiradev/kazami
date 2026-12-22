@@ -71,9 +71,51 @@ DELETE FROM deliveries WHERE at < ? AND status <> 'queued';
 -- name: ListPeopleToNotify :many
 SELECT sqlc.embed(users), sqlc.embed(roles), user_prefs.value AS notify, user_telegram.chat_id, user_telegram.channel_id
 FROM org_members JOIN users ON users.id = org_members.user_id JOIN roles ON roles.id = org_members.role_id
-JOIN user_prefs ON user_prefs.user_id = users.id AND user_prefs.key = 'notify'
+LEFT JOIN user_prefs ON user_prefs.user_id = users.id AND user_prefs.key = 'notify'
 LEFT JOIN user_telegram ON user_telegram.org_id = org_members.org_id AND user_telegram.user_id = users.id
-WHERE org_members.org_id = ? AND org_members.status = 'active' AND users.status = 'active';
+WHERE org_members.org_id = ? AND org_members.status = 'active' AND users.status = 'active'
+  AND (user_prefs.value IS NOT NULL OR EXISTS (SELECT 1 FROM push_devices WHERE push_devices.user_id = users.id));
+
+-- name: ListPushDevicesOfOrg :many
+SELECT push_devices.id, push_devices.user_id FROM push_devices JOIN org_members ON org_members.user_id = push_devices.user_id
+WHERE org_members.org_id = ? AND org_members.status = 'active' ORDER BY push_devices.created_at, push_devices.id;
+
+-- name: ListPushDevices :many
+SELECT * FROM push_devices WHERE user_id = ? ORDER BY created_at, id;
+
+-- name: GetPushDevice :one
+SELECT * FROM push_devices WHERE id = ? AND user_id = ?;
+
+-- name: AddPushDevice :exec
+INSERT INTO push_devices (id, user_id, endpoint_hash, subscription, session_id, device, created_at) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: RenewPushDevice :exec
+UPDATE push_devices SET subscription = ?, session_id = ?, device = ? WHERE id = ?;
+
+-- name: DeletePushEndpoint :exec
+-- The browser belongs to somebody else now.
+DELETE FROM push_devices WHERE endpoint_hash = ?;
+
+-- name: DeletePushDevice :execrows
+DELETE FROM push_devices WHERE id = ? AND user_id = ?;
+
+-- name: DeletePush :exec
+DELETE FROM push_devices WHERE id = ?;
+
+-- name: DeletePushOfSession :exec
+DELETE FROM push_devices WHERE session_id = ? AND user_id = ?;
+
+-- name: DeletePushOfOtherSessions :exec
+DELETE FROM push_devices WHERE user_id = ? AND session_id <> sqlc.arg(keep_id);
+
+-- name: DeletePushOfUser :exec
+DELETE FROM push_devices WHERE user_id = ?;
+
+-- name: SetPushResult :exec
+UPDATE push_devices SET last_at = ?, last_error = ? WHERE id = ?;
+
+-- name: SetPushKey :exec
+UPDATE instance SET push_key = ? WHERE id = 1;
 
 -- name: ListTelegramLinks :many
 SELECT sqlc.embed(user_telegram) FROM user_telegram WHERE user_telegram.user_id = ?;

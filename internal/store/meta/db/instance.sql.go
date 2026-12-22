@@ -175,7 +175,7 @@ func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid FROM instance WHERE id = 1
+SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key FROM instance WHERE id = 1
 `
 
 func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
@@ -193,6 +193,7 @@ func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
 		&i.SetupCodeHash,
 		&i.SetupCodeExpiresAt,
 		&i.Uid,
+		&i.PushKey,
 	)
 	return i, err
 }

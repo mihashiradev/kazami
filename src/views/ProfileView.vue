@@ -6,6 +6,7 @@ import OverviewMode from '@/components/settings/OverviewMode.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
+import PushDevices from '@/components/account/PushDevices.vue'
 import TelegramLinks from '@/components/account/TelegramLinks.vue'
 import UserAvatar from '@/components/account/UserAvatar.vue'
 import MfaSetup from '@/components/account/MfaSetup.vue'
@@ -259,6 +260,7 @@ const sessionNote = (s) =>
             <UiSwitch v-model="p.notify.email" />
           </SettingRow>
           <TelegramLinks v-model="p.notify.telegram" />
+          <PushDevices />
           <SettingRow :label="t('profile.notify.onlyMine')" :hint="t('profile.notify.onlyMineHint')">
             <UiSwitch v-model="p.notify.onlyMine" />
           </SettingRow>

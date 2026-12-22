@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/crypto"
@@ -126,7 +127,7 @@ func (s *Service) Reset(ctx context.Context, c core.Client, token, password stri
 		if err := q.SetUserPassword(ctx, db.SetUserPasswordParams{PasswordHash: &hash, PasswordChangedAt: &now, UpdatedAt: now, ID: user.ID}); err != nil {
 			return err
 		}
-		if err := q.DeleteUserSessions(ctx, user.ID); err != nil {
+		if err := errors.Join(q.DeleteUserSessions(ctx, user.ID), q.DeletePushOfUser(ctx, user.ID)); err != nil {
 			return err
 		}
 		if err := q.DeleteUserMFAChallenges(ctx, user.ID); err != nil {

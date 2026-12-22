@@ -2,6 +2,7 @@
 import { computed, reactive, ref, shallowRef, toRefs } from 'vue'
 import { api, onAccessChange, setCsrf } from '../client'
 import { savedAt, useAutosave } from './autosave'
+import { dropPush, renewPush } from './push'
 import { can, systemRole } from '@/lib/rbac'
 import { ssoLabel } from '@/lib/ssoProviders'
 import { setTimeView } from '@/lib/time'
@@ -94,8 +95,10 @@ function forget() {
 }
 
 async function reload() {
+  const known = me.value
   try {
     show(await api('get', '/me'))
+    if (!known) renewPush().catch(() => {}) // failed — try again at the next sign-in
   } catch (e) {
     if (e.code !== 'unauthorized') throw e
     forget()
@@ -206,6 +209,7 @@ export function useAuth() {
     async logout() {
       if (!me.value) return
       await flush()
+      await dropPush().catch(() => {}) // the hub forgets the device together with the session
       await api('post', '/auth/logout').catch((e) => {
         if (e.code !== 'unauthorized') throw e
       })

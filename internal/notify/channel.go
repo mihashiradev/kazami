@@ -27,6 +27,10 @@ const (
 	Ntfy       = "ntfy"
 	Gotify     = "gotify"
 	Pushover   = "pushover"
+
+	// Push is a browser or a phone of a person. It is not a type that a channel of an organization
+	// can have.
+	Push = "push"
 )
 
 const (
@@ -55,6 +59,7 @@ type Channel struct {
 	// key for signatures of a webhook or the key of PagerDuty.
 	Secret string
 	Lang   i18n.Lang
+	Device *Device // only for Push
 }
 
 var (

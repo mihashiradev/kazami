@@ -1203,6 +1203,166 @@
         ]
       }
     },
+    "/me/push": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Browsers and phones that get my alerts",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushState"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Send my alerts to this browser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Subscription"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDevice"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/me/push/{id}": {
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Stop sending alerts to a device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/me/push/{id}/test": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Send a test message to a device",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/me/sessions": {
       "get": {
         "tags": [
@@ -15323,6 +15483,64 @@
         ],
         "type": "object"
       },
+      "PushDevice": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "device": {
+            "description": "Browser and system",
+            "type": "string"
+          },
+          "hash": {
+            "description": "SHA-256 of the address of the subscription, hex: a browser finds itself by it",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastAt": {
+            "description": "When the last message was sent",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "device",
+          "hash",
+          "createdAt",
+          "lastAt",
+          "lastError"
+        ],
+        "type": "object"
+      },
+      "PushState": {
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PushDevice"
+            },
+            "type": "array"
+          },
+          "key": {
+            "description": "Public key of the hub for PushManager.subscribe",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "devices"
+        ],
+        "type": "object"
+      },
       "Query": {
         "properties": {
           "expr": {
@@ -17573,6 +17791,36 @@
           "at",
           "by",
           "ms"
+        ],
+        "type": "object"
+      },
+      "Subscription": {
+        "properties": {
+          "endpoint": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "keys": {
+            "properties": {
+              "auth": {
+                "maxLength": 100,
+                "type": "string"
+              },
+              "p256dh": {
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "required": [
+              "p256dh",
+              "auth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
         ],
         "type": "object"
       },

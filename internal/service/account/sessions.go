@@ -52,6 +52,9 @@ func (s *Service) EndSession(ctx context.Context, who *core.Identity, id string)
 		if n == 0 {
 			return apperr.NotFound()
 		}
+		if err := q.DeletePushOfSession(ctx, db.DeletePushOfSessionParams{SessionID: id, UserID: who.User.ID}); err != nil {
+			return err
+		}
 		return s.Audit(ctx, q, who.Orgs, audit.Entry{Actor: who.Actor(), Action: audit.SessionRevoked})
 	})
 }
@@ -60,7 +63,10 @@ func (s *Service) EndSession(ctx context.Context, who *core.Identity, id string)
 func (s *Service) EndOtherSessions(ctx context.Context, who *core.Identity) error {
 	return s.Store.Tx(ctx, func(q *db.Queries) error {
 		n, err := q.DeleteOtherSessions(ctx, db.DeleteOtherSessionsParams{UserID: who.User.ID, KeepID: who.Session.ID})
-		if err != nil || n == 0 {
+		if err != nil {
+			return err
+		}
+		if err := q.DeletePushOfOtherSessions(ctx, db.DeletePushOfOtherSessionsParams{UserID: who.User.ID, KeepID: who.Session.ID}); err != nil || n == 0 {
 			return err
 		}
 		return s.Audit(ctx, q, who.Orgs, audit.Entry{Actor: who.Actor(), Action: audit.SessionRevoked, Params: map[string]any{"count": n}})

@@ -43,6 +43,7 @@ const (
 	personal    = "user:"
 	wayEmail    = ":email"
 	wayTelegram = ":telegram"
+	wayPush     = ":push:" // and the id of the device
 
 	// RuleChannel is the rule of the hub about channels that do not deliver. Its label names the
 	// channel, which does not get the news about itself.
@@ -301,15 +302,21 @@ func (s *Service) people(ctx context.Context, q *db.Queries, org string, now tim
 	if err != nil {
 		return nil, err
 	}
+	devices, err := q.ListPushDevicesOfOrg(ctx, org)
+	if err != nil {
+		return nil, err
+	}
 	_, mail, err := s.MailServer(ctx, org)
 	if err != nil {
 		return nil, err
 	}
 	var out []alerting.Route
 	for _, r := range rows {
-		var want settings
-		if err := json.Unmarshal([]byte(r.Notify), &want); err != nil {
-			return nil, err
+		want := settings{OnlyMine: true} // those who have only turned a device on
+		if r.Notify != nil {
+			if err := json.Unmarshal([]byte(*r.Notify), &want); err != nil {
+				return nil, err
+			}
 		}
 		route := alerting.Route{ID: personal + r.User.ID, Personal: true, GroupBy: []string{alerting.LabelName, alerting.LabelProject}, Wait: personalWait}
 		if want.Email && mail {
@@ -317,6 +324,11 @@ func (s *Service) people(ctx context.Context, q *db.Queries, org string, now tim
 		}
 		if want.Telegram && r.ChatID != nil {
 			route.Targets = append(route.Targets, route.ID+wayTelegram)
+		}
+		for _, d := range devices {
+			if d.UserID == r.User.ID {
+				route.Targets = append(route.Targets, route.ID+wayPush+d.ID)
+			}
 		}
 		if len(route.Targets) == 0 {
 			continue
@@ -495,6 +507,9 @@ func (s *Service) address(ctx context.Context, org, target string) (c send.Chann
 	if ":"+way == wayEmail {
 		return send.Channel{Type: send.Email, Config: send.Config{To: p.User.Email}, Lang: i18n.Lang(p.User.Lang)}, nil
 	}
+	if device, ok := strings.CutPrefix(":"+way, wayPush); ok {
+		return s.deviceOf(ctx, user, device, i18n.Lang(p.User.Lang))
+	}
 	if p.ChatID == nil || p.ChannelID == nil {
 		return c, errGone
 	}
@@ -538,11 +553,19 @@ func (s *Service) deliver(ctx context.Context, r db.Delivery) error {
 	set.LatencyMs = time.Since(started).Milliseconds()
 	now := s.Now()
 	set.Status, set.Error = statusOK, ""
+	_, device, push := strings.Cut(r.Target, wayPush)
 	if err != nil {
 		var e *send.Error
 		if !errors.As(err, &e) {
 			s.Log.ErrorContext(ctx, "message is not sent", "error", err)
 			e = &send.Error{Text: "internal error"}
+		}
+		if push && e.Gone {
+			// The person has forbidden the messages or removed the site from the phone.
+			set.Status = statusSkipped
+			return s.Store.Tx(ctx, func(q *db.Queries) error {
+				return errors.Join(q.SetDeliveryResult(ctx, set), q.DeletePush(ctx, device))
+			})
 		}
 		set.Status, set.Error = statusError, e.Text
 		if n := int(r.Attempts); !e.Final && n < len(pauses) {
@@ -550,10 +573,16 @@ func (s *Service) deliver(ctx context.Context, r db.Delivery) error {
 		}
 	}
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		if err := q.SetDeliveryResult(ctx, set); err != nil || strings.HasPrefix(r.Target, personal) {
+		at := now.UnixMilli()
+		if err := q.SetDeliveryResult(ctx, set); err != nil {
 			return err
 		}
-		at := now.UnixMilli()
+		if push {
+			return q.SetPushResult(ctx, db.SetPushResultParams{LastAt: &at, LastError: set.Error, ID: device})
+		}
+		if strings.HasPrefix(r.Target, personal) {
+			return nil
+		}
 		return q.SetChannelResult(ctx, db.SetChannelResultParams{LastAt: &at, LastError: set.Error, OrgID: r.OrgID, ID: r.Target})
 	})
 	s.changed(r.OrgID)
