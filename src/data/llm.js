@@ -1,13 +1,15 @@
 // LLM providers for Kazami AI and the models the hub can use.
-// In a real hub the model list comes from the provider; this one is for the demo.
+// llmModels.json is built from the hub's catalog: KAZAMI_UPDATE=1 go test ./internal/llm
 // quality — how well the model copes with investigating incidents:
 // writing PromQL, matching metrics with logs, drawing conclusions without making things up.
+import CATALOG from './llmModels.json'
+import { num } from '@/lib/format'
 import { t } from '@/i18n'
 
 export const PROVIDERS = [
   { id: 'anthropic', name: 'Anthropic', hint: t('llm.providers.anthropic'), keyPrefix: 'sk-ant-', keyPlaceholder: 'sk-ant-…' },
   { id: 'openai', name: 'OpenAI', hint: t('llm.providers.openai'), keyPrefix: 'sk-', keyPlaceholder: 'sk-…' },
-  { id: 'google', name: 'Google', hint: t('llm.providers.google'), keyPrefix: 'AIza', keyPlaceholder: 'AIza…' },
+  { id: 'google', name: 'Google', hint: t('llm.providers.google'), keyPrefix: '', keyPlaceholder: t('llm.providers.key') },
   {
     id: 'local',
     name: t('llm.providers.localName'),
@@ -37,22 +39,17 @@ export const QUALITY = {
   low: quality('low', 'crit'),
 }
 
-const SLOWER = t('llm.speed.slower')
-const FAST = t('llm.speed.fast')
-const VERY_FAST = t('llm.speed.veryFast')
-const GPU = t('llm.speed.gpu')
-const OWN = t('llm.ownHardware')
+const usd = (v) => `$${num(v, Number.isInteger(v) ? 0 : 2)}`
 
-export const MODELS = [
-  { provider: 'anthropic', id: 'claude-opus-5-5', name: 'Claude Opus 5.5', quality: 'high', speed: SLOWER, cost: '$$$' },
-  { provider: 'anthropic', id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', quality: 'high', speed: FAST, cost: '$$', recommended: true },
-  { provider: 'anthropic', id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', quality: 'mid', speed: VERY_FAST, cost: '$', fast: true },
-  { provider: 'openai', id: 'gpt-5', name: 'GPT-5', quality: 'high', speed: SLOWER, cost: '$$$' },
-  { provider: 'openai', id: 'gpt-5-mini', name: 'GPT-5 mini', quality: 'mid', speed: FAST, cost: '$', fast: true },
-  { provider: 'google', id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', quality: 'high', speed: SLOWER, cost: '$$' },
-  { provider: 'google', id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', quality: 'mid', speed: VERY_FAST, cost: '$', fast: true },
-  { provider: 'local', id: 'qwen3:32b', name: 'Qwen3 32B', quality: 'mid', speed: GPU, cost: OWN },
-  { provider: 'local', id: 'llama3.1:70b', name: 'Llama 3.1 70B', quality: 'mid', speed: GPU, cost: OWN },
-  { provider: 'local', id: 'llama3.1:8b', name: 'Llama 3.1 8B', quality: 'low', speed: GPU, cost: OWN, fast: true },
-]
+/** A model from the hub's catalog with labels: speed and price of a million tokens */
+export const modelView = (m) => ({
+  ...m,
+  speed: t(`llm.speed.${m.speed}`),
+  cost: m.provider === 'local' ? t('llm.ownHardware') : t('llm.price', { input: usd(m.inputUsd), output: usd(m.outputUsd) }),
+})
+/** Models of cloud providers. Only your own server knows its models */
+export const MODELS = CATALOG.map(modelView)
 export const modelBy = (provider, id) => MODELS.find((m) => m.provider === provider && m.id === id) ?? null
+export const modelName = (provider, id) => modelBy(provider, id)?.name ?? id
+/** Names by id: the model that answered may have changed since */
+export const modelNames = Object.fromEntries(MODELS.map((m) => [m.id, m.name]))

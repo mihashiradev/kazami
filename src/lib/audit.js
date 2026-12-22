@@ -19,6 +19,6 @@ export const AUDIT_GROUPS = {
   settings: [
     'setupDone', 'createOrg', 'orgChanged', 'securityChanged', 'ipAllowlistChanged', 'ssoChanged', 'ssoSecret', 'ssoTested', 'retentionChanged',
     'mailChanged', 'mailPassword', 'mailTested', 'backupsChanged', 'backupNow', 'storageSecret', 'storageTested', 'storageFailed',
-    'addLlmKey', 'removeLlmKey', 'setModel', 'setFastModel',
+    'addLlmKey', 'removeLlmKey', 'setModel', 'setFastModel', 'aiChanged',
   ],
 }

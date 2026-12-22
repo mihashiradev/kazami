@@ -60,6 +60,13 @@ export default {
       acked: 'Acknowledged',
       unacked: 'Unacknowledged',
     },
+    ask: 'Ask AI',
+    askText: 'Why did the alert “{name}” fire ({facts})?',
+    askHost: 'host {name}',
+    askContainer: 'container {name}',
+    askService: 'service {name}',
+    askMount: 'mount {name}',
+    askSince: 'since {time}',
   },
   rule: {
     title: 'Alert rule',

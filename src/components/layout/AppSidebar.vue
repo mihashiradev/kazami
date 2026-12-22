@@ -21,7 +21,7 @@ const canSettings = computed(() => auth.allowed('org') || auth.allowed('users'))
 const { current: org } = useOrganizations()
 
 const { counts, projects, favorites } = useShell()
-const nav = computed(() => MAIN_NAV.map((item) => ({ ...item, count: counts.value[item.to] })))
+const nav = computed(() => MAIN_NAV.filter((item) => item.to !== '/ai' || auth.aiOn.value).map((item) => ({ ...item, count: counts.value[item.to] })))
 </script>
 
 <template>

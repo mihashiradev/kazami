@@ -7,12 +7,14 @@ export default {
     attention: 'What needs attention right now?',
     restarts: 'Why does queue-consumer keep restarting?',
     disk: 'When will db-01 run out of disk?',
+    containers: 'Why do containers keep restarting?',
+    disks: 'Which hosts are running out of disk?',
   },
 
   view: {
     chats: 'Chats',
     hello: 'How can I help?',
-    placeholder: 'For example: why is db-01 running out of space?',
+    placeholder: 'For example: why did the load grow last night?',
     followUp: 'Ask a follow-up question',
     off: 'AI is turned off by an admin.',
     aiSettings: 'AI settings',
@@ -21,6 +23,12 @@ export default {
     answeredBy: 'Answered by',
     weakModel: '{quality} model — double-check conclusions',
     demoNote: 'demo: answers are prepared in advance',
+    noChats: 'Your chats will appear here',
+    rename: 'Rename',
+    sure: 'Delete?',
+    noBudget: 'This month’s budget is spent: until the month ends, the AI answers only owners and admins.',
+    noQuestions: 'No questions left for today. You can ask again tomorrow.',
+    left: '{n} question left today | {n} questions left today',
   },
 
   composer: {
@@ -32,7 +40,7 @@ export default {
       '7d': 'Last week',
     },
     inputLabel: 'Question for Kazami AI',
-    mentionTitle: 'Mention a host, container or service',
+    mentionTitle: 'Mention a host or container',
     mention: 'Mention',
     mentions: 'Mentions',
     period: 'Period',
@@ -65,13 +73,16 @@ export default {
     rating: 'Rating',
     why: 'Why',
     copy: 'Copy response',
+    retry: 'Retry',
   },
 
   chart: {
     pin: 'Add to dashboard',
-    pinned: 'Added to dashboard',
+    pinned: 'Added — open the dashboard',
     open: 'Open',
     openSource: 'Open data source',
+    newDashboard: 'New dashboard',
+    noDashboards: 'There are no dashboards you can edit',
   },
 
   // Demo answers: **bold** and `code` are answer markup; code and commands are not translated
@@ -213,5 +224,20 @@ export default {
       hosts: '{n} host | {n} hosts',
       alerts: '{n} active alert | {n} active alerts',
     },
+  },
+  step: {
+    metrics: 'Metrics',
+    catalog: 'Metric search',
+    logs: 'Logs',
+    histogram: 'Logs over time',
+    hosts: 'Hosts',
+    host: 'Host',
+    containers: 'Containers',
+    container: 'Container',
+    events: 'Events',
+    alerts: 'Active alerts',
+    history: 'Alert history',
+    search: 'Search',
+    chart: 'Chart',
   },
 }

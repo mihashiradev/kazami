@@ -4,7 +4,7 @@ import { Lock } from 'lucide-vue-next'
 import { STEPS, useSetup } from '@/composables/useSetup'
 import { ENV, INSTANCE } from '@/data/instance'
 import { PROVIDERS } from '@/data/s3'
-import { modelBy } from '@/data/llm'
+import { modelName } from '@/data/llm'
 import { t } from '@/i18n'
 
 // Setup summary: what is already set. Rows of steps not reached yet are pale;
@@ -46,7 +46,7 @@ const rows = computed(() => {
       sub: d.data.backups && d.data.storage[d.data.storage.provider].bucket,
       off: !d.data.backups,
     },
-    { id: 'ai', step: 'ai', label: t('setup.summary.ai'), value: d.ai.enabled ? modelBy(d.ai.provider, d.ai.model)?.name ?? d.ai.model : off, off: !d.ai.enabled },
+    { id: 'ai', step: 'ai', label: t('setup.summary.ai'), value: d.ai.enabled ? modelName(d.ai.provider, d.ai.model) : off, off: !d.ai.enabled },
   ].map((r) => {
     const pending = r.step && !reached(r.step)
     // Text fields are not redrawn on every letter, only when a row gets filled or turns on

@@ -130,6 +130,8 @@ const policy = computed(() => ({
 }))
 const ssoWays = ref('none')
 const ssoOption = shallowRef(/** @type {{ url: string, label: string } | null} */ (null))
+/** Kazami AI is on in the organization and available to the role */
+const aiOn = computed(() => !!org.value?.ai && can(role.value, 'ai'))
 /** Looks after the hub itself: its state and backups. These are the owners of the first organization */
 const hubOwner = computed(() => !!me.value?.hubOwner)
 const mustSetupMfa = computed(() => !!me.value && me.value.mfa.required && !me.value.mfa.enabled)
@@ -147,6 +149,7 @@ export function useAuth() {
     profileOf: (email) => (email === me.value?.email ? profile : { avatar: '' }),
     expired,
     hubOwner,
+    aiOn,
     mustSetupMfa,
     saveError,
     savedAt,

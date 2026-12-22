@@ -152,6 +152,10 @@ export default {
     test: 'Test key',
     testing: 'Asking the provider…',
     testOk: 'The key works and the model is available.',
+    modelErr: 'Check the connection and choose a model',
+    localModels: 'Models will appear after the check: the server lists them itself.',
+    testLocal: 'Check the server',
+    testLocalOk: 'The server responds.',
   },
 
   summary: {

@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowUp, AtSign, Clock3, Square, X } from 'lucide-vue-next'
 import { useClickOutside } from '@/composables/useClickOutside'
-import { mentionOptions } from '@/data/aiMock'
+import { useMentions } from '@backend/ai'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -13,6 +13,7 @@ const text = defineModel({ type: String, default: '' })
 const period = defineModel('period', { type: String, default: null })
 const props = defineProps({
   busy: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false }, // you can type but not send
   placeholder: { type: String, default: () => t('ai.composer.placeholder') },
   autofocus: { type: Boolean, default: false },
 })
@@ -24,7 +25,8 @@ const root = ref(null)
 const area = ref(null)
 const panel = ref(null) // 'mention' | 'period' | null
 const active = ref(0)
-const OPTIONS = mentionOptions()
+const options = useMentions()
+const MAX = 4000 // the hub accepts this many characters
 
 // ——— Field height ———
 function fit() {
@@ -54,7 +56,7 @@ function readMention() {
 
 const mentions = computed(() => {
   const q = normalize(mentionQuery.value ?? '')
-  return OPTIONS.filter((o) => normalize(o.value).includes(q)).slice(0, 8)
+  return options.value.filter((o) => normalize(o.value).includes(q)).slice(0, 8)
 })
 
 function insertMention(opt) {
@@ -107,7 +109,7 @@ function onKey(e) {
 }
 
 function submit() {
-  if (props.busy || !text.value.trim()) return
+  if (props.busy || props.disabled || !text.value.trim()) return
   emit('submit', text.value)
 }
 
@@ -123,6 +125,7 @@ defineExpose({ focus: () => area.value?.focus() })
       ref="area"
       v-model="text"
       rows="1"
+      :maxlength="MAX"
       :placeholder="placeholder"
       :aria-label="t('ai.composer.inputLabel')"
       @keydown="onKey"
@@ -164,7 +167,7 @@ defineExpose({ focus: () => area.value?.focus() })
         v-else
         type="button"
         class="ai-composer__send"
-        :disabled="!text.trim()"
+        :disabled="disabled || !text.trim()"
         :title="t('ai.composer.sendTitle')"
         :aria-label="t('ai.composer.send')"
         @click="submit"

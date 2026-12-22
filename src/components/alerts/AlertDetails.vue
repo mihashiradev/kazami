@@ -1,6 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { BellOff, Check, FileText, LineChart, Server, Undo2, X } from 'lucide-vue-next'
+import { BellOff, Check, FileText, LineChart, MessageSquareText, Server, Undo2, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -9,6 +9,7 @@ import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import AlertLabels from './AlertLabels.vue'
 import { useAlertDetails, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
+import { useAuth } from '@/composables/useAuth'
 import { forLabel, holdText, renderTemplate, ruleExpr, severityInfo } from '@/lib/alerting'
 import { unitFormat } from '@/lib/promql/format'
 import { duration } from '@/lib/format'
@@ -22,6 +23,7 @@ const props = defineProps({ alert: { type: Object, default: null } })
 const emit = defineEmits(['silence', 'edit-rule'])
 
 const al = useAlerting()
+const auth = useAuth()
 const { busy, error, run } = useAction()
 
 const a = computed(() => props.alert)
@@ -68,6 +70,13 @@ const logsLink = computed(() => {
   if (a.value.labels.container) q.name = a.value.labels.container
   return { path: '/logs', query: q }
 })
+// A ready question about this alert: where and when it fired
+const aiLink = computed(() => {
+  const l = a.value.labels
+  const where = [l.host && t('alerts.details.askHost', { name: `@${l.host}` }), l.container && t('alerts.details.askContainer', { name: `@${l.container}` }), l.service && t('alerts.details.askService', { name: `@${l.service}` }), l.mount && t('alerts.details.askMount', { name: l.mount })]
+  const facts = [...where, t('alerts.details.askSince', { time: stamp(a.value.firedAt ?? a.value.since) })].filter(Boolean).join(', ')
+  return { path: '/ai', query: { ask: t('alerts.details.askText', { name: a.value.rule.name, facts }) } }
+})
 const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
 
 </script>
@@ -96,6 +105,7 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
           <UiButton v-else variant="ghost" size="sm" :disabled="busy" @click="run(() => al.unack(a))"><Undo2 />{{ t('alerts.actions.unack') }}</UiButton>
           <UiButton v-if="!a.silence" variant="ghost" size="sm" @click="emit('silence', a)"><BellOff />{{ t('alerts.actions.silence') }}</UiButton>
         </template>
+        <UiButton v-if="auth.aiOn.value" variant="ghost" size="sm" as="RouterLink" :to="aiLink"><MessageSquareText />{{ t('alerts.details.ask') }}</UiButton>
         <UiButton v-if="host" variant="quiet" size="sm" as="RouterLink" :to="`/hosts/${host}`"><Server />{{ t('alerts.details.host') }}</UiButton>
         <UiButton variant="quiet" size="sm" as="RouterLink" :to="logsLink"><FileText />{{ t('alerts.details.logs') }}</UiButton>
         <UiButton v-if="a.rule.query" variant="quiet" size="sm" as="RouterLink" :to="{ path: '/metrics', query: { q: a.rule.query } }"><LineChart />{{ t('alerts.details.query') }}</UiButton>

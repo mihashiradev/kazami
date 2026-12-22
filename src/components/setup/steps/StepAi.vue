@@ -17,14 +17,12 @@ const { draft, secrets, err } = setup
 const ai = draft.ai
 
 const provider = computed(() => PROVIDERS.find((p) => p.id === ai.provider))
-const models = computed(() => MODELS.filter((m) => m.provider === ai.provider))
-// On provider change, its recommended (or best) model
+const local = computed(() => ai.provider === 'local')
+const models = computed(() => (local.value ? ai.models : MODELS.filter((m) => m.provider === ai.provider)))
+// On provider change, its recommended model. The check will name the models of your own server
 watch(
   () => ai.provider,
-  () => {
-    const list = models.value
-    ai.model = (list.find((m) => m.recommended) ?? list.find((m) => m.quality === 'high') ?? list[0]).id
-  },
+  () => local.value || (ai.model = models.value.find((m) => m.recommended).id),
 )
 </script>
 
@@ -66,8 +64,9 @@ watch(
             </SetupField>
           </div>
 
-          <SetupField :label="t('setup.ai.model')" tag="div">
-            <div class="models" role="radiogroup" :aria-label="t('setup.ai.model')">
+          <SetupField :label="t('setup.ai.model')" tag="div" :error="err('model')">
+            <p v-if="!models.length" class="su-note"><Info :size="15" />{{ t('setup.ai.localModels') }}</p>
+            <div v-else class="models" role="radiogroup" :aria-label="t('setup.ai.model')">
               <button
                 v-for="m in models"
                 :key="m.id"
@@ -87,7 +86,7 @@ watch(
 
           <p class="su-warn"><TriangleAlert :size="15" />{{ t('setup.ai.warn') }}</p>
 
-          <SetupTest :result="ai.test" :label="t('setup.ai.test')" :running="t('setup.ai.testing')" :ok="t('setup.ai.testOk')" @test="setup.test()" />
+          <SetupTest :result="ai.test" :label="local ? t('setup.ai.testLocal') : t('setup.ai.test')" :running="t('setup.ai.testing')" :ok="local ? t('setup.ai.testLocalOk') : t('setup.ai.testOk')" @test="setup.test()" />
         </div>
         <p v-else key="off" class="su-note"><Info :size="15" />{{ t('setup.ai.off') }}</p>
       </Transition>

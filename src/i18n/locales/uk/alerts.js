@@ -60,6 +60,13 @@ export default {
       acked: 'Взято в роботу',
       unacked: 'Знято з роботи',
     },
+    ask: 'Запитати ШІ',
+    askText: 'Чому спрацював алерт «{name}» ({facts})?',
+    askHost: 'хост {name}',
+    askContainer: 'контейнер {name}',
+    askService: 'сервіс {name}',
+    askMount: 'розділ {name}',
+    askSince: 'з {time}',
   },
   rule: {
     title: 'Правило алерту',

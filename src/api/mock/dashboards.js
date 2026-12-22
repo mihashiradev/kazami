@@ -71,6 +71,11 @@ export function useDashboards() {
       const d = find(id)
       if (d) d.favorite = on
     },
+    async addWidget(id, widget) {
+      const d = find(id)
+      d.widgets.push(copyOf(widget))
+      d.updatedAt = Date.now()
+    },
   }
 }
 

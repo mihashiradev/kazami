@@ -1,6 +1,7 @@
 import { useSettings } from '@/composables/useSettings'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { MODELS } from '@/data/llm'
+import { LOCAL_MODELS } from './ai'
 import { startSession } from './auth'
 import { INSTANCE } from './instance'
 import { t } from '@/i18n'
@@ -13,8 +14,9 @@ export const setupBackend = {
     return { url: { ok: true, text: t('setup.welcome.envUrlOk') }, version: { ok: true, text: t('setup.welcome.envVersionOk') } }
   },
   verify: () => wait(700), // any code of 8 letters and digits is accepted
-  async check() {
+  async check(section, draft) {
     await wait(1300)
+    if (section === 'ai' && draft.ai.provider === 'local') Object.assign(draft.ai, { models: LOCAL_MODELS, model: draft.ai.model || LOCAL_MODELS[0].id })
     return null
   },
   async apply(draft, secrets, onTask) {

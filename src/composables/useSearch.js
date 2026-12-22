@@ -13,7 +13,7 @@ const PER_GROUP = 6
 const PAGES_SHOWN = 6
 
 const pageItem = (group, subtitle) => (p) => ({ id: `page:${p.to}`, group, title: p.label, subtitle, to: p.to, icon: p.icon, keywords: p.keywords ?? '' })
-const PAGES = [...MAIN_NAV, ...EXTRA_PAGES].map(pageItem('pages', t('search.page')))
+const ALL_PAGES = [...MAIN_NAV, ...EXTRA_PAGES].map(pageItem('pages', t('search.page')))
 
 function grouped(items, labels = {}) {
   let i = 0
@@ -30,6 +30,7 @@ function grouped(items, labels = {}) {
 export function useSearch(query, open) {
   const auth = useAuth()
   const { items, busy, failed } = useSearchItems(query, open)
+  const pagesNow = computed(() => ALL_PAGES.filter((p) => p.to !== '/ai' || auth.aiOn.value))
   const settings = computed(() =>
     SETTINGS_SECTIONS.filter((s) => pages[s.page] && (!s.area || auth.allowed(s.area))).map(pageItem('settings', t('nav.settings'))),
   )
@@ -45,8 +46,8 @@ export function useSearch(query, open) {
   )
 
   const results = computed(() => {
-    if (!query.value.trim()) return grouped([...PAGES.slice(0, PAGES_SHOWN), ...items.value], { hosts: t('search.attention') })
-    return grouped([...matching([...PAGES, ...settings.value], query.value), ...items.value, ...help.value])
+    if (!query.value.trim()) return grouped([...pagesNow.value.slice(0, PAGES_SHOWN), ...items.value], { hosts: t('search.attention') })
+    return grouped([...matching([...pagesNow.value, ...settings.value], query.value), ...items.value, ...help.value])
   })
   const flat = computed(() => results.value.flatMap((g) => g.items))
   return { results, flat, busy, failed }

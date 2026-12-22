@@ -7,6 +7,7 @@ export default {
     localName: 'Свой сервер',
     local: 'OpenAI-совместимый API: Ollama, vLLM, LM Studio',
     keyOptional: 'Необязательно',
+    key: 'Ключ API',
   },
   quality: {
     high: {
@@ -29,4 +30,5 @@ export default {
     gpu: 'зависит от GPU',
   },
   ownHardware: 'своё железо',
+  price: '{input} / {output} за млн токенов',
 }

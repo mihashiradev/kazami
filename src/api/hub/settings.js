@@ -26,6 +26,7 @@ export function useSettingsNotes() {
     const invited = state.users.filter((u) => u.status === 'invited').length
     return {
       orgs: { count: orgs.value.length },
+      ai: { dot: auth.org.value?.ai ? 'ok' : null },
       ...(state.loaded && {
         users: { count: state.users.length, note: invited ? t('settings.nav.waiting', invited) : '' },
         roles: { count: state.roles.length },

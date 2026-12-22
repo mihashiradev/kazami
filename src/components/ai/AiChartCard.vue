@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ArrowRight, Check, LayoutDashboard } from 'lucide-vue-next'
+import AiPin from './AiPin.vue'
+import UiPopover from '@/components/ui/UiPopover.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
-import { useTelemetry } from '@/composables/useTelemetry'
 import { lastValue, num } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -11,15 +12,10 @@ import { t } from '@/i18n'
 // "add to dashboard" and a link to the data source.
 const props = defineProps({ chart: { type: Object, required: true } })
 
-const tel = useTelemetry()
 const hover = provideCrosshair()
-const pinned = ref(false)
+const pinned = ref('') // id of the dashboard it was added to
 
-const labels = computed(() => props.chart.labels ?? tel.axisLabels.value)
-const when = computed(() => {
-  if (hover.value == null) return props.chart.subtitle
-  return (props.chart.labels ?? tel.labels.value)[hover.value] ?? ''
-})
+const when = computed(() => (hover.value == null ? props.chart.subtitle : (props.chart.moments ?? props.chart.labels)[hover.value] ?? ''))
 const suffix = computed(() => (props.chart.unit ? ` ${props.chart.unit}` : ''))
 const legend = computed(() =>
   props.chart.series.map((s, k) => ({
@@ -37,17 +33,17 @@ const legend = computed(() =>
         <h4>{{ chart.title }}</h4>
         <p class="tnum" :class="{ 'is-hover': hover != null }">{{ when }}</p>
       </div>
-      <button
-        type="button"
-        class="ai-chart__icon"
-        :class="{ 'is-done': pinned }"
-        :title="pinned ? t('ai.chart.pinned') : t('ai.chart.pin')"
-        :aria-label="pinned ? t('ai.chart.pinned') : t('ai.chart.pin')"
-        @click="pinned = !pinned"
-      >
-        <Check v-if="pinned" :size="15" />
-        <LayoutDashboard v-else :size="15" />
-      </button>
+      <RouterLink v-if="pinned" :to="`/dashboards/${pinned}`" class="ai-chart__icon is-done" :title="t('ai.chart.pinned')" :aria-label="t('ai.chart.pinned')">
+        <Check :size="15" />
+      </RouterLink>
+      <UiPopover v-else-if="chart.query" align="end" :width="260" class="ai-chart__pin">
+        <template #trigger="{ toggle, open }">
+          <button type="button" class="ai-chart__icon" :title="t('ai.chart.pin')" :aria-label="t('ai.chart.pin')" :aria-expanded="open" aria-haspopup="dialog" @click="toggle">
+            <LayoutDashboard :size="15" />
+          </button>
+        </template>
+        <AiPin :chart="chart" @done="pinned = $event" />
+      </UiPopover>
       <RouterLink v-if="chart.to" :to="chart.to" class="ai-chart__icon is-round" :title="t('ai.chart.open')" :aria-label="t('ai.chart.openSource')">
         <ArrowRight :size="14" />
       </RouterLink>
@@ -62,7 +58,7 @@ const legend = computed(() =>
 
     <TimeChart
       :series="chart.series"
-      :labels="labels"
+      :labels="chart.labels"
       :unit="chart.unit"
       :decimals="chart.decimals ?? 1"
       :threshold="chart.threshold"
@@ -94,6 +90,10 @@ const legend = computed(() =>
 .ai-chart__titles {
   flex: 1;
   min-width: 0;
+}
+
+.ai-chart__pin {
+  flex: none;
 }
 
 .ai-chart__titles h4 {

@@ -8,67 +8,78 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
-import { tr, useSettings } from '@/composables/useSettings'
-import { MODELS, PROVIDERS, QUALITY, modelBy, providerById } from '@/data/llm'
-import { num, timeAgo } from '@/lib/format'
+import { useAiSettings } from '@backend/ai'
+import { useAction, useLoad } from '@/composables/useAction'
+import { PROVIDERS, QUALITY, keyError, providerById } from '@/data/llm'
+import { agoText, num } from '@/lib/format'
 import { t } from '@/i18n'
 
 // Kazami AI: LLM provider keys, model choice, which data goes to the model, limits.
 // A key is entered once: the hub stores it encrypted, the interface sees only its tail.
-const st = useSettings()
-const ai = st.state.ai
+const { form, info, errors, error, canEdit, load, connect: send, check, disconnect, setModel } = useAiSettings()
+const { ready, failed } = useLoad(load)
 
 // ——— Keys ———
-const drafts = reactive(Object.fromEntries(PROVIDERS.map((p) => [p.id, { key: '', editing: false, touched: false }])))
-const slot = (id) => ai.providers[id]
-const connected = (id) => !!slot(id).key && slot(id).status !== 'error'
-const draftError = (id) => (drafts[id].touched ? st.keyError(id, drafts[id].key) : null)
+const cards = reactive(
+  Object.fromEntries(PROVIDERS.map((p) => [p.id, { key: '', baseUrl: '', editing: false, touched: false, sure: false, round: 0, ...useAction() }])),
+)
+const slot = (id) => info.providers[id]
+const works = (id) => !!slot(id)?.ok
+const badUrl = (id) => id === 'local' && !/^https?:\/\/\S+$/.test(cards[id].baseUrl) && t('settings.ai.baseUrlError')
+const draftErrors = (id) => ({
+  key: cards[id].fields.key || (cards[id].touched && keyError(id, cards[id].key)) || '',
+  baseUrl: cards[id].fields.baseUrl || (cards[id].touched && badUrl(id)) || '',
+})
 
-function connect(id) {
-  const d = drafts[id]
-  d.touched = true
-  if (st.keyError(id, d.key)) return
-  if (id === 'local' && !/^https?:\/\/\S+$/.test(slot(id).baseUrl)) return
-  st.setKey(id, d.key)
-  Object.assign(d, { key: '', editing: false, touched: false })
-  // The first connected model becomes the main one if there is none yet
-  if (!ai.model) {
-    const m = MODELS.find((x) => x.provider === id && x.quality === 'high') ?? MODELS.find((x) => x.provider === id)
-    if (m) st.setModel('model', m.provider, m.id)
-  }
-  if (!ai.fastModel) {
-    const f = MODELS.find((x) => x.provider === id && x.fast)
-    if (f) st.setModel('fastModel', f.provider, f.id)
-  }
+function edit(id) {
+  Object.assign(cards[id], { editing: true, baseUrl: slot(id).baseUrl })
 }
-const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
+function close(id) {
+  Object.assign(cards[id], { key: '', editing: false, touched: false })
+  cards[id].round++
+  cards[id].clear()
+}
+async function connect(id) {
+  const c = cards[id]
+  c.touched = true
+  if (keyError(id, c.key) || badUrl(id)) return
+  if (await c.run(() => send(id, { baseUrl: c.baseUrl, key: c.key.trim() }))) close(id)
+}
+function remove(id) {
+  const c = cards[id]
+  c.sure = !c.sure
+  if (!c.sure) c.run(() => disconnect(id))
+}
 
 // ——— Models ———
 // First the models of connected providers, the rest below and inactive
-const models = computed(() => [...MODELS].sort((a, b) => connected(b.provider) - connected(a.provider)))
-const current = computed(() => (ai.model ? modelBy(ai.model.provider, ai.model.id) : null))
-const currentQuality = computed(() => (current.value ? QUALITY[current.value.quality] : null))
-const pick = (m) => connected(m.provider) && st.setModel('model', m.provider, m.id)
-const isCurrent = (m) => ai.model?.provider === m.provider && ai.model?.id === m.id
+const models = computed(() => info.models.toSorted((a, b) => works(b.provider) - works(a.provider)))
+const known = (ref) => ref && (info.models.find((m) => m.provider === ref.provider && m.id === ref.id) ?? { ...ref, name: ref.id })
+const current = computed(() => known(info.model))
+const fast = computed(() => known(info.fastModel))
+const picking = reactive(useAction())
+const pick = (kind, provider, id) => picking.run(() => setModel(kind, provider, id))
+const isCurrent = (m) => info.model?.provider === m.provider && info.model?.id === m.id
 const fastOptions = computed(() =>
-  MODELS.filter((m) => connected(m.provider)).map((m) => ({ value: `${m.provider}/${m.id}`, label: `${m.name} · ${providerById(m.provider).name}` })),
+  info.models.filter((m) => works(m.provider)).map((m) => ({ value: `${m.provider}/${m.id}`, label: `${m.name} · ${providerById(m.provider).name}` })),
 )
 const fastValue = computed({
-  get: () => (ai.fastModel ? `${ai.fastModel.provider}/${ai.fastModel.id}` : null),
+  get: () => (info.fastModel ? `${info.fastModel.provider}/${info.fastModel.id}` : null),
   set: (v) => {
     const [provider, ...rest] = v.split('/')
-    st.setModel('fastModel', provider, rest.join('/'))
+    pick('fastModel', provider, rest.join('/'))
   },
 })
-const fast = computed(() => (ai.fastModel ? modelBy(ai.fastModel.provider, ai.fastModel.id) : null))
+const anyConnected = computed(() => PROVIDERS.some((p) => works(p.id)))
+const noLocal = computed(() => works('local') && !info.models.some((m) => m.provider === 'local'))
 
 // ——— Spend ———
-const spent = computed(() => Math.min(1, ai.usage.monthUsd / Math.max(1, ai.limits.monthlyUsd)))
-const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
+const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.monthlyUsd || 0)))
 </script>
 
 <template>
-  <div class="spage">
+  <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
+  <div v-else-if="ready" class="spage">
     <!-- Quality warning: the main thing to know before choosing a model -->
     <aside class="ai-warn is-full" role="note">
       <TriangleAlert :size="20" class="ai-warn__icon" />
@@ -81,69 +92,85 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
 
     <SettingsSection class="is-full" title="Kazami AI" :description="t('settings.ai.description')">
       <template #actions>
-        <UiSwitch v-model="ai.enabled">{{ ai.enabled ? t('settings.on') : t('settings.off') }}</UiSwitch>
+        <UiSwitch v-model="form.enabled" :disabled="!canEdit">{{ form.enabled ? t('settings.on') : t('settings.off') }}</UiSwitch>
       </template>
-      <div v-if="ai.enabled" class="usage">
+      <div v-if="form.enabled" class="usage">
         <div class="usage__bar"><i :style="{ width: `${spent * 100}%` }" :class="{ 'is-warn': spent > 0.8 }" /></div>
-        <i18n-t keypath="settings.ai.usage" tag="p" class="tnum">
-          <template #spent><b>${{ num(ai.usage.monthUsd, 2) }}</b></template>
-          <template #limit>${{ ai.limits.monthlyUsd }}</template>
-          <template #requests>{{ t('settings.ai.requests', { n: num(ai.usage.requests, 0) }, ai.usage.requests) }}</template>
-          <template #user>{{ ai.usage.topUser }}</template>
-        </i18n-t>
+        <p class="tnum">
+          <i18n-t keypath="settings.ai.usage" tag="span">
+            <template #spent><b>${{ num(info.usage.monthUsd, 2) }}</b></template>
+            <template #limit>${{ form.monthlyUsd }}</template>
+            <template #requests>{{ t('settings.ai.requests', { n: num(info.usage.requests, 0) }, info.usage.requests) }}</template>
+          </i18n-t>
+          <template v-if="info.usage.topUser"> · {{ t('settings.ai.topUser', { user: info.usage.topUser }) }}</template>
+        </p>
       </div>
       <p v-else class="spage__muted">{{ t('settings.ai.disabledNote') }}</p>
+      <p v-if="error" class="spage__err" role="alert">{{ error }}</p>
     </SettingsSection>
 
-    <template v-if="ai.enabled">
+    <template v-if="form.enabled">
       <SettingsSection class="is-full" :title="t('settings.ai.providersTitle')" :description="t('settings.ai.providersDescription')">
         <div class="provs">
-          <article v-for="p in PROVIDERS" :key="p.id" class="prov" :class="{ 'is-on': connected(p.id) }">
+          <article v-for="p in PROVIDERS" :key="p.id" class="prov" :class="{ 'is-on': works(p.id) }">
             <header class="prov__head">
               <div>
                 <b>{{ p.name }}</b>
                 <small>{{ p.hint }}</small>
               </div>
-              <span v-if="slot(p.id).status === 'checking'" class="prov__state is-wait"><LoaderCircle :size="14" class="is-spin" />{{ t('settings.ai.checking') }}</span>
-              <span v-else-if="slot(p.id).status === 'ok'" class="prov__state is-ok"><CircleCheck :size="14" />{{ t('settings.ai.connected') }}</span>
-              <span v-else-if="slot(p.id).status === 'error'" class="prov__state is-err"><CircleAlert :size="14" />{{ t('settings.ai.error') }}</span>
+              <span v-if="cards[p.id].busy" class="prov__state is-wait"><LoaderCircle :size="14" class="is-spin" />{{ t('settings.ai.checking') }}</span>
+              <span v-else-if="works(p.id)" class="prov__state is-ok"><CircleCheck :size="14" />{{ t('settings.ai.connected') }}</span>
+              <span v-else-if="slot(p.id)" class="prov__state is-err"><CircleAlert :size="14" />{{ t('settings.ai.error') }}</span>
               <span v-else class="prov__state">{{ t('settings.ai.notConnected') }}</span>
             </header>
 
-            <!-- The key is already there -->
-            <template v-if="slot(p.id).key && !drafts[p.id].editing">
+            <!-- Already connected -->
+            <template v-if="slot(p.id) && !cards[p.id].editing">
               <p class="prov__key">
                 <KeyRound :size="14" />
-                <code>{{ slot(p.id).key.last4 ? `••••••••${slot(p.id).key.last4}` : t('settings.ai.noKey') }}</code>
-                <small>{{ t('settings.ai.addedBy', { name: slot(p.id).key.by, ago: ago(slot(p.id).key.addedAt) }) }}</small>
+                <code>{{ slot(p.id).last4 ? `••••••••${slot(p.id).last4}` : t('settings.ai.noKey') }}</code>
+                <small v-if="slot(p.id).by">{{ t('settings.ai.addedBy', { name: slot(p.id).by, ago: agoText(slot(p.id).addedAt) }) }}</small>
               </p>
-              <p v-if="p.baseUrl" class="prov__key"><code>{{ slot(p.id).baseUrl }}</code></p>
-              <p v-if="slot(p.id).status === 'error'" class="spage__err">{{ tr(slot(p.id).error) }}</p>
-              <p v-else-if="slot(p.id).checkedAt && slot(p.id).status === 'ok'" class="prov__checked">{{ t('settings.ai.checked', { ago: ago(slot(p.id).checkedAt) }) }}</p>
-              <div class="prov__actions">
-                <UiButton variant="ghost" size="sm" :disabled="slot(p.id).status === 'checking'" @click="st.checkKey(p.id)">{{ t('settings.check') }}</UiButton>
-                <UiButton variant="quiet" size="sm" @click="drafts[p.id].editing = true">{{ t('settings.replace') }}</UiButton>
-                <UiButton variant="quiet" size="sm" class="prov__del" @click="st.removeKey(p.id)">{{ t('common.delete') }}</UiButton>
+              <p v-if="slot(p.id).baseUrl" class="prov__key"><code>{{ slot(p.id).baseUrl }}</code></p>
+              <p v-if="cards[p.id].error || slot(p.id).error" class="spage__err" role="alert">{{ cards[p.id].error || slot(p.id).error }}</p>
+              <p v-else-if="slot(p.id).checkedAt" class="prov__checked">{{ t('settings.ai.checked', { ago: agoText(slot(p.id).checkedAt) }) }}</p>
+              <div v-if="canEdit" class="prov__actions" @mouseleave="cards[p.id].sure = false">
+                <UiButton variant="ghost" size="sm" :disabled="cards[p.id].busy" @click="cards[p.id].run(() => check(p.id))">{{ t('settings.check') }}</UiButton>
+                <UiButton variant="quiet" size="sm" :disabled="cards[p.id].busy" @click="edit(p.id)">{{ t('settings.replace') }}</UiButton>
+                <UiButton variant="quiet" size="sm" class="prov__del" :disabled="cards[p.id].busy" @click="remove(p.id)">
+                  {{ cards[p.id].sure ? t('ai.view.sure') : t('common.delete') }}
+                </UiButton>
               </div>
             </template>
 
             <!-- Connection -->
-            <template v-else>
-              <input v-if="p.baseUrl" v-model.trim="slot(p.id).baseUrl" class="k-input is-mono" placeholder="http://gpu-01:11434/v1" />
-              <SecretInput v-model="drafts[p.id].key" :placeholder="p.keyPlaceholder" :invalid="!!draftError(p.id)" @enter="connect(p.id)" />
-              <small v-if="draftError(p.id)" class="spage__err">{{ draftError(p.id) }}</small>
-              <small v-else-if="p.baseUrl && drafts[p.id].touched && !/^https?:\/\/\S+$/.test(slot(p.id).baseUrl)" class="spage__err">{{ t('settings.ai.baseUrlError') }}</small>
+            <form v-else-if="canEdit" class="prov__form" @submit.prevent="connect(p.id)">
+              <input
+                v-if="p.baseUrl"
+                v-model.trim="cards[p.id].baseUrl"
+                class="k-input is-mono"
+                placeholder="http://gpu-01:11434/v1"
+                :aria-label="t('setup.ai.baseUrl')"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <small v-if="draftErrors(p.id).baseUrl" class="spage__err">{{ draftErrors(p.id).baseUrl }}</small>
+              <SecretInput :key="cards[p.id].round" v-model="cards[p.id].key" :placeholder="p.keyPlaceholder" :invalid="!!draftErrors(p.id).key" />
+              <small v-if="draftErrors(p.id).key" class="spage__err">{{ draftErrors(p.id).key }}</small>
+              <small v-else-if="p.id === 'local' && slot(p.id)?.last4" class="prov__checked">{{ t('settings.ai.keyKept') }}</small>
+              <p v-if="cards[p.id].error && !Object.keys(cards[p.id].fields).length" class="spage__err" role="alert">{{ cards[p.id].error }}</p>
               <div class="prov__actions">
-                <UiButton variant="primary" size="sm" @click="connect(p.id)">{{ t('settings.ai.connect') }}</UiButton>
-                <UiButton v-if="drafts[p.id].editing" variant="quiet" size="sm" @click="Object.assign(drafts[p.id], { editing: false, key: '', touched: false })">{{ t('common.cancel') }}</UiButton>
+                <UiButton type="submit" variant="primary" size="sm" :disabled="cards[p.id].busy">{{ t('settings.ai.connect') }}</UiButton>
+                <UiButton v-if="cards[p.id].editing" variant="quiet" size="sm" @click="close(p.id)">{{ t('common.cancel') }}</UiButton>
               </div>
-            </template>
+            </form>
           </article>
         </div>
       </SettingsSection>
 
       <SettingsSection class="is-full" :title="t('settings.ai.modelTitle')" :description="t('settings.ai.modelDescription')">
         <p v-if="!anyConnected" class="spage__muted">{{ t('settings.ai.connectFirst') }}</p>
+        <p v-if="noLocal" class="spage__err">{{ t('settings.ai.localEmpty') }}</p>
 
         <div class="models" role="radiogroup" :aria-label="t('settings.ai.mainModel')">
           <button
@@ -152,11 +179,11 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
             type="button"
             role="radio"
             class="model"
-            :class="{ 'is-current': isCurrent(m), 'is-off': !connected(m.provider) }"
+            :class="{ 'is-current': isCurrent(m), 'is-off': !works(m.provider) }"
             :aria-checked="isCurrent(m)"
-            :disabled="!connected(m.provider)"
-            :title="connected(m.provider) ? QUALITY[m.quality].text : t('settings.ai.needKey', { provider: providerById(m.provider).name })"
-            @click="pick(m)"
+            :disabled="!canEdit || !works(m.provider)"
+            :title="works(m.provider) ? QUALITY[m.quality].text : t('settings.ai.needKey', { provider: providerById(m.provider).name })"
+            @click="pick('model', m.provider, m.id)"
           >
             <span class="model__radio" />
             <span class="model__text">
@@ -166,20 +193,21 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
             <UiBadge :tone="QUALITY[m.quality].tone">{{ QUALITY[m.quality].label }}</UiBadge>
           </button>
         </div>
+        <p v-if="picking.error" class="spage__err" role="alert">{{ picking.error }}</p>
 
-        <div v-if="current" class="verdict" :class="`is-${current.quality}`">
+        <div v-if="current?.quality" class="verdict" :class="`is-${current.quality}`">
           <component :is="current.quality === 'high' ? CircleCheck : TriangleAlert" :size="16" />
           <p>
-            <b>{{ current.name }}</b> — {{ currentQuality.text[0].toLowerCase() + currentQuality.text.slice(1) }}
+            <b>{{ current.name }}</b> — {{ QUALITY[current.quality].text[0].toLowerCase() + QUALITY[current.quality].text.slice(1) }}
             <template v-if="current.quality === 'low'"> {{ t('settings.ai.lowNote') }}</template>
             <template v-else-if="current.quality === 'mid'"> {{ t('settings.ai.midNote') }}</template>
           </p>
         </div>
-        <p v-else-if="anyConnected" class="spage__err">{{ t('settings.ai.noModel') }}</p>
+        <p v-else-if="anyConnected && !current" class="spage__err">{{ t('settings.ai.noModel') }}</p>
 
         <div>
           <SettingRow :label="t('settings.ai.fastModel')" :hint="t('settings.ai.fastModelHint')">
-            <UiSelect v-if="fastOptions.length" v-model="fastValue" :options="fastOptions" />
+            <UiSelect v-if="fastOptions.length" v-model="fastValue" :options="fastOptions" :disabled="!canEdit" />
             <span v-else class="spage__muted">{{ t('settings.ai.noModels') }}</span>
           </SettingRow>
         </div>
@@ -189,16 +217,16 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
       <SettingsSection :title="t('settings.ai.dataTitle')" :description="t('settings.ai.dataDescription')">
         <div>
           <SettingRow :label="t('settings.ai.logs')" :hint="t('settings.ai.logsHint')">
-            <UiSwitch v-model="ai.data.sendLogs" />
+            <UiSwitch v-model="form.sendLogs" :disabled="!canEdit" />
           </SettingRow>
           <SettingRow :label="t('settings.ai.mask')" :hint="t('settings.ai.maskHint')">
-            <UiSwitch v-model="ai.data.maskSecrets" />
+            <UiSwitch v-model="form.maskSecrets" :disabled="!canEdit" />
           </SettingRow>
           <SettingRow :label="t('settings.ai.ips')" :hint="t('settings.ai.ipsHint')">
-            <UiSwitch v-model="ai.data.sendIps" />
+            <UiSwitch v-model="form.sendIps" :disabled="!canEdit" />
           </SettingRow>
         </div>
-        <p v-if="ai.data.sendLogs && !ai.data.maskSecrets" class="verdict is-low">
+        <p v-if="form.sendLogs && !form.maskSecrets" class="verdict is-low">
           <TriangleAlert :size="16" />{{ t('settings.ai.unmasked') }}
         </p>
       </SettingsSection>
@@ -206,11 +234,13 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
       <SettingsSection :title="t('settings.ai.limitsTitle')">
         <div>
           <SettingRow :label="t('settings.ai.budget')" :hint="t('settings.ai.budgetHint')">
-            <span class="spage__inline">$<input v-model.number="ai.limits.monthlyUsd" class="k-input spage__num tnum" type="number" min="0" step="10" /></span>
+            <span class="spage__inline">$<input v-model.number="form.monthlyUsd" class="k-input spage__num tnum" type="number" min="0" step="10" :disabled="!canEdit" /></span>
           </SettingRow>
-          <SettingRow :label="t('settings.ai.perUser')">
-            <input v-model.number="ai.limits.perUserDaily" class="k-input spage__num tnum" type="number" min="1" step="10" />
+          <p v-if="errors.monthlyUsd" class="spage__err">{{ errors.monthlyUsd }}</p>
+          <SettingRow :label="t('settings.ai.perUser')" :hint="t('settings.ai.perUserHint')">
+            <input v-model.number="form.perUserDaily" class="k-input spage__num tnum" type="number" min="1" step="10" :disabled="!canEdit" />
           </SettingRow>
+          <p v-if="errors.perUserDaily" class="spage__err">{{ errors.perUserDaily }}</p>
         </div>
       </SettingsSection>
     </template>
@@ -369,6 +399,13 @@ const anyConnected = computed(() => PROVIDERS.some((p) => connected(p.id)))
 
 .prov .k-input {
   background: var(--surface-card-mist) !important;
+}
+
+.prov__form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .prov__actions {

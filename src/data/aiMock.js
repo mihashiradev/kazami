@@ -1,8 +1,8 @@
 // Demo answers of Kazami AI. The answers are prepared in advance, but numbers and charts are taken
 // from the same mocks as the rest of the interface (telemetry, containers, logs),
 // so they match what is seen on the host pages and in the logs.
-// When there is a hub, this file is replaced by model answers with tool calls:
-// steps are exactly those calls (metrics, logs, audit log), blocks are the structured answer.
+// On the hub a model answers instead of this file (api/hub/ai.js): steps are calls of its tools
+// (metrics, logs, audit log), blocks are the structured answer.
 import { ALERTS, HOSTS, SOURCES } from '@/data/mock'
 import { containerBy, containerSeries } from '@/lib/containers'
 import { hostById } from '@/data/fleetMock'
@@ -93,6 +93,7 @@ function oomScenario(tel) {
             decimals: 0,
             series: [{ name: 'RSS', values: memValues }],
             threshold: { value: c.memLimitMb, label: t('ai.mock.oom.limit', { v: bytesMb(c.memLimitMb) }) },
+            query: 'container_memory_rss_bytes{host="worker-01", container="queue-consumer"}',
             to: `/hosts/worker-01/containers/queue-consumer`,
           },
           {
@@ -104,6 +105,7 @@ function oomScenario(tel) {
               { name: t('ai.mock.oom.consumerErrors'), values: errorsByPoint(L, points, isConsumer) },
               { name: 'oom-killer', values: errorsByPoint(L, points, isKernel) },
             ],
+            query: 'sum by (source) (rate(log_lines_total{host="worker-01", level="error"}[5m]))',
             to: logsLink({ host: 'worker-01', level: 'error' }),
           },
         ],
@@ -186,6 +188,7 @@ function triageScenario(tel) {
               { name: 'Staging', values: errorsByPoint(L, points, byProject('stage')) },
               { name: 'Edge', values: errorsByPoint(L, points, byProject('edge')) },
             ],
+            query: 'sum by (project) (rate(log_lines_total{level="error"}[5m]))',
             to: logsLink({ level: 'error' }),
           },
           {
@@ -196,6 +199,7 @@ function triageScenario(tel) {
             series: [{ name: t('ai.mock.filled'), values: disk }],
             threshold: { value: 90, label: t('ai.mock.threshold', { v: '90 %' }) },
             max: 100,
+            query: 'host_disk_usage_percent{host="db-01"}',
             to: '/hosts/db-01',
           },
         ],
@@ -292,6 +296,7 @@ function diskScenario() {
             labels,
             threshold: { value: 90, label: t('ai.mock.threshold', { v: '90 %' }) },
             max: 100,
+            query: 'host_disk_usage_percent{host="db-01"}',
             to: '/hosts/db-01',
           },
           {

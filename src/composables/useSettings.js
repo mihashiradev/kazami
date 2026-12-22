@@ -1,6 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { systemRoles } from '@/lib/rbac'
-import { keyError, providerById } from '@/data/llm'
+import { providerById } from '@/data/llm'
 import { seeded } from '@/lib/random'
 import { storageSeed, validate as validateStorage } from '@/data/s3'
 import { relocalize, t, te } from '@/i18n'
@@ -104,11 +104,11 @@ function seeds() {
         google: { key: null, status: null },
         local: { key: null, status: null, baseUrl: '' },
       },
-      model: { provider: 'anthropic', id: 'claude-sonnet-5-5' },
+      model: { provider: 'anthropic', id: 'claude-sonnet-5-6' },
       fastModel: { provider: 'anthropic', id: 'claude-haiku-5-5' },
       data: { sendLogs: true, maskSecrets: true, sendIps: false },
-      limits: { monthlyUsd: 200, perUserDaily: 60 },
-      usage: { monthUsd: 46.3, requests: 1240, topUser: demoName('anna') },
+      limits: { monthlyUsd: 50, perUserDaily: 50 },
+      usage: { monthUsd: 21.4, requests: 340, topUser: demoName('anna') },
     },
     apiTokens: [
       { id: 'at1', name: 'Terraform', scope: 'write', prefix: 'kz_api_4fQm', createdBy: demoName('anna'), createdAt: now - 120 * DAY, expiresAt: null, lastUsedMin: 35 },
@@ -321,28 +321,11 @@ export function useSettings() {
     },
 
     // ——— Kazami AI ———
-    keyError,
-    setKey(providerId, key) {
+    setKey(providerId, key, baseUrl = '') {
       const slot = state.ai.providers[providerId]
-      const k = key.trim()
-      slot.key = k ? { last4: k.slice(-4), addedAt: Date.now(), by: ME.name } : { last4: null, addedAt: Date.now(), by: ME.name }
-      slot.status = 'checking'
+      const last4 = key.trim().slice(-4) || slot.key?.last4 || null
+      Object.assign(slot, { key: { last4, addedAt: Date.now(), by: ME.name }, status: 'ok', checkedAt: Date.now(), baseUrl })
       log('settings.audit.addLlmKey', providerById(providerId).name)
-      // Checking a key with the provider takes a couple of seconds
-      setTimeout(() => {
-        slot.status = providerId === 'local' && !/^https?:\/\//.test(slot.baseUrl) ? 'error' : 'ok'
-        slot.error = slot.status === 'error' ? 'settings.ai.errUnreachable' : null
-        slot.checkedAt = Date.now()
-      }, 1400)
-    },
-    checkKey(providerId) {
-      const slot = state.ai.providers[providerId]
-      slot.status = 'checking'
-      setTimeout(() => {
-        slot.status = providerId === 'local' && !/^https?:\/\//.test(slot.baseUrl) ? 'error' : 'ok'
-        slot.error = slot.status === 'error' ? 'settings.ai.errUnreachable' : null
-        slot.checkedAt = Date.now()
-      }, 1100)
     },
     removeKey(providerId) {
       const slot = state.ai.providers[providerId]

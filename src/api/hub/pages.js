@@ -1,6 +1,7 @@
 // Pages that already work with the hub. The router replaces the others with a placeholder.
 export const pages = {
   overview: () => import('@/views/OverviewView.vue'),
+  ai: () => import('@/views/AiView.vue'),
   hosts: () => import('@/views/HostsView.vue'),
   host: () => import('@/views/HostView.vue'),
   containers: () => import('@/views/ContainersView.vue'),
@@ -32,6 +33,7 @@ export const pages = {
   invite: () => import('@/views/InviteView.vue'),
   resetPassword: () => import('@/views/ResetPasswordView.vue'),
   mfa: () => import('@/views/MfaView.vue'),
+  settingsAi: () => import('@/views/settings/SettingsAi.vue'),
   settingsApi: () => import('@/views/settings/SettingsApi.vue'),
   settingsData: () => import('@/views/settings/SettingsData.vue'),
   audit: () => import('@/views/AuditView.vue'),

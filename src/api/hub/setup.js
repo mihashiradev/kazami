@@ -2,6 +2,7 @@
 import { api, apiStream, ApiError } from '../client'
 import { INSTANCE, markConfigured } from './instance'
 import { useAuth } from './auth'
+import { modelView } from '@/data/llm'
 import { locale, t } from '@/i18n'
 
 // First setup wizard on a real hub
@@ -26,6 +27,12 @@ const CHECKS = {
   ai: (d, s) => api('post', '/setup/check/ai', { body: ai(d, s) }),
 }
 
+/** Models of the self-hosted server; the stronger one gets selected */
+function showModels(ai, models) {
+  ai.models = models
+  if (!models.some((m) => m.id === ai.model)) ai.model = (models.find((m) => m.quality !== 'low') ?? models[0])?.id ?? ''
+}
+
 export const setupBackend = {
   /** What is known about the environment: { url, version } → { text, ok } */
   async environment() {
@@ -42,6 +49,7 @@ export const setupBackend = {
   /** Connection check: error text or null */
   async check(section, draft, secrets) {
     const r = await CHECKS[section](draft, secrets)
+    if (section === 'ai' && draft.ai.provider === 'local') showModels(draft.ai, r.models.map(modelView))
     return r.ok ? null : r.error
   },
 

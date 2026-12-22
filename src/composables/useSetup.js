@@ -39,7 +39,7 @@ function fresh() {
     signin: { sso: false, provider: 'keycloak', issuer: '', clientId: 'kazami', domains: [], jit: true, defaultRole: 'viewer', test: null },
     mail: { enabled: true, host: '', port: 587, security: 'starttls', user: '', from: '', test: null },
     data: { retention: { metrics: 30, logs: 14 }, starters: true, backups: false, storage: freshStorage(), test: null },
-    ai: { enabled: false, provider: 'anthropic', baseUrl: '', model: 'claude-sonnet-5-5', test: null },
+    ai: { enabled: false, provider: 'anthropic', baseUrl: '', model: 'claude-sonnet-5-6', models: [], test: null },
   }
 }
 
@@ -96,7 +96,10 @@ watch(
 )
 watch(
   () => [draft.ai.provider, draft.ai.baseUrl, secrets.aiKey],
-  () => draft.ai.test?.state !== 'running' && (draft.ai.test = null),
+  () => {
+    if (draft.ai.test?.state !== 'running') draft.ai.test = null
+    if (draft.ai.provider === 'local') Object.assign(draft.ai, { model: '', models: [] }) // the server itself will name the models
+  },
 )
 
 /** Password strength 0…4: length, variety of characters */
@@ -144,6 +147,7 @@ function errorsOf(step) {
     const err = keyError(d.ai.provider, secrets.aiKey)
     if (err) e.key = err
     if (d.ai.provider === 'local' && !/^https?:\/\/\S+/.test(d.ai.baseUrl.trim())) e.baseUrl = t('setup.ai.baseUrlErr')
+    if (!d.ai.model) e.model = t('setup.ai.modelErr')
   }
   return e
 }
@@ -210,7 +214,8 @@ export function useSetup() {
   async function test() {
     const section = step.value
     shown[section] = true
-    const wrong = Object.values(errors.value)[0]
+    const { model, ...fields } = errors.value // the models of your own server will be known after the check
+    const wrong = Object.values(fields)[0]
     if (wrong) return (draft[section].test = { state: 'fail', error: wrong })
     draft[section].test = { state: 'running' }
     try {

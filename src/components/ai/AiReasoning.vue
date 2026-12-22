@@ -1,41 +1,50 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ChartSpline, ChevronRight, ScrollText, Search } from 'lucide-vue-next'
+import { Bell, ChartSpline, ChevronRight, Container, History, ScrollText, Search, Server, Zap } from 'lucide-vue-next'
+import AiMarkup from './AiMarkup.vue'
 import { t } from '@/i18n'
 
 // The assistant's reasoning: while it thinks, it is typed out in gray text,
 // then collapses into a "Reasoning" line that can be expanded.
-// Steps are tool calls (metrics, logs, search) with links to the same places,
+// Steps are tool calls (metrics, logs, events…) with links to the same places
 // the assistant looked at: any conclusion can be checked in one click.
 const props = defineProps({ msg: { type: Object, required: true } })
 
 const open = ref(false)
 const thinking = computed(() => props.msg.status === 'thinking')
-const ICONS = { metrics: ChartSpline, logs: ScrollText, search: Search }
-const seconds = computed(() => Math.max(1, Math.round(props.msg.reasoning.length / 220)))
+const ICONS = {
+  metrics: ChartSpline, chart: ChartSpline, catalog: Search, search: Search, logs: ScrollText, histogram: ScrollText,
+  hosts: Server, host: Server, containers: Container, container: Container, events: Zap, alerts: Bell, history: History,
+}
+const seconds = computed(() => (props.msg.finishedAt ? Math.max(1, Math.round((props.msg.finishedAt - props.msg.startedAt) / 1000)) : 0))
+const about = computed(() =>
+  [seconds.value && t('ai.reasoning.seconds', { n: seconds.value }), props.msg.steps.length && t('ai.reasoning.steps', props.msg.steps.length)].filter(Boolean),
+)
+const step = computed(() => props.msg.steps.at(-1))
 </script>
 
 <template>
-  <div class="ai-reason" :class="{ 'is-thinking': thinking }">
+  <div v-if="thinking || msg.reasoning || msg.steps.length" class="ai-reason" :class="{ 'is-thinking': thinking }">
     <template v-if="thinking">
       <span class="ai-reason__live">{{ t('ai.reasoning.thinking') }}</span>
-      <p class="ai-reason__text">{{ msg.reasoningShown }}<span class="ai-reason__caret" aria-hidden="true" /></p>
+      <div class="ai-reason__tail">
+        <p class="ai-reason__text"><AiMarkup :text="msg.reasoning" /><span class="ai-reason__caret" aria-hidden="true" /></p>
+      </div>
+      <p v-if="step" class="ai-reason__now"><component :is="ICONS[step.kind] ?? Search" :size="13" aria-hidden="true" />{{ step.text }}</p>
     </template>
 
     <template v-else>
       <button type="button" class="ai-reason__toggle" :aria-expanded="open" @click="open = !open">
         {{ t('ai.reasoning.title') }}
-        <span class="tnum">
-          · {{ t('ai.reasoning.seconds', { n: seconds }) }}<template v-if="msg.steps.length"> · {{ t('ai.reasoning.steps', msg.steps.length) }}</template>
-        </span>
+        <span v-for="x in about" :key="x" class="tnum">· {{ x }}</span>
         <ChevronRight :size="14" class="ai-reason__chev" :class="{ 'is-open': open }" aria-hidden="true" />
       </button>
 
       <div v-if="open" class="ai-reason__body">
-        <p class="ai-reason__text">{{ msg.reasoning }}</p>
+        <p v-if="msg.reasoning" class="ai-reason__text"><AiMarkup :text="msg.reasoning" /></p>
         <ol v-if="msg.steps.length" class="ai-reason__steps">
           <li v-for="(s, i) in msg.steps" :key="i">
-            <component :is="ICONS[s.kind]" :size="13" aria-hidden="true" />
+            <component :is="ICONS[s.kind] ?? Search" :size="13" aria-hidden="true" />
             <RouterLink v-if="s.to" :to="s.to">{{ s.text }}</RouterLink>
             <span v-else>{{ s.text }}</span>
           </li>
@@ -69,7 +78,32 @@ const seconds = computed(() => Math.max(1, Math.round(props.msg.reasoning.length
 .ai-reason__text {
   max-width: 560px;
   line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   color: var(--color-ash-gray);
+}
+
+/* Long reasoning does not push the page: the last lines are visible */
+.ai-reason__tail {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 210px;
+  overflow: hidden;
+}
+
+.ai-reason__now {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  color: var(--color-slate-gray);
+}
+
+.ai-reason__now svg {
+  flex: none;
 }
 
 .ai-reason__caret {
@@ -132,8 +166,14 @@ const seconds = computed(() => Math.max(1, Math.round(props.msg.reasoning.length
 
 .ai-reason__steps li {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.ai-reason__steps li svg {
+  align-self: flex-start;
+  margin-top: 3px;
 }
 
 .ai-reason__steps svg {

@@ -73,6 +73,18 @@ export function useDashboards() {
       await dashboardList.read()
     },
     setFavorite,
+    /** Adds a widget to the end of a dashboard that is not open now */
+    async addWidget(id, widget) {
+      const add = async () => {
+        const d = await api('get', '/orgs/{org}/dashboards/{id}', { params: at(id) })
+        await api('patch', '/orgs/{org}/dashboards/{id}', { params: at(id), body: { widgets: [...d.widgets, widget] }, version: d.version })
+      }
+      await add().catch((e) => {
+        if (e.status !== 412) throw e
+        return add() // the dashboard changed between the read and the write
+      })
+      await dashboardList.read()
+    },
   }
 }
 

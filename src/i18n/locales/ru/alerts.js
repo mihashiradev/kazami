@@ -60,6 +60,13 @@ export default {
       acked: 'Взят в работу',
       unacked: 'Снят с работы',
     },
+    ask: 'Спросить ИИ',
+    askText: 'Почему сработал алерт «{name}» ({facts})?',
+    askHost: 'хост {name}',
+    askContainer: 'контейнер {name}',
+    askService: 'сервис {name}',
+    askMount: 'раздел {name}',
+    askSince: 'с {time}',
   },
   rule: {
     title: 'Правило алерта',

@@ -7,6 +7,7 @@ export default {
     localName: 'Self-hosted',
     local: 'OpenAI-compatible API: Ollama, vLLM, LM Studio',
     keyOptional: 'Optional',
+    key: 'API key',
   },
   quality: {
     high: {
@@ -29,4 +30,5 @@ export default {
     gpu: 'depends on GPU',
   },
   ownHardware: 'own hardware',
+  price: '{input} / {output} per 1M tokens',
 }

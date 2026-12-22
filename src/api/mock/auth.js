@@ -155,6 +155,7 @@ export function useAuth() {
     allowed: (resource, need = 'read') => can(role.value, resource, need),
     profileOf,
     expired: ref(false),
+    aiOn: computed(() => st.ai.enabled && can(role.value, 'ai')),
     mustSetupMfa: ref(false),
     saveError: ref(''),
     reload: async () => {},
