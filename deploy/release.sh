@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the files of a release into dist/: an archive of the hub and of the agent for every
-# platform and SHA256SUMS. It publishes nothing. The UI must be built already (make ui).
+# platform, the install script and SHA256SUMS. It publishes nothing. The UI must be built already (make ui).
 # Usage: sh deploy/release.sh 1.0.0
 set -eu
 
@@ -29,6 +29,7 @@ for target in linux/amd64 linux/arm64 linux/arm/7; do
     rm -r "dist/$name"
   done
 done
+cp deploy/install.sh dist/
 cd dist
-sha256sum -- *.tar.gz >SHA256SUMS
+sha256sum -- *.tar.gz install.sh >SHA256SUMS
 cat SHA256SUMS

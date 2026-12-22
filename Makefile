@@ -15,7 +15,7 @@ GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub agent image agent-image smoke generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
+.PHONY: all ui hub agent image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
 
 all: ui hub agent
 
@@ -37,6 +37,9 @@ agent-image:
 
 smoke:
 	sh deploy/smoke.sh $(IMAGE) $(AGENT_IMAGE)
+
+install-test:
+	sh deploy/install-test.sh $(IMAGE) $(AGENT_IMAGE)
 
 # Generated files are committed, CI checks that they are fresh.
 generate: sqlc proto openapi rbac
