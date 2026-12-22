@@ -1,0 +1,11 @@
+Kazami
+Copyright 2026 mihashiradev
+https://github.com/mihashiradev/kazami
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License, version 3 only, as
+published by the Free Software Foundation. It comes without any warranty. See
+the LICENSE file.
+
+The interface contains the Source Serif 4 font, which has its own license:
+SIL Open Font License 1.1, see src/assets/fonts/OFL-source-serif-4.txt.

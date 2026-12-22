@@ -1,42 +1,90 @@
-# Kazami
+<div align="center">
 
-Kazami watches your servers: metrics, logs and containers of all machines in one place, with alerts, dashboards and an AI assistant that looks at the same data. It is self-hosted: one container for the hub, one small container for every machine.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/kazami-logo-horizontal-white.svg">
+  <img src="public/brand/kazami-logo-horizontal.svg" alt="Kazami" width="320">
+</picture>
 
-- **The hub** takes data, keeps it and serves the interface. Metrics, logs and settings are stored inside it, no database is needed next to it.
-- **The agent** collects metrics of the machine, its containers and their logs. It only reads and opens no ports.
-- **Other sources** can send OTLP, Prometheus remote write and syslog, and the hub can read Prometheus targets itself.
+**Metrics, logs and containers of all your servers in one place.**<br>
+Self-hosted: one container for the hub, one small container for every machine.
 
-The interface is in English, Ukrainian and Russian.
+[![CI](https://github.com/mihashiradev/kazami/actions/workflows/ci.yml/badge.svg)](https://github.com/mihashiradev/kazami/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-0a0a0a)](LICENSE)
+![Go](https://img.shields.io/badge/Go-1.27+-2b5da3)
+![Vue](https://img.shields.io/badge/Vue-3-3d9a5f)
+
+[Install](#install) · [Screenshots](#screenshots) · [Help](src/docs/en/01-start.md) · [API](api/openapi.json) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+![Overview: the state of hosts, containers and alerts](docs/images/overview.webp)
+
+## What it does
+
+- **Hosts and containers.** The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports.
+- **Metrics.** PromQL over all your projects, with a catalog of metrics and ready-made examples.
+- **Logs.** Containers, system journals and services in one search with filters and a live stream.
+- **Alerts.** Rules in PromQL, silences and routes to Telegram, Slack, Discord, email, webhooks, PagerDuty and incident.io.
+- **Dashboards.** Graphs, gauges, tables, logs and text, built with a wizard.
+- **Kazami AI.** An assistant that looks at the same data, shows what it has looked at and changes nothing. You connect your own model provider.
+- **Other sources.** OTLP, Prometheus remote write and syslog. The hub can also read Prometheus targets itself.
+- **Teams.** Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML.
+- **Backups.** The whole hub to any S3-compatible storage, every day.
+
+Metrics, logs and settings are stored inside the hub, no database is needed next to it. The interface is in English, Ukrainian and Russian.
+
+## Screenshots
+
+The data in the pictures is made up.
+
+| Host | Dashboard |
+| --- | --- |
+| ![Page of a host](docs/images/host.webp) | ![Dashboard of a database](docs/images/dashboard.webp) |
+| **Metrics** | **Logs** |
+| ![PromQL query and its graph](docs/images/metrics.webp) | ![Search in logs](docs/images/logs.webp) |
+| **Alerts** | **Kazami AI** |
+| ![Active alerts](docs/images/alerts.webp) | ![Answer of the assistant](docs/images/ai.webp) |
 
 ## Install
 
-You need a Linux machine with Docker and a domain that points to it. [docker-compose.yml](deploy/docker-compose.yml) starts the hub with Caddy, which gets a certificate. The steps are at the top of that file.
+> [!NOTE]
+> There are no published images before the first release. Until then build them with `make image agent-image` and put `kazami-hub:dev` into `docker-compose.yml`.
+
+You need a Linux machine with Docker, a domain that points to it, and open ports 80 and 443.
+
+1. Put [docker-compose.yml](deploy/docker-compose.yml) and [Caddyfile](deploy/Caddyfile) in one directory. Caddy gets a certificate for the domain by itself.
+2. Create `.env` next to them:
+
+   ```bash
+   KAZAMI_SECRET_KEY=   # paste the output of openssl rand -base64 32
+   KAZAMI_PUBLIC_URL=https://hub.example.com
+   ```
+
+3. Start it with `docker compose up -d` and open your address. The setup code is in `docker compose logs hub`.
+4. Add the first machine in **Hosts → Add host**: the wizard gives you one command for it.
+
+> [!IMPORTANT]
+> Keep a copy of `KAZAMI_SECRET_KEY` somewhere else. Passwords, tokens and backups cannot be read without it.
 
 Installing without a proxy, updating, backups and moving to another machine are described in the help: [English](src/docs/en/10-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
 
-There are no published images before the first release. Build them with `make image agent-image`.
-
 ## Develop
 
-Go 1.27+ and Node 22+ are needed.
+To see the interface on made-up data you need only Node 22+:
 
-| Command | What it does |
-| --- | --- |
-| `make` | Builds the interface, the hub and the agent into `bin/` |
-| `node tools/dev-hub.mjs http://localhost:5174` | A hub on this machine with its data in `data/dev` |
-| `npm run dev:hub -- --port 5174` | The interface with live reload for that hub |
-| `npm run dev` | The interface on made-up data, without a hub |
-| `make check` | Linter, tests, dictionaries, types and help |
-| `make integration` | Tests with containers, needs Docker |
-| `make e2e` | A real hub and agent in a real browser |
-| `make loadgen` | Twice the load that the hub must hold, see `deploy/load.sh` |
+```bash
+npm ci
+npm run dev
+```
 
-The API is described in [api/openapi.json](api/openapi.json), changes in [CHANGELOG.md](CHANGELOG.md).
+Building the hub and the agent, tests and the rules for changes are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Release
+## License
 
-1. Rename "Unreleased" in `CHANGELOG.md` to `## 1.0.0` and push it.
-2. Push the tag: `git tag v1.0.0 && git push origin v1.0.0`. It builds the archives and the images, signs them and makes a draft of the release.
-3. Read the draft on GitHub and publish it. Hubs learn about the version within a day.
+[GNU Affero General Public License 3.0](LICENSE), an open source license. In short:
 
-The images are pushed to the registry at step 2 and are private until the packages are made public.
+- You may use Kazami for free, at work too, and change, share and sell it.
+- If you share a changed Kazami, or let people use it over a network, offer them its source code under the same license.
+- Keep the [LICENSE](LICENSE) and [NOTICE](NOTICE) files, and mark what you have changed.
+
+If you only run Kazami as it is, you do not have to publish anything. The text of the license takes precedence over this summary.

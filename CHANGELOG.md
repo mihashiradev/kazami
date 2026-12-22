@@ -26,6 +26,7 @@
 - Metrics of the hub itself: time of requests, notifications, tokens of Kazami AI and the last good backup. On `--metrics-addr` there are also profiles for the same machine.
 - The help has a page about installing, updating and moving the hub. `deploy/docker-compose.yml` starts the hub with Caddy.
 - An error on the page has the number of the request, which is in the log of the hub too.
+- Kazami is open source under the GNU AGPL 3.0. Who changes it and shares it or offers it over a network must publish the changes.
 
 **Better**
 

@@ -23,7 +23,7 @@ for target in linux/amd64 linux/arm64 linux/arm/7; do
       -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Commit=$commit -X $pkg.Date=$date" -o "dist/$name/$program" "./cmd/$program"
     [ "$program" = kazami-agent ] && cp deploy/kazami-agent.service "dist/$name/"
     [ "$program" = kazami-hub ] && cp deploy/docker-compose.yml deploy/Caddyfile "dist/$name/"
-    [ -f LICENSE ] && cp LICENSE "dist/$name/"
+    cp LICENSE NOTICE "dist/$name/"
     # The same commit gives the same archive.
     tar -C dist --sort=name --mtime="$date" --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' -cf - "$name" | gzip -n >"dist/$name.tar.gz"
     rm -r "dist/$name"
