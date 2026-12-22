@@ -30,6 +30,7 @@ const (
 
 // Real programs send metrics with the settings the UI offers, and the data is visible to queries.
 func TestRealSenders(t *testing.T) {
+	t.Parallel()
 	// Docker Desktop reaches the loopback address of the machine, plain Docker does not.
 	host := "127.0.0.1"
 	if runtime.GOOS == "linux" {

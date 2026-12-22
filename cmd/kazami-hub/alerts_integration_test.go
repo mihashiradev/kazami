@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -35,6 +36,7 @@ func (p *process) write(key string, series ...prompb.TimeSeries) {
 // The hub is killed while an alert is on: after its start nobody is told about the alert again, and
 // the end of it is not lost.
 func TestAlertsSurviveCrashOfHub(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var got []string
 	hook := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -77,6 +79,15 @@ func TestAlertsSurviveCrashOfHub(t *testing.T) {
 		"name": "Load", "project": nil, "query": "load", "op": ">", "threshold": 90, "forMs": 0, "severity": "critical", "summary": "", "labels": []any{}, "enabled": true,
 	})
 	require.Eventually(t, func() bool { return len(kinds()) == 1 }, 20*time.Second, 100*time.Millisecond)
+	// The hub writes down that a message is sent only after the answer to it. Killed in between, it
+	// sends the message again, because a repeated alert is better than a lost one.
+	sent := func() bool {
+		log, _ := json.Marshal(hub.api("GET", "/orgs/acme/deliveries?status=ok", nil)["items"])
+		return strings.Contains(string(log), `"host":"web"`)
+	}
+	for end := time.Now().Add(20 * time.Second); !sent(); time.Sleep(100 * time.Millisecond) {
+		require.True(t, time.Now().Before(end), "the delivery is not written down")
+	}
 
 	hub.kill()
 	hub = startProcess(t, dir, "127.0.0.1")
