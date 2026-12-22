@@ -2,10 +2,10 @@
 import { computed, reactive, ref } from 'vue'
 import { api } from '../client'
 import { savedAt, useAutosave } from './autosave'
+import { auditOf } from './audit'
 import { useAuth } from './auth'
 import { loadMembers, useMembers } from './members'
 import { useOrganizations } from './organizations'
-import { systemRole } from '@/lib/rbac'
 import { bytesText } from '@/lib/format'
 import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
@@ -33,9 +33,6 @@ export function useSettingsNotes() {
     }
   })
 }
-
-/** "General" sections the hub does not have yet: mail, updates */
-export const generalExtras = {}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ORG_FIELDS = ['name', 'contactEmail', 'timezone', 'weekStart', 'timeFormat']
@@ -70,37 +67,39 @@ export const apiExample = (base) => ({
   code: `curl -G -H "Authorization: Bearer $KAZAMI_TOKEN" \\\n  "${base}/query" --data-urlencode 'query=topk(10, count by (__name__) ({__name__!=""}))'`,
 })
 
-/** "Data" sections the hub does not have yet: downsampling and backups */
-export const dataExtras = {}
-
 /** Retention periods of the organization */
 export function useRetention() {
   const days = reactive({ metrics: 30, logs: 14 })
   const bytes = reactive({ metrics: 0, logs: 0 })
+  const downsample = reactive({ enabled: false, afterDays: 7, step: '5m' })
   let version = 0
   const show = (r) => {
     version = r.version
     Object.assign(bytes, { metrics: r.metricsBytes, logs: r.logsBytes })
     Object.assign(days, { metrics: r.metrics, logs: r.logs })
+    Object.assign(downsample, r.downsample)
   }
   const load = async () => show(await api('get', '/orgs/{org}/settings/retention', { params: { org: org() } }))
+  /** Without confirm the hub refuses to delete data: confirm_required */
+  async function send(patch, confirm) {
+    const body = { ...patch, ...(confirm && { confirm }) }
+    show(
+      await api('patch', '/orgs/{org}/settings/retention', { params: { org: org() }, body, version }).catch(async (e) => {
+        if (e.code === 'version_mismatch') await load() // someone else has changed the retention periods: show their version
+        throw e
+      }),
+    )
+    savedAt.value = Date.now()
+  }
   return {
     days,
+    downsample,
     load,
     canEdit: computed(() => auth.allowed('org', 'write')),
     hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsHint') })),
     summary: computed(() => t('settings.data.used', { metrics: bytesText(bytes.metrics), logs: bytesText(bytes.logs) })),
-    /** Without confirm the hub refuses to shorten a retention period: confirm_required */
-    async save(key, value, confirm) {
-      const body = { [key]: value, ...(confirm && { confirm }) }
-      show(
-        await api('patch', '/orgs/{org}/settings/retention', { params: { org: org() }, body, version }).catch(async (e) => {
-          if (e.code === 'version_mismatch') await load() // someone else has changed the retention periods: show their version
-          throw e
-        }),
-      )
-      savedAt.value = Date.now()
-    },
+    save: (key, value, confirm) => send({ [key]: value }, confirm),
+    saveDownsample: (patch, confirm) => send({ downsample: patch }, confirm),
   }
 }
 
@@ -125,10 +124,6 @@ export function useApiTokens() {
     },
   }
 }
-
-// The log holds the id of a system role or the name of a custom one
-/** @param {any} p */
-const auditParams = (p) => ({ ...p, ...(p?.role && { role: systemRole(p.role)?.name ?? p.role }) })
 
 export function useSecurity() {
   const { state: members, needsMfa } = useMembers()
@@ -156,13 +151,7 @@ export function useSecurity() {
 
   async function loadAudit() {
     const { items } = await api('get', '/orgs/{org}/audit', { params: { org: org() }, query: { limit: 8 } })
-    audit.value = items.map((a) => ({
-      id: a.id,
-      at: ms(a.at),
-      by: a.actorName || t('auth.system'),
-      action: t(`settings.audit.${a.action}`, auditParams(a.params)),
-      target: a.targetName === a.actorName ? '' : a.targetName,
-    }))
+    audit.value = items.map(auditOf)
   }
 
   async function load() {

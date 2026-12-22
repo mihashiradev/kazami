@@ -1,0 +1,33 @@
+// Change log
+export default {
+  lead: 'Who changed what in the organization, and who signed in or could not. Settings → Security has the retention.',
+  noAccess: 'The log is visible to people who have access to the settings of the organization.',
+  export: 'Download CSV',
+  who: 'Who',
+  about: 'About',
+  period: 'Period',
+  everyone: 'Everyone',
+  everything: 'All actions',
+  allTime: 'All time',
+  gone: 'Somebody else',
+  onlyThis: 'Show only these actions',
+  token: 'token',
+  changes: '{n} change | {n} changes',
+  notFound: 'Nothing matches these filters.',
+  more: 'Show more',
+  periods: {
+    day: 'Last 24 hours',
+    week: 'Last week',
+    month: 'Last 30 days',
+  },
+  groups: {
+    access: 'Sign-in and passwords',
+    people: 'People and roles',
+    keys: 'Keys and tokens',
+    projects: 'Projects',
+    sources: 'Sources and hosts',
+    alerts: 'Alerts and notifications',
+    dashboards: 'Dashboards',
+    settings: 'Settings',
+  },
+}

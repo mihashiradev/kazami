@@ -233,6 +233,10 @@ export default {
       name: 'An alert rule does not work',
       summary: "The rule “{'{{rule}}'}” cannot be evaluated. Open it to see the error.",
     },
+    backup: {
+      name: 'There is no fresh backup of the hub',
+      summary: 'The last backup failed or was not made in time. Settings → Data has the reason.',
+    },
   },
   fireNow: 'fires at once',
 }

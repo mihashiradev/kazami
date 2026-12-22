@@ -2,7 +2,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { setupBackend } from '@backend/setup'
 import { INSTANCE } from '@/data/instance'
 import { keyError } from '@/data/llm'
-import { secretError, storageSeed, validate as validateStorage } from '@/data/s3'
+import { storageSeed, validate as validateStorage } from '@/data/s3'
 import { isSlug, slugify } from '@/lib/slug'
 import { localTz } from '@/lib/timezones'
 import { t } from '@/i18n'
@@ -148,17 +148,9 @@ function errorsOf(step) {
   return e
 }
 
-// Storage checks are the same as in the settings; the secret is checked against the provider's format
+// Storage checks are the same as in the settings
 function storageErrors() {
-  const s = draft.data.storage
-  const typed = secrets.s3Secret.trim()
-  const withSecret = { ...s, [s.provider]: { ...s[s.provider], secret: typed ? { last4: typed.slice(-4) } : null } }
-  const e = validateStorage(withSecret)
-  if (typed) {
-    const se = secretError(s.provider, typed)
-    if (se) e.secret = se
-  }
-  return e
+  return validateStorage(draft.data.storage, secrets.s3Secret.trim())
 }
 
 // The first step with errors (-1 — all filled in). You cannot go past it

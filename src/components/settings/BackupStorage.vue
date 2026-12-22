@@ -9,7 +9,8 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
-import { useSettings } from '@/composables/useSettings'
+import DraftBar from '@/components/settings/DraftBar.vue'
+import { useAction } from '@/composables/useAction'
 import {
   AWS_CLASSES,
   AWS_REGIONS,
@@ -18,9 +19,7 @@ import {
   R2_CLASSES,
   compatPreset,
   endpointOf,
-  fingerprint,
   iamPolicy,
-  secretError,
   urlOf,
   validate,
 } from '@/data/s3'
@@ -29,18 +28,26 @@ import { t } from '@/i18n'
 
 // Where the hub puts backups: Amazon S3, Cloudflare R2 or any S3-compatible storage.
 // Each provider has its own fields: what was entered is not lost on switching.
-const st = useSettings()
-const s = computed(() => st.state.data.backups.storage)
-const c = computed(() => s.value[s.value.provider])
+// Edits are a draft: it can be checked before saving.
+const props = defineProps({ store: { type: Object, required: true } })
+const { info } = props.store
+const { form, dirty } = props.store.storage
+const s = computed(() => form)
+const c = computed(() => form[form.provider])
 
-const errors = computed(() => validate(s.value))
+const stored = computed(() => (info.provider === form.provider ? info.secret : null))
+const errors = computed(() => validate(form, form.secret, !!stored.value))
 const touched = reactive({})
-const err = (field) => (touched[field] || tested.value ? errors.value[field] : '')
+const tried = ref(false) // "Check" or "Save" was clicked, so we show all errors
+const save = useAction()
+const test = useAction()
+const err = (field) => save.fields.value[`storage.${field}`] ?? test.fields.value[field] ?? (touched[field] || tried.value ? errors.value[field] : '')
 const touch = (field) => (touched[field] = true)
-watch(() => s.value.provider, () => {
+watch(() => form.provider, () => {
   Object.keys(touched).forEach((k) => delete touched[k])
-  tested.value = false
-  run.value = null
+  tried.value = false
+  form.secret = ''
+  replacing.value = false
 })
 
 // ——— S3-compatible: presets ———
@@ -76,20 +83,10 @@ const jurisdictions = [
 const usesKeys = computed(() => !(s.value.provider === 'aws' && s.value.aws.auth === 'role'))
 
 // ——— Secret: entered once, after that only the tail is visible ———
-const secretDraft = ref('')
-const secretEditing = ref(false)
-const secretErr = ref('')
-watch(() => s.value.provider, () => secretState())
-function secretState() {
-  secretDraft.value = ''
-  secretErr.value = ''
-  secretEditing.value = false
-}
-function saveSecret() {
-  const e = secretError(s.value.provider, secretDraft.value)
-  if (e) return (secretErr.value = e)
-  st.setStorageSecret(s.value.provider, secretDraft.value)
-  secretState()
+const replacing = ref(false)
+function keepSecret() {
+  form.secret = ''
+  replacing.value = false
 }
 const daysAgo = (ms) => {
   const d = Math.round((Date.now() - ms) / 86400000)
@@ -105,59 +102,41 @@ const STEPS = [
   { key: 'read', label: t('settings.storage.stepRead') },
   { key: 'delete', label: t('settings.storage.stepDelete') },
 ]
-const run = ref(null) // { step: index, states: {key: 'ok'|'fail'|'wait'}, error }
-const tested = ref(false)
-const testing = computed(() => run.value && run.value.step < STEPS.length && !run.value.done)
-
-function failureOf() {
-  const e = errors.value
-  const p = s.value.provider
-  if (e.endpoint || e.accountId) return { at: 'endpoint', error: e.endpoint || t('settings.storage.failConnect', { error: e.accountId }) }
-  if (e.accessKeyId || e.secret) {
-    const code = p === 'aws' ? 'InvalidAccessKeyId' : 'SignatureDoesNotMatch'
-    return { at: 'auth', error: `403 ${code}: ${e.accessKeyId || e.secret}` }
+const result = ref(null) // { ok, steps, error }: result of checking what is in the form
+const testing = test.busy
+const valid = () => ((tried.value = true), !Object.keys(errors.value).length)
+async function check() {
+  result.value = null
+  if (valid()) await test.run(async () => void (result.value = await props.store.testStorage()))
+}
+async function keep() {
+  if (!valid()) return
+  const ok = result.value
+  if (await save.run(props.store.saveStorage)) {
+    replacing.value = false
+    tried.value = false
+    result.value = ok
+    // The hub remembers the check of saved settings only
+    if (ok?.ok) await check()
   }
-  if (e.bucket) return { at: 'bucket', error: `NoSuchBucket: ${e.bucket}` }
-  if (e.prefix) return { at: 'write', error: t('settings.storage.failPrefix', { error: e.prefix }) }
-  if (e.kmsKeyId) return { at: 'write', error: `KMS.NotFoundException: ${e.kmsKeyId}` }
-  return null
+}
+function cancel() {
+  props.store.storage.cancel()
+  replacing.value = false
+  tried.value = false
+}
+// The form was edited, so the previous result no longer applies to it
+watch(form, () => {
+  result.value = null
+  test.clear()
+  save.clear()
+}, { flush: 'sync' })
+const stateOf = (key) => {
+  const step = result.value.steps.find((x) => x.id === key)
+  return step ? (step.ok ? 'ok' : 'fail') : 'wait'
 }
 
-async function test() {
-  tested.value = true
-  const fail = failureOf()
-  const states = Object.fromEntries(STEPS.map((x) => [x.key, 'wait']))
-  run.value = { step: 0, states, error: '', done: false }
-  const t0 = performance.now()
-  for (let i = 0; i < STEPS.length; i++) {
-    run.value.step = i
-    run.value.states[STEPS[i].key] = 'run'
-    await new Promise((r) => setTimeout(r, 280 + Math.random() * 220))
-    if (fail?.at === STEPS[i].key) {
-      run.value.states[STEPS[i].key] = 'fail'
-      run.value.error = fail.error
-      run.value.done = true
-      st.setStorageTest({ ok: false, error: fail.error, provider: s.value.provider, fingerprint: fingerprint(s.value) })
-      return
-    }
-    run.value.states[STEPS[i].key] = 'ok'
-  }
-  run.value.done = true
-  const ms = Math.round((performance.now() - t0) / STEPS.length / 4)
-  st.setStorageTest({ ok: true, ms, provider: s.value.provider, fingerprint: fingerprint(s.value) })
-}
-
-const last = computed(() => s.value.lastTest)
-const stale = computed(() => {
-  const l = last.value
-  if (!l) return false
-  if (l.provider !== s.value.provider) return true
-  return !!l.fingerprint && l.fingerprint !== fingerprint(s.value)
-})
-// New settings: we hide the old run of steps
-watch(() => fingerprint(s.value), () => run.value?.done && (run.value = null))
-
-const example = computed(() => `${urlOf(s.value)}kazami-hub-2026-12-20T03-00Z.tar.zst`)
+const example = computed(() => `${urlOf(form)}kazami-…/backups/20261220T030000Z-….enc`)
 const helpOpen = ref(false)
 </script>
 
@@ -165,7 +144,7 @@ const helpOpen = ref(false)
   <SettingsSection :title="t('settings.storage.title')" class="is-full sto">
     <template #description>{{ t('settings.storage.description') }}</template>
     <template #actions>
-      <UiButton variant="ghost" size="sm" :disabled="testing" @click="test">
+      <UiButton variant="ghost" size="sm" :disabled="testing || save.busy.value" @click="check">
         <LoaderCircle v-if="testing" class="is-spin" />
         <PlugZap v-else />
         {{ t('settings.storage.test') }}
@@ -331,19 +310,17 @@ const helpOpen = ref(false)
 
         <div class="k-field">
           <span>Secret Access Key</span>
-          <div v-if="c.secret && !secretEditing" class="sto__secret">
+          <div v-if="stored && !replacing" class="sto__secret">
             <KeyRound :size="14" />
-            <code>••••••••{{ c.secret.last4 }}</code>
-            <small>{{ t('settings.setAgo', { ago: daysAgo(c.secret.setAt) }) }}</small>
-            <UiButton variant="quiet" size="sm" @click="secretEditing = true">{{ t('settings.replace') }}</UiButton>
+            <code>••••••••{{ stored.last4 }}</code>
+            <small>{{ t('settings.setAgo', { ago: daysAgo(stored.setAt) }) }}</small>
+            <UiButton variant="quiet" size="sm" @click="replacing = true">{{ t('settings.replace') }}</UiButton>
           </div>
           <div v-else class="sto__secret-edit">
-            <SecretInput v-model="secretDraft" :placeholder="t('settings.storage.secretPlaceholder')" :invalid="!!secretErr" @enter="saveSecret" />
-            <UiButton variant="primary" size="sm" @click="saveSecret">{{ t('common.save') }}</UiButton>
-            <UiButton v-if="c.secret" variant="quiet" size="sm" @click="secretState()">{{ t('common.cancel') }}</UiButton>
+            <SecretInput v-model="form.secret" :placeholder="t('settings.storage.secretPlaceholder')" :invalid="!!err('secret')" @focusout="touch('secret')" />
+            <UiButton v-if="stored" variant="quiet" size="sm" @click="keepSecret">{{ t('common.cancel') }}</UiButton>
           </div>
-          <small v-if="secretErr" class="sto__err">{{ secretErr }}</small>
-          <small v-else-if="err('secret') && !secretEditing && !c.secret" class="sto__err">{{ err('secret') }}</small>
+          <small v-if="err('secret')" class="sto__err">{{ err('secret') }}</small>
         </div>
       </div>
 
@@ -379,25 +356,27 @@ const helpOpen = ref(false)
         </i18n-t>
       </p>
 
-      <ul v-if="run" class="steps">
-        <li v-for="x in STEPS" :key="x.key" :class="`is-${run.states[x.key]}`">
-          <LoaderCircle v-if="run.states[x.key] === 'run'" :size="15" class="is-spin" />
-          <CircleCheck v-else-if="run.states[x.key] === 'ok'" :size="15" />
-          <CircleAlert v-else-if="run.states[x.key] === 'fail'" :size="15" />
+      <ul v-if="result" class="steps">
+        <li v-for="x in STEPS" :key="x.key" :class="`is-${stateOf(x.key)}`">
+          <CircleCheck v-if="stateOf(x.key) === 'ok'" :size="15" />
+          <CircleAlert v-else-if="stateOf(x.key) === 'fail'" :size="15" />
           <CircleDashed v-else :size="15" />
           {{ x.label }}
         </li>
       </ul>
 
-      <p v-if="testing" class="sto__status">{{ t('settings.storage.checking', { target: endpointOf(s) || t('settings.storage.storageWord') }) }}</p>
-      <p v-else-if="run?.error || (last && !last.ok && !stale)" class="sto__status is-err">
-        <CircleAlert :size="15" />{{ run?.error || last.error }}
-      </p>
-      <p v-else-if="stale" class="sto__status is-warn"><TriangleAlert :size="15" />{{ t('settings.storage.stale') }}</p>
-      <p v-else-if="last?.ok" class="sto__status is-ok">
-        <CircleCheck :size="15" />{{ t('settings.storage.works', { ms: last.ms, when: stamp(last.at), by: last.by }) }}
-      </p>
-      <p v-else class="sto__status">{{ t('settings.storage.notTested') }}</p>
+      <p v-if="testing" class="sto__status">{{ t('settings.storage.checking', { target: endpointOf(form) || t('settings.storage.storageWord') }) }}</p>
+      <p v-else-if="test.error.value || (result && !result.ok)" class="sto__status is-err" role="alert"><CircleAlert :size="15" />{{ test.error.value || result.error }}</p>
+      <p v-else-if="result && dirty" class="sto__status is-ok"><CircleCheck :size="15" />{{ t('settings.storage.worksDraft') }}</p>
+      <template v-else-if="!dirty && info.configured">
+        <p v-if="!info.lastTest" class="sto__status">{{ t('settings.storage.notTested') }}</p>
+        <p v-else-if="info.lastTest.ok" class="sto__status is-ok">
+          <CircleCheck :size="15" />{{ t('settings.storage.works', { ms: info.lastTest.ms, when: stamp(info.lastTest.at), by: info.lastTest.by }) }}
+        </p>
+        <p v-else class="sto__status is-err"><CircleAlert :size="15" />{{ info.lastTest.error }}</p>
+      </template>
+
+      <DraftBar :shown="dirty" :busy="save.busy.value || testing" :error="save.error.value" @save="keep" @cancel="cancel" />
     </div>
   </SettingsSection>
 </template>
@@ -514,7 +493,7 @@ const helpOpen = ref(false)
   background: var(--color-paper-white);
 }
 
-.sto__panel .k-input {
+.sto__panel :deep(.k-input) {
   background: var(--surface-card-mist) !important;
 }
 

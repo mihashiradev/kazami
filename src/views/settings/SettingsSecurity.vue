@@ -1,8 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { TriangleAlert } from 'lucide-vue-next'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
@@ -77,6 +79,9 @@ const badIps = computed(() => sec.ipAllowlist.filter((ip) => !isNetwork(ip)))
     </SettingsSection>
 
     <SettingsSection :title="t('settings.security.auditTitle')" :description="t('settings.security.auditDescription')">
+      <template #actions>
+        <UiButton variant="ghost" size="sm" :as="RouterLink" to="/audit">{{ t('settings.security.auditAll') }}</UiButton>
+      </template>
       <div>
         <SettingRow :label="t('settings.security.auditKeep')">
           <UiSelect v-model="sec.auditDays" :options="auditOptions" />

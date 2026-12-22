@@ -55,7 +55,6 @@ export default {
     prefix: 'Без «/» в начале и без «..»',
     kmsKeyId: 'ARN ключа, его ID или alias/имя',
     awsKeyId: 'Access Key ID — 20 символов, начинается с AKIA',
-    secretRequired: 'Добавьте Secret Access Key',
     r2AccountId: 'Account ID — 32 символа (0–9, a–f), есть на главной странице R2',
     r2KeyId: 'Access Key ID токена R2 — 32 символа (0–9, a–f)',
     endpoint: 'Адрес вида https://s3.example.com или http://minio:9000 — без пути',

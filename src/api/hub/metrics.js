@@ -37,6 +37,7 @@ watch(
 const WARNINGS = {
   windowSmall: () => t('metrics.warn.windowSmall'),
   noMatch: (detail) => t('metrics.warn.noMatch', { selector: detail }),
+  downsampled: () => t('metrics.warn.downsampled'),
   projectUnavailable: (detail) => t('metrics.warn.projectUnavailable', { name: detail }),
 }
 

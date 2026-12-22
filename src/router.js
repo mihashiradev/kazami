@@ -63,7 +63,7 @@ export const router = createRouter({
         { path: 'settings', component: view('projectSettings'), meta: { title: t('nav.page.projectSettings'), tab: 'settings' } },
       ],
     },
-    page('/audit', t('nav.audit')),
+    { path: '/audit', component: view('audit'), meta: { title: t('nav.audit') } },
     {
       // Organization settings: sections are nested routes
       path: '/settings',

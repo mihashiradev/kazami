@@ -23,4 +23,5 @@ export default {
   testOk: 'Sent to {email}, check the inbox.',
   off: 'Email is off: invitations are shared as links and password reset by email is unavailable.',
   insecure: 'Without encryption, the password and emails travel in plain text. Use only for a server inside your network.',
+  passwordHidden: 'set',
 }

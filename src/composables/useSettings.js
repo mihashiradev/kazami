@@ -405,7 +405,7 @@ export function useSettings() {
         const live = b.history.find((x) => x.id === item.id)
         if (!live) return
         // A storage with errors in its settings: the backup will not get there
-        const errors = Object.values(validateStorage(b.storage))
+        const errors = Object.values(validateStorage(b.storage, '', !!b.storage[b.storage.provider].secret))
         if (errors.length) Object.assign(live, { running: false, ok: false, error: t('settings.data.storageError', { error: errors[0] }) })
         else Object.assign(live, { running: false, ok: true, sizeGb: 12.4 })
         b.history.splice(10)

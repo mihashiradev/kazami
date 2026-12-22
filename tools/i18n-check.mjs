@@ -1,7 +1,7 @@
 // Dictionary check: node tools/i18n-check.mjs [namespace ...]
 // 1) uk and en have the same keys as ru; 2) messages compile (no bare @ { } |);
 // 3) hub texts (internal/i18n/*.toml): complete in three languages and match the interface if the key exists there too;
-// 4) all t('ns.key') from src exist in ru; 5) how many lines with Cyrillic are left in files (a hint).
+// 4) all t('ns.key') from src exist in ru; 5) hub audit actions are named and grouped by topic; 6) how many lines with Cyrillic are left in files (a hint).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -68,6 +68,19 @@ if (!only.length) {
       if (!(k in hub.ru)) report(`[${lang}.toml] extra key ${k}`)
       if (k in dicts[lang] && plain(dicts[lang][k]) !== v) report(`[${lang}] ${k}: "${dicts[lang][k]}" in the interface, "${v}" in the hub`)
     }
+  }
+}
+
+// Every audit action the hub writes is named in the interface and falls into exactly one filter topic
+if (!only.length) {
+  const { AUDIT_GROUPS } = await import(pathToFileURL(join(root, 'src/lib/audit.js')).href)
+  const src = readFileSync(join(root, 'internal/service/audit/audit.go'), 'utf8')
+  const actions = [...src.slice(0, src.indexOf('// Kinds of actors')).matchAll(/^\t\w+\s+= "(\w+)"/gm)].map((m) => m[1])
+  if (!actions.length) report('audit.go: no actions found')
+  for (const a of actions) {
+    if (!(`settings.audit.${a}` in dicts.ru)) report(`audit log: no text settings.audit.${a}`)
+    const n = Object.values(AUDIT_GROUPS).flat().filter((x) => x === a).length
+    if (n !== 1) report(`audit log: the action ${a} is in ${n} topics of src/lib/audit.js`)
   }
 }
 

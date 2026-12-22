@@ -11,7 +11,6 @@ import {
   Megaphone,
   Waypoints,
   Signpost,
-  User,
   UserRound,
   Settings,
   BookOpen,
@@ -53,7 +52,7 @@ export const SETTINGS_NAV = {
 // Sections that are not in the menu but are found by search
 export const EXTRA_PAGES = [
   { to: '/alerts/routing', label: t('nav.alertRoutes'), icon: Signpost, keywords: t('nav.kw.alertRoutes') },
-  { to: '/audit', label: t('nav.audit'), icon: User, keywords: t('nav.kw.audit') },
+  { to: '/audit', label: t('nav.audit'), icon: ScrollText, keywords: t('nav.kw.audit') },
   { to: '/profile', label: t('nav.profile'), icon: UserRound, keywords: t('nav.kw.profile') },
   { to: '/help', label: t('nav.help'), icon: BookOpen, keywords: t('nav.kw.help') },
 ]

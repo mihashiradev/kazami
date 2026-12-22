@@ -32,6 +32,7 @@ export const pages = {
   settingsAi: () => import('@/views/settings/SettingsAi.vue'),
   settingsApi: () => import('@/views/settings/SettingsApi.vue'),
   settingsSecurity: () => import('@/views/settings/SettingsSecurity.vue'),
+  audit: () => import('@/views/AuditView.vue'),
   settingsData: () => import('@/views/settings/SettingsData.vue'),
   profile: () => import('@/views/ProfileView.vue'),
   help: () => import('@/views/HelpView.vue'),

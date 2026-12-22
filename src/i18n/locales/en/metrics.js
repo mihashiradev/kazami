@@ -116,6 +116,7 @@ export default {
     windowSmall: 'the query window is smaller than the chart step, so some data is not visible',
     noMatch: 'No series match {selector}',
     projectUnavailable: 'data of the project “{name}” is unavailable right now',
+    downsampled: 'the beginning of the period is drawn from downsampled data: averages instead of points',
   },
   host: {
     mem: 'Memory',

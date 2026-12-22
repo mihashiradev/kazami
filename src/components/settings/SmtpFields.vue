@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { TriangleAlert } from 'lucide-vue-next'
 import SetupField from '@/components/setup/SetupField.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
@@ -13,7 +13,7 @@ const config = defineModel('config', { type: Object, required: true })
 const password = defineModel('password', { type: String, default: '' })
 const props = defineProps({
   errors: { type: Object, default: () => ({}) },
-  passwordLast4: { type: String, default: null }, // the password is already saved on the hub
+  passwordLast4: { type: String, default: null }, // the password is already saved on the hub; a short one has no tail, so an empty string
 })
 
 const SECURITY = [
@@ -31,7 +31,9 @@ const security = computed({
   },
 })
 
-const editing = ref(!props.passwordLast4)
+const editing = ref(props.passwordLast4 === null)
+// The server address has changed: the hub asks to enter the password again
+watch(() => props.errors.password, (e) => e && (editing.value = true))
 </script>
 
 <template>
@@ -55,7 +57,7 @@ const editing = ref(!props.passwordLast4)
     <SetupField :label="t('smtp.password')" :error="errors.password" :tag="editing ? 'label' : 'div'">
       <SecretInput v-if="editing" v-model="password" autocomplete="new-password" :invalid="!!errors.password" />
       <span v-else class="smtp__set">
-        <code>{{ t('smtp.passwordSet', { last4: passwordLast4 }) }}</code>
+        <code>{{ passwordLast4 ? t('smtp.passwordSet', { last4: passwordLast4 }) : t('smtp.passwordHidden') }}</code>
         <UiButton variant="quiet" size="sm" @click="editing = true">{{ t('smtp.change') }}</UiButton>
       </span>
     </SetupField>

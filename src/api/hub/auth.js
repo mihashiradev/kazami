@@ -130,6 +130,8 @@ const policy = computed(() => ({
 }))
 const ssoWays = ref('none')
 const ssoOption = shallowRef(/** @type {{ url: string, label: string } | null} */ (null))
+/** Looks after the hub itself: its state and backups. These are the owners of the first organization */
+const hubOwner = computed(() => !!me.value?.hubOwner)
 const mustSetupMfa = computed(() => !!me.value && me.value.mfa.required && !me.value.mfa.enabled)
 
 export function useAuth() {
@@ -144,6 +146,7 @@ export function useAuth() {
     allowed: (resource, need = 'read') => can(role.value, resource, need),
     profileOf: (email) => (email === me.value?.email ? profile : { avatar: '' }),
     expired,
+    hubOwner,
     mustSetupMfa,
     saveError,
     savedAt,

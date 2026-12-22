@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { ArrowRight, Check } from 'lucide-vue-next'
 import { pages } from '@backend/pages'
 import OverviewMode from '@/components/settings/OverviewMode.vue'
-import { generalExtras as extras, useOrgSettings } from '@backend/settings'
+import { useOrgSettings } from '@backend/settings'
+import GeneralHub from '@/components/settings/GeneralHub.vue'
+import GeneralMail from '@/components/settings/GeneralMail.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
@@ -62,7 +64,7 @@ const LINKS = [
       </div>
     </SettingsSection>
 
-    <component :is="extras.mail" v-if="extras.mail" />
+    <GeneralMail v-if="auth.allowed('org')" />
 
     <SettingsSection :title="t('lang.title')" :description="t('lang.description')">
       <div class="modes" role="radiogroup" :aria-label="t('lang.title')">
@@ -102,7 +104,7 @@ const LINKS = [
     </fieldset>
 
     <OverviewMode />
-    <component :is="extras.hub" v-if="extras.hub" />
+    <GeneralHub />
 
     <div v-if="LINKS.length" class="more is-full">
       <RouterLink v-for="l in LINKS" :key="l.to" :to="l.to" class="more__link">{{ l.label }} <ArrowRight :size="14" /></RouterLink>

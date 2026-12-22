@@ -7,16 +7,18 @@ export function useAction() {
   const busy = ref(false)
   const error = ref('')
   const fields = ref({})
+  const clear = () => ((error.value = ''), (fields.value = {}))
   return {
     busy,
     error,
     fields,
+    /** Forget the past failure: the form has already been edited */
+    clear,
     /** The action result (true if it returned nothing) or undefined on failure */
     async run(action) {
       if (busy.value) return
       busy.value = true
-      error.value = ''
-      fields.value = {}
+      clear()
       try {
         return (await action()) ?? true
       } catch (e) {

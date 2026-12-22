@@ -55,7 +55,6 @@ export default {
     prefix: 'No leading «/» and no «..»',
     kmsKeyId: 'Key ARN, key ID or alias/name',
     awsKeyId: 'Access Key ID is 20 characters and starts with AKIA',
-    secretRequired: 'Add a Secret Access Key',
     r2AccountId: 'Account ID is 32 characters (0–9, a–f), shown on the R2 overview page',
     r2KeyId: 'R2 token Access Key ID is 32 characters (0–9, a–f)',
     endpoint: 'Address like https://s3.example.com or http://minio:9000, without a path',

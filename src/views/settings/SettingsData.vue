@@ -1,12 +1,14 @@
 <script setup>
-import { dataExtras, useRetention } from '@backend/settings'
+import { useRetention } from '@backend/settings'
+import DataBackups from '@/components/settings/DataBackups.vue'
+import DataDownsample from '@/components/settings/DataDownsample.vue'
 import RetentionPicker from '@/components/settings/RetentionPicker.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import { useLoad } from '@/composables/useAction'
 import { t } from '@/i18n'
 
-// Data: how long to keep metrics and logs, and in the demo also downsampling and hub backups
+// Data: how long to keep metrics and logs, downsampling of old metrics and hub backups
 const store = useRetention()
 const { ready, failed } = useLoad(store.load)
 
@@ -30,12 +32,12 @@ const SIGNALS = [
             :save="(days, confirm) => store.save(s.key, days, confirm)"
           />
         </SettingRow>
-        <component :is="dataExtras.downsample" v-if="dataExtras.downsample" />
+        <DataDownsample :store="store" />
       </div>
       <p class="data__total tnum">{{ store.summary.value }}</p>
     </SettingsSection>
 
-    <component :is="dataExtras.backups" v-if="dataExtras.backups" />
+    <DataBackups />
   </div>
 </template>
 

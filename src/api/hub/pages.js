@@ -34,5 +34,6 @@ export const pages = {
   mfa: () => import('@/views/MfaView.vue'),
   settingsApi: () => import('@/views/settings/SettingsApi.vue'),
   settingsData: () => import('@/views/settings/SettingsData.vue'),
+  audit: () => import('@/views/AuditView.vue'),
   settingsSecurity: () => import('@/views/settings/SettingsSecurity.vue'),
 }

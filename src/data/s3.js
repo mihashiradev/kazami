@@ -50,6 +50,14 @@ export const PROVIDERS = [
   { id: 's3', name: t('s3.providers.s3Name'), short: 'S3', hint: t('s3.providers.s3') },
 ]
 
+/** Empty form: each provider has its own fields */
+export const emptyStorage = () => ({
+  provider: 'aws',
+  aws: { region: 'eu-central-1', bucket: '', prefix: 'hub/', storageClass: 'STANDARD_IA', sse: 'AES256', kmsKeyId: '', auth: 'keys', accessKeyId: '' },
+  r2: { accountId: '', jurisdiction: 'default', bucket: '', prefix: 'hub/', storageClass: 'STANDARD', accessKeyId: '' },
+  s3: { preset: 'minio', endpoint: 'http://minio:9000', region: 'us-east-1', bucket: '', prefix: 'hub/', pathStyle: true, verifyTls: true, sse: 'none', accessKeyId: '' },
+})
+
 export function storageSeed() {
   return {
     provider: 'aws',
@@ -86,12 +94,6 @@ export function endpointOf(st) {
 export const conf = (st) => st[st.provider]
 export const urlOf = (st) => `s3://${conf(st).bucket || t('s3.bucketPh')}/${cleanPrefix(conf(st).prefix)}`
 
-/** Fingerprint of the settings: if something changed after a check, the check is stale */
-export function fingerprint(st) {
-  const c = conf(st)
-  return JSON.stringify([st.provider, endpointOf(st), c.region, c.bucket, cleanPrefix(c.prefix), c.accessKeyId, c.secret?.setAt, c.auth, c.pathStyle, c.sse, c.kmsKeyId])
-}
-
 function bucketError(name, provider) {
   if (!name) return t('s3.errors.bucketRequired')
   if (name.length < 3 || name.length > 63) return t('s3.errors.bucketLength')
@@ -102,10 +104,14 @@ function bucketError(name, provider) {
   return ''
 }
 
-/** Field errors: { field: 'text' } */
-export function validate(st) {
+/** Field errors: { field: 'text' }; secret — the typed secret, stored — this provider's secret is already on the hub */
+export function validate(st, secret, stored = false) {
   const e = {}
   const c = conf(st)
+  const checkSecret = () => {
+    const text = stored && !secret ? null : secretError(st.provider, secret)
+    if (text) e.secret = text
+  }
   const b = bucketError(c.bucket, st.provider)
   if (b) e.bucket = b
   if (/^\//.test(c.prefix ?? '') || /\.\./.test(c.prefix ?? '')) e.prefix = t('s3.errors.prefix')
@@ -115,17 +121,17 @@ export function validate(st) {
       e.kmsKeyId = t('s3.errors.kmsKeyId')
     if (c.auth === 'keys') {
       if (!/^(AKIA|ASIA)[A-Z0-9]{16}$/.test(c.accessKeyId)) e.accessKeyId = t('s3.errors.awsKeyId')
-      if (!c.secret) e.secret = t('s3.errors.secretRequired')
+      checkSecret()
     }
   } else if (st.provider === 'r2') {
     if (!/^[0-9a-f]{32}$/.test(c.accountId)) e.accountId = t('s3.errors.r2AccountId')
     if (!/^[0-9a-f]{32}$/.test(c.accessKeyId)) e.accessKeyId = t('s3.errors.r2KeyId')
-    if (!c.secret) e.secret = t('s3.errors.secretRequired')
+    checkSecret()
   } else {
     if (!/^https?:\/\/[^\s/]+(:\d+)?\/?$/.test(c.endpoint)) e.endpoint = t('s3.errors.endpoint')
     if (!c.region) e.region = t('s3.errors.region')
     if (!c.accessKeyId || c.accessKeyId.length < 3) e.accessKeyId = t('s3.errors.keyIdRequired')
-    if (!c.secret) e.secret = t('s3.errors.secretRequired')
+    checkSecret()
   }
   return e
 }

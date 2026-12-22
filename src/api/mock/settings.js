@@ -1,8 +1,4 @@
 import { computed, reactive, ref, toRef } from 'vue'
-import DataBackups from '@/components/settings/demo/DataBackups.vue'
-import DataDownsample from '@/components/settings/demo/DataDownsample.vue'
-import GeneralHub from '@/components/settings/demo/GeneralHub.vue'
-import GeneralMail from '@/components/settings/demo/GeneralMail.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { tr, useSettings } from '@/composables/useSettings'
@@ -34,9 +30,6 @@ export function useSettingsNotes() {
   })
 }
 
-/** "General" sections the hub does not have yet */
-export const generalExtras = { mail: GeneralMail, hub: GeneralHub }
-
 export function useOrgSettings() {
   const org = st.state.org
   const { current, rename } = useOrganizations()
@@ -57,10 +50,8 @@ export function useOrgSettings() {
   }
 }
 
-export const dataExtras = { downsample: DataDownsample, backups: DataBackups }
-
 /** The refusal by which the hub asks to confirm a shorter retention period */
-export const confirmRequired = () => Object.assign(new Error(t('settings.data.confirm')), { code: 'confirm_required' })
+export const confirmRequired = (text = t('settings.data.confirm')) => Object.assign(new Error(text), { code: 'confirm_required' })
 
 const METRICS_GB = HUB.tsdbGb / 30
 const LOGS_GB = 0.9
@@ -77,6 +68,13 @@ export function useRetention() {
   })
   return {
     days,
+    downsample: data.downsample,
+    async saveDownsample(patch, confirm) {
+      const old = data.downsample
+      const next = { ...old, ...patch }
+      if (next.enabled && (!old.enabled || next.afterDays < old.afterDays) && !confirm) throw confirmRequired(t('settings.data.confirmDownsample'))
+      Object.assign(old, patch)
+    },
     load: async () => {},
     canEdit: computed(() => true),
     hints: computed(() => ({
