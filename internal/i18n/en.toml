@@ -405,3 +405,6 @@ fingerprint = "The certificate in the metadata doesn’t match the fingerprint"
 issuer = "The provider calls itself differently: {issuer}"
 keys = "Couldn’t read the signing keys of the provider"
 metadata = "Couldn’t read the provider metadata. Check the address."
+
+[updates]
+off = "The update check is turned off with --no-update-check"

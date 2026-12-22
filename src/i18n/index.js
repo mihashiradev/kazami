@@ -5,7 +5,8 @@ import { createI18n } from 'vue-i18n'
 // (menus, catalogs, reference lists) are always in the same language as the rest of the interface.
 //
 // Dictionaries: src/i18n/locales/<language>/<section>.js, each exports an object by default.
-// The file name is the key namespace: locales/ru/nav.js → t('nav.overview').
+// The file name is the key namespace: locales/ru/nav.js → t('nav.overview'), locales/ru/settings.demo.js → t('settings.demo.…').
+// All dictionaries of a language are collected in hub/<language>.js, together with demo data texts — in demo/<language>.js.
 // Plurals: 'хост | хоста | хостов' (ru, uk) and 'host | hosts' (en), the call is t('ns.hosts', n), {n} in the text.
 
 export const LOCALES = [
@@ -16,6 +17,7 @@ export const LOCALES = [
 
 const KEY = 'kazami:lang'
 const FALLBACK = 'ru'
+const DEMO = import.meta.env.VITE_DEMO === '1'
 
 function initialLocale() {
   try {
@@ -25,18 +27,13 @@ function initialLocale() {
     /* no localStorage — the default */
   }
   // First visit: the browser's language. The demo always starts in Russian
-  if (import.meta.env.VITE_DEMO === '1') return FALLBACK
+  if (DEMO) return FALLBACK
   const own = navigator.languages.map((l) => l.slice(0, 2).toLowerCase()).find((l) => LOCALES.some((x) => x.value === l))
   return own ?? 'en'
 }
 
-// Collect the dictionaries: { ru: { nav: {...}, common: {...} }, uk: {...}, en: {...} }
-const files = import.meta.glob('./locales/*/*.js', { eager: true })
-const messages = {}
-for (const [path, mod] of Object.entries(files)) {
-  const [, lang, ns] = path.match(/\.\/locales\/([^/]+)\/([^/]+)\.js$/)
-  ;(messages[lang] ??= {})[ns] = mod.default
-}
+// The hub loads the dictionary of one language. The demo loads all: texts saved in the browser are translated from any language (relocalize)
+const load = import.meta.env.VITE_DEMO === '1' ? import.meta.glob('./demo/*.js', { import: 'default' }) : import.meta.glob('./hub/*.js', { import: 'default' })
 
 // Slavic forms: "1 хост, 2 хоста, 5 хостов". If there are two variants — as in English.
 function slavic(choice, choicesLength) {
@@ -51,6 +48,16 @@ function slavic(choice, choicesLength) {
 }
 
 export const locale = initialLocale()
+
+// { ru: { nav: {...}, common: {...} }, uk: {...}, en: {...} }
+const messages = Object.fromEntries(
+  await Promise.all(
+    Object.entries(load)
+      .map(([path, get]) => [path.slice(-5, -3), get])
+      .filter(([lang]) => DEMO || lang === locale)
+      .map(async ([lang, get]) => [lang, await get()]),
+  ),
+)
 
 export const i18n = createI18n({
   legacy: false,

@@ -560,6 +560,44 @@
         ]
       }
     },
+    "/instance/log-level": {
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Change the level of the log until the hub is restarted",
+        "description": "Only for owners of the first organization of the hub",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogLevelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/instance/status": {
       "get": {
         "tags": [
@@ -584,6 +622,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HubStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/instance/update-check": {
+      "post": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Look for a new version of the hub now",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Updates"
                 }
               }
             }
@@ -12719,6 +12793,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "logLevel": {
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ],
+            "type": "string"
+          },
           "logsBytes": {
             "description": "Logs of all organizations",
             "format": "int64",
@@ -12738,6 +12821,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "updates": {
+            "$ref": "#/components/schemas/Updates"
+          },
           "version": {
             "type": "string"
           }
@@ -12749,7 +12835,9 @@
           "logsBytes",
           "settingsBytes",
           "diskFree",
-          "diskTotal"
+          "diskTotal",
+          "logLevel",
+          "updates"
         ],
         "type": "object"
       },
@@ -13494,6 +13582,23 @@
           "from",
           "to",
           "buckets"
+        ],
+        "type": "object"
+      },
+      "LogLevelIn": {
+        "properties": {
+          "level": {
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
         ],
         "type": "object"
       },
@@ -15355,6 +15460,28 @@
           "at",
           "points",
           "reason"
+        ],
+        "type": "object"
+      },
+      "Release": {
+        "properties": {
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "Page with the list of changes",
+            "type": "string"
+          },
+          "version": {
+            "description": "Without the leading v",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "url",
+          "publishedAt"
         ],
         "type": "object"
       },
@@ -18622,6 +18749,42 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Updates": {
+        "properties": {
+          "available": {
+            "description": "The latest version is newer than this hub",
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "description": "Last attempt, null if there was none",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "description": "False when the hub runs with --no-update-check",
+            "type": "boolean"
+          },
+          "failed": {
+            "description": "The last attempt did not work",
+            "type": "boolean"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/Release",
+            "description": "Null when it is not known or nothing is published yet"
+          }
+        },
+        "required": [
+          "enabled",
+          "checkedAt",
+          "latest",
+          "available",
+          "failed"
+        ],
         "type": "object"
       },
       "Usage": {

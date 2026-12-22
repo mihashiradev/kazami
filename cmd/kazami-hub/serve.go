@@ -16,6 +16,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/httpapi"
 	"github.com/mihashiradev/kazami/internal/ingest"
+	"github.com/mihashiradev/kazami/internal/platform/autotls"
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/service/account"
@@ -115,7 +116,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	notifySvc := notify.New(c, bus)
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
-	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path()})
+	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc)
 	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Search: searchSvc})
 	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {
@@ -161,14 +162,27 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 			log.Warn("some requests did not finish in time", "error", err)
 		}
 	}
+	var secure *autotls.TLS
+	plain := handler
+	if cfg.Autocert {
+		secure = autotls.New(cfg.PublicURL.Hostname(), dir.Certs(), cfg.ACMEDirectory, log)
+		plain = secure.Redirect(handler)
+	}
 	if err := errors.Join(
-		ls.http(ctx, "http", cfg.HTTPAddr, handler, 0),
+		ls.http(ctx, "http", cfg.HTTPAddr, plain, 0),
 		ls.http(ctx, "otlp-http", cfg.OTLPHTTPAddr, ingestSvc.Handler(), time.Minute),
 		ls.grpc(ctx, "otlp-grpc", cfg.OTLPGRPCAddr, ingestSvc.GRPC()),
 		ls.http(ctx, "metrics", cfg.MetricsAddr, metricsHandler(registry), time.Minute),
 	); err != nil {
 		drain()
 		return err
+	}
+	if secure != nil {
+		if err := ls.https(ctx, "https", cfg.HTTPSAddr, handler, 0, secure.Config()); err != nil {
+			drain()
+			return err
+		}
+		sup.Go("certificate", secure.Obtain)
 	}
 	sup.Go("housekeeping", authSvc.Housekeeping)
 	sup.Go("stores", stores.Run)
@@ -183,6 +197,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("plan-notifications", notifySvc.RunPlans)
 	sup.Go("send-notifications", notifySvc.RunQueue)
 	sup.Go("backups", instanceSvc.Run)
+	sup.Go("check-updates", instanceSvc.RunUpdates)
 	c.Go("delete-orgs", orgSvc.Purge)
 
 	listen := map[string]string{}

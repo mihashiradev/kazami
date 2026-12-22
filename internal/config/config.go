@@ -46,7 +46,8 @@ type Config struct {
 	PublicURL *url.URL
 	DataDir   string
 	HTTPAddr  string
-	LogLevel  slog.Level
+	// LogLevel can be changed while the hub runs.
+	LogLevel *slog.LevelVar
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed.
 	TrustedProxies Networks
 	// Addresses for programs that send data and for a Prometheus that watches the hub. Empty means off.
@@ -54,6 +55,11 @@ type Config struct {
 	MemoryLimit                                         memlimit.Limit
 	// AgentImage is the container image that the UI offers for agents, empty for the default one.
 	AgentImage string
+	// NoUpdateCheck forbids asking about new versions.
+	NoUpdateCheck bool
+	// Autocert makes the hub get its own certificate; the UI is then on HTTPSAddr.
+	Autocert                 bool
+	HTTPSAddr, ACMEDirectory string
 }
 
 // Networks is a comma-separated list of networks for a flag.
@@ -99,13 +105,16 @@ const Serve = "serve"
 // Load parses the flags of a command and the environment. extra adds flags that only this
 // command has. It reports every environment problem at once rather than one per restart.
 func Load(command string, args []string, getenv func(string) string, usage io.Writer, extra func(*flag.FlagSet)) (Config, error) {
-	cfg := Config{LogLevel: slog.LevelInfo, TrustedProxies: privateNetworks()}
+	cfg := Config{LogLevel: new(slog.LevelVar), TrustedProxies: privateNetworks()}
 
 	fs := flag.NewFlagSet(command, flag.ContinueOnError)
 	fs.SetOutput(usage)
 	fs.StringVar(&cfg.DataDir, "data-dir", "/var/lib/kazami", "directory for all hub data")
 	if command == Serve {
 		fs.StringVar(&cfg.HTTPAddr, "http-addr", ":8080", "address of the UI and API listener")
+		fs.BoolVar(&cfg.Autocert, "tls-autocert", false, "get a certificate from Let's Encrypt and accept its terms; for a hub without a reverse proxy, ports 80 and 443 must lead to --http-addr and --https-addr")
+		fs.StringVar(&cfg.HTTPSAddr, "https-addr", ":443", "address of the UI and API with --tls-autocert; --http-addr then only redirects to it")
+		fs.StringVar(&cfg.ACMEDirectory, "acme-directory", "", "another certificate authority with the ACME protocol for --tls-autocert")
 		fs.StringVar(&cfg.OTLPGRPCAddr, "otlp-grpc-addr", ":4317", "address of the OTLP/gRPC listener, empty to turn it off")
 		fs.StringVar(&cfg.OTLPHTTPAddr, "otlp-http-addr", ":4318", "address of the OTLP/HTTP listener, empty to turn it off")
 		fs.StringVar(&cfg.SyslogAddr, "syslog-addr", ":514", "address of syslog over UDP and TCP, empty to turn it off")
@@ -113,7 +122,8 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 		fs.StringVar(&cfg.AgentImage, "agent-image", "", "container image of the agent in the commands of the UI, by default the one of the same version")
 		cfg.MemoryLimit = memlimit.Limit{Percent: 80}
 		fs.Var(&cfg.MemoryLimit, "memory-limit", "memory the hub may use: a share like 80%, a size like 2GiB, or 0 for no limit")
-		fs.TextVar(&cfg.LogLevel, "log-level", slog.LevelInfo, "log level: debug, info, warn or error")
+		fs.TextVar(cfg.LogLevel, "log-level", new(slog.LevelVar), "log level: debug, info, warn or error")
+		fs.BoolVar(&cfg.NoUpdateCheck, "no-update-check", false, "never ask GitHub about new versions of Kazami")
 		fs.Var(&cfg.TrustedProxies, "trusted-proxies", "networks of reverse proxies whose X-Forwarded-For is believed")
 	}
 	if extra != nil {
@@ -135,7 +145,24 @@ func Load(command string, args []string, getenv func(string) string, usage io.Wr
 	if err := errors.Join(keyErr, urlErr); err != nil {
 		return Config{}, err
 	}
+	if cfg.Autocert {
+		if err := cfg.checkAutocert(); err != nil {
+			return Config{}, err
+		}
+	}
 	return cfg, nil
+}
+
+// A public authority gives certificates only to domains, and checks them on the standard ports.
+func (c Config) checkAutocert() error {
+	host := c.PublicURL.Hostname()
+	if c.PublicURL.Scheme != "https" || c.PublicURL.Port() != "" || net.ParseIP(host) != nil || !strings.Contains(host, ".") {
+		return fmt.Errorf("--tls-autocert needs %s like https://hub.example.com: a domain name without a port", EnvPublicURL)
+	}
+	if c.HTTPAddr == "" || c.HTTPSAddr == "" {
+		return errors.New("--tls-autocert needs both --http-addr and --https-addr")
+	}
+	return nil
 }
 
 // InsecureURL reports whether the public address has no TLS.

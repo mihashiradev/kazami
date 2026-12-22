@@ -1,7 +1,6 @@
 // Storage for hub backups: Amazon S3, Cloudflare R2 and any S3-compatible one.
 // Addresses and regions are from the providers' docs; every field can be edited by hand.
 import { t } from '@/i18n'
-import { demoName } from '@/lib/people'
 
 export const AWS_REGIONS = [
   ['us-east-1', 'nVirginia'],
@@ -57,26 +56,6 @@ export const emptyStorage = () => ({
   r2: { accountId: '', jurisdiction: 'default', bucket: '', prefix: 'hub/', storageClass: 'STANDARD', accessKeyId: '' },
   s3: { preset: 'minio', endpoint: 'http://minio:9000', region: 'us-east-1', bucket: '', prefix: 'hub/', pathStyle: true, verifyTls: true, sse: 'none', accessKeyId: '' },
 })
-
-export function storageSeed() {
-  return {
-    provider: 'aws',
-    aws: {
-      region: 'eu-central-1',
-      bucket: 'kazami-backups',
-      prefix: 'hub/',
-      storageClass: 'STANDARD_IA',
-      sse: 'AES256',
-      kmsKeyId: '',
-      auth: 'keys',
-      accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
-      secret: { last4: 'EKEY', setAt: Date.now() - 64 * 86400000 },
-    },
-    r2: { accountId: '', jurisdiction: 'default', bucket: '', prefix: 'hub/', storageClass: 'STANDARD', accessKeyId: '', secret: null },
-    s3: { preset: 'minio', endpoint: 'http://minio:9000', region: 'us-east-1', bucket: '', prefix: 'hub/', pathStyle: true, verifyTls: true, sse: 'none', accessKeyId: '', secret: null },
-    lastTest: { ok: true, at: Date.now() - 3 * 3600000, provider: 'aws', fingerprint: null, ms: 84, by: demoName('danil') },
-  }
-}
 
 // ——— Calculations and checks ———
 

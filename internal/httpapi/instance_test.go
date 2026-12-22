@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"encoding/csv"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mihashiradev/kazami/internal/objstore/s3test"
+	"github.com/mihashiradev/kazami/internal/service/instance"
 )
 
 func storageForm(server *s3test.Server) m {
@@ -258,4 +261,70 @@ func TestAuditFilterAndExport(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, rows, 1)
 	h.client().do("GET", "/orgs/acme/audit.csv", nil).fails(401, "unauthorized")
+}
+
+func TestUpdates(t *testing.T) {
+	answer, code, asked := "", 404, 0
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		require.Equal(t, "kazami-hub", r.UserAgent(), "nothing about this hub may be sent")
+		require.Empty(t, r.URL.RawQuery)
+		w.WriteHeader(code)
+		_, _ = w.Write([]byte(answer))
+	}))
+	defer github.Close()
+	h, owner := ready(t, func(d *Deps) {
+		d.Instance = instance.New(d.Core, instance.Options{Dir: t.TempDir(), Releases: github.URL, Version: "1.0.0"})
+	})
+	state := func() result { return owner.ok("GET", "/instance/status", nil) }
+	require.Equal(t, true, state().at("updates", "enabled"))
+	require.Nil(t, state().at("updates", "checkedAt"))
+
+	// Nothing is published yet.
+	res := owner.ok("POST", "/instance/update-check", nil)
+	require.Nil(t, res.at("latest"))
+	require.Equal(t, false, res.at("failed"))
+	require.NotNil(t, res.at("checkedAt"))
+
+	code, answer = 200, `{"tag_name":"v1.2.0","html_url":"https://github.com/mihashiradev/kazami/releases/tag/v1.2.0","published_at":"2027-01-10T10:00:00Z","body":"notes"}`
+	res = owner.ok("POST", "/instance/update-check", nil)
+	require.Equal(t, true, res.at("available"))
+	require.Equal(t, "1.2.0", state().at("updates", "latest", "version"))
+
+	// A failure keeps what is known. A link to another site is never shown.
+	for _, bad := range []string{"not json", `{"tag_name":"latest"}`, `{"tag_name":"v9.0.0","html_url":"https://example.com/kazami"}`} {
+		answer = bad
+		res = owner.ok("POST", "/instance/update-check", nil)
+		require.Equal(t, true, res.at("failed"), bad)
+		require.Equal(t, "1.2.0", res.at("latest", "version"), bad)
+	}
+	code = 500
+	require.Equal(t, true, owner.ok("POST", "/instance/update-check", nil).at("failed"))
+	invite(h, owner, "petro@example.com", "admin").do("POST", "/instance/update-check", nil).fails(403, "forbidden")
+
+	was := asked
+	h, owner = ready(t, func(d *Deps) {
+		d.Instance = instance.New(d.Core, instance.Options{Dir: t.TempDir(), Releases: github.URL, NoUpdateCheck: true})
+	})
+	require.Equal(t, false, owner.ok("GET", "/instance/status", nil).at("updates", "enabled"))
+	owner.do("POST", "/instance/update-check", nil).fails(409, "update_check_off")
+	require.NoError(t, h.deps.Instance.RunUpdates(t.Context()))
+	require.Equal(t, was, asked)
+}
+
+func TestLogLevel(t *testing.T) {
+	level := new(slog.LevelVar)
+	h, owner := ready(t, func(d *Deps) {
+		d.Instance = instance.New(d.Core, instance.Options{Dir: t.TempDir(), LogLevel: level})
+	})
+	require.Equal(t, "info", owner.ok("GET", "/instance/status", nil).at("logLevel"))
+	owner.ok("PATCH", "/instance/log-level", m{"level": "debug"})
+	require.Equal(t, slog.LevelDebug, level.Level())
+	require.Equal(t, "debug", owner.ok("GET", "/instance/status", nil).at("logLevel"))
+	require.Contains(t, owner.ok("GET", "/orgs/acme/audit", nil).text, "logLevelChanged")
+	for _, bad := range []string{"", "DEBUG", "info+2", "trace"} {
+		require.GreaterOrEqual(t, owner.do("PATCH", "/instance/log-level", m{"level": bad}).code, 400, bad)
+	}
+	require.Equal(t, slog.LevelDebug, level.Level())
+	invite(h, owner, "petro@example.com", "admin").do("PATCH", "/instance/log-level", m{"level": "info"}).fails(403, "forbidden")
 }

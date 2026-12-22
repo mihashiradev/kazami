@@ -63,6 +63,21 @@ export default {
     linkTokens: 'Ключи приёма данных',
     hubSince: 'запущен {when}',
     hubSizes: 'Метрики — {metrics}, логи — {logs}, настройки — {settings}. На диске свободно {free} из {total}.',
+    updTitle: 'Новые версии',
+    updOff: 'Проверка выключена флагом --no-update-check',
+    updFailed: 'Не удалось узнать о новых версиях: GitHub не ответил',
+    updNever: 'Ещё не проверяли. Хаб проверяет сам раз в сутки',
+    updNew: 'Вышла версия {version}, {when}. Чтобы обновиться, замените образ хаба',
+    updFresh: 'У вас последняя версия. Проверено {when}',
+    updNone: 'Опубликованных версий пока нет. Проверено {when}',
+    updNotes: 'Что нового',
+    updCheck: 'Проверить',
+    logTitle: 'Подробность журнала хаба',
+    logHint: 'Действует сразу, до перезапуска хаба',
+    log_error: 'Только ошибки',
+    log_warn: 'Предупреждения',
+    log_info: 'Обычный',
+    log_debug: 'Отладка',
   },
 
   orgs: {
@@ -572,16 +587,9 @@ export default {
     mailChanged: 'изменил настройки почты',
     mailTested: 'отправил тестовое письмо',
     backupsChanged: 'изменил настройки бэкапов',
+    logLevelChanged: 'изменил подробность журнала хаба',
     aiChanged: 'изменил настройки ИИ',
   },
 
-  // Initial demo data
-  demo: {
-    oncallName: 'Дежурный',
-    oncallDescription: 'Видит всё и реагирует на алерты, но не меняет правила и настройки',
-    tokenGrafana: 'Grafana (только чтение)',
-    tokenCi: 'CI: деплой-аннотации',
-    backupRetried: 'S3: 503 Slow Down — повторили через 5 мин, успешно',
-  },
   unsaved: 'Есть несохранённые изменения.',
 }

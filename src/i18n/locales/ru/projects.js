@@ -260,21 +260,4 @@ export default {
     asOrg: 'Как в организации',
     usedNow: 'Сейчас занято {size}.',
   },
-
-  // Demo data: descriptions of the starter projects and members
-  demo: {
-    prodDescription: 'Боевое окружение магазина: веб, API, база, очереди.',
-    stageDescription: 'Предпрод: проверяем релизы перед выкладкой в прод.',
-    edgeDescription: 'Узлы на краю сети: CDN-кэши и шлюзы в офисах.',
-    people: {
-      danil: 'Данил',
-      anna: 'Анна Ковалёва',
-      igor: 'Игорь Седов',
-      maria: 'Мария Лин',
-      ksenia: 'Ксения Белова',
-      oleg: 'Олег Тарасов',
-      pavel: 'Павел Руденко',
-      timur: 'Тимур Алиев',
-    },
-  },
 }

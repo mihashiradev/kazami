@@ -27,7 +27,7 @@ func TestLoadDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "/var/lib/kazami", cfg.DataDir)
 	require.Equal(t, ":8080", cfg.HTTPAddr)
-	require.Equal(t, slog.LevelInfo, cfg.LogLevel)
+	require.Equal(t, slog.LevelInfo, cfg.LogLevel.Level())
 	require.Equal(t, "https://hub.example.com", cfg.PublicURL.String())
 	require.Equal(t, rawKey, cfg.SecretKey.Bytes())
 	require.False(t, cfg.InsecureURL())
@@ -40,7 +40,7 @@ func TestLoadFlags(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "/tmp/k", cfg.DataDir)
 	require.Equal(t, "127.0.0.1:9000", cfg.HTTPAddr)
-	require.Equal(t, slog.LevelDebug, cfg.LogLevel)
+	require.Equal(t, slog.LevelDebug, cfg.LogLevel.Level())
 
 	for _, args := range [][]string{{"--nope"}, {"--log-level=loud"}, {"extra"}, {"--data-dir="}} {
 		_, err := Load(Serve, args, good, io.Discard, nil)
@@ -48,6 +48,19 @@ func TestLoadFlags(t *testing.T) {
 	}
 	_, err = Load(Serve, []string{"--help"}, good, io.Discard, nil)
 	require.ErrorIs(t, err, flag.ErrHelp)
+}
+
+func TestAutocert(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString(rawKey)
+	cfg, err := Load(Serve, []string{"--tls-autocert"}, env(key, "https://hub.example.com"), io.Discard, nil)
+	require.NoError(t, err)
+	require.Equal(t, ":443", cfg.HTTPSAddr)
+	for _, url := range []string{"https://hub.example.com:8443", "https://10.0.0.5", "https://hub", "http://localhost", "http://hub.local"} {
+		_, err := Load(Serve, []string{"--tls-autocert"}, env(key, url), io.Discard, nil)
+		require.ErrorContains(t, err, "--tls-autocert", url)
+	}
+	_, err = Load(Serve, []string{"--tls-autocert", "--http-addr="}, env(key, "https://hub.example.com"), io.Discard, nil)
+	require.Error(t, err)
 }
 
 func TestLoadReportsAllEnvironmentProblems(t *testing.T) {

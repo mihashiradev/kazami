@@ -21,6 +21,18 @@ func (a *api) hubStatus(ctx context.Context, _ *call, _ none) (instance.HubStatu
 	return a.Instance.Status(ctx)
 }
 
+func (a *api) checkUpdates(ctx context.Context, _ *call, _ none) (instance.Updates, error) {
+	return a.Instance.CheckUpdates(ctx)
+}
+
+type logLevelIn struct {
+	Level string `json:"level" enum:"debug,info,warn,error" required:"true"`
+}
+
+func (a *api) setLogLevel(ctx context.Context, c *call, in logLevelIn) (none, error) {
+	return none{}, a.Instance.SetLogLevel(ctx, c.who, c.org, in.Level)
+}
+
 func translatedBackups(c *call, b instance.BackupSettings) instance.BackupSettings {
 	if b.LastTest != nil && b.LastTest.Problem != nil {
 		b.LastTest.Error = i18n.T(c.client.Lang, *b.LastTest.Problem)

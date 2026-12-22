@@ -675,6 +675,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/instance/log-level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the level of the log until the hub is restarted
+         * @description Only for owners of the first organization of the hub
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogLevelIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/instance/status": {
         parameters: {
             query?: never;
@@ -716,6 +765,53 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/update-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for a new version of the hub now
+         * @description Only for owners of the first organization of the hub
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Updates"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9009,6 +9105,8 @@ export interface components {
             diskFree: number;
             /** Format: int64 */
             diskTotal: number;
+            /** @enum {string} */
+            logLevel: "debug" | "info" | "warn" | "error";
             /**
              * Format: int64
              * @description Logs of all organizations
@@ -9026,6 +9124,7 @@ export interface components {
             settingsBytes: number;
             /** Format: date-time */
             startedAt: string;
+            updates: components["schemas"]["Updates"];
             version: string;
         };
         Info: {
@@ -9246,6 +9345,10 @@ export interface components {
              */
             to: string;
             type?: ("container" | "system" | "service")[];
+        };
+        LogLevelIn: {
+            /** @enum {string} */
+            level: "debug" | "info" | "warn" | "error";
         };
         LogLine: {
             attrs: {
@@ -9770,6 +9873,14 @@ export interface components {
             points: number;
             /** @enum {string} */
             reason: "too_old" | "too_new" | "series_limit" | "org_series_limit" | "labels" | "invalid" | "native_histogram" | "delta" | "no_source" | "too_many_sources";
+        };
+        Release: {
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description Page with the list of changes */
+            url: string;
+            /** @description Without the leading v */
+            version: string;
         };
         RenameChatIn: {
             title: string;
@@ -10710,6 +10821,21 @@ export interface components {
             role?: null | string;
             /** @enum {null|string} */
             status?: "active" | "disabled" | null;
+        };
+        Updates: {
+            /** @description The latest version is newer than this hub */
+            available: boolean;
+            /**
+             * Format: date-time
+             * @description Last attempt, null if there was none
+             */
+            checkedAt: null | string;
+            /** @description False when the hub runs with --no-update-check */
+            enabled: boolean;
+            /** @description The last attempt did not work */
+            failed: boolean;
+            /** @description Null when it is not known or nothing is published yet */
+            latest: components["schemas"]["Release"];
         };
         Usage: {
             /** Format: int64 */

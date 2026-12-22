@@ -260,21 +260,4 @@ export default {
     asOrg: 'Same as organization',
     usedNow: 'Currently {size} in use.',
   },
-
-  // Demo data: descriptions of the starter projects and members
-  demo: {
-    prodDescription: 'Production environment of the store: web, API, database, queues.',
-    stageDescription: 'Pre-prod: we test releases before rolling them out to prod.',
-    edgeDescription: 'Nodes at the network edge: CDN caches and office gateways.',
-    people: {
-      danil: 'Danil',
-      anna: 'Anna Kovaleva',
-      igor: 'Igor Sedov',
-      maria: 'Maria Lin',
-      ksenia: 'Ksenia Belova',
-      oleg: 'Oleg Tarasov',
-      pavel: 'Pavel Rudenko',
-      timur: 'Timur Aliev',
-    },
-  },
 }

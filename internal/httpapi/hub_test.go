@@ -202,9 +202,9 @@ func setupInput(h *hub) m {
 }
 
 // ready is a configured hub and the browser of its owner.
-func ready(t *testing.T) (*hub, *client) {
+func ready(t *testing.T, change ...func(*Deps)) (*hub, *client) {
 	t.Helper()
-	h := newHub(t)
+	h := newHub(t, change...)
 	b := h.client()
 	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
 	res := b.do("POST", "/setup/apply", setupInput(h))

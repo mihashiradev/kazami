@@ -89,6 +89,7 @@ const (
 	MailTested         = "mailTested"
 	BackupsChanged     = "backupsChanged"
 	BackupNow          = "backupNow"
+	LogLevelChanged    = "logLevelChanged"
 	StorageSecret      = "storageSecret"
 	StorageTested      = "storageTested"
 	StorageFailed      = "storageFailed"

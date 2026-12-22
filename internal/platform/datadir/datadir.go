@@ -44,6 +44,9 @@ func Open(path string) (*Dir, error) {
 // MetaDB is the path of the metadata database.
 func (d *Dir) MetaDB() string { return filepath.Join(d.path, "meta.db") }
 
+// Certs is where the certificate of the hub is.
+func (d *Dir) Certs() string { return filepath.Join(d.path, "certs") }
+
 // Path is the absolute path of the directory.
 func (d *Dir) Path() string { return d.path }
 

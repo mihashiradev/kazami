@@ -2,7 +2,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { setupBackend } from '@backend/setup'
 import { INSTANCE } from '@/data/instance'
 import { keyError } from '@/data/llm'
-import { storageSeed, validate as validateStorage } from '@/data/s3'
+import { emptyStorage, validate as validateStorage } from '@/data/s3'
 import { isSlug, slugify } from '@/lib/slug'
 import { localTz } from '@/lib/timezones'
 import { t } from '@/i18n'
@@ -18,15 +18,11 @@ const DRAFT_KEY = 'kazami:setup:draft'
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i
 
-// Backup storage for a new installation: the structure is as in the settings, but without demo keys
+// Backup storage for a new installation
 function freshStorage() {
-  const s = storageSeed()
-  s.provider = 'aws'
-  Object.assign(s.aws, { bucket: 'kazami-backups', accessKeyId: '', secret: null, auth: 'keys' })
-  Object.assign(s.r2, { bucket: 'kazami-backups' })
-  Object.assign(s.s3, { bucket: 'kazami-backups' })
-  s.lastTest = null
-  return s
+  const s = emptyStorage()
+  for (const p of ['aws', 'r2', 's3']) Object.assign(s[p], { bucket: 'kazami-backups', secret: null })
+  return { ...s, lastTest: null }
 }
 
 function fresh() {

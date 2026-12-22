@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -28,7 +29,7 @@ type listeners struct {
 }
 
 func newListeners(log *slog.Logger) *listeners {
-	return &listeners{log: log, addrs: map[string]net.Addr{}, failed: make(chan error, 4)}
+	return &listeners{log: log, addrs: map[string]net.Addr{}, failed: make(chan error, 8)}
 }
 
 func (l *listeners) start(ctx context.Context, name, addr string, serve func(net.Listener) error, stop func(context.Context) error) error {
@@ -46,14 +47,24 @@ func (l *listeners) start(ctx context.Context, name, addr string, serve func(net
 }
 
 func (l *listeners) http(ctx context.Context, name, addr string, h http.Handler, bodyTimeout time.Duration) error {
+	return l.https(ctx, name, addr, h, bodyTimeout, nil)
+}
+
+// https serves plain HTTP when there is no TLS configuration.
+func (l *listeners) https(ctx context.Context, name, addr string, h http.Handler, bodyTimeout time.Duration, secure *tls.Config) error {
 	srv := &http.Server{
 		Handler:           h,
+		TLSConfig:         secure,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       bodyTimeout,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(l.log.Handler(), slog.LevelDebug),
 	}
-	return l.start(ctx, name, addr, srv.Serve, func(ctx context.Context) error {
+	run := srv.Serve
+	if secure != nil {
+		run = func(ln net.Listener) error { return srv.ServeTLS(ln, "", "") }
+	}
+	return l.start(ctx, name, addr, run, func(ctx context.Context) error {
 		err := srv.Shutdown(ctx)
 		if err != nil {
 			_ = srv.Close()

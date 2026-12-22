@@ -63,6 +63,21 @@ export default {
     linkTokens: 'Ключі приймання даних',
     hubSince: 'запущено {when}',
     hubSizes: 'Метрики — {metrics}, логи — {logs}, налаштування — {settings}. На диску вільно {free} з {total}.',
+    updTitle: 'Нові версії',
+    updOff: 'Перевірку вимкнено прапорцем --no-update-check',
+    updFailed: 'Не вдалося дізнатися про нові версії: GitHub не відповів',
+    updNever: 'Ще не перевіряли. Хаб перевіряє сам раз на добу',
+    updNew: 'Вийшла версія {version}, {when}. Щоб оновитися, замініть образ хаба',
+    updFresh: 'У вас остання версія. Перевірено {when}',
+    updNone: 'Опублікованих версій поки немає. Перевірено {when}',
+    updNotes: 'Що нового',
+    updCheck: 'Перевірити',
+    logTitle: 'Докладність журналу хаба',
+    logHint: 'Діє одразу, до перезапуску хаба',
+    log_error: 'Лише помилки',
+    log_warn: 'Попередження',
+    log_info: 'Звичайний',
+    log_debug: 'Налагодження',
   },
 
   orgs: {
@@ -572,16 +587,9 @@ export default {
     mailChanged: 'змінив налаштування пошти',
     mailTested: 'надіслав тестовий лист',
     backupsChanged: 'змінив налаштування бекапів',
+    logLevelChanged: 'змінив докладність журналу хаба',
     aiChanged: 'змінив налаштування ШІ',
   },
 
-  // Initial demo data
-  demo: {
-    oncallName: 'Черговий',
-    oncallDescription: 'Бачить усе й реагує на алерти, але не змінює правила й налаштування',
-    tokenGrafana: 'Grafana (лише читання)',
-    tokenCi: 'CI: анотації деплоїв',
-    backupRetried: 'S3: 503 Slow Down — повторили через 5 хв, успішно',
-  },
   unsaved: 'Є незбережені зміни.',
 }

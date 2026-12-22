@@ -2,13 +2,21 @@ import { computed, reactive, ref, watch } from 'vue'
 import { systemRoles } from '@/lib/rbac'
 import { providerById } from '@/data/llm'
 import { seeded } from '@/lib/random'
-import { storageSeed, validate as validateStorage } from '@/data/s3'
+import { emptyStorage, validate as validateStorage } from '@/data/s3'
 import { relocalize, t, te } from '@/i18n'
 import { demoName, relocalizeNames } from '@/lib/people'
 
 // Organization settings: users, roles, SSO, LLM keys, API tokens,
 // security, retention and backups. Everything is saved at once; the hub keeps secrets (keys,
 // client secret) encrypted, the interface sees only the last characters.
+
+// The backup storage is already set up in the demo
+function storageSeed() {
+  const s = emptyStorage()
+  Object.assign(s.aws, { bucket: 'kazami-backups', accessKeyId: 'AKIAIOSFODNN7EXAMPLE', secret: { last4: 'EKEY', setAt: Date.now() - 64 * 86400000 } })
+  s.r2.secret = s.s3.secret = null
+  return { ...s, lastTest: { ok: true, at: Date.now() - 3 * 3600000, provider: 'aws', fingerprint: null, ms: 84, by: demoName('danil') } }
+}
 
 export const ME = { name: demoName('danil'), email: 'danil@kazami.local' }
 

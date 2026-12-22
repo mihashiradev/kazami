@@ -18,7 +18,7 @@ export const AUDIT_GROUPS = {
   dashboards: ['createDashboard', 'updateDashboard', 'removeDashboard'],
   settings: [
     'setupDone', 'createOrg', 'orgChanged', 'securityChanged', 'ipAllowlistChanged', 'ssoChanged', 'ssoSecret', 'ssoTested', 'retentionChanged',
-    'mailChanged', 'mailPassword', 'mailTested', 'backupsChanged', 'backupNow', 'storageSecret', 'storageTested', 'storageFailed',
+    'mailChanged', 'mailPassword', 'mailTested', 'backupsChanged', 'backupNow', 'logLevelChanged', 'storageSecret', 'storageTested', 'storageFailed',
     'addLlmKey', 'removeLlmKey', 'setModel', 'setFastModel', 'aiChanged',
   ],
 }

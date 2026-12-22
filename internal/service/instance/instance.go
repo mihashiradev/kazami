@@ -4,6 +4,7 @@ package instance
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -22,6 +23,12 @@ type Options struct {
 	Disk func(dir string) (diskusage.Usage, error)
 	// Open opens the storage of backups, tests replace it.
 	Open func(ctx context.Context) (backup.Storage, error)
+	// LogLevel is the level of the log of the hub, info by default.
+	LogLevel *slog.LevelVar
+	// NoUpdateCheck forbids asking about new versions.
+	NoUpdateCheck bool
+	// Releases and Version are the address of the latest release and the version of this hub, tests replace them.
+	Releases, Version string
 }
 
 // Service works with the hub as a whole.
@@ -30,8 +37,9 @@ type Service struct {
 	o       Options
 	started time.Time
 
-	mu  sync.Mutex
-	now *running // the backup in progress
+	mu      sync.Mutex
+	now     *running // the backup in progress
+	updates Updates
 }
 
 // New makes the service.
@@ -42,6 +50,15 @@ func New(c *core.Core, o Options) *Service {
 	}
 	if s.o.Open == nil {
 		s.o.Open = s.bucket
+	}
+	if s.o.LogLevel == nil {
+		s.o.LogLevel = new(slog.LevelVar)
+	}
+	if s.o.Releases == "" {
+		s.o.Releases = version.Releases
+	}
+	if s.o.Version == "" {
+		s.o.Version = version.Version
 	}
 	return s
 }
@@ -56,11 +73,14 @@ type HubStatus struct {
 	SettingsBytes int64 `json:"settingsBytes" description:"The database with everything except metrics and logs"`
 	DiskFree      int64 `json:"diskFree" description:"Free space on the disk of the hub"`
 	DiskTotal     int64 `json:"diskTotal"`
+
+	LogLevel string  `json:"logLevel" enum:"debug,info,warn,error"`
+	Updates  Updates `json:"updates"`
 }
 
 // Status measures the hub.
 func (s *Service) Status(_ context.Context) (HubStatus, error) {
-	out := HubStatus{Version: version.Version, StartedAt: s.started.UTC()}
+	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Updates: s.Updates()}
 	keys, err := s.Stores.Keys()
 	if err != nil {
 		return out, err

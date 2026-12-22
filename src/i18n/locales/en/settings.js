@@ -63,6 +63,21 @@ export default {
     linkTokens: 'Data ingest keys',
     hubSince: 'started {when}',
     hubSizes: 'Metrics: {metrics}, logs: {logs}, settings: {settings}. {free} of {total} is free on the disk.',
+    updTitle: 'New versions',
+    updOff: 'The check is turned off with --no-update-check',
+    updFailed: 'Could not learn about new versions: GitHub did not answer',
+    updNever: 'Not checked yet. The hub checks by itself once a day',
+    updNew: 'Version {version} is out, {when}. To update, replace the image of the hub',
+    updFresh: 'You have the latest version. Checked {when}',
+    updNone: 'No versions are published yet. Checked {when}',
+    updNotes: 'What is new',
+    updCheck: 'Check now',
+    logTitle: 'Detail of the hub log',
+    logHint: 'Works at once, until the hub is restarted',
+    log_error: 'Errors only',
+    log_warn: 'Warnings',
+    log_info: 'Normal',
+    log_debug: 'Debug',
   },
 
   orgs: {
@@ -572,16 +587,9 @@ export default {
     mailChanged: 'changed the mail settings',
     mailTested: 'sent a test letter',
     backupsChanged: 'changed the backup settings',
+    logLevelChanged: 'changed the detail of the hub log',
     aiChanged: 'changed AI settings',
   },
 
-  // Demo seed data
-  demo: {
-    oncallName: 'On-call',
-    oncallDescription: 'Sees everything and responds to alerts, but doesn’t change rules or settings',
-    tokenGrafana: 'Grafana (read-only)',
-    tokenCi: 'CI: deploy annotations',
-    backupRetried: 'S3: 503 Slow Down — retried after 5 min, succeeded',
-  },
   unsaved: 'There are unsaved changes.',
 }

@@ -33,6 +33,8 @@ func (a *api) routes() []route {
 		{"GET", "/instance", public, "", 0, "instance", "State of the hub", on(a.instance)},
 
 		{"GET", "/instance/status", hubOwner, "", 0, "instance", "Version, sizes and the disk of the hub", on(a.hubStatus)},
+		{"POST", "/instance/update-check", hubOwner, "", 0, "instance", "Look for a new version of the hub now", on(a.checkUpdates)},
+		{"PATCH", "/instance/log-level", hubOwner, "", 0, "instance", "Change the level of the log until the hub is restarted", on(a.setLogLevel)},
 		{"GET", "/instance/backups/settings", hubOwner, "", 0, "instance", "When and where the hub makes backups", on(a.backupSettings)},
 		{"PATCH", "/instance/backups/settings", hubOwner, "", 0, "instance", "Change when and where the hub makes backups", on(a.setBackupSettings)},
 		{"POST", "/instance/backups/test", hubOwner, "", 0, "instance", "Check a bucket; without a secret the stored one is used", on(a.testBackupStorage)},
