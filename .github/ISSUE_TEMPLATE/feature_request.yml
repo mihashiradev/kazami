@@ -1,0 +1,36 @@
+name: Idea
+description: Suggest a feature, an improvement or a new language
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What is already planned is in the [table of features](https://github.com/mihashiradev/kazami#what-it-does). Look through the [issues](https://github.com/mihashiradev/kazami/issues?q=is%3Aissue) too: you can support an idea there with a 👍.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing
+      description: The task you have and what gets in the way now.
+      placeholder: When a host …, I want to …, but now I have to …
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: How it could work
+      description: If you have an idea. Pictures and examples from other tools help.
+
+  - type: textarea
+    id: workaround
+    attributes:
+      label: How you manage without it
+      description: Another tool, a script, or not at all.
+
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Help
+      options:
+        - label: I can help to make it

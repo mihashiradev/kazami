@@ -1,0 +1,88 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Look through the [issues](https://github.com/mihashiradev/kazami/issues?q=is%3Aissue) first: the bug may already be known.
+
+        **Found a vulnerability?** Do not describe it here. [Report it privately](https://github.com/mihashiradev/kazami/security/advisories/new).
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead. Pictures help.
+      placeholder: |
+        1. Opened …
+        2. Clicked …
+        3. Expected …, but got …
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      multiple: true
+      options:
+        - Hosts and containers
+        - Metrics
+        - Logs
+        - Alerts
+        - Dashboards
+        - Kazami AI
+        - Other sources (OTLP, Prometheus, syslog)
+        - Sign-in, users and roles
+        - Backups
+        - Installing and updating
+        - Agent
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: hub-version
+    attributes:
+      label: Version of the hub
+      description: It is in **Settings → General → Hub**.
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: agent-version
+    attributes:
+      label: Version of the agent
+      description: If the bug is about a host or its data. Run `docker exec kazami-agent kazami-agent version`, or `kazami-agent version` without Docker.
+      placeholder: 1.0.0
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How the hub is installed
+      options:
+        - Docker Compose from the repository
+        - Docker, my own setup
+        - A binary without Docker
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: System
+      description: The system and processor of the machine. For a bug on a page, also the browser.
+      placeholder: Debian 13, amd64, Firefox 146
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        The lines around the error: `docker compose logs hub` or `docker logs kazami-agent`. An error on a page shows the number of the request, and the log has the same number.
+
+        **Remove keys, tokens and addresses first.**
+      render: text

@@ -1,0 +1,6 @@
+# The link for vulnerabilities is added by GitHub itself, from SECURITY.md
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and answers
+    url: https://github.com/mihashiradev/kazami/blob/main/src/docs/en/11-faq.md
+    about: A host went offline, a notification did not come, how to update. The answer may already be in the help.
