@@ -1,17 +1,21 @@
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { demoName } from '@/lib/people'
 import { useTelemetry } from '@/composables/useTelemetry'
-import { HOSTS, SOURCES } from '@/data/mock'
+import { HOSTS, HUB, PROJECTS, SOURCES } from '@/data/mock'
 import { EXTRA_SOURCES, KINDS, SEED_TOKENS, SOURCE_DETAILS } from '@/data/sourcesMock'
-import { noiseAt, seeded } from '@/lib/random'
+import { useIngestKeys } from './ingestKeys'
+import { projectById } from '@/lib/fleet'
+import { effectiveSeries } from '@/lib/sources'
+import { hash, noiseAt, seeded } from '@/lib/random'
+import { sleep } from '@/lib/time'
 
-// Telemetry sources: everything that sends data besides Kazami agents.
+// The same sources as in hub/sources.js, on demo data.
 // Settings (project assignment, name, tags, filters, pause) and ingest keys
 // are stored in localStorage; the ingest rate is computed from the chart period.
 
 export const STALE_MIN = 10
-export const ME = demoName('danil')
+const ME = demoName('danil')
 
 // ——— Storage ———
 const KEY = 'kazami:sources:v1'
@@ -56,35 +60,6 @@ watch(
 let seq = 0
 export const uid = (p) => `${p}${Date.now().toString(36)}${(++seq).toString(36)}`
 
-// ——— Series filters ———
-// drop_metric: do not accept metrics whose name matches the pattern (* is any characters)
-// drop_label: remove a label from all metrics (series with different values are merged)
-export const RULE_TYPES = [
-  { value: 'drop_metric', label: t('sources.ruleTypes.dropMetric') },
-  { value: 'drop_label', label: t('sources.ruleTypes.dropLabel') },
-]
-const glob = (pattern) => new RegExp(`^${pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`)
-export function ruleMatches(rule, family) {
-  if (!rule.pattern?.trim()) return false
-  if (rule.type === 'drop_metric') {
-    try {
-      return glob(rule.pattern).test(family.name)
-    } catch {
-      return false
-    }
-  }
-  return family.labels.includes(rule.pattern.trim())
-}
-/** How many series a metric will keep after the filters */
-export function effectiveSeries(family, rules) {
-  let n = family.series
-  for (const r of rules ?? []) {
-    if (r.enabled === false || !ruleMatches(r, family)) continue
-    if (r.type === 'drop_metric') return 0
-    n = Math.ceil(n / (family.heavy?.[r.pattern.trim()] ?? 1))
-  }
-  return n
-}
 
 // ——— Building the list ———
 const KIND_OF = { otlp: 'otlp', prometheus: 'scrape', syslog: 'syslog' }
@@ -218,33 +193,33 @@ export function useSources() {
     ...derived,
     byId: (id) => derived.sources.value.find((s) => s.id === id) ?? null,
 
-    bind(id, { project, name, tags }) {
+    async bind(id, { project, name, tags }) {
       const o = override(id)
       o.project = project
       if (name != null) o.name = name
       if (tags != null) o.tags = tags
     },
-    update(id, patch) {
+    async update(id, patch) {
       Object.assign(override(id), patch)
     },
-    setPaused(id, paused) {
+    async setPaused(id, paused) {
       const o = override(id)
       o.paused = paused
       o.pausedAt = paused ? Date.now() : undefined
     },
-    reject(id) {
+    async reject(id) {
       if (!state.rejected.includes(id)) state.rejected.push(id)
     },
-    remove(id) {
+    async remove(id) {
       const i = state.added.findIndex((s) => s.id === id)
       if (i >= 0) state.added.splice(i, 1)
       else if (!state.rejected.includes(id)) state.rejected.push(id)
       delete state.overrides[id]
     },
-    restoreRejected() {
+    async restoreRejected() {
       state.rejected.splice(0)
     },
-    saveRules(id, rules) {
+    async saveRules(id, rules) {
       override(id).rules = rules
     },
     addSource(src) {
@@ -273,9 +248,78 @@ export function useSources() {
       if (i >= 0) state.tokens.splice(i, 1)
     },
 
-    resetToSeeds() {
-      Object.assign(state, seeds())
+    ready: ref(true),
+    failed: ref(''),
+    rejectedCount: computed(() => state.rejected.length),
+    timeline: computed(() => ({ points: tel.period.value.points, axis: tel.axisLabels.value })),
+    projects: computed(() => PROJECTS),
+    projectById,
+    get keys() {
+      return useIngestKeys()
+    },
+    canEdit: () => true,
+    canAdd: ref(true),
+    canOrg: ref(true),
+    targets: computed(() => PROJECTS),
+    endpoints: computed(() => ({ url: HUB.url, otlpGrpc: HUB.otlpGrpc, otlpHttp: HUB.otlpHttp, remoteWrite: `${HUB.url}/api/v1/write`, syslog: `${HUB.url.replace(/^https?:\/\//, '')}:514` })),
+    reload: async () => {},
+    /** Scrape the target now */
+    async scrapeNow(id) {
+      await sleep(700)
+      const s = derived.sources.value.find((x) => x.id === id)
+      return { ok: true, status: 200, durationMs: Math.round(s.scrape.durationMs * (0.85 + Math.random() * 0.3)), samples: s.rawSeries, metrics: s.families.length, error: '' }
+    },
+    /** Target check in the wizard: port 9999 "does not respond", the rest respond */
+    async checkTarget({ scrape }) {
+      await sleep(900)
+      if (/:9999\b/.test(scrape.url)) return { ok: false, status: 0, durationMs: 3, samples: 0, metrics: 0, error: 'dial tcp: connect: connection refused' }
+      const r = seeded(hash(scrape.url))
+      return { ok: true, status: 200, durationMs: 40 + Math.round(r() * 300), metrics: 24 + Math.round(r() * 60), samples: 180 + Math.round(r() * 1400), error: '' }
+    },
+    async getSettings() {
+      return { syslogHere: true, syslogUnknown: state.syslogUnknown !== false }
+    },
+    async setSyslogUnknown(on) {
+      state.syslogUnknown = on
+      return { syslogHere: true, syslogUnknown: on }
+    },
+    /** Add a scrape target or a syslog sender: in the demo data arrives at once */
+    async addSource(body) {
+      const tpl = SOURCE_DETAILS[TEMPLATE[body.kind]]
+      const scrape = body.kind === 'scrape'
+      const addr = scrape ? body.scrape.url.replace(/^https?:\/\//, '').split('/')[0] : (body.senders[0] ?? '10.0.4.10').split('/')[0]
+      const source = {
+        id: uid('src-'), name: body.name, protocol: scrape ? 'prometheus' : 'syslog', addr, project: body.project, signals: scrape ? ['metrics'] : ['logs'], lastMin: 0, tags: body.tags ?? [],
+        kind: body.kind, transport: scrape ? 'HTTP' : 'UDP 514', interval: scrape ? body.scrape.intervalS : null, version: tpl.version, firstSeen: new Date().toISOString().slice(0, 10), token: null,
+        logs: scrape ? undefined : { services: [], linesPerSec: 2 }, senders: body.senders ?? [],
+        scrape: scrape ? { url: body.scrape.url, timeout: 10, durationMs: 120, lastError: null } : undefined,
+        resource: scrape ? { job: body.name, instance: addr } : { 'host.name': body.name }, families: scrape ? tpl.families : [],
+      }
+      state.added.push({ ...source, addedAt: Date.now() })
+      return source
+    },
+    /** Waits for the first data: source is the id of a known source, otherwise a new source of the key */
+    async waitFor({ kind, key, project, source: known }) {
+      await sleep(2600)
+      if (known) return derived.sources.value.find((s) => s.id === known) ?? null
+      const tpl = SOURCE_DETAILS[TEMPLATE[kind]]
+      const r = seeded(`${kind}${Date.now()}`)
+      const source = {
+        id: uid('src-'), name: kind === 'otlp' ? 'otel-collector' : 'prometheus', protocol: kind === 'otlp' ? 'otlp' : 'prometheus', addr: `10.0.${4 + Math.floor(r() * 4)}.${10 + Math.floor(r() * 200)}`,
+        project, signals: kind === 'otlp' ? ['metrics', 'logs'] : ['metrics'], lastMin: 0, tags: [], kind, transport: 'HTTP', interval: tpl.interval, version: tpl.version,
+        firstSeen: new Date().toISOString().slice(0, 10), token: key, logs: kind === 'otlp' ? { services: [], linesPerSec: 6 } : undefined, resource: tpl.resource, families: tpl.families,
+      }
+      state.added.push({ ...source, addedAt: Date.now() })
+      return source
     },
     KINDS,
   }
+}
+
+const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', remote_write: 'k3s-home', syslog: 'syslog-office' }
+
+/** Source metrics */
+export function useFamilies(id) {
+  const src = useSources()
+  return { items: computed(() => src.byId(id())?.families ?? []), cut: ref(false), failed: ref(''), reload: async () => {} }
 }

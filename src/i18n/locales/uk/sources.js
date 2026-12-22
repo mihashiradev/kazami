@@ -49,6 +49,7 @@ export default {
     gauge: 'значення',
     histogram: 'гістограма',
     summary: 'зведення',
+    unknown: 'без типу',
   },
   ruleTypes: {
     dropMetric: 'Не приймати метрики',
@@ -93,6 +94,8 @@ export default {
     colData: 'Дані',
     empty: 'Під фільтр нічого не потрапило.',
     rejected: 'Не приймаємо дані від {n} джерела. | Не приймаємо дані від {n} джерел. | Не приймаємо дані від {n} джерел.',
+    syslogUnknown: 'Приймати syslog із незнайомих адрес',
+    syslogUnknownHint: 'Хаб слухає {addr}. Рядки незнайомого відправника потрапляють до невідомих джерел цієї організації.',
   },
 
   tokens: {
@@ -191,6 +194,8 @@ export default {
     tokenPlaceholder: 'ключ',
     snippetExporter: 'експортер у колекторі',
     snippetScrape: 'як хаб опитує ціль',
+    errorBanner: 'Останнє опитування не вдалося: {error}',
+    senders: 'Відправники',
   },
 
   bind: {
@@ -204,6 +209,7 @@ export default {
     tags: 'Теги',
     attrs: 'Атрибути, які надіслало джерело',
     submit: "Прив'язати",
+    moveWhy: 'Нові дані підуть у вибраний проєкт. Те, що вже надійшло, залишиться там, де було.',
   },
 
   tokenModal: {
@@ -254,7 +260,7 @@ export default {
     devicePlaceholder: 'Наприклад, office-gw',
     hubPort: 'Порт хаба',
     port: 'Порт',
-    syslogHint: 'Syslog не вміє передавати ключ, тому хаб приймає його лише з довірених мереж — їх задають у налаштуваннях хаба.',
+    syslogHint: 'Syslog не передає ключ, тому хаб упізнає відправника за адресою. Рядки з інших адрес стануть невідомими джерелами.',
     config: 'Конфіг',
     firstScrape: 'Робимо перше опитування…',
     waiting: 'Чекаємо перші дані…',
@@ -264,6 +270,7 @@ export default {
     connectBtn: 'Підключити',
     applied: 'Я застосував конфіг',
     openSource: 'Відкрити джерело',
+    senders: 'Адреси відправників — IP або мережі через кому',
   },
 
   // Demo data: ingest keys and metric descriptions

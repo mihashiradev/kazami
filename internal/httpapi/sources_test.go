@@ -136,6 +136,13 @@ func TestRemoteWriteSources(t *testing.T) {
 	}
 	require.Equal(t, map[string]string{"eu": "Alloy/v1.4.0", "us": "Prometheus/2.53.1"}, map[string]string{"us": names["us"], "eu": names["eu"]})
 	require.Len(t, names, 2, "eu of Prometheus and eu of Alloy are two programs with one name")
+
+	// Descriptions come in requests without series: no new source for them.
+	raw, err := (&prompb.WriteRequest{Metadata: []prompb.MetricMetadata{{Type: prompb.MetricMetadata_GAUGE, MetricFamilyName: "up", Help: "Is it alive"}}}).Marshal()
+	require.NoError(t, err)
+	require.Equal(t, 204, h.request("/api/v1/write", key, "application/x-protobuf", snappy.Encode(nil, raw), "Content-Encoding", "snappy", "User-Agent", "Prometheus/2.53.1").code)
+	require.Equal(t, 204, h.request("/api/v1/write", key, "application/x-protobuf", snappy.Encode(nil, raw), "Content-Encoding", "snappy", "User-Agent", "Prometheus/3.0.0").code)
+	require.Len(t, items(b.ok("GET", "/orgs/acme/sources", nil)), 3)
 }
 
 func TestScrapeTargets(t *testing.T) {

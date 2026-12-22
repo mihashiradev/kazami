@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Ban, KeyRound, Link2, Plus, RotateCcw, Server } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -17,23 +16,26 @@ import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import AddSourceWizard from '@/components/sources/AddSourceWizard.vue'
+import IngestExamples from '@/components/sources/IngestExamples.vue'
 import IngestKeyList from '@/components/sources/IngestKeyList.vue'
+import UiSwitch from '@/components/ui/UiSwitch.vue'
 import TokenModal from '@/components/sources/TokenModal.vue'
 import { useIngestKeys } from '@backend/ingestKeys'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { useSources } from '@/composables/useSources'
-import { KINDS } from '@/data/sourcesMock'
-import { projectById } from '@/lib/fleet'
+import { Controls } from '@backend/controls'
+import { useAction } from '@/composables/useAction'
+import { useSources } from '@backend/sources'
 import { normalize } from '@/lib/format'
-import { SOURCE_STATUS, lastSeen, rate, seriesCount, seriesText, signalLabel } from '@/lib/sources'
+import { KINDS, SOURCE_STATUS, lastSeen, rate, seriesCount, seriesText, signalLabel } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
 
 // Sources: everything that sends telemetry to the hub besides Kazami agents.
 const route = useRoute()
 const router = useRouter()
-const tel = useTelemetry()
-const src = useSources()
+const src = useSources({ rates: true })
 const keys = useIngestKeys()
+keys.load().catch(() => {})
+const { busy, error, run } = useAction()
+const projectById = (id) => src.projectById(id) ?? { name: id, letter: '?', tint: 'ink' }
 
 const TABS = ['sources', 'tokens']
 const tab = computed({
@@ -48,7 +50,7 @@ const tabs = computed(() => [
 
 // ——— Summary ———
 const sumSeries = (key) => {
-  const p = tel.period.value.points
+  const p = src.timeline.value.points
   return Array.from({ length: p }, (_, i) => src.sources.value.reduce((a, s) => a + (src.rates.value[s.id]?.[key][i] ?? 0), 0))
 }
 const pointsTrend = computed(() => sumSeries('points'))
@@ -69,7 +71,7 @@ const chart = computed(() => {
   if (rest.length) {
     series.push({
       name: t('sources.list.others', { n: rest.length }),
-      values: Array.from({ length: tel.period.value.points }, (_, i) => rest.reduce((a, s) => a + (src.rates.value[s.id][key][i] ?? 0), 0)),
+      values: Array.from({ length: src.timeline.value.points }, (_, i) => rest.reduce((a, s) => a + (src.rates.value[s.id][key][i] ?? 0), 0)),
     })
   }
   return series
@@ -123,17 +125,22 @@ const confirmReject = ref(null)
 const wizardOpen = ref(route.query.add === '1')
 const tokenOpen = ref(false)
 
+// Syslog from unknown addresses goes to the first organization of the hub
+const syslog = ref(null)
+src.getSettings().then((v) => (syslog.value = v), () => {})
+const setSyslog = (on) => run(async () => (syslog.value = await src.setSyslogUnknown(on)))
+
 const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
 <template>
   <PageTopBar :title="t('sources.title')">
-    <TelemetryControls class="hide-sm" />
-    <UiButton v-if="tab === 'tokens'" variant="primary" size="sm" @click="tokenOpen = true">
+    <component :is="Controls" class="hide-sm" />
+    <UiButton v-if="tab === 'tokens' && (keys.everywhere.value || keys.projects.value.length)" variant="primary" size="sm" @click="tokenOpen = true">
       <KeyRound />
       <span class="hide-sm">{{ t('sources.tokens.new') }}</span>
     </UiButton>
-    <UiButton v-else variant="primary" size="sm" @click="wizardOpen = true">
+    <UiButton v-else-if="tab !== 'tokens' && src.canAdd.value" variant="primary" size="sm" @click="wizardOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('sources.connect') }}</span>
     </UiButton>
@@ -189,13 +196,16 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           </span>
           <span class="unbound__tags"><UiTag v-for="tag in s.tags" :key="tag" :tag="tag" /></span>
           <span class="unbound__actions">
-            <UiButton variant="primary" size="sm" @click="bind(s)"><Link2 />{{ t('sources.actions.bind') }}</UiButton>
-            <UiButton v-if="confirmReject !== s.id" variant="quiet" size="sm" :title="t('sources.actions.reject')" icon-only @click="confirmReject = s.id"><Ban /></UiButton>
-            <UiButton v-else variant="ghost" size="sm" @click="src.reject(s.id)">{{ t('sources.actions.rejectConfirm') }}</UiButton>
+            <UiButton v-if="src.canOrg.value" variant="primary" size="sm" @click="bind(s)"><Link2 />{{ t('sources.actions.bind') }}</UiButton>
+            <template v-if="!src.canOrg.value" />
+            <UiButton v-else-if="confirmReject !== s.id" variant="quiet" size="sm" :title="t('sources.actions.reject')" icon-only @click="confirmReject = s.id"><Ban /></UiButton>
+            <UiButton v-else variant="ghost" size="sm" :disabled="busy" @click="run(() => src.reject(s.id))">{{ t('sources.actions.rejectConfirm') }}</UiButton>
           </span>
         </li>
       </ul>
     </section>
+
+    <p v-if="error || src.failed.value" class="srcs__err" role="alert">{{ error || src.failed.value }}</p>
 
     <div class="srcs__toolbar">
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('sources.section')" />
@@ -216,7 +226,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             :label="t('sources.list.signal')"
           />
         </header>
-        <TimeChart :series="chart" :colors="chartColors" :labels="tel.axisLabels.value" stacked fill="all" :decimals="0" :height="180" />
+        <TimeChart :series="chart" :colors="chartColors" :labels="src.timeline.value.axis" stacked fill="all" :decimals="0" :height="180" />
         <ul class="ingest__legend">
           <li v-for="(c, i) in chart" :key="c.name"><i :style="{ background: chartColors[i] }" />{{ c.name }}</li>
         </ul>
@@ -251,7 +261,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
               <UiLetterBadge :letter="projectById(s.project).letter" :tint="projectById(s.project).tint" size="xs" />
               {{ projectById(s.project).name }}
             </template>
-            <button v-else type="button" class="srow__bind" @click.prevent="bind(s)"><Link2 :size="13" />{{ t('sources.actions.bind') }}</button>
+            <button v-else-if="src.canOrg.value" type="button" class="srow__bind" @click.prevent="bind(s)"><Link2 :size="13" />{{ t('sources.actions.bind') }}</button>
           </span>
           <span class="is-num tnum">{{ s.series ? seriesText(s.series) : '—' }}</span>
           <span class="srow__rate is-num">
@@ -264,25 +274,71 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             <small>{{ lastSeen(s) }}</small>
           </span>
         </RouterLink>
-        <p v-if="!list.length" class="srcs__empty">{{ t('sources.list.empty') }}</p>
+        <p v-if="!list.length && src.ready.value" class="srcs__empty">{{ t('sources.list.empty') }}</p>
       </div>
 
-      <p v-if="src.state.rejected.length" class="srcs__rejected">
-        {{ t('sources.list.rejected', src.state.rejected.length) }}
-        <button type="button" @click="src.restoreRejected()"><RotateCcw :size="12" />{{ t('sources.actions.restore') }}</button>
+      <p v-if="src.rejectedCount.value" class="srcs__rejected">
+        {{ t('sources.list.rejected', src.rejectedCount.value) }}
+        <button v-if="src.canOrg.value" type="button" :disabled="busy" @click="run(() => src.restoreRejected())"><RotateCcw :size="12" />{{ t('sources.actions.restore') }}</button>
       </p>
+
+      <section v-if="syslog?.syslogHere" class="srcs__syslog">
+        <UiSwitch :model-value="syslog.syslogUnknown" :disabled="!src.canOrg.value || busy" @update:model-value="setSyslog">{{ t('sources.list.syslogUnknown') }}</UiSwitch>
+        <small>{{ t('sources.list.syslogUnknownHint', { addr: src.endpoints.value.syslog || '—' }) }}</small>
+      </section>
     </template>
 
     <!-- Ingest keys -->
-    <IngestKeyList v-else :api="keys" />
+    <template v-else>
+      <IngestKeyList :api="keys" />
+      <section class="srcs__how">
+        <h2>{{ t('sources.tokens.howTitle') }}</h2>
+        <p>{{ t('sources.tokens.howText') }}</p>
+        <IngestExamples />
+      </section>
+    </template>
   </div>
 
   <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
   <AddSourceWizard v-model:open="wizardOpen" />
-  <TokenModal v-model:open="tokenOpen" />
+  <TokenModal v-model:open="tokenOpen" :api="keys" />
 </template>
 
 <style scoped>
+.srcs__err {
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
+.srcs__syslog {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+
+.srcs__syslog small {
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.srcs__how {
+  margin-top: 28px;
+}
+
+.srcs__how h2 {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.srcs__how p {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
 .srcs {
   container-type: inline-size;
   padding: 32px clamp(28px, 3vw, 56px) 80px;

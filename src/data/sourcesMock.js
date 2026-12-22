@@ -1,24 +1,10 @@
 import { t } from '@/i18n'
+export { KINDS, METRIC_TYPES } from '@/lib/sources'
 
 // Details about telemetry sources: what they send, with which resource
 // attributes and how many series. The base list is SOURCES in mock.js; here is
 // what the hub learns about a source as it receives data.
 
-// Connection kinds. push: the source sends on its own, pull: the hub fetches on its own.
-export const KINDS = {
-  otlp: { label: 'OTLP', short: 'OTLP', mode: 'push', hint: t('sources.kinds.otlp') },
-  scrape: { label: 'Prometheus scrape', short: 'Scrape', mode: 'pull', hint: t('sources.kinds.scrape') },
-  remote_write: { label: 'Prometheus remote_write', short: 'remote_write', mode: 'push', hint: t('sources.kinds.remoteWrite') },
-  syslog: { label: 'Syslog', short: 'Syslog', mode: 'push', hint: t('sources.kinds.syslog') },
-}
-
-// Metric types, as Prometheus writes them
-export const METRIC_TYPES = {
-  counter: t('sources.metricTypes.counter'),
-  gauge: t('sources.metricTypes.gauge'),
-  histogram: t('sources.metricTypes.histogram'),
-  summary: t('sources.metricTypes.summary'),
-}
 
 const f = (name, type, series, help, labels = [], heavy = null) => ({ name, type, series, help, labels, heavy })
 

@@ -3,7 +3,7 @@ import { confirmRequired } from './settings'
 import { useAlerting } from '@backend/alerting'
 import { useProjects as useDemoProjects } from '@/composables/useProjects'
 import { useSettings } from '@/composables/useSettings'
-import { useSources } from '@/composables/useSources'
+import { useSources } from './sources'
 import { hostsOf } from '@/lib/projects'
 
 // The same projects as in hub/projects.js, on the useProjects demo data

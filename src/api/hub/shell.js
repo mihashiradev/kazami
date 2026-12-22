@@ -2,13 +2,15 @@
 import { computed } from 'vue'
 import { alertList, firing } from './alertList'
 import { useProjects } from './projects'
+import { useSources } from './sources'
 
 const { projects } = useProjects()
 
-// Side menu and search: dashboards and sources will appear together with their sections
+// Side menu and search: dashboards will appear together with their section
 export function useShell() {
   alertList.use()
-  return { counts: computed(() => ({ '/alerts': firing.value.length })), projects, favorites: null }
+  const src = useSources()
+  return { counts: computed(() => ({ '/alerts': firing.value.length, '/sources': src.counts.value.unknown })), projects, favorites: null }
 }
 
 /** What is searched besides pages */

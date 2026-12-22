@@ -10,11 +10,9 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
-import { HUB, PROJECTS } from '@/data/mock'
-import { KINDS, SOURCE_DETAILS } from '@/data/sourcesMock'
-import { uid, useSources } from '@/composables/useSources'
-import { hash, seeded } from '@/lib/random'
-import { richText, seriesCount } from '@/lib/sources'
+import { useSources } from '@backend/sources'
+import { useAction } from '@/composables/useAction'
+import { KINDS, richText, seriesCount } from '@/lib/sources'
 import { alloyConfig, collectorConfig, prometheusConfig } from '@/lib/ingestConfig'
 import { t } from '@/i18n'
 
@@ -24,7 +22,11 @@ const props = defineProps({ initialKind: { type: String, default: null } })
 
 const router = useRouter()
 const src = useSources()
-
+const keys = src.keys
+const { busy, error, run } = useAction()
+const HUB = computed(() => src.endpoints.value)
+const PROJECTS = computed(() => src.targets.value)
+let abort = null
 const STEPS = [t('sources.wizard.stepKind'), t('sources.wizard.stepSetup'), t('sources.wizard.stepCheck')]
 const signals = (...keys) => keys.map((k) => t(`sources.signal.${k}`)).join(', ')
 const CARDS = [
@@ -43,10 +45,13 @@ const secret = ref('')
 let timer = null
 
 function reset() {
+  abort?.abort()
+  error.value = ''
+  keys.load().catch(() => {})
   step.value = props.initialKind ? 1 : 0
   form.value = {
     kind: props.initialKind ?? 'otlp',
-    project: 'prod',
+    project: PROJECTS.value[0]?.id ?? null,
     tokenId: null,
     transport: 'grpc',
     snippet: 'collector',
@@ -54,6 +59,7 @@ function reset() {
     url: '',
     interval: 30,
     port: 'udp',
+    senders: '',
   }
   scrapeCheck.value = null
   waiting.value = false
@@ -61,11 +67,10 @@ function reset() {
   secret.value = ''
   pickToken()
 }
-watch(open, (v) => v && reset(), { immediate: true })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => (clearTimeout(timer), abort?.abort()))
 
 // ——— Ingest key ———
-const tokens = computed(() => src.state.tokens.filter((tk) => !tk.revoked && tk.project === form.value?.project))
+const tokens = computed(() => keys.keys.value.filter((tk) => !tk.revoked && tk.kind !== 'agent' && tk.project === form.value?.project))
 function pickToken() {
   if (!form.value) return
   form.value.tokenId = tokens.value[0]?.id ?? null
@@ -75,18 +80,19 @@ watch(() => form.value?.project, pickToken)
 const tokenOptions = computed(() => [...tokens.value.map((tk) => ({ value: tk.id, label: `${tk.name} · ${tk.prefix}…` })), { value: 'new', label: t('sources.wizard.newTokenOption') }])
 watch(
   () => form.value?.tokenId,
-  (id) => {
+  async (id) => {
     if (id !== 'new') return
-    const p = PROJECTS.find((x) => x.id === form.value.project)
-    const { token, secret: s } = src.createToken({ name: `${p.name} — ${KINDS[form.value.kind].short}`, project: p.id })
-    form.value.tokenId = token.id
-    secret.value = s
+    const p = PROJECTS.value.find((x) => x.id === form.value.project)
+    const made = await run(() => keys.create({ name: `${p.name} — ${KINDS[form.value.kind].short}`.slice(0, 60), project: p.id }))
+    if (!made) return void (form.value.tokenId = tokens.value[0]?.id ?? null)
+    secret.value = made
+    form.value.tokenId = tokens.value[0]?.id ?? null // the new key comes first in the list
   },
 )
 // The whole key is visible only right after it is created; otherwise a placeholder
 const tokenText = computed(() => {
   if (secret.value) return secret.value
-  const tk = src.state.tokens.find((x) => x.id === form.value?.tokenId)
+  const tk = keys.keys.value.find((x) => x.id === form.value?.tokenId)
   return tk ? `${tk.prefix}…` : `<${t('sources.view.tokenPlaceholder')}>`
 })
 const tokenPlain = computed(() => secret.value || `<${t('sources.wizard.tokenPlain')}>`)
@@ -98,14 +104,14 @@ const snippets = computed(() => {
   if (!f) return []
   if (f.kind === 'otlp') {
     return [
-      collectorConfig({ endpoint: grpc.value ? HUB.otlpGrpc : HUB.otlpHttp, token: tokenPlain.value, signals: ['metrics', 'logs'], grpc: grpc.value }),
+      collectorConfig({ endpoint: grpc.value ? HUB.value.otlpGrpc : HUB.value.otlpHttp, token: tokenPlain.value, signals: ['metrics', 'logs'], grpc: grpc.value }),
       {
         key: 'sdk',
         label: 'SDK',
         lang: 'env',
         title: t('sources.wizard.envVars'),
         code: [
-          `OTEL_EXPORTER_OTLP_ENDPOINT=${grpc.value ? `https://${HUB.otlpGrpc}` : HUB.otlpHttp}`,
+          `OTEL_EXPORTER_OTLP_ENDPOINT=${grpc.value ? `http://${HUB.value.otlpGrpc}` : HUB.value.otlpHttp}`,
           `OTEL_EXPORTER_OTLP_PROTOCOL=${grpc.value ? 'grpc' : 'http/protobuf'}`,
           `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${tokenPlain.value}`,
           // The hub does not accept traces, but the SDK sends them by default
@@ -125,7 +131,7 @@ const snippets = computed(() => {
           '    inputs: [my_logs]',
           '    protocol:',
           '      type: http',
-          `      uri: ${HUB.otlpHttp}/v1/logs`,
+          `      uri: ${HUB.value.otlpHttp}/v1/logs`,
           '      encoding: { codec: json }',
           '      headers:',
           `        Authorization: Bearer ${tokenPlain.value}`,
@@ -134,15 +140,15 @@ const snippets = computed(() => {
     ]
   }
   if (f.kind === 'remote_write') {
-    const to = { url: `${HUB.url}/api/v1/write`, token: tokenPlain.value }
+    const to = { url: HUB.value.remoteWrite, token: tokenPlain.value }
     return [prometheusConfig(to), alloyConfig(to)]
   }
   if (f.kind === 'syslog') {
-    const host = HUB.url.replace(/^https?:\/\//, '')
+    const [host, port = '514'] = (HUB.value.syslog || `${HUB.value.url.replace(/^https?:\/\//, '')}:514`).split(/:(?=\d+$)/)
     const at = f.port === 'udp' ? '@' : '@@'
     return [
-      { key: 'rsyslog', label: 'rsyslog', lang: 'shell', title: '/etc/rsyslog.d/kazami.conf', code: `*.* ${at}${host}:514;RSYSLOG_SyslogProtocol23Format` },
-      { key: 'mikrotik', label: 'MikroTik', lang: 'shell', title: 'RouterOS', code: `/system logging action add name=kazami target=remote remote=${host} remote-port=514\n/system logging add action=kazami topics=info,warning,error` },
+      { key: 'rsyslog', label: 'rsyslog', lang: 'shell', title: '/etc/rsyslog.d/kazami.conf', code: `*.* ${at}${host}:${port};RSYSLOG_SyslogProtocol23Format` },
+      { key: 'mikrotik', label: 'MikroTik', lang: 'shell', title: 'RouterOS', code: `/system logging action add name=kazami target=remote remote=${host} remote-port=${port}\n/system logging add action=kazami topics=info,warning,error` },
     ]
   }
   return []
@@ -157,19 +163,11 @@ watch(
 
 // ——— Scraping /metrics ———
 const urlValid = computed(() => /^https?:\/\/[^\s/]+(:\d+)?(\/\S*)?$/.test(form.value?.url ?? ''))
-function runScrapeCheck() {
+async function runScrapeCheck() {
   scrapeCheck.value = 'running'
-  clearTimeout(timer)
-  timer = setTimeout(() => {
-    const h = hash(form.value.url)
-    // Demo: port 9999 "does not respond", the rest respond
-    if (/:9999\b/.test(form.value.url)) {
-      scrapeCheck.value = { ok: false, error: 'dial tcp: connect: connection refused' }
-      return
-    }
-    const r = seeded(h)
-    scrapeCheck.value = { ok: true, ms: 40 + Math.round(r() * 300), metrics: 24 + Math.round(r() * 60), series: 180 + Math.round(r() * 1400) }
-  }, 900)
+  const f = form.value
+  const res = await src.checkTarget({ project: f.project, name: f.name.trim() || undefined, scrape: { url: f.url.trim(), intervalS: f.interval } }).catch((e) => ({ ok: false, error: e.text ?? String(e) }))
+  scrapeCheck.value = { ok: res.ok, ms: res.durationMs, metrics: res.metrics, series: res.samples, error: res.error }
 }
 watch(() => form.value?.url, () => (scrapeCheck.value = null))
 
@@ -178,62 +176,47 @@ const canNext = computed(() => {
   if (!f) return false
   if (step.value === 0) return !!f.kind
   if (f.kind === 'scrape') return scrapeCheck.value?.ok && f.project
-  if (f.kind === 'syslog') return f.project && f.name.trim()
+  if (f.kind === 'syslog') return f.project && f.name.trim() && f.senders.trim()
   return f.project && f.tokenId && f.tokenId !== 'new'
 })
 
 // ——— Waiting for data ———
-const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', remote_write: 'k3s-home', syslog: 'syslog-office' }
-function next() {
+async function next() {
   if (step.value === 0) return (step.value = 1)
-  step.value = 2
-  waiting.value = true
-  arrived.value = null
-  clearTimeout(timer)
   const f = form.value
-  timer = setTimeout(
-    () => {
-      const tpl = SOURCE_DETAILS[TEMPLATE[f.kind]]
-      const r = seeded(`${f.kind}${f.url}${Date.now()}`)
-      const addr = f.kind === 'scrape' ? f.url.replace(/^https?:\/\//, '').split('/')[0] : `10.0.${4 + Math.floor(r() * 4)}.${10 + Math.floor(r() * 200)}`
-      const name =
-        f.kind === 'scrape'
-          ? f.name.trim() || addr.split(':')[0]
-          : f.kind === 'syslog'
-            ? f.name.trim()
-            : f.kind === 'otlp'
-              ? 'otel-collector'
-              : 'prometheus'
-      const families = f.kind === 'scrape' && scrapeCheck.value?.ok ? tpl.families.map((x) => ({ ...x, series: Math.max(1, Math.round((x.series * scrapeCheck.value.series) / 85)) })) : tpl.families
-      const source = {
-        id: uid('src-'),
-        name,
-        protocol: f.kind === 'syslog' ? 'syslog' : f.kind === 'otlp' ? 'otlp' : 'prometheus',
-        addr,
-        project: f.project,
-        // Values are as in mock.js; signalLabel gives the label
-        signals: f.kind === 'otlp' ? ['metrics', 'logs'] : f.kind === 'syslog' ? ['logs'] : ['metrics'],
-        lastMin: 0,
-        tags: [],
-        kind: f.kind,
-        transport: f.kind === 'otlp' ? (grpc.value ? 'gRPC' : 'HTTP') : f.kind === 'syslog' ? (f.port === 'udp' ? 'UDP 514' : 'TCP 514') : 'HTTP',
-        interval: f.kind === 'scrape' ? f.interval : f.kind === 'syslog' ? null : tpl.interval,
-        version: f.kind === 'otlp' ? 'otelcol-contrib 0.104.0' : tpl.version,
-        firstSeen: new Date().toISOString().slice(0, 10),
-        token: f.kind === 'scrape' || f.kind === 'syslog' ? null : f.tokenId,
-        logs: f.kind === 'otlp' ? { services: [], linesPerSec: 6 } : f.kind === 'syslog' ? { services: [], linesPerSec: 2 } : undefined,
-        scrape: f.kind === 'scrape' ? { url: f.url, timeout: 10, durationMs: scrapeCheck.value.ms, lastError: null } : undefined,
-        resource: f.kind === 'scrape' ? { job: name, instance: addr } : { ...tpl.resource, 'host.name': name },
-        families,
-      }
-      src.addSource(source)
-      arrived.value = source
-      waiting.value = false
-    },
-    f.kind === 'scrape' ? 1200 : 2600,
-  )
+  error.value = ''
+  arrived.value = null
+  const since = Date.now()
+  abort?.abort()
+  const { signal } = (abort = new AbortController())
+  if (f.kind === 'scrape' || f.kind === 'syslog') {
+    const name = f.name.trim() || f.url.replace(/^https?:\/\//, '').split(/[/:]/)[0]
+    const body = f.kind === 'scrape'
+      ? { kind: 'scrape', name, project: f.project, scrape: { url: f.url.trim(), intervalS: f.interval } }
+      : { kind: 'syslog', name, project: f.project, senders: f.senders.split(/[\s,;]+/).filter(Boolean) }
+    const created = await run(() => src.addSource(body))
+    if (!created) return
+    step.value = 2
+    waiting.value = true
+    if (f.kind === 'scrape') {
+      await src.scrapeNow(created.id).catch(() => null)
+      await src.reload()
+      arrived.value = src.byId(created.id) ?? created
+    } else {
+      arrived.value = await src.waitFor({ source: created.id, signal })
+    }
+  } else {
+    step.value = 2
+    waiting.value = true
+    const key = keys.keys.value.find((k) => k.id === f.tokenId)
+    arrived.value = await src.waitFor({ kind: f.kind, key: f.tokenId, keyObj: key, project: f.project, since, signal })
+  }
+  if (!signal.aborted) waiting.value = false
 }
-const arrivedSeries = computed(() => (arrived.value ? arrived.value.families.reduce((a, x) => a + x.series, 0) : 0))
+// Opens right away when you come by the ?add=1 link: by this point everything the reset needs is already declared
+watch(open, (v) => v && reset(), { immediate: true })
+
+const arrivedSeries = computed(() => (arrived.value ? (arrived.value.families?.reduce((a, x) => a + x.series, 0) || arrived.value.series || 0) : 0))
 function openSource() {
   open.value = false
   router.push(`/sources/${arrived.value.id}`)
@@ -364,6 +347,10 @@ function openSource() {
                 />
               </div>
             </div>
+            <label class="k-field">
+              <span>{{ t('sources.wizard.senders') }}</span>
+              <input v-model="form.senders" class="k-input is-mono" placeholder="10.0.4.12, 10.0.5.0/24" spellcheck="false" />
+            </label>
             <p class="setup__hint">{{ t('sources.wizard.syslogHint') }}</p>
           </template>
 
@@ -387,18 +374,19 @@ function openSource() {
               <b>{{ arrived.name }}</b> · {{ arrived.addr }} ·
               <template v-if="arrivedSeries">{{ seriesCount(arrivedSeries) }}</template>
               <template v-else>{{ t('sources.signal.logs') }}</template>
-              · {{ t('sources.wizard.inProject', { name: PROJECTS.find((p) => p.id === arrived.project).name }) }}
+              · {{ t('sources.wizard.inProject', { name: src.projectById(arrived.project)?.name ?? arrived.project }) }}
             </p>
           </template>
         </div>
       </div>
 
       <footer class="wiz__foot">
+        <p v-if="error" class="wiz__err" role="alert">{{ error }}</p>
         <UiButton v-if="step === 1" variant="quiet" @click="step = 0">{{ t('common.back') }}</UiButton>
         <span class="wiz__spacer" />
         <template v-if="step < 2">
           <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-          <UiButton variant="primary" :disabled="!canNext" @click="next">{{ step === 0 ? t('common.next') : form.kind === 'scrape' ? t('sources.wizard.connectBtn') : t('sources.wizard.applied') }}</UiButton>
+          <UiButton variant="primary" :disabled="!canNext || busy" @click="next">{{ step === 0 ? t('common.next') : form.kind === 'scrape' ? t('sources.wizard.connectBtn') : t('sources.wizard.applied') }}</UiButton>
         </template>
         <template v-else>
           <UiButton variant="ghost" @click="open = false">{{ arrived ? t('common.done') : t('common.close') }}</UiButton>
@@ -410,6 +398,13 @@ function openSource() {
 </template>
 
 <style scoped>
+.wiz__err {
+  flex: 1;
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
 .wiz {
   display: flex;
   flex-direction: column;

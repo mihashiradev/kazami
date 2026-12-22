@@ -3,7 +3,6 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertTriangle, Ban, FileText, Link2, LoaderCircle, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
-import TelemetryControls from '@/components/widgets/TelemetryControls.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -15,13 +14,11 @@ import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
-import { useTelemetry } from '@/composables/useTelemetry'
-import { RULE_TYPES, effectiveSeries, ruleMatches, uid, useSources } from '@/composables/useSources'
-import { HUB } from '@/data/mock'
-import { KINDS, METRIC_TYPES } from '@/data/sourcesMock'
-import { projectById } from '@/lib/fleet'
+import { Controls } from '@backend/controls'
+import { useAction } from '@/composables/useAction'
+import { useFamilies, useSources } from '@backend/sources'
 import { num } from '@/lib/format'
-import { HEAVY_SERIES, SOURCE_STATUS, lastSeen, rate, richText, seriesCount, seriesText } from '@/lib/sources'
+import { HEAVY_SERIES, KINDS, METRIC_TYPES, RULE_TYPES, SOURCE_STATUS, effectiveSeries, lastSeen, rate, richText, ruleMatches, seriesCount, seriesText } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
 import { seeded } from '@/lib/random'
 
@@ -29,13 +26,27 @@ import { seeded } from '@/lib/random'
 // and how it is connected.
 const route = useRoute()
 const router = useRouter()
-const tel = useTelemetry()
-const src = useSources()
+const src = useSources({ rates: true })
+const fam = useFamilies(() => route.params.id)
+const { busy, error, run } = useAction()
+let seq = 0
+const uid = (p) => `${p}${Date.now().toString(36)}${(++seq).toString(36)}`
 
-const s = computed(() => src.byId(route.params.id))
+// Source metrics arrive separately: the hub counts them from active series
+const s = computed(() => {
+  const found = src.byId(route.params.id)
+  if (!found) return null
+  const families = fam.items.value
+  const raw = families.reduce((a, f) => a + f.series, 0)
+  return { ...found, families, rawSeries: Math.max(found.rawSeries, raw), series: found.series || raw }
+})
+const may = computed(() => !!s.value && src.canEdit(s.value))
+// A source the hub discovered itself will reappear after deletion: one can only stop accepting its data
+const deletable = computed(() => !!s.value && (s.value.addedAt || s.value.kind === 'scrape' || s.value.kind === 'syslog'))
+const HUB = computed(() => src.endpoints.value)
 const crumbs = [{ label: t('sources.title'), to: '/sources' }]
 const status = computed(() => (s.value ? SOURCE_STATUS[s.value.status] : null))
-const project = computed(() => (s.value?.project ? projectById(s.value.project) : null))
+const project = computed(() => (s.value?.project ? (src.projectById(s.value.project) ?? { name: s.value.project, letter: '?', tint: 'ink' }) : null))
 const kind = computed(() => (s.value ? KINDS[s.value.kind] : null))
 const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -84,13 +95,10 @@ const heavy = computed(() =>
 )
 function quickRule(type, pattern) {
   const rules = [...s.value.rules, { id: uid('rl'), type, pattern, enabled: true }]
-  src.saveRules(s.value.id, rules)
+  run(() => src.saveRules(s.value.id, rules))
 }
 function removeRuleFor(f) {
-  src.saveRules(
-    s.value.id,
-    s.value.rules.filter((r) => !(r.type === 'drop_metric' && ruleMatches(r, f))),
-  )
+  run(() => src.saveRules(s.value.id, s.value.rules.filter((r) => !(r.type === 'drop_metric' && ruleMatches(r, f)))))
 }
 
 // ——— Logs ———
@@ -132,19 +140,14 @@ function addRule() {
   draftRules.value.push({ id: uid('rl'), type: 'drop_metric', pattern: '', enabled: true })
 }
 function applyRules() {
-  src.saveRules(
-    s.value.id,
-    draftRules.value.filter((r) => r.pattern.trim()),
-  )
+  run(() => src.saveRules(s.value.id, draftRules.value.filter((r) => r.pattern.trim())))
 }
 
 // ——— Connecting ———
 const scrapeRun = ref(null)
-function scrapeNow() {
+async function scrapeNow() {
   scrapeRun.value = 'running'
-  setTimeout(() => {
-    scrapeRun.value = { ms: Math.round(s.value.scrape.durationMs * (0.85 + Math.random() * 0.3)), at: new Date() }
-  }, 700)
+  scrapeRun.value = await src.scrapeNow(s.value.id).catch((e) => ({ ok: false, error: e.text ?? String(e) }))
 }
 const connectSnippet = computed(() => {
   const x = s.value
@@ -153,9 +156,9 @@ const connectSnippet = computed(() => {
   if (x.kind === 'otlp') {
     const grpc = x.transport === 'gRPC'
     const exp = grpc ? 'otlp/kazami' : 'otlphttp/kazami'
-    return { lang: 'yaml', title: t('sources.view.snippetExporter'), code: ['exporters:', `  ${exp}:`, `    endpoint: ${grpc ? HUB.otlpGrpc : HUB.otlpHttp}`, '    headers:', `      Authorization: Bearer ${token}`].join('\n') }
+    return { lang: 'yaml', title: t('sources.view.snippetExporter'), code: ['exporters:', `  ${exp}:`, `    endpoint: ${grpc ? HUB.value.otlpGrpc : HUB.value.otlpHttp}`, '    headers:', `      Authorization: Bearer ${token}`].join('\n') }
   }
-  if (x.kind === 'remote_write') return { lang: 'yaml', title: 'prometheus.yml', code: ['remote_write:', `  - url: ${HUB.url}/api/v1/write`, '    authorization:', `      credentials: ${token}`].join('\n') }
+  if (x.kind === 'remote_write') return { lang: 'yaml', title: 'prometheus.yml', code: ['remote_write:', `  - url: ${HUB.value.remoteWrite}`, '    authorization:', `      credentials: ${token}`].join('\n') }
   if (x.kind === 'scrape') {
     return {
       lang: 'yaml',
@@ -163,21 +166,20 @@ const connectSnippet = computed(() => {
       code: [`- job_name: ${x.resource.job}`, `  scrape_interval: ${x.interval}s`, `  scrape_timeout: ${x.scrape.timeout}s`, `  metrics_path: ${new URL(x.scrape.url).pathname}`, '  static_configs:', `    - targets: ['${new URL(x.scrape.url).host}']`].join('\n'),
     }
   }
-  return { lang: 'shell', title: 'rsyslog', code: `*.* @${HUB.url.replace(/^https?:\/\//, '')}:514` }
+  return { lang: 'shell', title: 'rsyslog', code: `*.* @${HUB.value.syslog || `${HUB.value.url.replace(/^https?:\/\//, '')}:514`}` }
 })
 
 // ——— Actions ———
 const bindOpen = ref(false)
 const confirmDrop = ref(false)
-function drop() {
-  src.remove(s.value.id)
-  router.push('/sources')
+async function drop() {
+  if (await run(() => (deletable.value ? src.remove(s.value.id) : src.reject(s.value.id)))) router.push('/sources')
 }
 </script>
 
 <template>
   <PageTopBar :title="s?.name ?? t('sources.view.fallbackTitle')" :crumbs="crumbs">
-    <TelemetryControls class="hide-sm" />
+    <component :is="Controls" class="hide-sm" />
   </PageTopBar>
 
   <div v-if="!s" class="src src--missing">
@@ -203,31 +205,37 @@ function drop() {
       </p>
       <div v-if="s.tags.length" class="src__tags"><UiTag v-for="tag in s.tags" :key="tag" :tag="tag" /></div>
 
-      <div class="src__actions">
+      <div v-if="may" class="src__actions">
         <UiButton v-if="!s.project" variant="primary" size="sm" @click="bindOpen = true"><Link2 />{{ t('sources.view.bindToProject') }}</UiButton>
         <UiButton v-else variant="ghost" size="sm" @click="bindOpen = true"><Pencil />{{ t('sources.view.projectAndName') }}</UiButton>
-        <UiButton v-if="s.status !== 'revoked'" variant="ghost" size="sm" @click="src.setPaused(s.id, !s.paused)">
+        <UiButton v-if="s.status !== 'revoked'" variant="ghost" size="sm" :disabled="busy" @click="run(() => src.setPaused(s.id, !s.paused))">
           <component :is="s.paused ? Play : Pause" />{{ s.paused ? t('sources.view.resume') : t('sources.view.pause') }}
         </UiButton>
         <UiButton v-if="s.logs" variant="quiet" size="sm" as="RouterLink" :to="logsLink"><FileText />{{ t('sources.signal.logsTitle') }}</UiButton>
         <span class="src__spacer" />
         <UiButton v-if="!confirmDrop" variant="quiet" size="sm" @click="confirmDrop = true">
-          <component :is="s.addedAt ? Trash2 : Ban" />{{ s.addedAt ? t('common.delete') : t('sources.actions.stopAccepting') }}
+          <component :is="deletable ? Trash2 : Ban" />{{ deletable ? t('common.delete') : t('sources.actions.stopAccepting') }}
         </UiButton>
         <UiButton v-else variant="primary" size="sm" class="src__danger" @click="drop">
-          {{ s.addedAt ? t('sources.view.deleteConfirm') : t('sources.view.stopConfirm') }}
+          {{ deletable ? t('sources.view.deleteConfirm') : t('sources.view.stopConfirm') }}
         </UiButton>
       </div>
     </header>
 
+    <p v-if="error || fam.failed.value" class="src__err" role="alert">{{ error || fam.failed.value }}</p>
+
     <div v-if="!s.project" class="src__banner">
       <AlertTriangle :size="16" />
       <p>{{ t('sources.view.unboundBanner') }}</p>
-      <UiButton variant="ghost" size="sm" @click="bindOpen = true">{{ t('sources.actions.bind') }}</UiButton>
+      <UiButton v-if="may" variant="ghost" size="sm" @click="bindOpen = true">{{ t('sources.actions.bind') }}</UiButton>
     </div>
     <div v-else-if="s.status === 'stale'" class="src__banner is-crit">
       <AlertTriangle :size="16" />
       <p>{{ kind.mode === 'push' ? t('sources.view.stalePush', { n: s.lastMin }) : t('sources.view.stalePull', { n: s.lastMin }) }}</p>
+    </div>
+    <div v-else-if="s.status === 'error'" class="src__banner is-crit">
+      <AlertTriangle :size="16" />
+      <p>{{ t('sources.view.errorBanner', { error: s.scrape?.lastError ?? '' }) }}</p>
     </div>
     <div v-else-if="s.status === 'revoked'" class="src__banner">
       <AlertTriangle :size="16" />
@@ -257,7 +265,7 @@ function drop() {
     <div v-if="charts.length" class="src__charts" :style="{ '--n': Math.min(charts.length, 2) }">
       <section v-for="c in charts.slice(0, 2)" :key="c.key" class="src__chart">
         <h2>{{ c.title }}, {{ c.unit }}</h2>
-        <TimeChart :series="[{ name: c.title, values: c.values }]" :labels="tel.axisLabels.value" :decimals="0" :height="150" />
+        <TimeChart :series="[{ name: c.title, values: c.values }]" :labels="src.timeline.value.axis" :decimals="0" :height="150" />
       </section>
     </div>
 
@@ -272,7 +280,7 @@ function drop() {
         <p>
           <template v-for="(part, i) in richText('sources.view.heavy', { label: h.label, metric: h.family.name }, { values: num(h.values), series: seriesCount(h.family.eff), share: Math.round(h.family.share * 100) }, h.values)" :key="i"><code v-if="part.code">{{ part.code }}</code><template v-else>{{ part.text }}</template></template>
         </p>
-        <UiButton variant="ghost" size="sm" @click="quickRule('drop_label', h.label)">{{ t('sources.view.heavyAction', { label: h.label, series: seriesCount(Math.ceil(h.family.eff / h.values)) }) }}</UiButton>
+        <UiButton v-if="may" variant="ghost" size="sm" :disabled="busy" @click="quickRule('drop_label', h.label)">{{ t('sources.view.heavyAction', { label: h.label, series: seriesCount(Math.ceil(h.family.eff / h.values)) }) }}</UiButton>
       </div>
 
       <div class="mtable">
@@ -289,7 +297,7 @@ function drop() {
             <s v-else>{{ f.name }}</s>
             <small>{{ f.help }}</small>
           </span>
-          <span class="mrow__type">{{ METRIC_TYPES[f.type] }}</span>
+          <span class="mrow__type">{{ METRIC_TYPES[f.type] ?? f.type }}</span>
           <span class="mrow__labels">
             <span v-for="l in f.labels" :key="l" class="k-chip" :class="{ 'is-heavy': f.heavy?.[l] && !s.rules.some((r) => r.type === 'drop_label' && r.pattern === l) }">{{ l }}</span>
           </span>
@@ -301,7 +309,7 @@ function drop() {
             </span>
             <i :style="{ width: `${Math.max(2, f.share * 100)}%` }" :class="{ 'is-heavy': f.eff >= HEAVY_SERIES }" />
           </span>
-          <span class="mrow__act">
+          <span v-if="may" class="mrow__act">
             <UiButton v-if="!f.dropped" variant="quiet" size="sm" @click="quickRule('drop_metric', f.name)">{{ t('sources.actions.stopAccepting') }}</UiButton>
             <UiButton v-else variant="quiet" size="sm" @click="removeRuleFor(f)">{{ t('sources.actions.restore') }}</UiButton>
           </span>
@@ -369,7 +377,7 @@ function drop() {
           {{ t('sources.view.seriesTotal') }} {{ seriesText(s.rawSeries) }} → <b>{{ seriesText(draftTotal) }}</b>
           <template v-if="draftTotal < s.rawSeries"> (−{{ Math.round((1 - draftTotal / s.rawSeries) * 100) }} %)</template>
         </span>
-        <UiButton variant="primary" size="sm" :disabled="!dirty" @click="applyRules">{{ t('sources.view.apply') }}</UiButton>
+        <UiButton v-if="may" variant="primary" size="sm" :disabled="!dirty || busy" @click="applyRules">{{ t('sources.view.apply') }}</UiButton>
       </div>
     </section>
 
@@ -390,7 +398,11 @@ function drop() {
         </template>
         <template v-else>
           <dt>{{ t('sources.view.hubReceiver') }}</dt>
-          <dd class="is-mono">{{ s.kind === 'otlp' ? (s.transport === 'gRPC' ? HUB.otlpGrpc : HUB.otlpHttp) : s.kind === 'remote_write' ? `${HUB.url}/api/v1/write` : `${HUB.url.replace(/^https?:\/\//, '')}:514` }}</dd>
+          <dd class="is-mono">{{ s.kind === 'otlp' ? (s.transport === 'gRPC' ? HUB.otlpGrpc : HUB.otlpHttp) : s.kind === 'remote_write' ? HUB.remoteWrite : HUB.syslog }}</dd>
+          <template v-if="s.senders?.length">
+            <dt>{{ t('sources.view.senders') }}</dt>
+            <dd class="is-mono">{{ s.senders.join(', ') }}</dd>
+          </template>
           <dt>{{ t('sources.view.token') }}</dt>
           <dd>
             <template v-if="s.token">
@@ -407,10 +419,11 @@ function drop() {
       </dl>
 
       <div v-if="s.scrape" class="conn__scrape">
-        <UiButton variant="ghost" size="sm" :disabled="scrapeRun === 'running' || s.paused" @click="scrapeNow">
+        <UiButton v-if="may" variant="ghost" size="sm" :disabled="scrapeRun === 'running' || s.paused" @click="scrapeNow">
           <LoaderCircle v-if="scrapeRun === 'running'" class="spin" />{{ t('sources.view.scrapeNow') }}
         </UiButton>
-        <span v-if="scrapeRun && scrapeRun !== 'running'" class="is-ok tnum">200 OK · {{ t('sources.units.ms', { n: scrapeRun.ms }) }} · {{ seriesCount(s.rawSeries) }}</span>
+        <span v-if="scrapeRun?.ok" class="is-ok tnum">200 OK · {{ t('sources.units.ms', { n: scrapeRun.durationMs }) }} · {{ seriesCount(scrapeRun.samples) }}</span>
+        <span v-else-if="scrapeRun && scrapeRun !== 'running'" class="is-err">{{ scrapeRun.error }}</span>
       </div>
 
       <UiCodeBlock v-if="connectSnippet" :code="connectSnippet.code" :lang="connectSnippet.lang" :title="connectSnippet.title" />
@@ -421,6 +434,12 @@ function drop() {
 </template>
 
 <style scoped>
+.src__err {
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
 .src {
   container-type: inline-size;
   padding: 32px clamp(28px, 3vw, 56px) 80px;
@@ -888,6 +907,10 @@ function drop() {
   align-items: center;
   gap: 12px;
   font-size: 12.5px;
+}
+
+.is-err {
+  color: var(--status-crit);
 }
 
 .is-ok {

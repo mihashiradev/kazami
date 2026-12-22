@@ -1,7 +1,7 @@
 import { Controls } from './controls'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import { useAlerting } from '@backend/alerting'
-import { useSources } from '@/composables/useSources'
+import { useSources } from './sources'
 import { isProblemHost } from '@/data/hostRowsMock'
 import { hostsOf, projectLevel, projectSummary } from '@/lib/projects'
 

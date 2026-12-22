@@ -11,9 +11,10 @@ import Sparkline from '@/components/charts/Sparkline.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import TokenModal from '@/components/sources/TokenModal.vue'
-import { useSources } from '@/composables/useSources'
+import { useSources } from '@backend/sources'
 import { SOURCE_STATUS, lastSeen, rate, seriesCount, signalLabel } from '@/lib/sources'
 import { normalize } from '@/lib/format'
+import { useAction } from '@/composables/useAction'
 import { localeTag, t } from '@/i18n'
 
 // Project sources: who sends metrics and logs, how much, and with which keys.
@@ -22,7 +23,10 @@ const props = defineProps({
   summary: { type: Object, default: null },
 })
 
-const src = useSources()
+const src = useSources({ rates: true })
+const keyList = src.keys
+keyList.load().catch(() => {})
+const { error, run } = useAction()
 const id = computed(() => props.project.id)
 
 // ——— Sources ———
@@ -61,15 +65,16 @@ function bind(s) {
 // ——— Project ingest keys ———
 const tokenOpen = ref(false)
 const confirmToken = ref(null)
-const keys = computed(() => src.state.tokens.filter((tk) => tk.project === id.value))
+const keys = computed(() => keyList.keys.value.filter((tk) => tk.project === id.value))
 const usage = (tid) => src.tokenUsage.value[tid] ?? []
 const usedText = (tk) => {
   if (tk.revoked) return t('projects.sources.keyRevoked')
   if (usage(tk.id).some((s) => s.status !== 'stale')) return t('projects.sources.keyInUse')
-  if (tk.lastUsedMin == null) return t('projects.sources.keyNeverUsed')
-  if (tk.lastUsedMin < 60) return t('format.minAgo', { n: tk.lastUsedMin })
-  if (tk.lastUsedMin < 1440) return t('format.hAgo', { n: Math.round(tk.lastUsedMin / 60) })
-  return t('format.dAgo', { n: Math.round(tk.lastUsedMin / 1440) })
+  if (tk.lastUsedAt == null) return t('projects.sources.keyNeverUsed')
+  const min = Math.round((Date.now() - tk.lastUsedAt) / 60000)
+  if (min < 60) return t('format.minAgo', { n: min })
+  if (min < 1440) return t('format.hAgo', { n: Math.round(min / 60) })
+  return t('format.dAgo', { n: Math.round(min / 1440) })
 }
 const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
@@ -84,7 +89,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <template v-if="totals.points"> · {{ rate(totals.points) }} {{ t('projects.sources.pointsPerSec') }}</template>
           <template v-if="totals.lines"> · {{ rate(totals.lines) }} {{ t('projects.sources.linesPerSec') }}</template>
         </p>
-        <UiLinkMore to="/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
+        <UiLinkMore v-if="src.canEdit({ project: project.id })" to="/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
       </header>
 
       <template v-if="own.length">
@@ -121,7 +126,9 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
       </p>
     </section>
 
-    <section v-if="unbound.length" class="ptab__section psrc__unbound">
+    <p v-if="error" class="psrc__err" role="alert">{{ error }}</p>
+
+    <section v-if="unbound.length && src.canOrg.value" class="ptab__section psrc__unbound">
       <header class="ptab__section-head">
         <h2>{{ t('projects.sources.unboundTitle') }}</h2>
         <p>{{ t('projects.sources.unboundHint') }}</p>
@@ -134,7 +141,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           </RouterLink>
           <KindBadge :kind="s.kind" />
           <span class="srcrow__tags"><UiTag v-for="tag in s.tags.slice(0, 3)" :key="tag" :tag="tag" /></span>
-          <UiButton variant="ghost" size="sm" @click="bind(s)"><Link2 />{{ t('projects.sources.bind') }}</UiButton>
+          <UiButton v-if="src.canOrg.value" variant="ghost" size="sm" @click="bind(s)"><Link2 />{{ t('projects.sources.bind') }}</UiButton>
         </li>
       </ul>
     </section>
@@ -143,7 +150,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
       <header class="ptab__section-head">
         <h2>{{ t('projects.sources.keysTitle') }}</h2>
         <p>{{ t('projects.sources.keysHint') }}</p>
-        <UiButton variant="ghost" size="sm" @click="tokenOpen = true"><Plus />{{ t('projects.sources.newKey') }}</UiButton>
+        <UiButton v-if="keyList.projects.value.some((p) => p.id === project.id)" variant="ghost" size="sm" @click="tokenOpen = true"><Plus />{{ t('projects.sources.newKey') }}</UiButton>
       </header>
       <ul v-if="keys.length" class="ptab__list">
         <li v-for="tk in keys" :key="tk.id" class="tok" :class="{ 'is-revoked': tk.revoked }">
@@ -158,11 +165,11 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <span class="tok__actions">
             <template v-if="!tk.revoked">
               <UiButton v-if="confirmToken !== tk.id" variant="quiet" size="sm" @click="confirmToken = tk.id">{{ t('projects.sources.revoke') }}</UiButton>
-              <UiButton v-else variant="primary" size="sm" @click="(src.revokeToken(tk.id), (confirmToken = null))">
+              <UiButton v-else variant="primary" size="sm" @click="run(async () => (await keyList.revoke(tk), (confirmToken = null)))">
                 {{ usage(tk.id).length ? t('projects.sources.revokeUsed', usage(tk.id).length) : t('projects.sources.revoke') }}
               </UiButton>
             </template>
-            <UiButton v-else variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="src.removeToken(tk.id)"><Trash2 /></UiButton>
+            <UiButton v-else variant="quiet" size="sm" icon-only :title="t('common.delete')" @click="run(() => keyList.remove(tk))"><Trash2 /></UiButton>
           </span>
         </li>
       </ul>
@@ -171,11 +178,16 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   </div>
 
   <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
-  <TokenModal v-model:open="tokenOpen" :project="project.id" />
+  <TokenModal v-model:open="tokenOpen" :project="project.id" :api="keyList" />
 </template>
 
 <style scoped src="./tab.css"></style>
 <style scoped>
+.psrc__err {
+  font-size: 12.5px;
+  color: var(--status-crit);
+}
+
 .psrc__first {
   margin-top: 0;
 }

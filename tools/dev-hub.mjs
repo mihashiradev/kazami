@@ -18,7 +18,7 @@ const env = { GOTOOLCHAIN: 'auto', ...process.env, CGO_ENABLED: '0' }
 const build = spawnSync('go', ['build', '-o', bin, './cmd/kazami-hub'], { cwd: root, env, stdio: 'inherit' })
 if (build.status !== 0) process.exit(1)
 
-const hub = spawn(bin, ['--data-dir', dir, '--http-addr', 'localhost:18080', '--otlp-http-addr', 'localhost:4318', '--otlp-grpc-addr', 'localhost:4317'], {
+const hub = spawn(bin, ['--data-dir', dir, '--http-addr', 'localhost:18080', '--otlp-http-addr', 'localhost:4318', '--otlp-grpc-addr', 'localhost:4317', '--syslog-addr', 'localhost:514'], {
   env: { ...env, KAZAMI_SECRET_KEY: readFileSync(keyFile, 'utf8'), KAZAMI_PUBLIC_URL: process.argv[2] ?? 'http://localhost:18080' },
   stdio: 'inherit',
 })

@@ -49,6 +49,7 @@ export default {
     gauge: 'gauge',
     histogram: 'histogram',
     summary: 'summary',
+    unknown: 'no type',
   },
   ruleTypes: {
     dropMetric: 'Drop metrics',
@@ -93,6 +94,8 @@ export default {
     colData: 'Data',
     empty: 'Nothing matches the filter.',
     rejected: 'Not accepting data from {n} source. | Not accepting data from {n} sources.',
+    syslogUnknown: 'Accept syslog from unknown addresses',
+    syslogUnknownHint: 'The hub listens on {addr}. Lines of an unknown sender become an unknown source of this organization.',
   },
 
   tokens: {
@@ -191,6 +194,8 @@ export default {
     tokenPlaceholder: 'key',
     snippetExporter: 'collector exporter',
     snippetScrape: 'how the hub scrapes the target',
+    errorBanner: 'The last reading failed: {error}',
+    senders: 'Senders',
   },
 
   bind: {
@@ -204,6 +209,7 @@ export default {
     tags: 'Tags',
     attrs: 'Attributes sent by the source',
     submit: 'Assign',
+    moveWhy: 'New data goes to the chosen project. What has come already stays where it is.',
   },
 
   tokenModal: {
@@ -254,7 +260,7 @@ export default {
     devicePlaceholder: 'E.g. office-gw',
     hubPort: 'Hub port',
     port: 'Port',
-    syslogHint: 'Syslog can’t carry a key, so the hub only accepts it from trusted networks — set them in the hub settings.',
+    syslogHint: 'Syslog cannot carry a key, so the hub knows a sender by its address. Lines from other addresses become unknown sources.',
     config: 'Config',
     firstScrape: 'Running the first scrape…',
     waiting: 'Waiting for the first data…',
@@ -264,6 +270,7 @@ export default {
     connectBtn: 'Connect',
     applied: 'I’ve applied the config',
     openSource: 'Open source',
+    senders: 'Addresses of the senders: IPs or networks, separated by commas',
   },
 
   // Demo data: ingest keys and metric descriptions

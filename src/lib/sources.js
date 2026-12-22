@@ -1,6 +1,23 @@
 import { t } from '@/i18n'
 import { num } from '@/lib/format'
 
+// Connection kinds. push: the source sends on its own, pull: the hub fetches on its own.
+export const KINDS = {
+  otlp: { label: 'OTLP', short: 'OTLP', mode: 'push', hint: t('sources.kinds.otlp') },
+  scrape: { label: 'Prometheus scrape', short: 'Scrape', mode: 'pull', hint: t('sources.kinds.scrape') },
+  remote_write: { label: 'Prometheus remote_write', short: 'remote_write', mode: 'push', hint: t('sources.kinds.remoteWrite') },
+  syslog: { label: 'Syslog', short: 'Syslog', mode: 'push', hint: t('sources.kinds.syslog') },
+}
+
+// Metric types, as Prometheus writes them
+export const METRIC_TYPES = {
+  counter: t('sources.metricTypes.counter'),
+  gauge: t('sources.metricTypes.gauge'),
+  histogram: t('sources.metricTypes.histogram'),
+  summary: t('sources.metricTypes.summary'),
+  unknown: t('sources.metricTypes.unknown'),
+}
+
 // Source states: status dot, caption and what to do about it
 export const SOURCE_STATUS = {
   ok: { dot: 'ok', label: t('sources.status.ok'), tone: 'ok' },
@@ -55,4 +72,34 @@ export function richText(key, codes = {}, params = {}, count = null) {
   return text
     .split('\u0001')
     .map((part, i) => (i % 2 ? { code: codes[part] } : { text: part }))
+}
+
+// Source series filters
+// drop_metric: do not accept metrics whose name matches the pattern (* is any characters)
+// drop_label: remove a label from all metrics (series with different values are merged)
+export const RULE_TYPES = [
+  { value: 'drop_metric', label: t('sources.ruleTypes.dropMetric') },
+  { value: 'drop_label', label: t('sources.ruleTypes.dropLabel') },
+]
+const glob = (pattern) => new RegExp(`^${pattern.trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`)
+export function ruleMatches(rule, family) {
+  if (!rule.pattern?.trim()) return false
+  if (rule.type === 'drop_metric') {
+    try {
+      return glob(rule.pattern).test(family.name)
+    } catch {
+      return false
+    }
+  }
+  return family.labels.includes(rule.pattern.trim())
+}
+/** How many series a metric will keep after the filters */
+export function effectiveSeries(family, rules) {
+  let n = family.series
+  for (const r of rules ?? []) {
+    if (r.enabled === false || !ruleMatches(r, family)) continue
+    if (r.type === 'drop_metric') return 0
+    n = Math.ceil(n / (family.heavy?.[r.pattern.trim()] ?? 1))
+  }
+  return n
 }

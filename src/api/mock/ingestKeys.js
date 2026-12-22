@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useSources } from '@/composables/useSources'
+import { useSources } from './sources'
 import { HUB, PROJECTS } from '@/data/mock'
 import { t } from '@/i18n'
 

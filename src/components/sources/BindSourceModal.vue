@@ -6,8 +6,8 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiTagsInput from '@/components/ui/UiTagsInput.vue'
 import KindBadge from './KindBadge.vue'
-import { PROJECTS } from '@/data/mock'
-import { useSources } from '@/composables/useSources'
+import { useSources } from '@backend/sources'
+import { useAction } from '@/composables/useAction'
 import { t } from '@/i18n'
 import { richText, seriesCount } from '@/lib/sources'
 
@@ -17,14 +17,17 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ source: { type: Object, default: null } })
 
 const src = useSources()
+const { busy, error, run } = useAction()
 const draft = ref(null)
+const PROJECTS = computed(() => src.targets.value)
 
 // Project suggestion based on resource attributes
 function guessProject(s) {
-  const env = String(s.resource['deployment.environment'] ?? s.tags.find((tag) => tag.startsWith('env:'))?.slice(4) ?? '')
-  if (/prod/.test(env)) return 'prod'
-  if (/stag|dev|test/.test(env)) return 'stage'
-  return s.project ?? null
+  if (s.project) return s.project
+  const env = String(s.resource?.['deployment.environment'] ?? s.resource?.['deployment.environment.name'] ?? s.tags.find((tag) => tag.startsWith('env:'))?.slice(4) ?? '').toLowerCase()
+  const word = /prod/.test(env) ? 'prod' : /stag/.test(env) ? 'stag' : /dev|test/.test(env) ? 'dev' : env
+  const found = word && PROJECTS.value.find((p) => p.id.toLowerCase().includes(word) || p.name.toLowerCase().includes(word))
+  return found?.id ?? null
 }
 // Name suggestion: namespace/service/host is clearer than "otel-collector"
 const nameHints = computed(() => {
@@ -38,16 +41,17 @@ watch(
   open,
   (v) => {
     if (!v || !props.source) return
-    draft.value = { project: props.source.project ?? guessProject(props.source), name: props.source.name, tags: [...props.source.tags] }
+    error.value = ''
+    draft.value = { project: guessProject(props.source), name: props.source.name, tags: [...props.source.tags] }
   },
   { immediate: true },
 )
 
 const valid = computed(() => draft.value?.project && draft.value.name.trim())
-function save() {
+async function save() {
   if (!valid.value) return
-  src.bind(props.source.id, { project: draft.value.project, name: draft.value.name.trim(), tags: draft.value.tags })
-  open.value = false
+  const d = draft.value
+  if (await run(() => src.bind(props.source.id, { project: d.project, name: d.name.trim(), tags: d.tags }))) open.value = false
 }
 </script>
 
@@ -69,6 +73,7 @@ function save() {
         <p v-if="!source.project" class="bind__why">
           {{ t('sources.bind.why') }}
         </p>
+        <p v-else class="bind__why">{{ t('sources.bind.moveWhy') }}</p>
 
         <div class="k-field">
           <span>{{ t('sources.bind.project') }}</span>
@@ -107,8 +112,9 @@ function save() {
       </div>
 
       <footer class="bind__foot">
+        <p v-if="error" class="bind__err" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="!valid" @click="save">{{ source.project ? t('common.save') : t('sources.bind.submit') }}</UiButton>
+        <UiButton variant="primary" :disabled="!valid || busy" @click="save">{{ source.project ? t('common.save') : t('sources.bind.submit') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -266,6 +272,13 @@ function save() {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-ink-black);
+}
+
+.bind__err {
+  flex: 1;
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--status-crit);
 }
 
 .bind__foot {

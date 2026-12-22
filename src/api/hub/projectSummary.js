@@ -2,17 +2,19 @@ import { computed } from 'vue'
 import { alertList } from './alertList'
 import { Controls } from './controls'
 import { useFleet, useFleetContainers } from './fleet'
+import { useSources } from './sources'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import { isProblem } from '@/lib/containerRows'
 
 const STATES = ['off', 'warn', 'ok']
 
-const EMPTY = { hosts: 0, online: 0, offline: 0, problemHosts: 0, containers: 0, running: 0, problemContainers: 0, alerts: 0, firing: 0, critical: 0, pending: 0, acked: 0, silenced: 0 }
+const EMPTY = { hosts: 0, online: 0, offline: 0, problemHosts: 0, containers: 0, running: 0, problemContainers: 0, alerts: 0, firing: 0, critical: 0, pending: 0, acked: 0, silenced: 0, sources: 0, staleSources: 0 }
 
-/** Project summary: () => (id) => summary | null. It has no sources yet */
+/** Project summary: () => (id) => summary | null */
 export function useProjectSummary() {
   const hosts = useFleet()
   const boxes = useFleetContainers()
+  const src = useSources()
   const all = computed(() => {
     const out = {}
     const of = (id) => (out[id] ??= { ...EMPTY, strip: [] })
@@ -29,6 +31,12 @@ export function useProjectSummary() {
       if (c.status === 'running') s.running++
       if (isProblem(c)) s.problemContainers++
     }
+    for (const s of src.sources.value) {
+      if (!s.project) continue
+      const one = of(s.project)
+      one.sources++
+      if (['stale', 'error', 'revoked'].includes(s.status)) one.staleSources++
+    }
     for (const a of alertList.items.value) {
       const s = of(a.project)
       s.alerts++
@@ -41,7 +49,7 @@ export function useProjectSummary() {
   return (id) => {
     if (!hosts.ready.value) return null
     const s = all.value[id] ?? { ...EMPTY, strip: [] }
-    return { ...s, level: s.offline || s.critical ? 'crit' : s.firing || s.problemHosts || s.problemContainers ? 'warn' : 'ok' }
+    return { ...s, level: s.offline || s.critical ? 'crit' : s.firing || s.problemHosts || s.problemContainers || s.staleSources ? 'warn' : 'ok' }
   }
 }
 

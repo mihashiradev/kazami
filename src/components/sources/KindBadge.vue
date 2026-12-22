@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { KINDS } from '@/data/sourcesMock'
+import { KINDS } from '@/lib/sources'
 
 // How the source is connected: OTLP, scrape, remote_write or syslog
 const props = defineProps({ kind: { type: String, required: true }, transport: { type: String, default: '' } })

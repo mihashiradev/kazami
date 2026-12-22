@@ -127,11 +127,13 @@ type sources struct {
 	mu     sync.Mutex
 	byKey  map[sourceKey]*source
 	active map[string]*activity // by id
-	round  int
+	// programs remembers the last source of a program of remote write, see writeRemote.
+	programs map[string]string
+	round    int
 }
 
 func newSources() *sources {
-	return &sources{byKey: map[sourceKey]*source{}, active: map[string]*activity{}}
+	return &sources{byKey: map[sourceKey]*source{}, active: map[string]*activity{}, programs: map[string]string{}}
 }
 
 // ForgetSources makes the hub read the sources of an organization again: one has changed.

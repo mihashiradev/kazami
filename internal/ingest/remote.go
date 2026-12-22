@@ -209,6 +209,22 @@ func fromRemote(raw []byte) (Batch, error) {
 func (s *Service) writeRemote(ctx context.Context, r *http.Request, k *key, b Batch) (map[metrics.Reason]int, error) {
 	seen := seenHTTP(r, s.trusted)
 	identity, name := identityRemote(k.id, r.UserAgent(), b)
+	// Prometheus sends descriptions of metrics in requests of their own: they belong to the source
+	// that the same program has sent series from.
+	program := k.id + "|" + r.UserAgent()
+	if len(b.Series) == 0 {
+		s.src.mu.Lock()
+		last, ok := s.src.programs[program]
+		s.src.mu.Unlock()
+		if !ok {
+			return s.write(ctx, "remote_write", k, b)
+		}
+		identity = last
+	} else {
+		s.src.mu.Lock()
+		s.src.programs[program] = identity
+		s.src.mu.Unlock()
+	}
 	seen.Name, seen.Resource = name, map[string]string{"user_agent": clip(r.UserAgent(), 300)}
 	src, err := s.source(ctx, k.org, k.project, k.id, KindRemote, identity, seen)
 	if errors.Is(err, errTooManySources) {
