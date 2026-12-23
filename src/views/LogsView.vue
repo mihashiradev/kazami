@@ -11,9 +11,13 @@ import LogHistogram from '@/components/logs/LogHistogram.vue'
 import LogFacets from '@/components/logs/LogFacets.vue'
 import LogList from '@/components/logs/LogList.vue'
 import LogDetails from '@/components/logs/LogDetails.vue'
+import CountBuilder from '@/components/logs/CountBuilder.vue'
+import CountResult from '@/components/logs/CountResult.vue'
+import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { useHotkey, isTypingTarget } from '@/composables/useHotkey'
 import { duration, num } from '@/lib/format'
+import { equals, fieldText, joinSteps, parseSteps, splitSteps, stepsText } from '@/lib/logSteps'
 import { t } from '@/i18n'
 import { stamp } from '@/lib/time'
 
@@ -28,17 +32,20 @@ const DIMS = ['level', 'type', 'project', 'host', 'name']
 const listOf = (v) => (v ? String(v).split(',').filter(Boolean) : [])
 const filters = computed(() => Object.fromEntries(DIMS.map((d) => [d, new Set(listOf(route.query[d]))])))
 const text = computed(() => String(route.query.q ?? ''))
+// The query is a search and, after |, count steps: "level:error | count by name"
+const parts = computed(() => splitSteps(text.value))
+const counting = computed(() => !!parts.value.steps)
 
-function setQuery(patch) {
+function setQuery(patch, go = 'replace') {
   const next = { ...route.query, ...patch }
   for (const k of Object.keys(next)) if (next[k] == null || next[k] === '') delete next[k]
-  router.replace({ query: next })
+  return router[go]({ query: next })
 }
 
 const asked = computed(() => ({ from: Number(route.query.from) || 0, to: Number(route.query.to) || 0 }))
-const logs = useLogs({ filters: () => filters.value, text: () => text.value, asked: () => asked.value })
+const logs = useLogs({ filters: () => filters.value, text: () => parts.value.search, steps: () => parts.value.steps || null, asked: () => asked.value })
 // selection is the chosen window; only the part of it from the URL that falls within the current period applies
-const { selection, start, end, ready, failed, notes, hist, facets, lines, total, partial, more } = logs
+const { selection, start, end, ready, failed, notes, hist, facets, lines, total, partial, more, counts } = logs
 watch(asked, (w) => logs.reach?.(w), { immediate: true })
 
 function setWindow(range) {
@@ -62,14 +69,15 @@ watch(text, (v) => (draft.value = v))
 let typing
 watch(draft, (v) => {
   clearTimeout(typing)
-  if (FILTER.test(v)) return // filters are applied on Enter
+  if (FILTER.test(v) || splitSteps(v).steps != null) return // filters and counting are applied on Enter
   typing = setTimeout(() => v !== text.value && setQuery({ q: v.trim() || null }), 300)
 })
 
 function submit() {
   clearTimeout(typing)
   const patch = {}
-  const rest = draft.value.replace(new RegExp(FILTER, 'gi'), (all, space, key, value) => {
+  const { search, steps } = splitSteps(draft.value)
+  const rest = search.replace(new RegExp(FILTER, 'gi'), (all, space, key, value) => {
     const dim = KEY_ALIASES[key.toLowerCase()]
     const set = new Set(patch[dim] ?? filters.value[dim])
     for (const v of value.match(/"[^"]*"|[^,"]+/g) ?? []) if (v !== '""') set.add(v.replaceAll('"', ''))
@@ -77,9 +85,49 @@ function submit() {
     return space
   })
   for (const dim of Object.keys(patch)) patch[dim] = [...patch[dim]].join(',')
-  patch.q = rest.trim() || null
+  patch.q = joinSteps(rest.trim(), steps) || null
+  if (patch.q === (text.value || null)) draft.value = text.value
   setQuery(patch)
 }
+
+// ——— Counting ———
+// The builder shows the steps from the query line while they are typed; a choice in it runs right away
+const typed = computed(() => splitSteps(draft.value))
+const steps = computed(() => parseSteps(typed.value.steps ?? ''))
+function setSteps(next) {
+  draft.value = joinSteps(typed.value.search, next && stepsText(next))
+  submit()
+}
+let lastSteps = null
+const mode = computed({
+  get: () => (counting.value ? 'count' : 'lines'),
+  set(v) {
+    if (v === 'lines') lastSteps = steps.value ?? lastSteps
+    setSteps(v === 'count' ? (lastSteps ?? parseSteps('count by name')) : null)
+  },
+})
+const sortBy = (name) => {
+  const now = steps.value
+  if (!now) return
+  const current = now.sort || (now.calls.length && stepsText({ ...now, calls: [now.calls[0]], by: [], every: '', sort: '', asc: false, limit: 0 }))
+  setSteps({ ...now, sort: name, asc: current === name ? !now.asc : now.by.includes(name) })
+}
+/** Conditions for lines whose fields equal these values */
+function conditions(list) {
+  const patch = {}
+  const extra = []
+  for (const [field, value] of list) {
+    if (value === '') continue
+    if (DIMS.includes(field)) patch[field] = value
+    else extra.push(equals(field, value))
+  }
+  return { ...patch, q: [parts.value.search, ...extra].filter(Boolean).join(' ') || null }
+}
+// Going to the lines is a new history step: "Back" returns the counting
+const openGroup = (by) => setQuery(conditions(by.map((v, i) => [counts.answer.value.by[i], v])), 'push')
+const filterBy = (field, value) => setQuery(conditions([[field, value]]), 'push')
+const countBy = (field) => setQuery({ q: joinSteps(parts.value.search, `count by ${fieldText(field)}`) }, 'push')
+const view = computed({ get: () => String(route.query.view ?? ''), set: (v) => setQuery({ view: v }) })
 
 const chips = computed(() => {
   const out = []
@@ -88,7 +136,7 @@ const chips = computed(() => {
   }
   return out
 })
-const hasFilters = computed(() => chips.value.length || text.value || selection.value)
+const hasFilters = computed(() => chips.value.length || parts.value.search || selection.value)
 
 function resetAll() {
   draft.value = ''
@@ -170,7 +218,9 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
       <UiButton variant="ghost" size="sm" class="only-compact" type="button" @click="showFacets = !showFacets">
         <SlidersHorizontal />{{ t('logs.page.filters') }}
       </UiButton>
+      <UiSegmented v-model="mode" class="logs-query__mode" size="sm" :label="t('logs.count.mode')" :options="[{ value: 'lines', label: t('logs.count.lines') }, { value: 'count', label: t('logs.count.title') }]" />
     </form>
+    <CountBuilder v-if="counting || typed.steps" :steps="steps" :fields="counts.fields.value" @change="setSteps" />
 
     <div v-if="hasFilters" class="logs-chips">
       <button v-if="selection" type="button" class="logs-chip is-time" @click="setWindow(null)">
@@ -179,14 +229,14 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
       <button v-for="c in chips" :key="c.label" type="button" class="logs-chip" @click="toggle(c.dim, c.value)">
         <span>{{ c.dim }}:</span>{{ c.value }} <X :size="12" />
       </button>
-      <button v-if="text" type="button" class="logs-chip" @click="setQuery({ q: null })">
-        <span>{{ t('logs.page.textChip') }}</span>«{{ text }}» <X :size="12" />
+      <button v-if="parts.search" type="button" class="logs-chip" @click="setQuery({ q: joinSteps('', parts.steps) })">
+        <span>{{ t('logs.page.textChip') }}</span>«{{ parts.search }}» <X :size="12" />
       </button>
       <button type="button" class="logs-chips__reset" @click="resetAll">{{ t('logs.page.resetAll') }}</button>
     </div>
 
-    <p v-if="failed" class="logs-fail" role="alert">{{ failed }}</p>
-    <p v-for="n in notes" :key="n" class="logs-note"><TriangleAlert :size="14" />{{ n }}</p>
+    <p v-if="failed || counts.failed.value" class="logs-fail" role="alert">{{ counts.failed.value || failed }}</p>
+    <p v-for="n in counting ? (counts.answer.value?.warnings ?? []) : notes" :key="n" class="logs-note"><TriangleAlert :size="14" />{{ n }}</p>
 
     <section class="logs-hist">
       <header class="logs-hist__head">
@@ -205,10 +255,23 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
       />
     </section>
 
-    <div class="logs-body" :class="{ 'has-details': selected, 'show-facets': showFacets }">
+    <div class="logs-body" :class="{ 'has-details': selected && !counting, 'is-count': counting, 'show-facets': showFacets }">
       <LogFacets class="logs-body__facets" :facets="facets" @toggle="toggle" @clear="clearDim" />
 
-      <section class="logs-body__list">
+      <section v-if="counting" class="logs-body__list is-count" :class="{ 'is-busy': counts.busy.value }" :aria-busy="counts.busy.value">
+        <CountResult
+          v-if="counts.answer.value"
+          v-model:view="view"
+          :answer="counts.answer.value"
+          :sort="steps?.sort"
+          :asc="steps?.asc"
+          :project-name="counts.projectName"
+          @open="openGroup"
+          @sort="sortBy"
+        />
+        <p v-else-if="counts.busy.value" class="logs-empty">{{ t('logs.count.busy') }}</p>
+      </section>
+      <section v-else class="logs-body__list">
         <header class="logs-list__head">
           <span class="tnum">{{ shownLabel }}</span>
           <span v-if="partial" class="logs-list__warn tnum">
@@ -233,13 +296,17 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
       </section>
 
       <LogDetails
-        v-if="selected"
+        v-if="selected && !counting"
         class="logs-body__details"
         :line="selected"
         :context="context"
+        :samples="lines"
         @close="selected = null"
         @select="selected = $event"
         @only-source="onlySource"
+        @filter="filterBy"
+        @count="countBy"
+        @patterns="logs.reload()"
       />
     </div>
   </div>
@@ -297,6 +364,11 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
 .logs-query__input {
   flex: 1;
   max-width: 720px;
+}
+
+.logs-query__mode {
+  flex: none;
+  align-self: center;
 }
 
 .logs-chips {
@@ -409,6 +481,21 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
   background: var(--surface-card-mist);
 }
 
+.logs-body__list.is-count {
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+  transition: opacity 0.15s;
+}
+
+.logs-body__list.is-busy {
+  opacity: 0.6;
+}
+
+.logs-body__list.is-count :deep(.mres) {
+  background: none;
+}
+
 .logs-list__head {
   display: flex;
   flex-wrap: wrap;
@@ -483,6 +570,11 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
     height: 70vh;
   }
 
+  .logs-body__list.is-count {
+    height: auto;
+    max-height: none;
+  }
+
   .logs-body__details {
     position: fixed;
     inset: auto 8px 8px;
@@ -503,6 +595,14 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
 }
 
 @media (max-width: 639.98px) {
+  .logs-query {
+    flex-wrap: wrap;
+  }
+
+  .logs-query__input {
+    flex-basis: 100%;
+  }
+
   .logs-page {
     padding: 18px 14px 40px;
   }

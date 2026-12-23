@@ -5,8 +5,9 @@ import { highlightParts } from '@/lib/highlight'
 import { LEVELS, LEVEL_LABEL, TYPES, clipWindow, nameLabel } from '@/lib/logFields'
 import { LOG_SOURCES, contextOf, histogram, logMatrix, scanLogs, totalsBySource } from '@/lib/logStore'
 import { isStreaming, logHistory, nextLog } from '@/lib/logs'
-import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
+import { searchOf, useCounts } from './logCounts'
+import { patterns } from './logPatterns'
 
 // Logs on demo data. The shape is the same as in hub/logs.js
 const SRC_VALUE = {
@@ -16,9 +17,10 @@ const SRC_VALUE = {
   name: (s) => s.name,
 }
 const LIMIT = 1000
+const BUDGET = 100_000 // lines per scan
 
 /** Explorer: filters, text and asked (the window from the address) are functions with the current page state */
-export function useLogs({ filters, text, asked }) {
+export function useLogs({ filters, text, steps, asked }) {
   const tel = useTelemetry()
   const M = computed(() => {
     void tel.state.anchor
@@ -27,7 +29,10 @@ export function useLogs({ filters, text, asked }) {
   const selection = computed(() => clipWindow(asked(), M.value.start, M.value.end))
   const from = computed(() => selection.value?.from ?? M.value.start)
   const to = computed(() => selection.value?.to ?? M.value.end)
-  const tokens = computed(() => normalize(text().trim()).split(/\s+/).filter(Boolean))
+  const search = computed(() => {
+    void patterns.value
+    return searchOf(text())
+  })
   const levelMask = computed(() => LEVELS.map((l) => !filters().level.size || filters().level.has(l)))
 
   function passes(src, skip) {
@@ -38,9 +43,12 @@ export function useLogs({ filters, text, asked }) {
   const masked = (idx) => totals.value[idx].reduce((n, v, l) => n + (levelMask.value[l] ? v : 0), 0)
 
   const result = computed(() =>
-    scanLogs(M.value, { sources: sources.value, levelMask: levelMask.value, text: text(), from: from.value, to: to.value, limit: LIMIT, budget: 100000 }),
+    scanLogs(M.value, { sources: sources.value, levelMask: levelMask.value, match: search.value.match, from: from.value, to: to.value, limit: LIMIT, budget: BUDGET }),
   )
-  const searching = computed(() => tokens.value.length > 0)
+  const searching = computed(() => !!search.value.match)
+  // Counting needs all lines of the window, not only the shown ones
+  const all = computed(() => scanLogs(M.value, { sources: sources.value, levelMask: levelMask.value, match: search.value.match, hist: false, from: from.value, to: to.value, limit: Infinity, budget: BUDGET }))
+  const counts = useCounts({ lines: () => all.value.lines, steps, from, to })
 
   function countBy(dim, keyOf) {
     const out = new Map()
@@ -78,6 +86,8 @@ export function useLogs({ filters, text, asked }) {
     end: computed(() => M.value.end),
     period: computed(() => tel.PERIODS.find((p) => p.key === tel.state.period).label),
     subtitle: t('logs.page.subtitle', { sources: t('logs.page.sources', LOG_SOURCES.length) }),
+    counts,
+    reload: () => {},
     ready: ref(true),
     failed: ref(''),
     notes: ref([]),
@@ -86,9 +96,12 @@ export function useLogs({ filters, text, asked }) {
     lines: computed(() => result.value.lines),
     total: computed(() => (searching.value ? result.value.matched : sources.value.reduce((n, s) => n + masked(s.idx), 0))),
     /** How many lines were scanned, if the search stopped there, and from what time */
-    partial: computed(() => (searching.value && !result.value.complete ? { scanned: result.value.scanned, from: result.value.oldest } : null)),
+    partial: computed(() => {
+      const seen = steps() ? all.value : searching.value ? result.value : null
+      return seen && !seen.complete ? { scanned: seen.scanned, from: seen.oldest } : null
+    }),
     more: ref(null),
-    highlight: (msg) => highlightParts(msg, tokens.value),
+    highlight: (msg) => highlightParts(msg, search.value.tokens),
     // For a line from a link only the source number is known
     context: async (line) => {
       const src = line.src.idx == null ? LOG_SOURCES[Number(line.id.split(':')[0])] : line.src

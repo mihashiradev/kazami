@@ -13,15 +13,17 @@ import { axisLabels, stamp } from '@/lib/time'
 // average, maximum) or a table of current values. A click on a legend row
 // hides the series, Alt+click leaves only it.
 const props = defineProps({
-  rows: { type: Array, required: true }, // [{ id, letter, name, labels, values, format }]
+  rows: { type: Array, required: true }, // [{ id, letter?, name, labels, title?, values, format }]
   times: { type: Array, required: true },
   stepMs: { type: Number, required: true },
+  narrow: { type: String, default: 'topk(10, …)' }, // what to reduce the number of series with
 })
 
 const PALETTE = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--chart-violet)', 'var(--chart-gold)', 'var(--chart-teal)', 'var(--chart-rose)', 'var(--chart-olive)', 'var(--series-5)', 'var(--chart-sky)']
 const MAX_SERIES = 20
 const MAX_ROWS = 200
 
+const fullName = (r) => r.title ?? labelString(r.labels)
 const hover = provideCrosshair()
 const view = ref('chart')
 const hidden = reactive(new Set())
@@ -120,7 +122,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
       <p v-else class="mres__empty">{{ t('metrics.result.allHidden') }}</p>
       <p v-if="overflow" class="mres__note">
         {{ t('metrics.result.overflow', { max: MAX_SERIES, n: overflow }) }}
-        <code>topk(10, …)</code>.
+        <code>{{ narrow }}</code>.
       </p>
 
       <table class="mres__legend">
@@ -130,6 +132,7 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
             <th class="is-num">{{ when }}</th>
             <th class="is-num is-extra">{{ t('metrics.result.avg') }}</th>
             <th class="is-num is-extra">{{ t('metrics.result.max') }}</th>
+            <th v-if="$slots.end" class="is-end" />
           </tr>
         </thead>
         <tbody>
@@ -137,19 +140,20 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
             v-for="r in legend.slice(0, MAX_ROWS)"
             :key="r.id"
             :class="{ 'is-off': hidden.has(r.id) }"
-            :title="`${labelString(r.labels)}\n${t('metrics.result.rowHint')}`"
+            :title="`${fullName(r)}\n${t('metrics.result.rowHint')}`"
             @click="toggle(r, $event)"
           >
             <td>
               <span class="mres__name">
                 <i :style="{ background: r.color }" />
-                <b class="mres__letter">{{ r.letter }}</b>
+                <b v-if="r.letter" class="mres__letter">{{ r.letter }}</b>
                 <span>{{ r.name }}</span>
               </span>
             </td>
             <td class="is-num tnum is-now">{{ r.now }}</td>
             <td class="is-num tnum is-extra">{{ r.avg }}</td>
             <td class="is-num tnum is-extra">{{ r.max }}</td>
+            <td v-if="$slots.end" class="is-end"><slot name="end" :row="r" /></td>
           </tr>
         </tbody>
       </table>
@@ -172,8 +176,8 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
         <tr v-for="r in table.slice(0, MAX_ROWS)" :key="r.id">
           <td>
             <span class="mres__name">
-              <b class="mres__letter">{{ r.letter }}</b>
-              <code class="mres__labels">{{ labelString(r.labels) }}</code>
+              <b v-if="r.letter" class="mres__letter">{{ r.letter }}</b>
+              <code class="mres__labels">{{ fullName(r) }}</code>
             </span>
           </td>
           <td class="is-num tnum">{{ formatValue(r.last, r.format) }}</td>
@@ -272,6 +276,11 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
 .is-num {
   width: 96px;
   padding-left: 12px;
+  text-align: right !important;
+}
+
+.is-end {
+  width: 32px;
   text-align: right !important;
 }
 

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { projectOf } from './fleet'
+import { useCounts } from './logCounts'
 import { useProjects } from './projects'
 import { RANGES, useTimeRange } from '@/composables/useTimeRange'
 import { termMarker } from '@/lib/highlight'
@@ -38,8 +39,11 @@ const NOTES = {
   diskFull: () => t('logs.page.diskFull'),
 }
 
-/** Explorer: filters, text and asked (the window from the address) are functions with the current page state */
-export function useLogs({ filters, text, asked }) {
+/**
+ * Explorer: filters, text and asked (the window from the address) are functions with the current page state.
+ * steps are the count steps after |; while there are any, a count comes instead of lines.
+ */
+export function useLogs({ filters, text, steps, asked }) {
   // The end of the period is on a histogram bar boundary: otherwise the bars would shift on every refresh
   const period = computed(() => {
     const custom = time.state.key === 'custom'
@@ -53,6 +57,8 @@ export function useLogs({ filters, text, asked }) {
     return { query: text().trim() || undefined, ...Object.fromEntries(['level', 'type', 'project', 'host', 'name'].map((d) => [d, f[d].size ? [...f[d]] : undefined])) }
   })
   const window = computed(() => ({ from: iso(selection.value?.from ?? period.value.start), to: iso((selection.value?.to ?? period.value.end) - 1) }))
+
+  const counts = useCounts({ query, window, steps, org })
 
   const ready = ref(false)
   const failed = ref('')
@@ -84,7 +90,7 @@ export function useLogs({ filters, text, asked }) {
     failed.value = ''
     // Each part is shown as soon as it arrives: lines are usually faster than counts
     await Promise.all([
-      ask('/orgs/{org}/logs/search', { ...body, limit: PAGE }).then((found) => {
+      !steps() && ask('/orgs/{org}/logs/search', { ...body, limit: PAGE }).then((found) => {
         if (signal.aborted) return
         const fresh = found.lines.map(lineOf)
         const old = page.value
@@ -125,7 +131,7 @@ export function useLogs({ filters, text, asked }) {
     time.setCustom(from - pad, Math.max(to, Math.min(to + pad, Date.now())))
   }
 
-  watch([query, window, () => org()], load, { immediate: true })
+  watch([query, window, () => org(), () => !steps()], load, { immediate: true })
   onBeforeUnmount(() => stop.abort())
 
   const facets = computed(() => {
@@ -161,6 +167,8 @@ export function useLogs({ filters, text, asked }) {
     period: computed(() => (time.state.key === 'custom' ? `${stamp(time.state.from)} — ${stamp(time.state.to)}` : rangeOf(time.state.key).label)),
     subtitle: t('logs.page.subtitleHub'),
     reach,
+    counts,
+    reload: () => (load(), counts.reload()),
     ready,
     failed,
     notes: computed(() => page.value.notes),

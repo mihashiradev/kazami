@@ -1,10 +1,13 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { ArrowUpRight, Filter, X } from 'lucide-vue-next'
+import { ArrowUpRight, Filter, Sigma, TextSelect, X } from 'lucide-vue-next'
+import { useLogPatterns } from '@backend/logPatterns'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import PatternEditor from '@/components/logs/PatternEditor.vue'
 import { TYPES } from '@/lib/logFields'
+import { lineFields } from '@/lib/logPattern'
 import { clockSec, stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
@@ -14,21 +17,26 @@ import { t } from '@/i18n'
 const props = defineProps({
   line: { type: Object, required: true },
   context: { type: Array, default: () => [] },
+  samples: { type: Array, default: () => [] }, // other lines on screen
 })
-const emit = defineEmits(['close', 'only-source', 'select'])
+const emit = defineEmits(['close', 'only-source', 'select', 'filter', 'count', 'patterns'])
 
 const TONE = { error: 'crit', warn: 'warn', info: 'muted', debug: 'muted' }
 const src = computed(() => props.line.src)
 
-// Fields sent along with the line and those in the message itself (key=value)
+// Field patterns of this source
+const { list: patterns, canEdit } = useLogPatterns()
+const projectId = computed(() => src.value.projectId ?? src.value.project?.id ?? '')
+const own = computed(() => patterns.value.filter((p) => p.type === src.value.type && p.name === src.value.name && (p.project ?? '') === projectId.value))
+const editor = ref(false)
+const samples = computed(() => [...props.context, ...props.samples.filter((l) => l.src.type === src.value.type && l.src.name === src.value.name)])
+
+// Fields sent along with the line and those in the text itself: you can search and count by them
+const MAX_FIELDS = 40
 const parsed = computed(() => {
-  const own = props.line.attrs ?? []
-  // Quotes with spaces are text (a request line, a message), we take no fields from it
-  const found = [...props.line.msg.replace(/"[^"]*\s[^"]*"/g, ' ').matchAll(/\b([a-z_]+)=("[^"]*"|\S+)/g)]
-    .map((m) => ({ key: m[1], value: m[2].replace(/^"|"$/g, '') }))
-    .filter((f) => !['msg', 'level'].includes(f.key) && !own.some(([key]) => key === f.key))
-    .slice(0, 8)
-  return [...own.map(([key, value]) => ({ key, value })), ...found]
+  const sent = (props.line.attrs ?? []).map(([key, value]) => ({ key, value: String(value) }))
+  const found = Object.entries(lineFields(props.line.msg, own.value.map((p) => p.pattern))).map(([key, { value }]) => ({ key, value }))
+  return [...sent, ...found.filter((f) => !sent.some((x) => x.key === f.key))].slice(0, MAX_FIELDS)
 })
 
 const fields = computed(() => {
@@ -78,6 +86,7 @@ watch(
     <div class="log-details__actions">
       <button type="button" @click="emit('only-source')"><Filter :size="13" />{{ t('logs.details.onlySource') }}</button>
       <RouterLink v-if="src.link" :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'system' ? t('logs.details.host') : t('logs.details.source') }}</RouterLink>
+      <button v-if="canEdit(projectId)" type="button" @click="editor = true"><TextSelect :size="13" />{{ t('logs.pattern.make') }}</button>
     </div>
 
     <dl class="log-details__fields">
@@ -94,7 +103,13 @@ watch(
       </div>
       <div v-for="f in parsed" :key="`p-${f.key}`">
         <dt class="mono">{{ f.key }}</dt>
-        <dd class="mono"><span>{{ f.value }}</span></dd>
+        <dd class="mono">
+          <span :title="f.value">{{ f.value }}</span>
+          <span class="log-details__do">
+            <button type="button" :title="t('logs.details.filter')" :aria-label="t('logs.details.filterBy', { field: f.key })" @click="emit('filter', f.key, f.value)"><Filter :size="12" /></button>
+            <button type="button" :title="t('logs.details.count')" :aria-label="t('logs.details.countBy', { field: f.key })" @click="emit('count', f.key)"><Sigma :size="12" /></button>
+          </span>
+        </dd>
       </div>
     </dl>
 
@@ -113,6 +128,7 @@ watch(
         </li>
       </ol>
     </section>
+    <PatternEditor v-model:open="editor" :line="line" :samples="samples" :patterns="own" @saved="emit('patterns')" />
   </aside>
 </template>
 
@@ -204,6 +220,7 @@ watch(
 
 .log-details__fields div {
   display: grid;
+  align-items: center;
   grid-template-columns: 96px minmax(0, 1fr);
   gap: 10px;
   padding: 5px 0;
@@ -229,6 +246,27 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.log-details__do {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.log-details__do button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--color-ash-gray);
+}
+
+.log-details__do button:hover {
+  color: var(--color-ink-black);
+  background: var(--hover-bg);
 }
 
 .log-details__fields dd a {

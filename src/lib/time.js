@@ -26,6 +26,9 @@ function offsetAt(ms) {
   return Date.UTC(at('year'), at('month') - 1, at('day'), at('hour'), at('minute'), at('second')) - Math.floor(ms / 1000) * 1000
 }
 
+/** How many minutes local time is ahead of UTC */
+export const utcOffset = (ms = Date.now()) => Math.round(offsetAt(ms) / 60_000)
+
 /** A moment for <input type="datetime-local"> in the interface time zone */
 export function toInput(ms) {
   const d = new Date(ms + offsetAt(ms))

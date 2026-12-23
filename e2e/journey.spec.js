@@ -32,6 +32,17 @@ async function next(title, by = 'Next') {
   await button(by).click()
   await expect(page.locator('.setup__content h1')).toHaveText(title)
 }
+/** Lines of the shop service with the error level. */
+const say = async (...lines) => {
+  const attr = (key, stringValue) => ({ key, value: { stringValue } })
+  const logRecords = lines.map((stringValue, i) => ({ timeUnixNano: String((Date.now() + i) * 1e6), severityNumber: 17, body: { stringValue } }))
+  const res = await fetch(`${world.url}/otlp/v1/logs`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('service.name', 'shop')] }, scopeLogs: [{ logRecords }] }] }),
+  })
+  expect(res.status, await res.text()).toBe(200)
+}
 /** The address changes without a reload, as with a link in the menu. */
 const open = (href) => page.locator(`nav a[href="${href}"]`).first().click()
 
@@ -139,16 +150,6 @@ test('an alert is acknowledged and silenced', async () => {
 
 test('an alert on words in logs comes with the line and a link to it', async () => {
   const LINE = 'database connection failed: order 7 answered 503'
-  const say = async (...lines) => {
-    const attr = (key, stringValue) => ({ key, value: { stringValue } })
-    const logRecords = lines.map((stringValue, i) => ({ timeUnixNano: String((Date.now() + i) * 1e6), severityNumber: 17, body: { stringValue } }))
-    const res = await fetch(`${world.url}/otlp/v1/logs`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [attr('service.name', 'shop')] }, scopeLogs: [{ logRecords }] }] }),
-    })
-    expect(res.status, await res.text()).toBe(200)
-  }
   await say('database connection failed before the rule')
 
   await open('/alerts')
@@ -177,6 +178,53 @@ test('an alert on words in logs comes with the line and a link to it', async () 
   await expect(details.locator('pre')).toHaveText(LINE)
   await details.getByRole('link', { name: /^Open this place/ }).click()
   await expect(page.locator('.log-details__msg')).toHaveText(LINE)
+})
+
+test('log lines are counted by fields from the text', async () => {
+  await say('10.0.0.1 "GET /cart" 500 in 20ms', '10.0.0.2 "GET /cart" 502 in 40ms', '10.0.0.3 "POST /pay" 500 in 900ms')
+  await open('/logs')
+  const search = page.getByRole('textbox', { name: 'Search logs' })
+  await expect(async () => {
+    await search.fill('GET cart')
+    await search.press('Enter')
+    await expect(page.locator('.logs-list').getByText('/cart').first()).toBeVisible({ timeout: 2000 })
+  }).toPass()
+
+  // Pattern: parts of a line are picked by clicking a word
+  await page.locator('.logs-list').getByText('502 in 40ms').click()
+  await button('Fields from the line').click()
+  const editor = page.getByRole('dialog', { name: 'Fields from the line' })
+  for (const [word, name] of [['/cart', 'path'], ['502', 'status'], ['40ms', 'took']]) {
+    const at = await editor.locator('.pat__line').evaluate((line, text) => {
+      for (const part of line.querySelectorAll('[data-at]')) {
+        const i = part.textContent.indexOf(text)
+        if (i < 0) continue
+        const range = document.createRange()
+        range.setStart(part.firstChild, i)
+        range.setEnd(part.firstChild, i + text.length)
+        const box = range.getBoundingClientRect()
+        return [box.x + box.width / 2, box.y + box.height / 2]
+      }
+    }, word)
+    await page.mouse.click(...at)
+    await editor.getByLabel('Name of this part').fill(name)
+    await page.keyboard.press('Enter')
+  }
+  await button('Save', editor).click()
+  await expect(editor).toBeHidden()
+
+  // A count from text and from the builder
+  await search.fill('status:>=500 | top 10 path')
+  await search.press('Enter')
+  const bars = page.locator('.cres__bars li')
+  await expect(bars).toHaveText([/\/cart\s*2/, /\/pay\s*1/])
+  const builder = page.getByRole('group', { name: 'Count builder' })
+  await builder.locator('select').first().selectOption('p95')
+  await expect(search).toHaveValue('status:>=500 | p95(took) by path | limit 10')
+  await expect(bars).toHaveText([/\/pay\s*900 ms/, /\/cart\s*40 ms/])
+  await bars.first().getByRole('button').click()
+  await expect(search).toHaveValue('status:>=500 path:=/pay')
+  await expect(page.locator('.logs-list').getByText('10.0.0.3')).toBeVisible()
 })
 
 test('the log of a container goes in real time', async () => {
