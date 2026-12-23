@@ -42,6 +42,8 @@ type Config struct {
 	StateDir string
 	// SMART turns on questions to disks about their health. They need privileges.
 	SMART bool
+	// Actions lets people start and stop containers from the hub.
+	Actions bool
 }
 
 const maxBufferMB = 1 << 20
@@ -107,6 +109,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.SMART, err = strconv.ParseBool(get("SMART", "false")); err != nil {
 		bad("SMART", "must be true or false")
+	}
+	if c.Actions, err = strconv.ParseBool(get("ACTIONS", "false")); err != nil {
+		bad("ACTIONS", "must be true or false")
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		bad("LOG_LEVEL", "must be debug, info, warn or error")

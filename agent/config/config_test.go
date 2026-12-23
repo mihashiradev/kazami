@@ -16,6 +16,17 @@ func env(pairs ...string) func(string) string {
 	return func(name string) string { return m[name] }
 }
 
+func TestActionsAreOffByDefault(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		c, err := Load(env(append(base, "ACTIONS", value)...))
+		require.NoError(t, err)
+		require.Equal(t, want, c.Actions)
+	}
+	_, err := Load(env(append(base, "ACTIONS", "please")...))
+	require.ErrorContains(t, err, "KAZAMI_ACTIONS")
+}
+
 func TestLoad(t *testing.T) {
 	c, err := Load(env("HUB", "https://hub.example.com/", "TOKEN", "kz_ing_x"))
 	require.NoError(t, err)

@@ -133,6 +133,13 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if a.smart != nil {
 		sources.Go("smart", a.smart.Run)
 	}
+	if conf.Actions {
+		log.Info("the hub may start and stop containers here")
+		if conf.Insecure || conf.Hub.Scheme == "http" {
+			log.Warn("the connection to the hub is not protected: somebody on the way could start and stop containers too")
+		}
+		sources.Go("actions", (&actions{agent: a, actor: docker.NewActor(conf.DockerSocket), busy: map[string]bool{}}).run)
+	}
 
 	select {
 	case <-ctx.Done():
@@ -235,10 +242,10 @@ func (a *agent) sendReport(ctx context.Context) error {
 }
 
 func (a *agent) state() *agentproto.Report {
-	all, engine, dockerErr := a.boxes.All()
+	all, engine, dockerErr := a.boxes.Current()
 	facts := a.host.Facts()
 	facts.DockerVersion = engine
-	info := &agentproto.AgentInfo{Version: version.Version, StartedAtMs: a.started.UnixMilli(), InsecureTls: a.conf.Insecure}
+	info := &agentproto.AgentInfo{Version: version.Version, StartedAtMs: a.started.UnixMilli(), InsecureTls: a.conf.Insecure, Actions: a.conf.Actions}
 	problem := func(code, detail string) {
 		if detail != "" {
 			info.Problems = append(info.Problems, &agentproto.Problem{Code: code, Detail: detail})

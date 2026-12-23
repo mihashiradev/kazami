@@ -41,6 +41,11 @@ type world struct {
 	state    string // of the only container
 	events   chan string
 	logLines chan string
+
+	orders chan *agentproto.Action       // what the hub wants
+	done   chan *agentproto.ActionResult // what the agent has answered
+	acts   []string                      // requests to change something in Docker
+	polls  int
 }
 
 func unzip(t *testing.T, r *http.Request) []byte {
@@ -58,7 +63,31 @@ func unzip(t *testing.T, r *http.Request) []byte {
 	return raw
 }
 
+// actions answers the questions of the agent about containers.
+func (w *world) actions(rw http.ResponseWriter, r *http.Request) {
+	in := &agentproto.ActionPoll{}
+	require.NoError(w.t, proto.Unmarshal(unzip(w.t, r), in))
+	w.mu.Lock()
+	w.polls++
+	w.mu.Unlock()
+	if in.GetDone() != nil {
+		w.done <- in.GetDone()
+		return
+	}
+	select {
+	case <-r.Context().Done():
+	case one := <-w.orders:
+		out, err := proto.Marshal(&agentproto.ActionOrders{Actions: []*agentproto.Action{one}})
+		require.NoError(w.t, err)
+		_, _ = rw.Write(out)
+	}
+}
+
 func (w *world) hub(rw http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == agentproto.PathActions {
+		w.actions(rw, r)
+		return
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	rw.Header().Set(agentproto.HeaderBoot, "boot")
@@ -105,12 +134,19 @@ func (w *world) engine(rw http.ResponseWriter, r *http.Request) {
 	w.mu.Lock()
 	state := w.state
 	w.mu.Unlock()
+	if r.Method != http.MethodGet {
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		w.acts = append(w.acts, r.URL.Path)
+		rw.WriteHeader(http.StatusNoContent)
+		return
+	}
 	flush := http.NewResponseController(rw).Flush
 	switch r.URL.Path {
 	case "/version":
 		_, _ = io.WriteString(rw, `{"Version":"29.1.0"}`)
 	case "/containers/json":
-		_, _ = fmt.Fprintf(rw, `[{"Id":"abc","Names":["/api"],"Image":"api:1","State":%q,"Labels":{"com.docker.compose.project":"shop"}},{"Id":"def","Names":["/quiet"],"Image":"q","State":"running","Labels":{"kazami.logs":"false"}}]`, state)
+		_, _ = fmt.Fprintf(rw, `[{"Id":"abc","Names":["/api"],"Image":"api:1","State":%q,"Labels":{"com.docker.compose.project":"shop"}},{"Id":"def","Names":["/quiet"],"Image":"q","State":"running","Labels":{"kazami.logs":"false","kazami.actions":"false"}}]`, state)
 	case "/containers/abc/json", "/containers/def/json":
 		_, _ = fmt.Fprintf(rw, `{"RestartCount":2,"State":{"StartedAt":"2026-01-02T03:04:05Z","FinishedAt":"2026-01-02T03:04:09Z","ExitCode":3},"HostConfig":{"Memory":1000}}`)
 	case "/containers/abc/stats", "/containers/def/stats":
@@ -164,6 +200,7 @@ func start(t *testing.T) (*world, config.Config, func() func() error) {
 	t.Helper()
 	w := &world{
 		t: t, state: "running", series: map[string]float64{}, events: make(chan string, 10), logLines: make(chan string, 10),
+		orders: make(chan *agentproto.Action), done: make(chan *agentproto.ActionResult, 1),
 		config: &agentproto.AgentConfig{MetricsIntervalS: 5, ReportIntervalS: 5, Logs: &agentproto.LogConfig{Containers: true}},
 	}
 	hub := httptest.NewServer(http.HandlerFunc(w.hub))
@@ -183,7 +220,11 @@ func start(t *testing.T) (*world, config.Config, func() func() error) {
 		Hub: at, Token: "kz_ing_x", Hostname: "web", Tags: []string{"a"}, Project: "shop", Replay: 30 * time.Second, BufferBytes: 1 << 20,
 		DockerSocket: socket, HostRoot: "hoststat/testdata/debian13", StateDir: t.TempDir(),
 	}
-	return w, conf, func() func() error {
+	return w, conf, runner(t, conf)
+}
+
+func runner(t *testing.T, conf config.Config) func() func() error {
+	return func() func() error {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error, 1)
 		go func() { done <- Run(ctx, conf, slog.New(slog.DiscardHandler)) }()
@@ -241,6 +282,42 @@ func TestAgent(t *testing.T) {
 	w.eventually("a report", func() bool { return w.last().GetHostId() == id })
 	require.NoError(t, stop())
 	require.FileExists(t, filepath.Join(conf.StateDir, "host-id"))
+}
+
+func TestActions(t *testing.T) {
+	w, conf, _ := start(t)
+	conf.Actions = true
+	stop := runner(t, conf)()
+	w.eventually("a report with containers", func() bool { return len(w.last().GetContainers()) == 2 && w.last().GetAgent().GetActions() })
+	ask := func(id, kind string) string {
+		w.orders <- &agentproto.Action{Id: "o1", ContainerId: id, Kind: kind}
+		done := <-w.done
+		require.Equal(t, "o1", done.GetId())
+		return done.GetError()
+	}
+	require.Empty(t, ask("abc", "restart"))
+	require.Empty(t, ask("abc", "stop"))
+	require.Contains(t, ask("abc", "exec"), "unknown action")
+	require.Contains(t, ask("nope", "stop"), "no such container")
+	require.Contains(t, ask("def", "stop"), "kazami.actions=false")
+	require.NoError(t, stop())
+	require.Equal(t, []string{"/containers/abc/restart", "/containers/abc/stop"}, w.acts)
+}
+
+// Without the permission on the machine the agent does not even ask, whatever the hub wants.
+func TestNoActionsWithoutPermission(t *testing.T) {
+	w, _, run := start(t)
+	stop := run()
+	w.eventually("two reports", func() bool { return len(w.reports) >= 2 && len(w.last().GetContainers()) == 2 })
+	select {
+	case w.orders <- &agentproto.Action{Id: "o1", ContainerId: "abc", Kind: "stop"}:
+		t.Fatal("the agent has taken an order")
+	case <-time.After(500 * time.Millisecond):
+	}
+	require.NoError(t, stop())
+	require.False(t, w.last().GetAgent().GetActions())
+	require.Zero(t, w.polls)
+	require.Empty(t, w.acts)
 }
 
 func TestAgentOfRemovedHost(t *testing.T) {
