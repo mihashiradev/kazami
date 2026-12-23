@@ -45,7 +45,7 @@ The editor immediately shows whether the rule would have fired on data from the 
 
 ## Alerts on logs
 
-In a new rule choose **What to check → Logs** and add words or phrases. The alert fires when a line with at least one of them comes to the logs. Case does not matter.
+In a new rule choose **What to check → Words in logs** and add words or phrases. The alert fires when a line with at least one of them comes to the logs. Case does not matter.
 
 | You write | It finds |
 | --- | --- |
@@ -62,6 +62,17 @@ Lines of every container and service are counted separately, and each has its ow
 The notification has the line itself and a link: it opens the logs at this place, with the lines around it.
 
 > **Important.** The line of the log is sent to the channel as it is. If your logs may have passwords or personal data, choose words and channels with care.
+
+### Alert on a count
+
+When a number matters and not words, choose **What to check → Count** and write a query with one function, as in the **Logs** section:
+
+```text
+level:error | count by name
+name:api | p95(duration_ms) by path
+```
+
+The hub repeats the count every 30 seconds over the chosen time, such as the last 5 minutes, and compares it with the threshold. With `by` every group has its own alert. Values with units like `1.5s` and `2KB` are compared in seconds and bytes: for "longer than 200 ms" the threshold is 0.2. Numbers without units, like `duration_ms=200`, are compared as they are: the threshold is 200. The link in the notification opens this count for the same time.
 
 ## Notifications
 
