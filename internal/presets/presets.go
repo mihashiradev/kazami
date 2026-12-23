@@ -30,6 +30,13 @@ var All = []Preset{
 	{"host_traffic", `label_replace(sum(rate(host_network_receive_bytes_total{$filter}[$window])), "way", "in", "", "") or label_replace(sum(rate(host_network_transmit_bytes_total{$filter}[$window])), "way", "out", "", "")`, "bytes_rate", "way"},
 	{"host_tcp", `host_tcp_connections{$filter}`, "none", "state"},
 	{"host_temp", `host_temperature_celsius{$filter}`, "celsius", "sensor"},
+	{"host_disk_temp", `host_disk_temperature_celsius{$filter}`, "celsius", "device"},
+	{"host_fans", `host_fan_rpm{$filter}`, "none", "sensor"},
+	{"host_battery", `host_battery_percent{$filter}`, "percent", "battery"},
+	{"host_gpu", `host_gpu_usage_percent{$filter}`, "percent", "gpu"},
+	{"host_gpu_mem", `host_gpu_memory_used_bytes{$filter}`, "bytes", "gpu"},
+	{"host_gpu_temp", `host_gpu_temperature_celsius{$filter}`, "celsius", "gpu"},
+	{"host_gpu_power", `host_gpu_power_watts{$filter}`, "none", "gpu"},
 	{"host_procs", `host_processes{$filter}`, "none", "state"},
 
 	{"ctr_up", `container_up{$filter}`, "none", "container"},

@@ -13,7 +13,7 @@ var Splits = []string{"series", "by", "sum", "avg", "max"}
 
 // Widget is a choice of a ready metric in the wizard of widgets.
 type Widget struct {
-	ID      string `json:"id" enum:"host_cpu,host_mem,host_disk,host_load,host_net,host_up,ctr_cpu,ctr_mem,ctr_mem_limit,ctr_restarts,ctr_up,log_errors,log_levels,svc_rps,svc_5xx,svc_p95"`
+	ID      string `json:"id" enum:"host_cpu,host_mem,host_disk,host_load,host_net,host_gpu,host_up,ctr_cpu,ctr_mem,ctr_mem_limit,ctr_restarts,ctr_up,log_errors,log_levels,svc_rps,svc_5xx,svc_p95"`
 	Project string `json:"project" description:"Short name of a project, \"all\" or empty for all"`
 	Host    string `json:"host" description:"Name of a host, a variable like $host, \"all\" or empty for all"`
 	Split   string `json:"split" enum:"series,by,sum,avg,max" description:"series: as they are; by: group by a label; sum, avg, max: one value"`
@@ -42,6 +42,7 @@ var widgets = map[string]widget{
 	"host_disk": {expr: `host_disk_usage_percent{$filter}`},
 	"host_load": {expr: `host_load1{$filter} / host_cpu_cores{$filter}`},
 	"host_net":  {expr: `sum by (host, project) (rate(host_network_receive_bytes_total{$filter}[$window]))`},
+	"host_gpu":  {expr: `host_gpu_usage_percent{$filter}`},
 	"host_up":   {expr: `host_up{$filter}`, agg: "sum"},
 
 	"ctr_cpu":       {expr: `container_cpu_usage_percent{$filter}`},

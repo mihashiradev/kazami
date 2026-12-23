@@ -64,6 +64,10 @@ summary = "{{container}} on {{host}} uses {{value}} of its memory limit"
 name = "Container keeps restarting"
 summary = "{{container}} on {{host}}: {{value}} restarts in 15 minutes"
 
+[alerts.starter.storage]
+name = "Disk or array has failed"
+summary = "{{device}} on {{host}} has failed or lost its protection"
+
 [auth.err]
 disabled = "Access is disabled. Contact your organization admin."
 passwordDisabled = "Password sign-in is disabled — sign in with SSO."

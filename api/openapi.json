@@ -4629,6 +4629,64 @@
         ]
       }
     },
+    "/orgs/{org}/hosts/{id}/storage": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Health of the disks, RAID arrays and ZFS pools of a host",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/ingest-keys": {
       "get": {
         "tags": [
@@ -16506,6 +16564,7 @@
             "enum": [
               "docker_unavailable",
               "metrics",
+              "smart",
               "logs",
               "journal",
               "rejected",
@@ -19129,6 +19188,20 @@
         ],
         "type": "object"
       },
+      "StorageList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StorageType2"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "StorageTest": {
         "properties": {
           "at": {
@@ -19155,6 +19228,105 @@
           "at",
           "by",
           "ms"
+        ],
+        "type": "object"
+      },
+      "StorageType2": {
+        "properties": {
+          "celsius": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "device": {
+            "type": "string"
+          },
+          "errors": {
+            "additionalProperties": {
+              "format": "double",
+              "type": "number"
+            },
+            "description": "By kind: reallocated, pending, uncorrectable, media, read, write, checksum",
+            "type": "object"
+          },
+          "health": {
+            "description": "degraded: it works, but has lost a part of its protection; unknown: the disk does not tell",
+            "enum": [
+              "ok",
+              "degraded",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "disk",
+              "raid",
+              "zfs"
+            ],
+            "type": "string"
+          },
+          "media": {
+            "description": "Only of a disk",
+            "enum": [
+              "",
+              "hdd",
+              "ssd",
+              "nvme"
+            ],
+            "type": "string"
+          },
+          "missingDisks": {
+            "description": "How many disks a RAID array lacks",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "model": {
+            "description": "Only of a disk",
+            "type": "string"
+          },
+          "powerOnSeconds": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "serial": {
+            "description": "Only of a disk",
+            "type": "string"
+          },
+          "syncPercent": {
+            "description": "Progress of a rebuild or a check of a RAID array, null if nothing goes on",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "wearPercent": {
+            "description": "How much of the life of an SSD is used, it may be over 100",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "device",
+          "kind",
+          "health",
+          "model",
+          "serial",
+          "media",
+          "celsius",
+          "wearPercent",
+          "powerOnSeconds",
+          "errors",
+          "missingDisks",
+          "syncPercent"
         ],
         "type": "object"
       },
@@ -20638,6 +20810,7 @@
               "host_disk",
               "host_load",
               "host_net",
+              "host_gpu",
               "host_up",
               "ctr_cpu",
               "ctr_mem",

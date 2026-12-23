@@ -4139,6 +4139,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/hosts/{id}/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health of the disks, RAID arrays and ZFS pools of a host */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StorageList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/ingest-keys": {
         parameters: {
             query?: never;
@@ -10540,7 +10588,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            code: "docker_unavailable" | "metrics" | "logs" | "journal" | "rejected" | "buffer_full";
+            code: "docker_unavailable" | "metrics" | "smart" | "logs" | "journal" | "rejected" | "buffer_full";
             detail: string;
         };
         Progress: {
@@ -11314,6 +11362,9 @@ export interface components {
             storageClass?: string;
             verifyTls?: boolean;
         };
+        StorageList: {
+            items: components["schemas"]["StorageType2"][];
+        };
         StorageTest: {
             /** Format: date-time */
             at: string;
@@ -11325,6 +11376,37 @@ export interface components {
              */
             ms: number;
             ok: boolean;
+        };
+        StorageType2: {
+            celsius: null | number;
+            device: string;
+            /** @description By kind: reallocated, pending, uncorrectable, media, read, write, checksum */
+            errors: {
+                [key: string]: number;
+            };
+            /**
+             * @description degraded: it works, but has lost a part of its protection; unknown: the disk does not tell
+             * @enum {string}
+             */
+            health: "ok" | "degraded" | "failed" | "unknown";
+            /** @enum {string} */
+            kind: "disk" | "raid" | "zfs";
+            /**
+             * @description Only of a disk
+             * @enum {string}
+             */
+            media: "" | "hdd" | "ssd" | "nvme";
+            /** @description How many disks a RAID array lacks */
+            missingDisks: null | number;
+            /** @description Only of a disk */
+            model: string;
+            powerOnSeconds: null | number;
+            /** @description Only of a disk */
+            serial: string;
+            /** @description Progress of a rebuild or a check of a RAID array, null if nothing goes on */
+            syncPercent: null | number;
+            /** @description How much of the life of an SSD is used, it may be over 100 */
+            wearPercent: null | number;
         };
         Subscription: {
             endpoint: string;
@@ -11768,7 +11850,7 @@ export interface components {
             /** @description Name of a host, a variable like $host, "all" or empty for all */
             host: string;
             /** @enum {string} */
-            id: "host_cpu" | "host_mem" | "host_disk" | "host_load" | "host_net" | "host_up" | "ctr_cpu" | "ctr_mem" | "ctr_mem_limit" | "ctr_restarts" | "ctr_up" | "log_errors" | "log_levels" | "svc_rps" | "svc_5xx" | "svc_p95";
+            id: "host_cpu" | "host_mem" | "host_disk" | "host_load" | "host_net" | "host_gpu" | "host_up" | "ctr_cpu" | "ctr_mem" | "ctr_mem_limit" | "ctr_restarts" | "ctr_up" | "log_errors" | "log_levels" | "svc_rps" | "svc_5xx" | "svc_p95";
             /** @description Names of series, like {{host}} */
             legend: string;
             /** @description Short name of a project, "all" or empty for all */

@@ -29,6 +29,11 @@ func (a *api) host(ctx context.Context, c *call, in orgItemPath) (hosts.Host, er
 	return a.Hosts.Get(ctx, c.org, in.ID)
 }
 
+func (a *api) hostStorage(ctx context.Context, c *call, in orgItemPath) (list[hosts.Storage], error) {
+	items, err := a.Hosts.Storage(ctx, c.org, in.ID)
+	return list[hosts.Storage]{items}, err
+}
+
 type updateHostIn struct {
 	orgItemPath
 	hosts.Patch

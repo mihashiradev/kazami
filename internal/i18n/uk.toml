@@ -64,6 +64,10 @@ summary = "{{container}} на {{host}} зайняв {{value}} свого лім�
 name = "Контейнер часто перезапускається"
 summary = "{{container}} на {{host}}: рестартів за 15 хвилин — {{value}}"
 
+[alerts.starter.storage]
+name = "Диск або масив несправний"
+summary = "{{device}} на {{host}} несправний або втратив захист від збою"
+
 [auth.err]
 disabled = "Доступ вимкнено. Зверніться до адміністратора організації."
 passwordDisabled = "Вхід за паролем вимкнено — увійдіть через SSO."

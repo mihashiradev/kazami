@@ -256,6 +256,43 @@ func TestPresentValues(t *testing.T) {
 	require.NotEmpty(t, b.ok("GET", "/orgs/acme/presets", nil).at("items"))
 }
 
+func TestStorageOfHost(t *testing.T) {
+	h, b := ready(t)
+	shop := newProject(b, "Shop")
+	_, key := newAgentKey(b, "agent", shop)
+	h.reported(key, &agentproto.Report{HostId: "h1", Hostname: "nas"})
+	h.reported(key, &agentproto.Report{HostId: "h2", Hostname: "vm"})
+	require.Empty(t, b.ok("GET", "/orgs/acme/hosts/vm/storage", nil).at("items"))
+	p := func(name string, v float64, pairs ...string) prompb.TimeSeries {
+		return sample(h.now().Add(-5*time.Second), v, append([]string{"__name__", name}, pairs...)...)
+	}
+	h.metrics(key, "h1",
+		p("host_disk_info", 1, "device", "sda", "model", "WDC", "serial", "W1", "kind", "hdd"), p("host_storage_health", 1, "device", "sda", "kind", "disk"),
+		p("host_disk_errors", 8, "device", "sda", "kind", "pending"), p("host_disk_temperature_celsius", 41, "device", "sda"), p("host_disk_power_on_seconds", 3600, "device", "sda"),
+		p("host_disk_info", 1, "device", "nvme0n1", "model", "KC3000", "serial", "K1", "kind", "nvme"), p("host_storage_health", 0, "device", "nvme0n1", "kind", "disk"), p("host_disk_wear_percent", 103, "device", "nvme0n1"),
+		p("host_disk_info", 1, "device", "sdb", "model", "USB", "kind", "ssd"),
+		p("host_storage_health", 0.5, "device", "md0", "kind", "raid"), p("host_raid_missing_disks", 1, "device", "md0", "level", "raid1"), p("host_raid_sync_percent", 12.5, "device", "md0"),
+		p("host_storage_health", 1, "device", "tank", "kind", "zfs"),
+	)
+	items := b.ok("GET", "/orgs/acme/hosts/nas/storage", nil).at("items").([]any)
+	var seen []string
+	got := map[string]m{}
+	for _, i := range items {
+		one := i.(m)
+		seen = append(seen, one["device"].(string)+" "+one["health"].(string))
+		got[one["device"].(string)] = one
+	}
+	require.Equal(t, []string{"nvme0n1 failed", "md0 degraded", "tank ok", "sda ok", "sdb unknown"}, seen, "those that need attention go first")
+	require.Equal(t, m{
+		"device": "sda", "kind": "disk", "health": "ok", "model": "WDC", "serial": "W1", "media": "hdd", "celsius": 41.0, "wearPercent": nil,
+		"powerOnSeconds": 3600.0, "errors": m{"pending": 8.0}, "missingDisks": nil, "syncPercent": nil,
+	}, got["sda"])
+	require.Equal(t, 103.0, got["nvme0n1"]["wearPercent"])
+	require.Equal(t, []any{"raid", 1.0, 12.5}, []any{got["md0"]["kind"], got["md0"]["missingDisks"], got["md0"]["syncPercent"]})
+	ed := invite(h, b, "ed@example.com", newRole(b, "Nobody", nil))
+	ed.do("GET", "/orgs/acme/hosts/nas/storage", nil).fails(404, "not_found")
+}
+
 func TestEventStream(t *testing.T) {
 	h, b := ready(t)
 	shop, blog := newProject(b, "Shop"), newProject(b, "Blog")

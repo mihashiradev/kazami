@@ -325,8 +325,8 @@ func TestRules(t *testing.T) {
 			b.do("DELETE", "/orgs/acme/alert-rules/"+r["id"].(string), nil).fails(404, "not_found")
 		}
 	}
-	require.Equal(t, 5, starters)
-	require.Len(t, list, 11)
+	require.Equal(t, 6, starters)
+	require.Len(t, list, 12)
 
 	bad := func(change m, field string) {
 		t.Helper()
@@ -621,7 +621,7 @@ func TestStarterRulesOfNewOrganizations(t *testing.T) {
 		return out
 	}
 	b.ok("POST", "/orgs", m{"name": "With", "slug": "with"})
-	require.Len(t, rules("with"), 5)
+	require.Len(t, rules("with"), 6)
 	b.ok("POST", "/orgs", m{"name": "Without", "slug": "without", "starters": false})
 	require.Empty(t, rules("without"))
 	noStarters(b)
@@ -643,7 +643,7 @@ func TestOldOrganizationsGetStarterRulesOnce(t *testing.T) {
 	_, err := sqlExec(h, "UPDATE orgs SET alerts_ready = 0")
 	require.NoError(t, err)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
-	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 11)
+	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 12)
 }
 
 // A rule that stops to work keeps its alerts and becomes an alert itself.

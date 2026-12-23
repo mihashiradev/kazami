@@ -151,6 +151,7 @@ var starters = []struct {
 }{
 	{"host", "host_up", "==", 0, 0, alerting.Critical},
 	{"disk", "host_disk_usage_percent", ">", 90, 5 * time.Minute, alerting.Critical},
+	{"storage", "host_storage_health", "<", 1, 0, alerting.Critical},
 	{"memory", "container_memory_rss_bytes / container_memory_limit_bytes * 100", ">", 95, 5 * time.Minute, alerting.Warning},
 	{"restarts", "increase(container_restarts_total[15m])", ">", 2, 0, alerting.Warning},
 	{"health", "container_health_ok", "==", 0, 5 * time.Minute, alerting.Warning},
