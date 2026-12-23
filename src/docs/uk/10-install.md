@@ -37,6 +37,7 @@ curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/insta
 | `--address hub.example.com` | Задає адресу без запитання. |
 | `--self-signed` | Хаб сам підпише сертифікат. Для мережі без інтернету. |
 | `--no-agent` | Не стежити за цим сервером. |
+| `--smart` | Запитувати диски про здоров’я. Агент отримає більше прав, див. «Хости та контейнери». |
 | `--dir /srv/kazami` | Інший каталог для налаштувань. |
 | `--yes` | Нічого не питати. |
 

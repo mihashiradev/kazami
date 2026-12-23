@@ -50,21 +50,72 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_BUFFER_MB` | How much disk space to use while the hub is away, 256 by default |
 | `KAZAMI_CA_FILE` | A file with the certificate of your own authority if the hub uses one |
 | `KAZAMI_HUB_PIN` | Fingerprint of the key of a hub that has signed its certificate itself |
+| `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
 ### A server without Docker
 
 The agent is a single program, so it can also run as a systemd service. Put `kazami-agent` into `/usr/local/bin` and the ready service file `kazami-agent.service` into `/etc/systemd/system`, and write the address of the hub and the key into `/etc/kazami-agent.env`. Then run `systemctl enable --now kazami-agent`.
 
+### Health of disks
+
+The agent sees mdraid arrays and ZFS pools right away: whether an array has lost a disk and whether a rebuild is running. To ask a disk itself about its health (SMART) it needs more rights, so this is off by default.
+
+- **A new host** — turn on **Disk health (SMART)** in the wizard.
+- **The server with the hub** — run the installer again with `--smart`.
+- **The agent already runs** — remove the container and run the same command with the lines below added. The key and the volume stay the same.
+
+```bash
+  --cap-add SYS_RAWIO --cap-add SYS_ADMIN \
+  --device-cgroup-rule 'b 8:* r' \
+  --device-cgroup-rule 'b 259:* r' \
+  --device-cgroup-rule 'c 10:249 r' \
+  -e KAZAMI_SMART=true \
+```
+
+For the systemd service add `KAZAMI_SMART=true` to `/etc/kazami-agent.env`, run `systemctl edit kazami-agent`, write the lines below and restart the service:
+
+```ini
+[Service]
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+```
+
+> **Important.** `SYS_ADMIN` is a wide right, close to that of a system administrator. The agent only reads with it, but if that is too much for you, leave SMART off: arrays and pools are visible without it.
+
+The agent asks the disks every 10 minutes and doesn't wake those that sleep. While a disk sleeps, you see what it answered last time. With SMART you also get the space and the errors of ZFS pools.
+
+SAS disks and disks behind a hardware RAID controller are not visible. Virtual disks have no health.
+
+### Graphics cards
+
+- **AMD and Intel** work without any settings. For Intel, usage is the share of time when the card was not asleep.
+- **NVIDIA** needs the driver and NVIDIA Container Toolkit. Turn on **NVIDIA graphics card** in the wizard or add `--gpus all` to the command. The systemd service needs only the driver with its `nvidia-smi` program.
+
+The agent doesn't wake a card that has fallen asleep: its usage is zero.
+
 ## Host page
 
-Open a host from the list to see all of its metrics: CPU, memory, disk, network, Load avg and temperature. Pick the chart period at the top of the page (1h, 6h, 24h, 7d); data refreshes automatically.
+Open a host from the list to see all of its metrics: CPU, memory, disk, network, Load avg and temperature. If the server has them, also graphics cards, fans and the battery. Pick the chart period at the top of the page (1h, 6h, 24h, 7d); data refreshes automatically.
 
 ![Host page: charts and containers](host.jpg)
 
 Drag across any chart to select a time range — it's highlighted on every chart, and the **Logs for this window** button opens the host's logs for exactly that period.
 
 The **Zoom in** button shows only that range.
+
+### Disks and arrays
+
+The section appears when the agent knows about disks, RAID arrays or ZFS pools. What needs attention comes first.
+
+| State | What it means | What to do |
+| --- | --- | --- |
+| **healthy** | All good | — |
+| **no redundancy** | The array or pool works but won't survive another failure, or the pool has errors | Replace the disk that dropped out |
+| **about to fail** | The disk itself says that it's time to replace it | Check the backup and replace the disk |
+| **failed** | The array or pool has stopped | Restore the data |
+| **not reported** | The disk doesn't tell about its health | — |
+
+Sectors waiting for replacement and unreadable sectors are a bad sign, even if the disk considers itself healthy.
 
 ### Moving or removing a host
 

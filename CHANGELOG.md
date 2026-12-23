@@ -19,6 +19,7 @@
 
 **New**
 
+- Hardware of hosts: health of disks (SMART), mdraid arrays, ZFS pools, fans, battery and graphics cards of NVIDIA, AMD and Intel. The host page has a list of disks and arrays, new organizations get an alert on a broken one. SMART is off by default, because it needs more rights: turn it on in the wizard, with `install.sh --smart` or as the help tells.
 - Results of counts: a query is saved for yourself, a project or everybody, put on a dashboard, watched by an alert (`p95(took)` over 2 seconds) or turned into a metric that is counted as lines arrive and outlives them. A result is saved as CSV or JSON. Kazami AI and MCP assistants count lines with `logs_count`.
 - Counts in logs: `level:error | count by name`, `status:>=500 | top 10 path`, `name:api | p95(duration_ms) by path every 5m`. The steps are written after `|` or picked in a builder. The result is a number, bars, a table or lines over time, and a row opens the logs behind it.
 - Fields from lines: JSON and `key=value` pairs are read by themselves, for plain text the parts of a line are marked with the mouse. Fields work in filters (`status:>=500`, `path:=/cart`) and counts, in old lines too.
@@ -44,6 +45,7 @@
 
 **Better**
 
+- The cache of ZFS is counted as cache, not as used memory. A ZFS pool is one disk on the charts, not a disk for every dataset.
 - An instant query of a range such as `log_lines_total[1h]` returns all its points, not only the first.
 - Checked with twice the load of the goals: 1000 hosts, 20 000 containers, 2 million series and 104 GB of logs a day.
 - The preview of a rule shows the data of this moment, not of the last full minute.

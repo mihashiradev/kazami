@@ -28,6 +28,7 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | Feature | What you get | Status |
 | --- | --- | :---: |
 | **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports | ✅ |
+| **Hardware** | Health of disks (SMART), RAID arrays and ZFS pools, temperatures, fans, battery and graphics cards of NVIDIA, AMD and Intel | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
 | **Logs** | Containers, system journals and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
 | **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
