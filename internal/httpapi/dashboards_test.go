@@ -150,6 +150,7 @@ func TestWrongDashboards(t *testing.T) {
 	for _, data := range []m{{"mode": "logs"}, {"mode": "preset"}, {"mode": "preset", "preset": m{"id": "nope"}}, {"mode": "promql"}} {
 		b.do("POST", "/orgs/acme/dashboards", dashboardInput(widget(m{"data": data}))).fails(422, "validation_failed")
 	}
+	b.ok("POST", "/orgs/acme/dashboards", dashboardInput(widget(m{"data": m{"mode": "count", "count": m{"query": "level:error host:$host | count by name every auto", "host": []string{"$host"}}}})))
 }
 
 func TestRender(t *testing.T) {

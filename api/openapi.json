@@ -12468,10 +12468,14 @@
       },
       "Data": {
         "properties": {
+          "count": {
+            "$ref": "#/components/schemas/LogChoice"
+          },
           "mode": {
             "enum": [
               "preset",
               "promql",
+              "count",
               "alerts",
               "logs",
               "text"
@@ -18954,6 +18958,7 @@
               "catalog",
               "logs",
               "histogram",
+              "count",
               "hosts",
               "host",
               "containers",

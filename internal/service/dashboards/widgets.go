@@ -9,6 +9,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/presets"
+	"github.com/mihashiradev/kazami/internal/service/telemetry"
 	"github.com/mihashiradev/kazami/internal/valid"
 )
 
@@ -25,11 +26,12 @@ const (
 	textMax      = 300
 )
 
-// Kinds of data. A widget of a type shows data of one kind, except for metrics, which are either
-// ready ones or queries.
+// Kinds of data. A widget of a type shows data of one kind, except for numbers: they are ready
+// metrics, queries or counts of lines.
 const (
 	modePreset = "preset"
 	modePromQL = "promql"
+	modeCount  = "count"
 )
 
 var types = map[string]string{
@@ -45,9 +47,12 @@ type Query struct {
 
 // Data tells what a widget shows.
 type Data struct {
-	Mode    string          `json:"mode" enum:"preset,promql,alerts,logs,text"`
+	Mode    string          `json:"mode" enum:"preset,promql,count,alerts,logs,text"`
 	Preset  *presets.Widget `json:"preset,omitempty"`
 	Queries []Query         `json:"queries,omitempty"`
+	// Count is a search in logs with steps after |. $name in a list or after a colon is a variable of
+	// the dashboard, the UI puts its value there.
+	Count *telemetry.LogChoice `json:"count,omitempty"`
 }
 
 // Widget is a part of a dashboard.
@@ -78,7 +83,7 @@ var (
 
 func (d *Data) check(kind string) bool {
 	if kind != "metrics" {
-		d.Preset, d.Queries = nil, nil
+		d.Preset, d.Queries, d.Count = nil, nil, nil
 		return d.Mode == kind
 	}
 	for _, q := range d.Queries {
@@ -90,7 +95,10 @@ func (d *Data) check(kind string) bool {
 		p.By != "" && !reVarName.MatchString(p.By)) {
 		return false
 	}
-	return len(d.Queries) <= maxQueries && (d.Mode == modePromQL && len(d.Queries) > 0 || d.Mode == modePreset && d.Preset != nil)
+	if d.Count != nil && !telemetry.Countable(*d.Count) {
+		return false
+	}
+	return len(d.Queries) <= maxQueries && (d.Mode == modeCount && d.Count != nil || d.Mode == modePromQL && len(d.Queries) > 0 || d.Mode == modePreset && d.Preset != nil)
 }
 
 func checkOptions(o map[string]any) bool {

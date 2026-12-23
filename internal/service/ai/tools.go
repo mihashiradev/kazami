@@ -24,7 +24,7 @@ import (
 
 // Step is what the model has looked at.
 type Step struct {
-	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,hosts,host,containers,container,events,alerts,history,search,chart"`
+	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,count,hosts,host,containers,container,events,alerts,history,search,chart"`
 	Text string `json:"text" description:"The query or the name of what was looked at, may be empty"`
 	Link *Link  `json:"link"`
 }
@@ -34,6 +34,7 @@ const (
 	maxSeries   = 20
 	maxPoints   = 60
 	maxLines    = 100
+	maxCounted  = 100 // groups
 	maxLine     = 600
 	maxCharts   = 4
 	chartLines  = 8
@@ -82,6 +83,10 @@ var logFilter = obj{
 	"from": str("Start: " + timeHelp + ". An hour ago by default"), "to": str("End, now by default"),
 }
 
+const countHelp = `A search and steps after |, like: level:error | count by name. The search has words, field:value, field:=value and field:>=500, before | it may be empty. ` +
+	`Functions: count, count(field), uniq(field), sum, avg, min, max and p1…p99 of a field with numbers, durations or sizes, up to 5 with commas. Then: by field, field; every 5m or every auto for steps of time; | top 10 field; | sort by avg(took) asc; | limit 20. ` +
+	`Usual fields: level, type, project, host, name, message. Others come from JSON and key=value in lines, look at a few lines first to know their names. Examples: | p95(duration_ms), count by path; status:>=500 | count by name every auto`
+
 func with(more obj, base obj) obj {
 	for k, v := range base {
 		if _, ok := more[k]; !ok {
@@ -128,6 +133,8 @@ var tools = []tool{
 		with(obj{"limit": obj{"type": "integer", "description": "50 by default"}}, logFilter), nil, (*Service).toolLogs)),
 	forLogs(def("logs_histogram", "Counts lines of logs over time by level. Cheap: use it first to see when something began.",
 		with(obj{}, logFilter), nil, (*Service).toolHistogram)),
+	forLogs(def("logs_count", "Counts lines of logs and numbers in them: tops, sums, averages and percentiles by any field, also over time. Use it instead of reading many lines.",
+		with(obj{"query": str(countHelp)}, logFilter), []string{"query"}, (*Service).toolCount)),
 	def("list_hosts", "Lists hosts with their state, load and problems.", obj{}, nil, (*Service).toolHosts),
 	def("get_host", "Describes a host: hardware, system, addresses, agent, present load, and its containers.",
 		obj{"host": str("Name of the host")}, []string{"host"}, (*Service).toolHost),
@@ -488,6 +495,65 @@ func (s *Service) toolHistogram(ctx context.Context, r *run, in logArgs) (string
 	}
 	return fmt.Sprintf("From %s to %s, step %s. In total: %d errors, %d warnings, %d info, %d debug.\nStart of the step, errors, warnings, info, debug (empty steps are left out):\n%s",
 		r.at(q.From), r.at(q.To), time.Duration(h.StepMs)*time.Millisecond, total[0], total[1], total[2], total[3], b.String()), step, nil
+}
+
+func (s *Service) toolCount(ctx context.Context, r *run, in logArgs) (string, Step, error) {
+	q, step, err := r.logQuery(in, "count")
+	if err != nil {
+		return "", step, err
+	}
+	_, east := q.To.In(r.links.loc).Zone() // days begin at the midnight of the person
+	found, err := s.o.Telemetry.LogStats(ctx, r.m, q, east/60)
+	if err != nil {
+		return "", step, err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "From %s to %s, groups: %d\n", r.at(q.From), r.at(q.To), len(found.Groups))
+	columns := slices.Clone(found.By)
+	for _, f := range found.Functions {
+		name := f.Name
+		if f.Unit != "none" {
+			name += ", " + f.Unit
+		}
+		columns = append(columns, name)
+	}
+	if found.StepMs == 0 {
+		b.WriteString(strings.Join(columns, " | ") + "\n")
+	}
+	for i, g := range found.Groups {
+		if i == maxCounted {
+			fmt.Fprintf(&b, "… and %d more groups\n", len(found.Groups)-i)
+			break
+		}
+		cells := make([]string, len(g.By))
+		for k, v := range g.By {
+			cells[k] = clip(strings.Join(strings.Fields(v), " "), 120)
+		}
+		if found.StepMs == 0 {
+			for _, v := range g.Values {
+				cells = append(cells, opt(v[0], ""))
+			}
+			b.WriteString(strings.Join(cells, " | ") + "\n")
+			continue
+		}
+		for k, values := range g.Values {
+			fmt.Fprintf(&b, "%s %s every %s:", strings.Join(cells, " | "), columns[len(g.By)+k], time.Duration(found.StepMs)*time.Millisecond)
+			for n, v := range values[:min(len(values), 2*maxPoints)] {
+				if v != nil && *v != 0 {
+					fmt.Fprintf(&b, " %s=%s", r.at(found.From.Add(time.Duration(int64(n)*found.StepMs)*time.Millisecond)), short(*v))
+				}
+			}
+			b.WriteString("\n")
+		}
+	}
+	if found.StepMs > 0 {
+		b.WriteString("Steps with zero or without values are left out.\n")
+	}
+	if found.More {
+		b.WriteString("There are more groups, these are the first ones.\n")
+	}
+	notes(&b, found.Warnings)
+	return b.String(), step, nil
 }
 
 func opt(v *float64, unit string) string {
