@@ -40,6 +40,8 @@ type Config struct {
 	// HostRoot is where the root of the machine is mounted.
 	HostRoot string
 	StateDir string
+	// SMART turns on questions to disks about their health. They need privileges.
+	SMART bool
 }
 
 const maxBufferMB = 1 << 20
@@ -102,6 +104,9 @@ func Load(getenv func(string) string) (Config, error) {
 	c.BufferBytes = mb << 20
 	if c.Insecure, err = strconv.ParseBool(get("INSECURE_SKIP_VERIFY", "false")); err != nil {
 		bad("INSECURE_SKIP_VERIFY", "must be true or false")
+	}
+	if c.SMART, err = strconv.ParseBool(get("SMART", "false")); err != nil {
+		bad("SMART", "must be true or false")
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		bad("LOG_LEVEL", "must be debug, info, warn or error")

@@ -22,6 +22,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/docker"
 	"github.com/mihashiradev/kazami/agent/hoststat"
 	"github.com/mihashiradev/kazami/agent/logs"
+	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
@@ -54,6 +55,7 @@ type agent struct {
 	host  *hoststat.Reader
 	boxes *containers.Tracker
 	logs  *logs.Collector
+	smart *smart.Collector // nil if it is off
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -108,6 +110,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	a.logs = logs.New(logs.Options{
 		Docker: engine, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
 	})
+	if conf.SMART {
+		a.smart = smart.New(conf.HostRoot, log)
+	}
 	a.boxes.Changed = func() { a.reportSoon(); a.logs.Wake() }
 
 	log.Info("starting kazami-agent", "version", version.Version, "hub", conf.Hub.String(), "host", a.name, "id", a.id)
@@ -125,6 +130,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	sources.Go("containers", a.boxes.Run)
 	sources.Go("metrics", a.runMetrics)
 	sources.Go("logs", a.logs.Run)
+	if a.smart != nil {
+		sources.Go("smart", a.smart.Run)
+	}
 
 	select {
 	case <-ctx.Done():
@@ -241,6 +249,9 @@ func (a *agent) state() *agentproto.Report {
 	}
 	if p := a.metrics.Load(); p != nil {
 		problem(agentproto.ProblemMetrics, *p)
+	}
+	if a.smart != nil {
+		problem(agentproto.ProblemSMART, a.smart.Problem())
 	}
 	for code, text := range a.logs.Problems() {
 		problem(code, text)

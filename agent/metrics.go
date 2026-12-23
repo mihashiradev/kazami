@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/containers"
 	"github.com/mihashiradev/kazami/agent/deliver"
 	"github.com/mihashiradev/kazami/agent/hoststat"
+	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/agent/wire"
 	"github.com/mihashiradev/kazami/internal/version"
 )
@@ -38,7 +39,7 @@ func (a *agent) runMetrics(ctx context.Context) error {
 		var meta []wire.Meta
 		if time.Since(described) > metaEvery {
 			described = at
-			meta = slices.Concat(hoststat.Meta, containers.Meta, selfMeta)
+			meta = slices.Concat(hoststat.Meta, smart.Meta, containers.Meta, selfMeta)
 		}
 		for part := range slices.Chunk(samples, maxSeries) {
 			a.metricsOut.Push(snappy.Encode(nil, wire.Metrics(at.UnixMilli(), common, part, meta)), nil)
@@ -76,7 +77,11 @@ func (a *agent) collect(ctx context.Context) []wire.Sample {
 		}
 		a.metrics.Store(&text)
 	}
-	return slices.Concat(host, boxes, spent, a.self())
+	var disks []wire.Sample
+	if a.smart != nil {
+		disks = a.smart.Samples()
+	}
+	return slices.Concat(host, boxes, disks, spent, a.self())
 }
 
 // self is how the agent itself feels.

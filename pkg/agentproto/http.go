@@ -24,6 +24,7 @@ const (
 const (
 	ProblemDocker     = "docker_unavailable"
 	ProblemMetrics    = "metrics"
+	ProblemSMART      = "smart"
 	ProblemLogs       = "logs"
 	ProblemJournal    = "journal"
 	ProblemRejected   = "rejected"
