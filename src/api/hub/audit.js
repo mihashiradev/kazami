@@ -14,7 +14,11 @@ const slug = () => auth.org.value?.slug ?? ''
 
 // The log holds the id of a system role or the name of a custom one
 /** @param {any} p */
-const paramsOf = (p) => ({ ...p, ...(p?.role && { role: systemRole(p.role)?.name ?? p.role }) })
+const paramsOf = (p) => ({
+  ...p,
+  ...(p?.role && { role: systemRole(p.role)?.name ?? p.role }),
+  ...(p?.reason && { why: p.detail ?? t(`settings.auditWhy.${p.reason}`) }),
+})
 
 export const auditOf = (a) => ({
   id: a.id,

@@ -48,7 +48,7 @@ export default {
   filterAll: 'Усі · {n}',
   filterProblems: 'Проблеми · {n}',
   hostTable: {
-    search: "Ім'я, образ або compose-проєкт",
+    search: "Ім'я, образ, стек або сервіс",
     filterAria: 'Фільтр контейнерів',
     nothingFound: 'Нічого не знайдено',
     noContainers: 'На хості немає контейнерів',
@@ -56,8 +56,10 @@ export default {
   list: {
     title: 'Контейнери',
     groupHost: 'Хост',
+    groupStack: 'Стек',
+    groupService: 'Сервіс',
     groupImage: 'Образ',
-    search: "Ім'я, образ, compose або хост",
+    search: "Ім'я, образ, стек, сервіс або хост",
     state: 'Стан',
     groupBy: 'Групувати',
     empty: 'Жоден контейнер не відповідає цим умовам.',
@@ -101,7 +103,36 @@ export default {
     removed: 'Контейнера на хості більше немає: нижче те, що про нього відомо.',
     noCharts: 'За цей період контейнер не працював, тому графіків немає.',
   },
-  noCompose: 'Без Compose',
+  control: {
+    title: 'Керування',
+    // Heading of a section in the help article "Hosts and containers"
+    anchor: 'керування-контейнерами',
+    do: {
+      start: 'Запустити',
+      stop: 'Зупинити',
+      restart: 'Перезапустити',
+    },
+    sure: {
+      stop: 'Точно зупинити?',
+      restart: 'Точно перезапустити?',
+    },
+    going: {
+      start: 'Запускаємо…',
+      stop: 'Зупиняємо…',
+      restart: 'Перезапускаємо…',
+    },
+    done: {
+      start: 'Запущено. Стан оновиться за кілька секунд.',
+      stop: 'Зупинено. Стан оновиться за кілька секунд.',
+      restart: 'Перезапущено. Стан оновиться за кілька секунд.',
+    },
+    blocked: {
+      agent: 'вимкнено на сервері',
+      swarm: 'через Swarm',
+      label: 'заборонено міткою',
+    },
+  },
+  noCompose: 'Без стека',
   event: {
     create: 'Створено',
     start: 'Запущено',

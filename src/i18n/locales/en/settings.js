@@ -510,6 +510,13 @@ export default {
     hide: 'Hide',
   },
 
+  // Why an action with a container failed
+  auditWhy: {
+    busy: 'something was already being done with it',
+    silent: 'the agent did not answer, the order was cancelled',
+    slow: 'the agent did not finish in time',
+  },
+
   // Audit log: “Anna invited user · email”
   audit: {
     inviteUser: 'invited user',
@@ -569,6 +576,10 @@ export default {
     removeHost: 'removed a host',
     moveHost: 'moved a host to another project',
     hostLogs: 'changed which logs a host sends',
+    startContainer: 'started a container on {host}',
+    stopContainer: 'stopped a container on {host}',
+    restartContainer: 'restarted a container on {host}',
+    containerActionFailed: 'could not change a container on {host}: {why}',
     createRule: 'created an alert rule',
     updateRule: 'changed an alert rule',
     removeRule: 'deleted an alert rule',

@@ -48,7 +48,7 @@ export default {
   filterAll: 'All · {n}',
   filterProblems: 'Issues · {n}',
   hostTable: {
-    search: 'Name, image or compose project',
+    search: 'Name, image, stack or service',
     filterAria: 'Container filter',
     nothingFound: 'Nothing found',
     noContainers: 'No containers on this host',
@@ -56,8 +56,10 @@ export default {
   list: {
     title: 'Containers',
     groupHost: 'Host',
+    groupStack: 'Stack',
+    groupService: 'Service',
     groupImage: 'Image',
-    search: 'Name, image, compose or host',
+    search: 'Name, image, stack, service or host',
     state: 'State',
     groupBy: 'Group by',
     empty: 'No containers match these filters.',
@@ -101,7 +103,36 @@ export default {
     removed: 'The container is not on the host any more: this is what is known about it.',
     noCharts: 'The container did not run in this period, so there are no charts.',
   },
-  noCompose: 'No Compose',
+  control: {
+    title: 'Control',
+    // The heading in the help page about hosts
+    anchor: 'control-of-containers',
+    do: {
+      start: 'Start',
+      stop: 'Stop',
+      restart: 'Restart',
+    },
+    sure: {
+      stop: 'Really stop?',
+      restart: 'Really restart?',
+    },
+    going: {
+      start: 'Starting…',
+      stop: 'Stopping…',
+      restart: 'Restarting…',
+    },
+    done: {
+      start: 'Started. The state will update in a couple of seconds.',
+      stop: 'Stopped. The state will update in a couple of seconds.',
+      restart: 'Restarted. The state will update in a couple of seconds.',
+    },
+    blocked: {
+      agent: 'off on the server',
+      swarm: 'through Swarm',
+      label: 'forbidden by a label',
+    },
+  },
+  noCompose: 'No stack',
   event: {
     create: 'Created',
     start: 'Started',

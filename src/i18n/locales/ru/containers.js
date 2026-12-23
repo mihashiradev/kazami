@@ -48,7 +48,7 @@ export default {
   filterAll: 'Все · {n}',
   filterProblems: 'Проблемы · {n}',
   hostTable: {
-    search: 'Имя, образ или compose-проект',
+    search: 'Имя, образ, стек или сервис',
     filterAria: 'Фильтр контейнеров',
     nothingFound: 'Ничего не нашлось',
     noContainers: 'На хосте нет контейнеров',
@@ -56,8 +56,10 @@ export default {
   list: {
     title: 'Контейнеры',
     groupHost: 'Хост',
+    groupStack: 'Стек',
+    groupService: 'Сервис',
     groupImage: 'Образ',
-    search: 'Имя, образ, compose или хост',
+    search: 'Имя, образ, стек, сервис или хост',
     state: 'Состояние',
     groupBy: 'Группировать',
     empty: 'Под эти условия не подходит ни один контейнер.',
@@ -101,7 +103,36 @@ export default {
     removed: 'Контейнера на хосте больше нет: ниже то, что о нём известно.',
     noCharts: 'За этот период контейнер не работал, поэтому графиков нет.',
   },
-  noCompose: 'Без Compose',
+  control: {
+    title: 'Управление',
+    // Heading of a section in the help article "Hosts and containers"
+    anchor: 'управление-контейнерами',
+    do: {
+      start: 'Запустить',
+      stop: 'Остановить',
+      restart: 'Перезапустить',
+    },
+    sure: {
+      stop: 'Точно остановить?',
+      restart: 'Точно перезапустить?',
+    },
+    going: {
+      start: 'Запускаем…',
+      stop: 'Останавливаем…',
+      restart: 'Перезапускаем…',
+    },
+    done: {
+      start: 'Запущен. Состояние обновится через пару секунд.',
+      stop: 'Остановлен. Состояние обновится через пару секунд.',
+      restart: 'Перезапущен. Состояние обновится через пару секунд.',
+    },
+    blocked: {
+      agent: 'выключено на сервере',
+      swarm: 'через Swarm',
+      label: 'запрещено меткой',
+    },
+  },
+  noCompose: 'Без стека',
   event: {
     create: 'Создан',
     start: 'Запущен',

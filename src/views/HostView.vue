@@ -152,7 +152,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
         <li><MemoryStick :size="14" />{{ t('hosts.unit.gbN', { n: host.ramGb }) }}</li>
         <li><Network :size="14" /><span class="tnum">{{ host.ip }}</span></li>
         <li><Clock :size="14" />{{ t('hosts.host.uptime', { v: uptimeText(host) }) }}</li>
-        <li class="host-head__agent">{{ t('hosts.host.agent', { v: host.agent }) }}</li>
+        <li class="host-head__agent">{{ t('hosts.host.agent', { v: host.agent }) }}<template v-if="host.actions"> · {{ t('hosts.host.actions') }}</template></li>
       </ul>
       <div v-if="host.tags?.length" class="host-head__tags">
         <UiTag v-for="tag in host.tags" :key="tag" :tag="tag" />

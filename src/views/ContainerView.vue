@@ -11,6 +11,7 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
+import ContainerActions from '@/components/containers/ContainerActions.vue'
 import ContainerEvents from '@/components/containers/ContainerEvents.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
@@ -23,7 +24,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state: page, failed, renamed, host, c, points, charts, events } = useContainerPage(
+const { state: page, failed, renamed, host, c, points, charts, events, act } = useContainerPage(
   () => route.params.id,
   () => route.params.name,
 )
@@ -46,20 +47,30 @@ const gauges = computed(() => {
   ]
 })
 
+// Stack and service. In Swarm a container name is a slot in a service, so we say who manages it
+const origin = computed(() => [c.value.compose, c.value.service].filter(Boolean).join(' / '))
+// Why there are no buttons although the right is there. Without the right or a connection there is nothing to explain
+const control = computed(() =>
+  ['agent', 'swarm', 'label'].includes(c.value.blocked)
+    ? [{ key: t('containers.control.title'), value: t(`containers.control.blocked.${c.value.blocked}`), to: `/help/hosts#${t('containers.control.anchor')}` }]
+    : [],
+)
+
 const details = computed(() => {
   const ctr = c.value
   return [
     { key: 'ID', value: ctr.cid, mono: true, copy: true },
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
-    { key: 'Compose', value: ctr.compose || '—' },
+    { key: ctr.swarm ? 'Swarm' : 'Compose', value: origin.value || '—' },
     { key: t('containers.page.network'), value: ctr.network, mono: true },
     { key: t('containers.page.ports'), value: ctr.ports.length ? ctr.ports.join(', ') : t('containers.page.notPublished'), mono: !!ctr.ports.length },
-    { key: 'Restart policy', value: ctr.restartPolicy, mono: true },
+    { key: 'Restart policy', value: ctr.swarm ? 'Swarm' : ctr.restartPolicy, mono: !ctr.swarm },
     { key: 'Healthcheck', value: ctr.health === 'unhealthy' ? t('containers.page.failing') : ctr.status === 'running' && ctr.health === 'healthy' ? t('containers.page.passing') : '—' },
     {
       key: { running: t('containers.page.started'), restarting: t('containers.page.failingSince') }[ctr.status] ?? t('containers.page.stoppedAt'),
       value: ctr.startedMin == null ? '—' : t('containers.ago', { v: duration(ctr.startedMin) }),
     },
+    ...control.value,
   ]
 })
 
@@ -89,13 +100,14 @@ const crumbs = computed(() => [
         <UiStatusDot :status="state.dot" />
         <h1>{{ c.name }}</h1>
         <UiBadge :tone="state.tone">{{ state.label }}</UiBadge>
+        <ContainerActions v-if="!c.blocked" :c="c" :act="act" class="ctr-head__act" />
       </div>
       <p class="ctr-head__meta">
         <span class="mono">{{ c.image }}</span>
         <i18n-t keypath="containers.page.on" tag="span">
           <template #host><RouterLink :to="`/hosts/${host.id}`" class="ctr-head__link">{{ host.id }}</RouterLink></template>
         </i18n-t>
-        <span v-if="c.compose">compose: {{ c.compose }}</span>
+        <span v-if="origin">{{ c.swarm ? 'swarm' : 'compose' }}: {{ origin }}</span>
       </p>
     </header>
 
@@ -121,7 +133,8 @@ const crumbs = computed(() => [
           <div v-for="d in details" :key="d.key" class="ctr-details__row">
             <dt>{{ d.key }}</dt>
             <dd :class="{ mono: d.mono }">
-              <span>{{ d.value }}</span>
+              <RouterLink v-if="d.to" :to="d.to" class="ctr-head__link">{{ d.value }}</RouterLink>
+              <span v-else>{{ d.value }}</span>
               <UiCopyButton v-if="d.copy" :text="d.value" compact class="ctr-details__copy" :label="t('hosts.copyField', { name: d.key })" />
             </dd>
           </div>
@@ -207,6 +220,10 @@ const crumbs = computed(() => [
   font-weight: 500;
   letter-spacing: -0.5px;
   overflow-wrap: anywhere;
+}
+
+.ctr-head__act {
+  margin-left: auto;
 }
 
 .ctr-head__meta {
@@ -399,6 +416,15 @@ const crumbs = computed(() => [
 @media (max-width: 639.98px) {
   .ctr-page {
     padding: 18px 14px 64px;
+  }
+
+  .ctr-head__title {
+    flex-wrap: wrap;
+  }
+
+  .ctr-head__act {
+    flex-basis: 100%;
+    margin-left: 0;
   }
 
   .ctr-head__title h1 {

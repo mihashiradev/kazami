@@ -29,7 +29,7 @@ const rows = computed(() => {
   const q = normalize(query.value.trim())
   return props.containers
     .filter((c) => filter.value === 'all' || problems.value.includes(c))
-    .filter((c) => !q || normalize(`${c.name} ${c.image} ${c.compose}`).includes(q))
+    .filter((c) => !q || normalize(`${c.name} ${c.image} ${c.compose} ${c.service}`).includes(q))
     .sort((a, b) => RANK[a.state.tone] - RANK[b.state.tone] || (b.cpuNow ?? -1) - (a.cpuNow ?? -1))
 })
 

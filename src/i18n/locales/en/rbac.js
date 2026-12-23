@@ -7,6 +7,7 @@ export default {
   },
   resources: {
     hosts: { label: 'Hosts and agents', hint: 'Adding hosts, tags, removing agents' },
+    containers: { label: 'Control of containers', hint: 'Start, stop and restart where the server allows it' },
     telemetry: { label: 'Metrics and logs', hint: 'Metrics explorer, log search, container logs' },
     dashboards: { label: 'Dashboards', hint: 'Creating and editing dashboards' },
     alerts: { label: 'Alert rules', hint: 'Thresholds, conditions, severity' },

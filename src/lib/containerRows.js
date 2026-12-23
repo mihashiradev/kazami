@@ -1,5 +1,5 @@
 // Containers of the whole fleet for the global list: states, sorting and grouping
-// (by host, compose project, image). The data source (@backend/fleet) prepares the rows.
+// (by host, stack — a Compose project or a Swarm stack, — service, image). The data source (@backend/fleet) prepares the rows.
 import { t } from '@/i18n'
 
 /** State for the badge: label and tone */
@@ -68,17 +68,23 @@ export function sortContainers(rows, sort) {
 }
 
 /**
- * Groups. by: none | host | compose | image.
+ * Groups. by: none | host | compose | service | image.
+ * A service is all its copies on all hosts: you see at once how many of them are running.
  * Groups with problems are higher, within the same urgency by name.
  * For an image, count different tags: the same program in different versions on different
  * hosts is a common cause of "it works here but not there".
  */
 export function groupContainers(rows, by) {
   if (by === 'none') return [{ key: 'all', label: null, rows }]
-  const field = { host: 'host', compose: 'compose', image: 'repo' }[by]
+  const keyOf = {
+    host: (r) => r.host,
+    compose: (r) => r.compose,
+    service: (r) => r.service && [r.compose, r.service].filter(Boolean).join(' / '),
+    image: (r) => r.repo,
+  }[by]
   const map = new Map()
   for (const r of rows) {
-    const k = r[field]
+    const k = keyOf(r)
     if (!map.has(k)) map.set(k, [])
     map.get(k).push(r)
   }

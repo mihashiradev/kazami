@@ -27,7 +27,7 @@ const STATE_KEYS = ['all', 'problems', ...STATES.map((s) => s.key)]
 const query = ref('')
 const project = ref('all')
 const state = ref(STATE_KEYS.includes(route.query.state) ? route.query.state : 'all')
-const groupBy = usePreference('containers.group', 'none', ['none', 'host', 'compose', 'image'])
+const groupBy = usePreference('containers.group', 'none', ['none', 'host', 'compose', 'service', 'image'])
 const sort = ref({ key: 'attention', dir: 'desc' })
 
 watch(state, (v) => router.replace({ query: { ...route.query, state: v === 'all' ? undefined : v } }))
@@ -50,7 +50,8 @@ const projectOptions = computed(() => [{ value: 'all', label: t('hosts.list.allP
 const groupOptions = [
   { value: 'none', label: t('hosts.list.groupNone') },
   { value: 'host', label: t('containers.list.groupHost') },
-  { value: 'compose', label: 'Compose' },
+  { value: 'compose', label: t('containers.list.groupStack') },
+  { value: 'service', label: t('containers.list.groupService') },
   { value: 'image', label: t('containers.list.groupImage') },
 ]
 
@@ -63,7 +64,7 @@ const filtered = computed(() => {
     .filter((c) => project.value === 'all' || c.project.id === project.value)
     .filter(matchesState)
     .filter((c) => {
-      const hay = normalize(`${c.name} ${c.image} ${c.compose} ${c.host}`)
+      const hay = normalize(`${c.name} ${c.image} ${c.compose} ${c.service} ${c.host}`)
       return tokens.every((tok) => hay.includes(tok))
     })
 })

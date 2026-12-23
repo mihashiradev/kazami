@@ -26,6 +26,7 @@ export default {
     keys: 'Keys and tokens',
     projects: 'Projects',
     sources: 'Sources and hosts',
+    containers: 'Containers',
     alerts: 'Alerts and notifications',
     dashboards: 'Dashboards',
     settings: 'Settings',

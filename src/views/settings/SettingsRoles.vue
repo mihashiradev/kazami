@@ -21,10 +21,12 @@ const editable = (role) => canEdit.value && !role.system
 const roles = computed(() => st.state.roles)
 
 const NEXT = { none: 'read', read: 'write', write: 'none' }
+// Managing containers is either allowed or not: the right to hosts allows viewing them
+const nextLevel = (key, level) => (key === 'containers' && level === 'none' ? 'write' : NEXT[level])
 const ICON = { none: Minus, read: Eye, write: Pencil }
 function cycle(role, key) {
   if (!editable(role)) return
-  update(role, { perms: { [key]: NEXT[role.perms[key] ?? 'none'] } })
+  update(role, { perms: { [key]: nextLevel(key, role.perms[key] ?? 'none') } })
 }
 async function update(role, patch) {
   changes.error.value = ''

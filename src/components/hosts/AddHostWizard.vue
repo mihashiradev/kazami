@@ -52,6 +52,7 @@ const tagsText = ref('')
 const protocol = ref('grpc')
 const smart = ref(false) // the agent needs extra permissions, so only on request
 const nvidia = ref(false)
+const actions = ref(false) // the right to manage containers can be given only here, on the machine itself
 const otlpView = ref('env')
 const key = ref(null) // { id, token, for }; for: the parameters it was issued for
 const token = computed(() => key.value?.token ?? '')
@@ -135,7 +136,7 @@ function reset() {
   name.value = ''
   picked.value = undefined
   tagsText.value = ''
-  smart.value = nvidia.value = false
+  smart.value = nvidia.value = actions.value = false
   protocol.value = api.grpcTls ? 'grpc' : 'http'
   check.value = 'idle'
   key.value = null
@@ -160,6 +161,7 @@ const runCmd = computed(() =>
     '  --read-only --cap-drop ALL --cap-add DAC_READ_SEARCH \\',
     ...(smart.value ? ['  --cap-add SYS_RAWIO --cap-add SYS_ADMIN \\', ...DISK_RULES.map((r) => `  --device-cgroup-rule '${r}' \\`), '  -e KAZAMI_SMART=true \\'] : []),
     ...(nvidia.value ? ['  --gpus all \\'] : []),
+    ...(actions.value ? ['  -e KAZAMI_ACTIONS=true \\'] : []),
     '  -v /:/host:ro \\',
     '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
     '  -v kazami-agent:/var/lib/kazami-agent \\',
@@ -199,6 +201,7 @@ const composeYaml = computed(() =>
     `      KAZAMI_HOSTNAME: ${nameValue.value}`,
     ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
     ...(smart.value ? ['      KAZAMI_SMART: "true"'] : []),
+    ...(actions.value ? ['      KAZAMI_ACTIONS: "true"'] : []),
     '',
     'volumes:',
     '  kazami-agent:',
@@ -369,6 +372,13 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   <span v-if="smart" class="field__hint">{{ t('hosts.wizard.smartHint') }}</span>
                   <UiSwitch v-model="nvidia">{{ t('hosts.wizard.nvidia') }}</UiSwitch>
                   <span v-if="nvidia" class="field__hint">{{ t('hosts.wizard.nvidiaHint') }}</span>
+                </div>
+              </div>
+              <div v-if="!isOtlp" class="field">
+                <span class="field__label">{{ t('hosts.wizard.containers') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
+                <div class="hardware">
+                  <UiSwitch v-model="actions">{{ t('hosts.wizard.actions') }}</UiSwitch>
+                  <span v-if="actions" class="field__hint">{{ t('hosts.wizard.actionsHint') }}</span>
                 </div>
               </div>
               <p v-if="issuing.error.value" class="field__hint is-error" role="alert">{{ issuing.error.value }}</p>

@@ -242,5 +242,7 @@ export function useContainerPage(hostId, name) {
     points: usePoints(data),
     charts: computed(() => containerCharts(c.value, data.value.byId)),
     events: computed(() => page.data.value.events.map(eventOf)),
+    /** Start, stop or restart; the response comes when the agent has finished */
+    act: (action) => api('post', '/orgs/{org}/hosts/{id}/containers/{name}/actions', { params: { org: org(), id: c.value.host, name: c.value.name }, body: { action } }),
   }
 }

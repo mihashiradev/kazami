@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { useFleet, useFleetContainers } from './fleet'
+import { actOn, useFleet, useFleetContainers } from './fleet'
 import { ALERTS } from '@/data/mock'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { containerSeries } from '@/lib/containers'
@@ -58,5 +58,6 @@ export function useContainerPage(hostId, name) {
     points: usePoints(),
     charts: computed(() => containerSeries(c.value, host.value, tel.state.series[host.value.id], tel.period.value)),
     events: null,
+    act: (kind) => actOn(c.value, kind),
   }
 }

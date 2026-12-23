@@ -26,6 +26,7 @@ export default {
     keys: 'Ключі й токени',
     projects: 'Проєкти',
     sources: 'Джерела та хости',
+    containers: 'Контейнери',
     alerts: 'Алерти та сповіщення',
     dashboards: 'Дашборди',
     settings: 'Налаштування',

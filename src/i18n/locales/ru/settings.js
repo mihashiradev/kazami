@@ -510,6 +510,13 @@ export default {
     hide: 'Скрыть',
   },
 
+  // Why the container action failed
+  auditWhy: {
+    busy: 'с ним уже что-то делали',
+    silent: 'агент не ответил, команда отменена',
+    slow: 'агент не успел закончить',
+  },
+
   // Audit log: "Anna invited a user · email"
   audit: {
     inviteUser: 'пригласил пользователя',
@@ -569,6 +576,10 @@ export default {
     removeHost: 'убрал хост',
     moveHost: 'перенёс хост в другой проект',
     hostLogs: 'изменил сбор логов хоста',
+    startContainer: 'запустил контейнер на хосте {host}',
+    stopContainer: 'остановил контейнер на хосте {host}',
+    restartContainer: 'перезапустил контейнер на хосте {host}',
+    containerActionFailed: 'не смог изменить контейнер на хосте {host}: {why}',
     createRule: 'создал правило алерта',
     updateRule: 'изменил правило алерта',
     removeRule: 'удалил правило алерта',

@@ -49,7 +49,7 @@ export function hostRowOf(h, trend = []) {
   return {
     host: {
       id: h.name, project: h.project, os: h.os, arch: h.arch, kernel: h.kernel, cpu: h.cpuModel, cores: h.cpuCores, ramGb: gib(h.memoryBytes), tags: h.tags,
-      ip: h.ips[0] ?? '—', agent: h.agentVersion, docker: h.dockerVersion, online: h.online, containers: h.containers,
+      ip: h.ips[0] ?? '—', agent: h.agentVersion, actions: h.actions, docker: h.dockerVersion, online: h.online, containers: h.containers,
       silentMin: minutes(h.lastSeenAt), uptimeMin: minutes(h.bootAt),
     },
     id: h.name,
@@ -84,7 +84,7 @@ export function containerRowOf(c, hostStatus = 'ok') {
   const limit = c.metrics.memoryLimit
   const row = {
     id: `${c.host}/${c.name}`, name: c.name, host: c.host, hostStatus, project: projectOf(c.project),
-    cid: c.id.slice(0, 12), image: c.image.startsWith('sha256:') ? c.image.slice(0, 19) : c.image, ...splitImage(c.image), compose: c.compose, network: c.networks.join(', ') || '—',
+    cid: c.id.slice(0, 12), image: c.image.startsWith('sha256:') ? c.image.slice(0, 19) : c.image, ...splitImage(c.image), compose: c.compose, service: c.service, swarm: c.swarm, blocked: c.blocked, network: c.networks.join(', ') || '—',
     ports: [...new Set(c.ports.map(portText))], restartPolicy: c.restartPolicy || 'no',
     status: STATUS[c.state], health: c.health, paused: c.state === 'stopped' && c.status === 'paused', restarts: c.restarts, reason: reasonOf(c),
     startedMin: minutes(at), sinceMin: minutes(at) ?? 0, removed: !!c.removedAt,

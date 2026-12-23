@@ -73,6 +73,9 @@ function build(host) {
       // Uptime: long-running ones — a day or more, problem ones — since the failure
       startedMin: c.sinceMin ?? Math.round(60 * 24 * (1 + r() * Math.min(30, host.uptimeDays ?? 10))),
       ports: c.compose === 'proxy' ? ['80:80', '443:443'] : c.name.includes('api') ? ['8080'] : [],
+      service: c.name,
+      swarm: c.compose === 'edge', // in the demo the edge servers form a Swarm
+      blocked: !host.online ? 'offline' : c.compose === 'edge' ? 'swarm' : c.name === 'postgres' ? 'label' : host.project === 'prod' ? '' : 'agent',
       restartPolicy: c.compose === 'monitoring' ? 'always' : 'unless-stopped',
       network: `${c.compose}_default`,
     }
