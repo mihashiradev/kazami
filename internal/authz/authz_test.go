@@ -18,11 +18,11 @@ func TestSystemRoles(t *testing.T) {
 	}
 	want := map[string]map[string]string{
 		Editor: {
-			"hosts": "write", "telemetry": "write", "dashboards": "write", "alerts": "write", "incidents": "write",
+			"hosts": "write", "containers": "none", "telemetry": "write", "dashboards": "write", "alerts": "write", "incidents": "write",
 			"notifications": "read", "sources": "read", "ai": "write", "projects": "read", "users": "none", "org": "none",
 		},
 		Viewer: {
-			"hosts": "read", "telemetry": "read", "dashboards": "read", "alerts": "read", "incidents": "read",
+			"hosts": "read", "containers": "none", "telemetry": "read", "dashboards": "read", "alerts": "read", "incidents": "read",
 			"notifications": "read", "sources": "none", "ai": "read", "projects": "read", "users": "none", "org": "none",
 		},
 	}
@@ -42,6 +42,7 @@ func TestScope(t *testing.T) {
 	require.True(t, owner.WithScope(ScopeRead).Allow(Org, Read))
 	require.False(t, owner.WithScope(ScopeRead).Allow(Hosts, Write))
 	require.False(t, owner.WithScope("bogus").Allow(Hosts, Read))
+	require.False(t, owner.WithScope(ScopeAdmin).Allow(Containers, Read), "no token controls containers")
 	// A token is never stronger than its creator.
 	require.False(t, SystemRole(Viewer).WithScope(ScopeAdmin).Allow(Hosts, Write))
 	require.False(t, SystemRole(Viewer).WithScope(ScopeRead).Allow(Org, Read))
@@ -50,8 +51,8 @@ func TestScope(t *testing.T) {
 func TestProjectRoles(t *testing.T) {
 	// The whole matrix of roles and rights.
 	want := map[string]map[Area]Level{
-		Owner:  {Hosts: Write, Telemetry: Write, Dashboards: Write, Alerts: Write, Incidents: Write, Sources: Write, Projects: Write},
-		Admin:  {Hosts: Write, Telemetry: Write, Dashboards: Write, Alerts: Write, Incidents: Write, Sources: Write, Projects: Write},
+		Owner:  {Hosts: Write, Containers: Write, Telemetry: Write, Dashboards: Write, Alerts: Write, Incidents: Write, Sources: Write, Projects: Write},
+		Admin:  {Hosts: Write, Containers: Write, Telemetry: Write, Dashboards: Write, Alerts: Write, Incidents: Write, Sources: Write, Projects: Write},
 		Editor: {Hosts: Write, Telemetry: Read, Dashboards: Write, Alerts: Read, Incidents: Write, Sources: Read, Projects: Read},
 		Viewer: {Hosts: Read, Telemetry: Read, Dashboards: Read, Alerts: Read, Incidents: Read, Sources: Read, Projects: Read},
 	}

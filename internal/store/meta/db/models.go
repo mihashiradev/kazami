@@ -231,6 +231,8 @@ type Container struct {
 	FinishedAt     *int64
 	FirstSeenAt    int64
 	RemovedAt      *int64
+	Swarm          bool
+	Locked         bool
 }
 
 type ContainerEvent struct {
@@ -315,6 +317,7 @@ type Host struct {
 	ProjectChosen     bool
 	LogsContainers    bool
 	LogsSystem        bool
+	Actions           bool
 }
 
 type HostAlias struct {

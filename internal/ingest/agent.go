@@ -136,6 +136,70 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body) // an error means that the agent is gone
 }
 
+// Actions tells an agent what to do with its containers. The question waits here until there is
+// something to do. Only the key of the last report may ask: another one could steal orders.
+func (s *Service) Actions(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	w.Header().Set(agentproto.HeaderBoot, s.boot)
+	org, host, in, err := s.question(w, r)
+	switch status := refusal(err); {
+	case status != 0:
+		http.Error(w, err.Error(), status)
+		return
+	case errors.Is(err, errTooLarge), errors.Is(err, errUnreadable):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	case err != nil:
+		if ctx.Err() == nil {
+			s.Log.ErrorContext(ctx, "a question about actions failed", "error", err)
+		}
+		retryAfter(w, busyRetry)
+		http.Error(w, "the hub could not answer", http.StatusServiceUnavailable)
+		return
+	}
+	out := &agentproto.ActionOrders{}
+	if done := in.GetDone(); done != nil {
+		s.hosts.Ordered(org, host, done)
+	} else {
+		out.Actions = s.hosts.Orders(ctx, org, host)
+	}
+	body, err := proto.Marshal(out)
+	if err != nil {
+		http.Error(w, "no answer", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", typeProto)
+	_, _ = w.Write(body) // an error means that the agent is gone; the person will be told that it is silent
+}
+
+func (s *Service) question(w http.ResponseWriter, r *http.Request) (org, host string, in *agentproto.ActionPoll, err error) {
+	ctx := r.Context()
+	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
+	if err != nil {
+		return "", "", nil, err
+	}
+	if !k.agent {
+		return "", "", nil, ErrNotAgent
+	}
+	host = r.Header.Get(agentproto.HeaderHost)
+	place, err := s.hosts.Find(ctx, k.org, host)
+	if err == nil && place.Key != k.id {
+		err = hosts.ErrUnknown
+	}
+	if err != nil {
+		return "", "", nil, err
+	}
+	raw, err := readBody(w, r)
+	if err != nil {
+		return "", "", nil, err
+	}
+	in = &agentproto.ActionPoll{}
+	if len(raw) > maxQuestion || proto.Unmarshal(raw, in) != nil {
+		return "", "", nil, errUnreadable
+	}
+	return k.org, host, in, nil
+}
+
 func (s *Service) report(w http.ResponseWriter, r *http.Request) (hosts.Place, []string, error) {
 	ctx := r.Context()
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))

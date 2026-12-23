@@ -4037,6 +4037,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/hosts/{id}/containers/{name}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start, stop or restart a container, if its host allows it; the answer comes when it is done */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                    /** @description Name of the container */
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ActIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/hosts/{id}/containers/{name}/events": {
         parameters: {
             query?: never;
@@ -8804,6 +8856,10 @@ export interface components {
         AckIn: {
             note?: string;
         };
+        ActIn: {
+            /** @enum {string} */
+            action: "start" | "stop" | "restart";
+        };
         AddMemberIn: {
             email: string;
             /** @enum {string} */
@@ -9156,7 +9212,12 @@ export interface components {
             key?: null | string;
         };
         Container: {
-            /** @description Project of Docker Compose */
+            /**
+             * @description Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can
+             * @enum {string}
+             */
+            blocked: "" | "right" | "offline" | "agent" | "swarm" | "label";
+            /** @description Project of Compose or stack of Swarm */
             compose: string;
             /** Format: int64 */
             exitCode: number;
@@ -9190,6 +9251,7 @@ export interface components {
              * @description In the last hour
              */
             restarts: number;
+            /** @description Service inside of the project or stack */
             service: string;
             /** Format: date-time */
             startedAt: null | string;
@@ -9203,6 +9265,8 @@ export interface components {
              * @enum {string}
              */
             status: "created" | "running" | "paused" | "restarting" | "removing" | "exited" | "dead";
+            /** @description A task of a Swarm service */
+            swarm: boolean;
         };
         ContainerList: {
             items: components["schemas"]["Container"][];
@@ -9711,6 +9775,8 @@ export interface components {
             role: string;
         };
         Host: {
+            /** @description The agent was started with the permission to start and stop containers */
+            actions: boolean;
             agentVersion: string;
             arch: string;
             /** Format: date-time */

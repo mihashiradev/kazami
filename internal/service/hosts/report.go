@@ -107,7 +107,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		Os: clip(facts.GetOs(), maxText), Kernel: clip(facts.GetKernel(), maxText), Arch: clip(facts.GetArch(), maxText), CpuModel: clip(facts.GetCpuModel(), maxText),
 		CpuCores: int64(facts.GetCpuCores()), MemoryBytes: number(facts.GetMemoryBytes()), Ips: clipAll(facts.GetIps(), maxIPs, maxTag),
 		Tags: clipAll(r.GetTags(), maxTags, maxTag), AgentVersion: clip(agent.GetVersion(), maxTag), DockerVersion: clip(facts.GetDockerVersion(), maxTag),
-		InsecureTls: agent.GetInsecureTls(), ContainersTotal: int64(len(r.GetContainers())), FirstSeenAt: now, LastReportAt: now,
+		InsecureTls: agent.GetInsecureTls(), Actions: agent.GetActions(), ContainersTotal: int64(len(r.GetContainers())), FirstSeenAt: now, LastReportAt: now,
 	}
 	if boot := facts.GetBootTimeMs(); boot > 0 {
 		row.BootAt = &boot
@@ -207,7 +207,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				}
 			}
 		}
-		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions
 		if err := q.PutHost(ctx, row); err != nil {
 			return err
 		}

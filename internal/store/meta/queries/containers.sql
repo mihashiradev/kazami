@@ -10,8 +10,8 @@ SELECT * FROM containers WHERE org_id = ? AND host_id = ? AND name = ?;
 -- name: PutContainer :exec
 INSERT OR REPLACE INTO containers (
     org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped,
-    last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: RemoveContainer :exec
 UPDATE containers SET removed_at = ? WHERE org_id = ? AND host_id = ? AND name = ?;

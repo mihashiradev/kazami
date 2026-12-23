@@ -4494,6 +4494,73 @@
         ]
       }
     },
+    "/orgs/{org}/hosts/{id}/containers/{name}/actions": {
+      "post": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Start, stop or restart a container, if its host allows it; the answer comes when it is done",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Name of the container",
+            "required": true,
+            "schema": {
+              "description": "Name of the container",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/hosts/{id}/containers/{name}/events": {
       "get": {
         "tags": [
@@ -10593,6 +10660,22 @@
         },
         "type": "object"
       },
+      "ActIn": {
+        "properties": {
+          "action": {
+            "enum": [
+              "start",
+              "stop",
+              "restart"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
       "AddMemberIn": {
         "properties": {
           "email": {
@@ -11731,8 +11814,20 @@
       },
       "Container": {
         "properties": {
+          "blocked": {
+            "description": "Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can",
+            "enum": [
+              "",
+              "right",
+              "offline",
+              "agent",
+              "swarm",
+              "label"
+            ],
+            "type": "string"
+          },
           "compose": {
-            "description": "Project of Docker Compose",
+            "description": "Project of Compose or stack of Swarm",
             "type": "string"
           },
           "exitCode": {
@@ -11816,6 +11911,7 @@
             "type": "integer"
           },
           "service": {
+            "description": "Service inside of the project or stack",
             "type": "string"
           },
           "startedAt": {
@@ -11849,6 +11945,10 @@
               "dead"
             ],
             "type": "string"
+          },
+          "swarm": {
+            "description": "A task of a Swarm service",
+            "type": "boolean"
           }
         },
         "required": [
@@ -11868,6 +11968,8 @@
           "imageId",
           "compose",
           "service",
+          "swarm",
+          "blocked",
           "ports",
           "networks",
           "startedAt",
@@ -13548,6 +13650,10 @@
       },
       "Host": {
         "properties": {
+          "actions": {
+            "description": "The agent was started with the permission to start and stop containers",
+            "type": "boolean"
+          },
           "agentVersion": {
             "type": "string"
           },
@@ -13682,6 +13788,7 @@
           "agentVersion",
           "dockerVersion",
           "insecureTls",
+          "actions",
           "containers",
           "problems",
           "metrics",

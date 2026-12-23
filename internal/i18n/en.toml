@@ -211,6 +211,16 @@ unauthorized = "Sign in to continue"
 validation = "Check the form fields"
 value = "This value is not allowed"
 
+[err.actions]
+agent = "Control of containers is off on this server. It can be turned on only there: KAZAMI_ACTIONS=true for the agent."
+busy = "Something is already being done with this container. Wait a little."
+failed = "It did not work: {reason}"
+label = "The owner of the container forbids to control it: the label kazami.actions=false"
+offline = "The agent of this server is not connected, or the container is gone"
+silent = "The agent did not take the order in 10 seconds. It is cancelled, nothing happened to the container."
+slow = "The agent needs more time than usual. Watch the state of the container."
+swarm = "Swarm has made this container: it would start a new one instead of a stopped one at once. Change the service itself."
+
 [err.logStep]
 count = "Say what to count after |: count, avg(field), p95(field), top 10 field"
 field = "A name of a field is missing or doesn’t fit here: «{text}»"

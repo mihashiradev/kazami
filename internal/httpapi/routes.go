@@ -133,6 +133,7 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/containers", inOrg, "", 0, "hosts", "Containers of all hosts or of one", on(a.containers)},
 		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}", inOrg, "", 0, "hosts", "A container", on(a.container)},
 		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}/events", inOrg, "", 0, "hosts", "What has happened to a container in the last 30 days", on(a.containerEvents)},
+		{"POST", "/orgs/{org}/hosts/{id}/containers/{name}/actions", inOrgPerson, "", 0, "hosts", "Start, stop or restart a container, if its host allows it; the answer comes when it is done", on(a.actOnContainer)},
 		{"GET", "/orgs/{org}/dashboards", inOrg, "", 0, "dashboards", "Dashboards the caller may see", on(a.dashboards)},
 		{"POST", "/orgs/{org}/dashboards", inOrg, "", 0, "dashboards", "Create a dashboard", on(a.createDashboard)},
 		{"POST", "/orgs/{org}/dashboards/render", inOrg, "", 0, "dashboards", "Read the data of a widget, saved or not", on(a.renderWidget)},

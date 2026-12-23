@@ -20,6 +20,8 @@ const (
 	maxBuckets = 500
 	// maxReport limits the report of an agent: a thousand containers take about 500 KB.
 	maxReport = 8 << 20
+	// maxQuestion is for a question about actions with the text of an error.
+	maxQuestion = 64 << 10
 )
 
 var (

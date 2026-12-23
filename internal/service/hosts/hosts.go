@@ -39,11 +39,12 @@ type Service struct {
 	telemetry Telemetry
 	bus       *live.Bus
 	started   time.Time
+	orders    *orders
 }
 
 // New makes the service.
 func New(c *core.Core, t Telemetry, bus *live.Bus) *Service {
-	return &Service{Core: c, telemetry: t, bus: bus, started: c.Now()}
+	return &Service{Core: c, telemetry: t, bus: bus, started: c.Now(), orders: newOrders()}
 }
 
 // Host is a machine with an agent.
@@ -70,6 +71,7 @@ type Host struct {
 	AgentVersion  string     `json:"agentVersion"`
 	DockerVersion string     `json:"dockerVersion" description:"Empty if the agent does not see Docker"`
 	InsecureTLS   bool       `json:"insecureTls" description:"The agent does not check the certificate of the hub"`
+	Actions       bool       `json:"actions" description:"The agent was started with the permission to start and stop containers"`
 	Containers    Containers `json:"containers"`
 	Problems      []Problem  `json:"problems"`
 	Metrics       Metrics    `json:"metrics"`
@@ -112,7 +114,7 @@ func (s *Service) hostOf(r db.Host) (Host, error) {
 		ID: r.ID, Name: r.Name, Hostname: r.Hostname, Project: r.ProjectID, Online: r.Online, StatusSince: core.Millis(r.StatusSince),
 		LastSeenAt: core.Millis(r.LastReportAt), Logs: logsOf(r), LastMetricsAt: core.MillisPtr(r.LastSampleAt), FirstSeenAt: core.Millis(r.FirstSeenAt),
 		BootAt: core.MillisPtr(r.BootAt), OS: r.Os, Kernel: r.Kernel, Arch: r.Arch, CPUModel: r.CpuModel, CPUCores: r.CpuCores,
-		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls,
+		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions,
 		Containers: Containers{Running: r.ContainersRunning, Total: r.ContainersTotal}, IPs: []string{}, Tags: []string{}, Problems: []Problem{},
 	}
 	if r.ProjectID == nil {

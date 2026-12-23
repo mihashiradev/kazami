@@ -21,11 +21,14 @@ sql:
           - { column: "sso_identities.confirmed", go_type: bool }
           - { column: "org_retention.downsample_enabled", go_type: bool }
           - { column: "hosts.insecure_tls", go_type: bool }
+          - { column: "hosts.actions", go_type: bool }
           - { column: "hosts.online", go_type: bool }
           - { column: "hosts.project_chosen", go_type: bool }
           - { column: "hosts.logs_containers", go_type: bool }
           - { column: "hosts.logs_system", go_type: bool }
           - { column: "containers.oom_killed", go_type: bool }
+          - { column: "containers.swarm", go_type: bool }
+          - { column: "containers.locked", go_type: bool }
           - { column: "containers.stopped", go_type: bool }
           - { column: "channels.send_resolved", go_type: bool }
           - { column: "routes.continues", go_type: bool }

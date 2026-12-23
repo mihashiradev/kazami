@@ -231,6 +231,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	// Open pages would hold the hub until the end of the time limit.
 	bus.Close()
 	ingestSvc.Tail.Close()
+	hostsSvc.CloseActions()
 	drain()
 	return err
 }

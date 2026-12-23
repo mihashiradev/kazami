@@ -20,10 +20,13 @@ const (
 	Projects      Area = "projects"
 	Users         Area = "users"
 	Org           Area = "org"
+	// Containers is the right to start and stop them. It is apart from Hosts: whoever looks after
+	// graphs does not have to be able to stop a database. Only Write gives something.
+	Containers Area = "containers"
 )
 
 // Areas lists all areas in the order of the UI.
-var Areas = []Area{Hosts, Telemetry, Dashboards, Alerts, Incidents, Notifications, Sources, AI, Projects, Users, Org}
+var Areas = []Area{Hosts, Containers, Telemetry, Dashboards, Alerts, Incidents, Notifications, Sources, AI, Projects, Users, Org}
 
 // Level is how much a role may do in an area.
 type Level int
@@ -154,15 +157,15 @@ func SystemRole(id string) Perms {
 	case Owner, Admin:
 		return all(Areas, Write, nil)
 	case Editor:
-		return all(Areas, Write, Perms{Notifications: Read, Sources: Read, Projects: Read, Users: None, Org: None})
+		return all(Areas, Write, Perms{Containers: None, Notifications: Read, Sources: Read, Projects: Read, Users: None, Org: None})
 	case Viewer:
-		return all(Areas, Read, Perms{Sources: None, Users: None, Org: None})
+		return all(Areas, Read, Perms{Containers: None, Sources: None, Users: None, Org: None})
 	}
 	return nil
 }
 
 // ProjectAreas are the areas whose things belong to a project.
-var ProjectAreas = []Area{Hosts, Telemetry, Dashboards, Alerts, Incidents, Sources, Projects}
+var ProjectAreas = []Area{Hosts, Containers, Telemetry, Dashboards, Alerts, Incidents, Sources, Projects}
 
 // ProjectRole returns what a role in a project adds there to the role in the organization,
 // nil if there is no such role.
@@ -171,16 +174,17 @@ func ProjectRole(id string) Perms {
 	case Owner, Admin:
 		return all(ProjectAreas, Write, nil)
 	case Editor:
-		return all(ProjectAreas, Read, Perms{Hosts: Write, Dashboards: Write, Incidents: Write})
+		return all(ProjectAreas, Read, Perms{Hosts: Write, Containers: None, Dashboards: Write, Incidents: Write})
 	case Viewer:
-		return all(ProjectAreas, Read, nil)
+		return all(ProjectAreas, Read, Perms{Containers: None})
 	}
 	return nil
 }
 
 // WithScope narrows the permissions of a token's creator to the scope of the token:
 // "read" only reads, "write" does not manage people and organization settings,
-// "admin" may do what the creator may.
+// "admin" may do what the creator may. No token starts or stops containers: programs that got one,
+// AI among them, only look at them.
 func (p Perms) WithScope(scope string) Perms {
 	limit := Perms{}
 	switch scope {
@@ -191,6 +195,7 @@ func (p Perms) WithScope(scope string) Perms {
 	case ScopeAdmin:
 		limit = all(Areas, Write, nil)
 	}
+	limit[Containers] = None
 	out := Perms{}
 	for _, a := range Areas {
 		out[a] = min(p[a], limit[a])

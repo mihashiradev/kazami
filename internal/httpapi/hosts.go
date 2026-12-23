@@ -88,6 +88,15 @@ func (a *api) containerEvents(ctx context.Context, c *call, in containerPath) (l
 	return list[hosts.Event]{items}, err
 }
 
+type actIn struct {
+	containerPath
+	Action string `json:"action" enum:"start,stop,restart"`
+}
+
+func (a *api) actOnContainer(ctx context.Context, c *call, in actIn) (empty, error) {
+	return empty{}, a.Hosts.Act(ctx, c.who, c.org, in.ID, in.Name, in.Action)
+}
+
 func (a *api) presets(context.Context, *call, orgPath) (list[presets.Preset], error) {
 	return list[presets.Preset]{presets.All}, nil
 }
