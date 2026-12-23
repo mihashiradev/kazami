@@ -1,8 +1,10 @@
 import { computed, shallowRef, watch } from 'vue'
+import { useTelemetry } from '@/composables/useTelemetry'
 import { projectById } from '@/data/fleetMock'
+import { LEVELS } from '@/lib/logFields'
 import { lineFields } from '@/lib/logPattern'
-import { USUAL, callText, everySeconds, parseSteps, stepsText } from '@/lib/logSteps'
-import { textMatcher } from '@/lib/logStore'
+import { USUAL, callText, everySeconds, parseSteps, splitSteps, stepsText } from '@/lib/logSteps'
+import { LOG_SOURCES, logMatrix, scanLogs, textMatcher } from '@/lib/logStore'
 import { normalize } from '@/lib/format'
 import { utcOffset } from '@/lib/time'
 import { t } from '@/i18n'
@@ -153,7 +155,8 @@ export function useCounts({ lines, steps, from, to }) {
     (now) => {
       if (!now) return void (state.value = { answer: null, failed: '' })
       try {
-        state.value = { answer: countLines(now[1], steps(), from.value, to.value), failed: '' }
+        const range = { from: new Date(from.value).toISOString(), to: new Date(to.value).toISOString() }
+        state.value = { answer: { ...range, ...countLines(now[1], steps(), from.value, to.value) }, failed: '' }
       } catch (e) {
         if (!e.text) throw e
         state.value = { answer: null, failed: e.text }
@@ -161,23 +164,49 @@ export function useCounts({ lines, steps, from, to }) {
     },
     { immediate: true },
   )
-  const fields = computed(() => {
-    if (!steps()) return []
-    const all = new Map()
-    for (const line of lines().slice(0, 500)) {
-      for (const [name, { value, from: place }] of Object.entries(fieldsOf(line))) {
-        const was = all.get(name) ?? { name, from: place, number: true, example: value, lines: 0 }
-        all.set(name, { ...was, number: was.number && !!numberOf(value), lines: was.lines + 1 })
-      }
-    }
-    return [...all.values()].sort((a, b) => b.lines - a.lines || a.name.localeCompare(b.name))
-  })
+  const fields = computed(() => (steps() ? fieldList(lines()) : []))
   return {
     answer: computed(() => state.value.answer),
     failed: computed(() => state.value.failed),
     busy: shallowRef(false),
     fields,
-    projectName: (id) => projectById(id)?.name ?? t('sources.tokens.noProject'),
+    projectName: countedProject,
     reload: () => {},
   }
+}
+
+// ——— Counting outside the logs page: widgets, alerts, metrics ———
+const LINES = 100_000 // the browser scans this many lines at a time
+/** Lines that match the selection: { query, level, type, project, host, name } */
+export function linesFor(M, choice, from, to) {
+  const fits = (list, v) => !list?.length || list.includes(v)
+  const sources = LOG_SOURCES.filter((s) => fits(choice.type, s.type) && fits(choice.project, s.project?.id ?? '-') && fits(choice.host, s.host) && fits(choice.name, s.name))
+  const { match } = searchOf(splitSteps(choice.query ?? '').search)
+  return scanLogs(M, { sources, levelMask: LEVELS.map((l) => fits(choice.level, l)), match, hist: false, from, to, limit: Infinity, budget: LINES }).lines
+}
+export function countChoice(M, choice, from, to) {
+  return { ...countLines(linesFor(M, choice, from, to), splitSteps(choice.query).steps ?? '', from, to), from: new Date(from).toISOString(), to: new Date(to).toISOString() }
+}
+export const countedProject = (id) => projectById(id)?.name ?? t('sources.tokens.noProject')
+
+function fieldList(lines) {
+  const all = new Map()
+  for (const line of lines.slice(0, 500)) {
+    for (const [name, { value, from: place }] of Object.entries(fieldsOf(line))) {
+      const was = all.get(name) ?? { name, from: place, number: true, example: value, lines: 0 }
+      all.set(name, { ...was, number: was.number && !!numberOf(value), lines: was.lines + 1 })
+    }
+  }
+  return [...all.values()].sort((a, b) => b.lines - a.lines || a.name.localeCompare(b.name))
+}
+/** Fields for the builder; choice is a function, null while they are not needed */
+export function useLogFields(choice) {
+  const tel = useTelemetry()
+  const asked = computed(() => JSON.stringify(choice()))
+  return computed(() => {
+    const c = JSON.parse(asked.value)
+    if (!c) return []
+    const M = logMatrix(tel)
+    return fieldList(linesFor(M, c, M.start, M.end))
+  })
 }

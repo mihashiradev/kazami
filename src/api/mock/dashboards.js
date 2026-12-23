@@ -4,14 +4,17 @@ import { allContainers } from '@/data/containerRowsMock'
 import { presetExpr, seeds, widgetQueries } from '@/data/dashboardsMock'
 import { metricStore } from '@/data/metricsMock'
 import { HOSTS, PROJECTS } from '@/data/mock'
+import { answersOf, choiceOf } from '@/lib/dashboards/counts'
 import { uid } from '@/lib/dashboards/look'
 import { shapeWidget, substitute, typeInfo } from '@/lib/dashboards/widgets'
+import { choiceLink } from '@/lib/logCount'
 import { LEVELS } from '@/lib/logFields'
 import { LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
 import { evaluate } from '@/lib/promql/evaluate'
 import { unitOf } from '@/lib/promql/format'
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { t } from '@/i18n'
+import { countChoice, countedProject } from './logCounts'
 
 // The same dashboards as in hub/dashboards.js, on demo data: stored in this browser's localStorage
 const KEY = 'kazami:dashboards:v1'
@@ -51,7 +54,7 @@ export function useDashboards() {
     scopes: computed(() => [{ value: null, label: t('dashboards.form.everyone') }, ...PROJECTS.map((p) => ({ value: p.id, label: p.name }))]),
     async create(fields) {
       const now = Date.now()
-      const d = { id: uid('d'), widgets: [], ...fields, createdAt: now, updatedAt: now }
+      const d = { id: uid('d'), variables: [], widgets: [], ...fields, createdAt: now, updatedAt: now }
       state.list.unshift(d)
       return d.id
     },
@@ -107,7 +110,21 @@ export function useWidgetOptions() {
   }
 }
 
+function count(widget, tel, vars) {
+  const choice = choiceOf(widget, vars)
+  if (!choice) return { queries: [], ...shapeWidget(widget, []) }
+  const M = logMatrix(tel)
+  const link = choiceLink(choice, { from: String(M.start), to: String(M.end) })
+  try {
+    return { queries: [], link, ...shapeWidget(widget, answersOf(countChoice(M, choice, M.start, M.end), countedProject), vars) }
+  } catch (e) {
+    if (!e.text) throw e
+    return { queries: [], link, ...shapeWidget(widget, []), error: e.text }
+  }
+}
+
 function run(widget, tel, vars) {
+  if (widget.data.mode === 'count') return count(widget, tel, vars)
   const store = metricStore(tel)
   const answers = []
   const queries = widgetQueries(widget).map((q) => ({ ...q, resolved: substitute(q.expr, vars) }))

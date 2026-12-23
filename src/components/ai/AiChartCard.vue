@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ArrowRight, Check, LayoutDashboard } from 'lucide-vue-next'
-import AiPin from './AiPin.vue'
+import WidgetPin from '@/components/dashboards/WidgetPin.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { lastValue, num } from '@/lib/format'
+import { uid } from '@/lib/dashboards/look'
+import { UNITS, freshWidget } from '@/lib/dashboards/widgets'
 import { t } from '@/i18n'
 
 // A chart inside an answer: title, legend with values at the cursor point,
@@ -14,6 +16,13 @@ const props = defineProps({ chart: { type: Object, required: true } })
 
 const hover = provideCrosshair()
 const pinned = ref('') // id of the dashboard it was added to
+const widget = computed(() => {
+  const w = freshWidget('timeseries', uid())
+  w.title = props.chart.title
+  w.data = { mode: 'promql', queries: [{ expr: props.chart.query, legend: props.chart.legend ?? '' }] }
+  if (UNITS.some((u) => u.value === props.chart.widgetUnit)) w.options.unit = props.chart.widgetUnit
+  return w
+})
 
 const when = computed(() => (hover.value == null ? props.chart.subtitle : (props.chart.moments ?? props.chart.labels)[hover.value] ?? ''))
 const suffix = computed(() => (props.chart.unit ? ` ${props.chart.unit}` : ''))
@@ -42,7 +51,7 @@ const legend = computed(() =>
             <LayoutDashboard :size="15" />
           </button>
         </template>
-        <AiPin :chart="chart" @done="pinned = $event" />
+        <WidgetPin :widget="widget" @done="pinned = $event" />
       </UiPopover>
       <RouterLink v-if="chart.to" :to="chart.to" class="ai-chart__icon is-round" :title="t('ai.chart.open')" :aria-label="t('ai.chart.openSource')">
         <ArrowRight :size="14" />

@@ -6,6 +6,7 @@
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { evaluate } from '@/lib/promql/evaluate'
 import { formatValue, labelString, unitFormat, unitOf } from '@/lib/promql/format'
+import { choiceLink } from '@/lib/logCount'
 import { t } from '@/i18n'
 
 export const SEVERITIES = [
@@ -27,6 +28,10 @@ export const forLabel = (ms) => FOR_OPTIONS.find((o) => o.value === ms)?.label ?
 export const LOG_WINDOWS = [1, 5, 10, 15, 30, 60].map((n) => ({ value: n * 60000, label: t('format.min', { n }) }))
 export const newLogCondition = () => ({ words: [], without: [], level: [], type: [], host: [], name: [], windowMs: 300_000 })
 export const isLogRule = (rule) => rule.kind === 'log' && !!rule.log
+/** A rule on a count over logs: number of lines, average, p95 over the last windowMs */
+export const isCountRule = (rule) => rule.kind === 'count' && !!rule.log
+/** In what units the threshold compares: the hub counts durations in seconds and sizes in bytes */
+export const thresholdUnit = (unit) => (['seconds', 'bytes', 'percent'].includes(unit) ? t(`alerts.count.unit.${unit}`) : '')
 
 /** "holds for 5 min" or "fires at once" */
 export const holdText = (ms) => (ms ? t('alerts.holdsFor', { for: forLabel(ms) }) : t('alerts.fireNow'))
@@ -57,7 +62,9 @@ export const ruleExpr = (rule) => (rule.op ? `${rule.query} ${rule.op} ${rule.th
 export const ruleText = (rule) => (isLogRule(rule) ? rule.log.words.map((w) => `«${w}»`).join(' · ') : ruleExpr(rule))
 /** When the rule fires: how many lines in what time, or how long the condition holds */
 export const ruleWhen = (rule) =>
-  isLogRule(rule) ? t('alerts.log.within', { n: rule.threshold, window: forLabel(rule.log.windowMs) }, Number(rule.threshold)) : holdText(rule.for)
+  isLogRule(rule) ? t('alerts.log.within', { n: rule.threshold, window: forLabel(rule.log.windowMs) }, Number(rule.threshold))
+  : isCountRule(rule) ? [t('alerts.count.within', { window: forLabel(rule.log.windowMs) }), rule.for && holdText(rule.for)].filter(Boolean).join(', ')
+  : holdText(rule.for)
 
 /**
  * Link to the situation: logs around the line that made the alert fire, with that line open.
@@ -68,6 +75,12 @@ export function situationLink(line) {
   const { type, host, name, project } = line
   const query = { type, host, name, project, line: line.id, at: line.time, from: String(at - 10 * 60_000), to: String(at + 5 * 60_000) }
   return { path: '/logs', query: Object.fromEntries(Object.entries(query).filter(([, v]) => v)) }
+}
+
+/** Link to the count that fired the alert: from the start of the segment it counted. The same in notifications */
+export function countLink({ query, log, project }, firedAt) {
+  const { level, type, host, name, windowMs } = log
+  return choiceLink({ query, level, type, host, name, project: project ? [project] : [] }, { from: String(firedAt - windowMs), to: String(firedAt + 5 * 60_000) })
 }
 
 /** Match of labels against a set of conditions (all must hold) */
@@ -89,7 +102,7 @@ export const matcherText = (m) => `${m.label}${m.op}"${m.value}"`
 
 // Notification template placeholders for dictionaries: {host} in a message → {{host}} in the text
 // (double curly braces cannot be written in vue-i18n syntax)
-export const TPL_VARS = Object.fromEntries(['host', 'container', 'service', 'mount', 'value'].map((k) => [k, `{{${k}}}`]))
+export const TPL_VARS = Object.fromEntries(['host', 'container', 'service', 'name', 'mount', 'value'].map((k) => [k, `{{${k}}}`]))
 /** Text from the dictionary with placeholders {{host}}, {{value}}… */
 export const tplText = (key, options) => (options ? t(key, TPL_VARS, options) : t(key, TPL_VARS))
 

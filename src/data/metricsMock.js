@@ -40,6 +40,19 @@ export const METRIC_CATALOG = [
 
 export const catalogByName = Object.fromEntries(METRIC_CATALOG.map((m) => [m.name, m]))
 
+/** A metric that the demo made from logs */
+export function addLogMetric(entry, generate) {
+  METRIC_CATALOG.push(entry)
+  catalogByName[entry.name] = entry
+  GENERATORS[entry.name] = generate
+}
+export function dropLogMetric(name) {
+  METRIC_CATALOG.splice(METRIC_CATALOG.indexOf(catalogByName[name]), 1)
+  delete catalogByName[name]
+  delete GENERATORS[name]
+  cache.data?.delete(name)
+}
+
 // Fast deterministic noise −0.5…0.5
 const noise = (key, i) => {
   let t = (hash(key) + Math.imul(i + 1, 2654435761)) | 0

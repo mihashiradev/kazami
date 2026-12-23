@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, shallowRef } from 'vue'
-import { ChartSpline, Copy, EllipsisVertical, GripVertical, Info, Maximize2, Pencil, Trash2 } from 'lucide-vue-next'
+import { ChartSpline, Copy, EllipsisVertical, FileText, GripVertical, Info, Maximize2, Pencil, Trash2 } from 'lucide-vue-next'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import WidgetBody from './WidgetBody.vue'
 import { typeInfo } from '@/lib/dashboards/widgets'
@@ -20,6 +20,7 @@ const emit = defineEmits(['edit', 'duplicate', 'remove', 'expand', 'resize', 're
 
 const data = shallowRef(null)
 const metricsLink = computed(() => {
+  if (data.value?.link) return data.value.link // counting over logs
   const qs = data.value?.queries.map((q) => q.resolved) ?? []
   return qs.length ? { path: '/metrics', query: { q: qs } } : null
 })
@@ -63,7 +64,7 @@ function endResize() {
             <button v-if="canEdit" type="button" @click="(emit('edit'), close())"><Pencil :size="14" />{{ t('dashboards.frame.configure') }}</button>
             <button type="button" @click="(emit('expand'), close())"><Maximize2 :size="14" />{{ t('dashboards.frame.expand') }}</button>
             <button v-if="canEdit" type="button" @click="(emit('duplicate'), close())"><Copy :size="14" />{{ t('dashboards.frame.duplicate') }}</button>
-            <RouterLink v-if="metricsLink" :to="metricsLink" @click="close"><ChartSpline :size="14" />{{ t('dashboards.frame.openMetrics') }}</RouterLink>
+            <RouterLink v-if="metricsLink" :to="metricsLink" @click="close"><component :is="data.link ? FileText : ChartSpline" :size="14" />{{ t(data.link ? 'dashboards.frame.openLogs' : 'dashboards.frame.openMetrics') }}</RouterLink>
             <button v-if="canEdit" type="button" class="is-danger" @click="(emit('remove'), close())"><Trash2 :size="14" />{{ t('common.delete') }}</button>
           </div>
         </template>

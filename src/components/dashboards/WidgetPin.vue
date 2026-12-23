@@ -4,11 +4,11 @@ import { LayoutDashboard, Plus } from 'lucide-vue-next'
 import { useDashboards } from '@backend/dashboards'
 import { useAction } from '@/composables/useAction'
 import { DASH_ICONS, colorValue, uid } from '@/lib/dashboards/look'
-import { UNITS, freshWidget } from '@/lib/dashboards/widgets'
+import { autoTitle } from '@/lib/dashboards/widgets'
 import { t } from '@/i18n'
 
-// Which dashboard to add a chart from an answer to: one of those you can edit, or a new one
-const props = defineProps({ chart: { type: Object, required: true } })
+// Which dashboard to add the finished widget to: a choice of those you can change, or a new one
+const props = defineProps({ widget: { type: Object, required: true } })
 const emit = defineEmits(['done'])
 
 const { list, ready, failed, scopes, create, addWidget } = useDashboards()
@@ -18,19 +18,14 @@ const mine = computed(() =>
   list.value.filter((d) => scopes.value.some((s) => s.value === (d.project ?? null))).toSorted((a, b) => b.updatedAt - a.updatedAt),
 )
 
-function widget() {
-  const w = freshWidget('timeseries', uid())
-  w.title = props.chart.title
-  w.data = { mode: 'promql', queries: [{ expr: props.chart.query, legend: props.chart.legend ?? '' }] }
-  if (UNITS.some((u) => u.value === props.chart.widgetUnit)) w.options.unit = props.chart.widgetUnit
-  return w
-}
 const pin = (id) =>
   run(async () => {
-    if (id) await addWidget(id, widget())
+    const title = props.widget.title || autoTitle(props.widget, (p) => p)
+    const widget = { ...props.widget, id: uid(), title }
+    if (id) await addWidget(id, widget)
     else {
       const look = { icon: 'dashboard', color: 'navy', tags: [], description: '', favorite: false }
-      id = await create({ ...look, title: props.chart.title, project: scopes.value[0].value, widgets: [widget()] })
+      id = await create({ ...look, title, project: scopes.value[0].value, widgets: [widget] })
     }
     emit('done', id)
   })

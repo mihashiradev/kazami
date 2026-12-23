@@ -1,17 +1,19 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, List } from 'lucide-vue-next'
+import CountExport from './CountExport.vue'
 import MetricsResult from '@/components/metrics/MetricsResult.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { LEVEL_LABEL, TYPES, nameLabel } from '@/lib/logFields'
+import { fieldLabel, valueLabel as labelOf } from '@/lib/logCount'
 import { formatValue, unitFormat } from '@/lib/promql/format'
-import { t, te } from '@/i18n'
+import { t } from '@/i18n'
 
 // The count result: a number, bars, a table or lines over time.
 // From a table row and from a bar, to the logs themselves with this condition.
 const props = defineProps({
   answer: { type: Object, required: true },
+  query: { type: String, default: '' }, // the whole query, for export
   sort: { type: String, default: '' }, // what it is ordered by: a function or field name
   asc: { type: Boolean, default: false },
   projectName: { type: Function, required: true },
@@ -46,14 +48,8 @@ const formats = computed(() =>
   }),
 )
 
-const fieldLabel = (f) => (te(`logs.count.usual.${f}`) ? t(`logs.count.usual.${f}`) : f)
-function valueLabel(field, value) {
-  if (field === 'project') return props.projectName(value)
-  if (value === '') return '—'
-  if (field === 'level') return LEVEL_LABEL[value] ?? value
-  if (field === 'type') return TYPES.find((x) => x.key === value)?.label ?? value
-  return field === 'name' ? nameLabel(value) : value
-}
+const valueLabel = (field, value) => labelOf(field, value, props.projectName)
+
 const rows = computed(() =>
   props.answer.groups.map((g) => ({
     by: g.by,
@@ -98,8 +94,9 @@ const sorted = (name, first) => (props.sort ? props.sort === name : first)
     <p v-if="!answer.groups.length" class="cres__empty">{{ t('logs.count.nothing') }}</p>
 
     <template v-else-if="overTime">
-      <header v-if="!together" class="cres__head">
-        <UiSegmented v-model="column" :options="answer.functions.map((f, i) => ({ value: i, label: f.name }))" size="sm" :label="t('logs.count.show')" />
+      <header class="cres__head">
+        <UiSegmented v-if="!together" v-model="column" :options="answer.functions.map((f, i) => ({ value: i, label: f.name }))" size="sm" :label="t('logs.count.show')" />
+        <CountExport :answer="answer" :query="query" :project-name="projectName" />
       </header>
       <MetricsResult :rows="series" :times="answer.times" :step-ms="answer.stepMs" narrow="| limit 10">
         <template v-if="answer.by.length" #end="{ row }">
@@ -113,6 +110,7 @@ const sorted = (name, first) => (props.sort ? props.sort === name : first)
         <span v-if="answer.by.length" class="tnum">{{ t('logs.count.groups', answer.groups.length) }}</span>
         <UiSelect v-if="shown === 'bars' && answer.functions.length > 1" v-model="column" :options="answer.functions.map((f, i) => ({ value: i, label: f.name }))" size="sm" />
         <UiSegmented v-model="shown" :options="views" size="sm" class="cres__views" :label="t('metrics.result.view')" />
+        <CountExport :answer="answer" :query="query" :project-name="projectName" />
       </header>
 
       <div v-if="shown === 'number'" class="cres__numbers">
@@ -182,6 +180,10 @@ const sorted = (name, first) => (props.sort ? props.sort === name : first)
 
 .cres__views {
   margin-left: auto;
+}
+
+.cres__views + .cexp {
+  margin-left: 0;
 }
 
 .cres__empty,

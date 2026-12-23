@@ -11,6 +11,7 @@ const props = defineProps({
 })
 
 const desc = ref(true)
+const trend = computed(() => props.options.sparkline && props.data.times.length > 1) // counting as a whole gives one number
 const rows = computed(() => {
   const o = props.options
   const hasThr = hasThresholds(o.thresholds)
@@ -38,7 +39,7 @@ const rows = computed(() => {
       <thead>
         <tr>
           <th>{{ t('metrics.result.series') }}</th>
-          <th v-if="options.sparkline" class="is-spark">{{ t('dashboards.w.trend') }}</th>
+          <th v-if="trend" class="is-spark">{{ t('dashboards.w.trend') }}</th>
           <th class="is-num">
             <button type="button" @click="desc = !desc">
               {{ t('dashboards.w.value') }}
@@ -51,7 +52,7 @@ const rows = computed(() => {
       <tbody>
         <tr v-for="r in rows" :key="r.id">
           <td class="wtable__name" :title="r.name">{{ r.name }}</td>
-          <td v-if="options.sparkline" class="is-spark">
+          <td v-if="trend" class="is-spark">
             <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
               <path :d="r.line" :stroke="r.spark" vector-effect="non-scaling-stroke" />
             </svg>

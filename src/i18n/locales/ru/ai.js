@@ -230,6 +230,7 @@ export default {
     catalog: 'Поиск метрик',
     logs: 'Логи',
     histogram: 'Логи по времени',
+    count: 'Подсчёт по логам',
     hosts: 'Хосты',
     host: 'Хост',
     containers: 'Контейнеры',

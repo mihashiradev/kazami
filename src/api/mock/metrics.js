@@ -1,6 +1,7 @@
 import { reactive, ref } from 'vue'
 import { hostSeries, useTelemetry } from '@/composables/useTelemetry'
 import { METRIC_CATALOG, catalogByName, labelValues, metricStore } from '@/data/metricsMock'
+import './logResults' // log metrics create it
 import { evaluate } from '@/lib/promql/evaluate'
 import { unitOf } from '@/lib/promql/format'
 import { PromqlError, parse } from '@/lib/promql/parse'

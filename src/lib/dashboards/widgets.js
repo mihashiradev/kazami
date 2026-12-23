@@ -15,7 +15,7 @@ import { localeTag, t } from '@/i18n'
 import { labelString, legendNames, unitFormat } from '@/lib/promql/format'
 
 // ——— Kinds ———
-// data: where the data comes from: metrics (a ready metric or PromQL), alerts, logs, text
+// data: where the data comes from: metrics (a ready metric, PromQL or a count over logs), alerts, logs, text
 export const WIDGET_TYPES = [
   { type: 'timeseries', label: t('dashboards.type.timeseries.label'), desc: t('dashboards.type.timeseries.desc'), icon: ChartSpline, data: 'metrics', w: 6, h: 4 },
   { type: 'stat', label: t('dashboards.type.stat.label'), desc: t('dashboards.type.stat.desc'), icon: Hash, data: 'metrics', w: 3, h: 2 },
@@ -172,8 +172,8 @@ const EMPTY = { series: [], times: [], format: unitFormat('none', 0), empty: tru
  */
 export function shapeWidget(widget, answers, vars = {}) {
   const raw = answers.flatMap((a, k) => {
-    const series = joinMoved(a.series, a.times)
-    const names = legendNames(series, substitute(a.legend ?? '', vars))
+    const series = a.names ? a.series : joinMoved(a.series, a.times) // a count already has its captions
+    const names = a.names ?? legendNames(series, substitute(a.legend ?? '', vars))
     return series.map((s, j) => ({ id: `${k}:${labelString(s.labels)}`, query: k, name: names[j], labels: s.labels, values: s.values }))
   })
   if (!raw.length) return EMPTY
@@ -181,6 +181,7 @@ export function shapeWidget(widget, answers, vars = {}) {
   let maxAbs = 0
   for (const s of raw) for (const v of s.values) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v))
   const format = unitFormat(own && own !== 'auto' ? own : answers[0].unit, maxAbs)
+  format.decimals = answers[0].decimals ?? format.decimals
   if (widget.options?.decimals != null && widget.options.decimals !== '') format.decimals = Number(widget.options.decimals)
   return {
     series: raw.map((s, k) => ({ ...s, color: PALETTE[k % PALETTE.length], values: s.values.map((v) => (v == null ? null : v / format.scale)) })),
@@ -246,8 +247,8 @@ export function freshWidget(type, id) {
 /** The title, if the user did not set one */
 export function autoTitle(widget, projectName) {
   if (widget.data.mode === 'preset') return presetTitle(widget.data.preset, projectName)
-  if (widget.data.mode === 'promql') {
-    const e = widget.data.queries.find((q) => q.expr.trim())?.expr ?? ''
+  if (widget.data.mode === 'promql' || widget.data.mode === 'count') {
+    const e = widget.data.mode === 'count' ? widget.data.count.query.replace(/^\s*\|\s*/, '') : (widget.data.queries.find((q) => q.expr.trim())?.expr ?? '')
     return e.length > 48 ? `${e.slice(0, 46)}…` : e || typeInfo(widget.type).label
   }
   return { alerts: t('dashboards.type.alerts.label'), logs: t('dashboards.type.logs.label'), text: t('dashboards.autoTitle.note') }[widget.type] ?? typeInfo(widget.type).label

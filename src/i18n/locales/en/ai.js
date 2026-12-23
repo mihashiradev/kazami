@@ -230,6 +230,7 @@ export default {
     catalog: 'Metric search',
     logs: 'Logs',
     histogram: 'Logs over time',
+    count: 'Count in logs',
     hosts: 'Hosts',
     host: 'Host',
     containers: 'Containers',

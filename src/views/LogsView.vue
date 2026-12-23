@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { SlidersHorizontal, TriangleAlert, X } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
@@ -13,9 +13,12 @@ import LogList from '@/components/logs/LogList.vue'
 import LogDetails from '@/components/logs/LogDetails.vue'
 import CountBuilder from '@/components/logs/CountBuilder.vue'
 import CountResult from '@/components/logs/CountResult.vue'
+import LogSave from '@/components/logs/LogSave.vue'
+import LogSaved from '@/components/logs/LogSaved.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { useHotkey, isTypingTarget } from '@/composables/useHotkey'
+import { newLogCondition } from '@/lib/alerting'
 import { duration, num } from '@/lib/format'
 import { equals, fieldText, joinSteps, parseSteps, splitSteps, stepsText } from '@/lib/logSteps'
 import { t } from '@/i18n'
@@ -26,6 +29,10 @@ import { stamp } from '@/lib/time'
 // and host and container charts lead here with the right window already set.
 const route = useRoute()
 const router = useRouter()
+
+// Windows that are not opened every time
+const LogMetricForm = defineAsyncComponent(() => import('@/components/logs/LogMetricForm.vue'))
+const RuleEditor = defineAsyncComponent(() => import('@/components/alerts/RuleEditor.vue'))
 
 const DIMS = ['level', 'type', 'project', 'host', 'name']
 // ——— State from the URL ———
@@ -129,6 +136,25 @@ const filterBy = (field, value) => setQuery(conditions([[field, value]]), 'push'
 const countBy = (field) => setQuery({ q: joinSteps(parts.value.search, `count by ${fieldText(field)}`) }, 'push')
 const view = computed({ get: () => String(route.query.view ?? ''), set: (v) => setQuery({ view: v }) })
 
+// ——— What to do with a query: save, put on a dashboard, watch, count further ———
+const choice = computed(() => ({
+  query: text.value,
+  ...Object.fromEntries(DIMS.filter((d) => filters.value[d].size).map((d) => [d, [...filters.value[d]]])),
+}))
+const rule = ref(null)
+const ruleOpen = ref(false)
+function toRule({ query, project, ...lists }) {
+  const [only] = project ?? []
+  rule.value = { kind: 'count', query, op: '>', threshold: '', for: 0, ...(only && only !== '-' && { project: only }), log: { ...newLogCondition(), ...lists } }
+  ruleOpen.value = true
+}
+const metric = ref(null)
+const metricOpen = ref(false)
+function toMetric(asked) {
+  metric.value = asked
+  metricOpen.value = true
+}
+
 const chips = computed(() => {
   const out = []
   for (const d of DIMS) {
@@ -219,6 +245,10 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
         <SlidersHorizontal />{{ t('logs.page.filters') }}
       </UiButton>
       <UiSegmented v-model="mode" class="logs-query__mode" size="sm" :label="t('logs.count.mode')" :options="[{ value: 'lines', label: t('logs.count.lines') }, { value: 'count', label: t('logs.count.title') }]" />
+      <div class="logs-query__more">
+        <LogSave :choice="choice" :view="view" :disabled="!text && !chips.length" @alert="toRule" @metric="toMetric" />
+        <LogSaved />
+      </div>
     </form>
     <CountBuilder v-if="counting || typed.steps" :steps="steps" :fields="counts.fields.value" @change="setSteps" />
 
@@ -263,6 +293,7 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
           v-if="counts.answer.value"
           v-model:view="view"
           :answer="counts.answer.value"
+          :query="text"
           :sort="steps?.sort"
           :asc="steps?.asc"
           :project-name="counts.projectName"
@@ -310,6 +341,9 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
       />
     </div>
   </div>
+
+  <RuleEditor v-if="rule" v-model:open="ruleOpen" :preset="rule" />
+  <LogMetricForm v-if="metric" v-model:open="metricOpen" :choice="metric" :unit="counts.answer.value?.functions[0].unit" />
 </template>
 
 <style scoped>
@@ -364,6 +398,16 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
 .logs-query__input {
   flex: 1;
   max-width: 720px;
+}
+
+
+.logs-query__more {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .logs-query__mode {

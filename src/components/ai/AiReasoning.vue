@@ -13,7 +13,7 @@ const props = defineProps({ msg: { type: Object, required: true } })
 const open = ref(false)
 const thinking = computed(() => props.msg.status === 'thinking')
 const ICONS = {
-  metrics: ChartSpline, chart: ChartSpline, catalog: Search, search: Search, logs: ScrollText, histogram: ScrollText,
+  metrics: ChartSpline, chart: ChartSpline, catalog: Search, search: Search, logs: ScrollText, histogram: ScrollText, count: ScrollText,
   hosts: Server, host: Server, containers: Container, container: Container, events: Zap, alerts: Bell, history: History,
 }
 const seconds = computed(() => (props.msg.finishedAt ? Math.max(1, Math.round((props.msg.finishedAt - props.msg.startedAt) / 1000)) : 0))

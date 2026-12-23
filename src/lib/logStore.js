@@ -244,15 +244,15 @@ const cache = { key: null, matrix: null }
 export function logMatrix(tel) {
   const period = tel.state.period
   const end = tel.state.anchor.getTime()
-  const key = `${period}:${end}`
+  const { points, step } = tel.period.value
+  const spanMs = (PERIOD_MIN[period] ?? (points - 1) * step) * 60000 // on "Metrics" the period can be any
+  const key = `${spanMs}:${end}`
   if (cache.key === key) return cache.matrix
 
-  const spanMs = PERIOD_MIN[period] * 60000
   const sliceMs = spanMs / SLICES
   const sliceMin = sliceMs / 60000
   const start = end - spanMs
   const counts = new Uint16Array(LOG_SOURCES.length * SLICES * 4)
-  const { points, step } = tel.period.value
 
   for (const src of LOG_SOURCES) {
     const series = src.host ? tel.state.series[src.host]?.cpu : null

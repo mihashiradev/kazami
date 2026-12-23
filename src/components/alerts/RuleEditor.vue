@@ -11,11 +11,13 @@ import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import AlertLabels from './AlertLabels.vue'
+import RuleCountFields from './RuleCountFields.vue'
 import RuleLogFields from './RuleLogFields.vue'
 import RuleLogPreview from './RuleLogPreview.vue'
 import { useAlerting, useLogRulePreview, useRouting, useRulePreview } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
-import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, newLogCondition, renderTemplate, ruleExpr, tplText } from '@/lib/alerting'
+import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, newLogCondition, renderTemplate, ruleExpr, thresholdUnit, tplText } from '@/lib/alerting'
+import { singleProblem } from '@/lib/logCount'
 import { legendNames, unitFormat } from '@/lib/promql/format'
 import { clock } from '@/lib/time'
 import { t } from '@/i18n'
@@ -28,33 +30,39 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   rule: { type: Object, default: null },
   project: { type: String, default: null }, // which project to suggest a new rule for
+  preset: { type: Object, default: null }, // what to fill a new rule with
 })
 
 const al = useAlerting()
 const { busy, error, fields, run } = useAction()
 const draft = ref(null)
 
+// Each kind has its own query and threshold: 80 % for a metric must not become 80 lines
+const START = { metric: { query: '', op: '>', threshold: 80 }, log: { query: '', op: '>=', threshold: 1 }, count: { query: 'level:error | count by name', op: '>', threshold: 100 } }
+let kept = START
+
 watch(open, (v) => {
   if (!v) return
   error.value = ''
   fields.value = {}
+  kept = START
   draft.value = props.rule
     ? { project: null, ...JSON.parse(JSON.stringify({ ...props.rule, kind: props.rule.kind ?? 'metric', log: props.rule.log ?? newLogCondition() })) }
-    : { project: props.project ?? al.ruleScopes.value[0]?.value ?? null, name: '', kind: 'metric', log: newLogCondition(), query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true }
+    : { project: props.project ?? al.ruleScopes.value[0]?.value ?? null, name: '', kind: 'metric', log: newLogCondition(), query: '', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '', labels: [], enabled: true, ...(props.preset && JSON.parse(JSON.stringify(props.preset))) }
 }, { immediate: true })
 
 const KINDS = [
   { value: 'metric', label: t('alerts.log.kindMetric') },
   { value: 'log', label: t('alerts.log.kindLog') },
+  { value: 'count', label: t('alerts.count.kind') },
 ]
 const isLog = computed(() => draft.value?.kind === 'log')
-// Each kind has its own threshold: 80 % for a metric must not become 80 lines
-const thresholds = { metric: 80, log: 1 }
+const isCount = computed(() => draft.value?.kind === 'count')
 function setKind(kind) {
   const d = draft.value
   if (d.kind === kind) return
-  thresholds[d.kind] = d.threshold
-  Object.assign(d, { kind, threshold: thresholds[kind], op: kind === 'log' ? '>=' : '>' })
+  kept = { ...kept, [d.kind]: { query: d.query, op: d.op, threshold: d.threshold } }
+  Object.assign(d, { kind, ...kept[kind] })
 }
 
 const TEMPLATES = [
@@ -74,9 +82,11 @@ function useTemplate(tp) {
 
 const TPL_HINT = t('alerts.rule.summaryHint', TPL_VARS)
 const COND_OPTIONS = [{ value: '', label: t('alerts.rule.hasData') }, ...OPS.map((o) => ({ value: o, label: o }))]
+const condOptions = computed(() => (isCount.value ? COND_OPTIONS.slice(1) : COND_OPTIONS))
+const badCount = computed(() => isCount.value && !!singleProblem(draft.value.query))
 
 // ——— Preview ———
-const { result, busy: looking } = useRulePreview(() => (open.value && !isLog.value ? draft.value : null))
+const { result, busy: looking } = useRulePreview(() => (open.value && !isLog.value && !badCount.value ? draft.value : null))
 const { result: found, busy: searching } = useLogRulePreview(() => (open.value && isLog.value ? draft.value : null))
 const format = computed(() => {
   const top = Math.max(0, ...(result.value?.series ?? []).flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
@@ -124,13 +134,14 @@ const scopes = computed(() => {
 const valid = computed(() => {
   const d = draft.value
   if (!d?.name.trim()) return false
-  return isLog.value ? d.log.words.length > 0 && Number(d.threshold) >= 1 : d.query.trim() && !result.value?.error
+  if (isLog.value) return d.log.words.length > 0 && Number(d.threshold) >= 1
+  return d.query.trim() && !result.value?.error && !badCount.value && (!isCount.value || d.threshold !== '')
 })
 async function save() {
   if (!valid.value) return
   const d = draft.value
   const labels = d.labels.filter((l) => l.key.trim())
-  if (await run(async () => void (await al.saveRule({ ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels, ...(isLog.value ? { query: '', for: 0 } : { log: null }) })))) open.value = false
+  if (await run(async () => void (await al.saveRule({ ...d, name: d.name.trim(), threshold: d.op ? Number(d.threshold) : null, labels, ...(isLog.value ? { query: '', for: 0 } : isCount.value ? { query: d.query.trim() } : { log: null }) })))) open.value = false
 }
 </script>
 
@@ -162,8 +173,9 @@ async function save() {
           </div>
 
           <RuleLogFields v-if="isLog" v-model="draft" :fields="fields" />
+          <RuleCountFields v-else-if="isCount" v-model="draft" :fields="fields" />
 
-          <div v-if="!isLog" class="k-field">
+          <div v-else class="k-field">
             <span>{{ t('alerts.rule.queryLabel') }}</span>
             <PromqlEditor v-model="draft.query" :error-pos="result?.pos ?? null" :placeholder="t('alerts.rule.queryPlaceholder')" />
             <div class="redit__templates">
@@ -176,9 +188,10 @@ async function save() {
             <label class="k-field">
               <span>{{ t('alerts.rule.condition') }}</span>
               <span class="redit__cond">
-                <UiSelect v-model="draft.op" :options="COND_OPTIONS" />
-                <input v-if="draft.op" v-model="draft.threshold" type="number" class="k-input" :placeholder="t('alerts.rule.threshold')" />
+                <UiSelect v-model="draft.op" :options="condOptions" />
+                <input v-if="draft.op" v-model="draft.threshold" type="number" step="any" class="k-input" :placeholder="t('alerts.rule.threshold')" />
               </span>
+              <small v-if="isCount && thresholdUnit(result?.unit)">{{ thresholdUnit(result.unit) }}</small>
             </label>
             <label class="k-field">
               <span>{{ t('alerts.rule.holds') }}</span>
@@ -219,7 +232,7 @@ async function save() {
             <p v-else-if="found?.error" class="redit__error">{{ found.error }}</p>
             <RuleLogPreview v-else-if="found" :rule="draft" :result="found" :busy="searching" />
           </template>
-          <p v-else-if="!draft.query.trim()" class="redit__muted">{{ t('alerts.rule.previewEmpty') }}</p>
+          <p v-else-if="!draft.query.trim() || badCount" class="redit__muted">{{ t(isCount ? 'alerts.count.previewEmpty' : 'alerts.rule.previewEmpty') }}</p>
           <p v-else-if="result?.error" class="redit__error">{{ result.error }}</p>
           <template v-else-if="result">
             <code class="redit__expr">{{ ruleExpr(draft) }}</code>
@@ -501,6 +514,7 @@ async function save() {
 
   .redit__form,
   .redit__preview {
+    min-height: auto;
     overflow: visible;
   }
 

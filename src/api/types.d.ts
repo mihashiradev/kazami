@@ -4770,6 +4770,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/logs/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metrics that are made of new lines */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogMetricList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Make a metric of new lines */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateLogMetricIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogMetric"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/metrics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop making a metric, its points stay */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/logs/patterns": {
         parameters: {
             query?: never;
@@ -4899,6 +5027,170 @@ export interface paths {
         };
         post?: never;
         /** Delete a pattern */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved queries: personal ones and those of projects */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedQueryList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Save a query */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SaveQueryIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedQuery"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/queries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a saved query */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateQueryIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavedQuery"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a saved query */
         delete: {
             parameters: {
                 query?: never;
@@ -8942,6 +9234,14 @@ export interface components {
             /** @enum {string} */
             tint?: "blue" | "green" | "orange" | "ink";
         };
+        CreateLogMetricIn: {
+            /** @description With one function after |: count, sum, avg, min, max or p1…p99, and maybe by. The list of projects is not used */
+            choice: components["schemas"]["LogChoice"];
+            /** @description Name of the metric, like log_errors_total */
+            name: string;
+            /** @description null for data without a project */
+            project: null | string;
+        };
         CreatePatternIn: {
             name: string;
             /** @description Text of a line with named parts: <ip> - "<method> <path>" <status>. <_> is a part without a name */
@@ -8983,10 +9283,10 @@ export interface components {
              */
             forMs: number;
             /**
-             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @description What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines
              * @enum {string}
              */
-            kind?: "metric" | "log";
+            kind?: "metric" | "log" | "count";
             labels: components["schemas"]["Label"][];
             log?: components["schemas"]["Cond"];
             name: string;
@@ -8997,7 +9297,7 @@ export interface components {
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL, empty for a rule on logs */
+            /** @description PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
@@ -9052,8 +9352,9 @@ export interface components {
             widgets: components["schemas"]["Widget"][];
         };
         Data: {
+            count?: components["schemas"]["LogChoice"];
             /** @enum {string} */
-            mode: "preset" | "promql" | "alerts" | "logs" | "text";
+            mode: "preset" | "promql" | "count" | "alerts" | "logs" | "text";
             preset?: components["schemas"]["WidgetType2"];
             queries?: components["schemas"]["Query"][];
         };
@@ -9161,11 +9462,14 @@ export interface components {
             /** Format: int64 */
             forMs: number;
             id: string;
+            /** @enum {string} */
+            kind: "metric" | "log" | "count";
             labels: {
                 [key: string]: string;
             };
             /** @description The line that has raised an alert on logs, null for other alerts and for those who may not read logs */
             line: components["schemas"]["Line"];
+            log?: components["schemas"]["Cond"];
             name: string;
             op: string;
             project: null | string;
@@ -9606,6 +9910,17 @@ export interface components {
                 [key: string]: string;
             };
         };
+        LogChoice: {
+            host?: string[];
+            level?: ("error" | "warn" | "info" | "debug")[];
+            /** @description Names of containers and services, journald for the log of a system */
+            name?: string[];
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
+            query?: string;
+            type?: ("container" | "system" | "service")[];
+        };
         LogFacets: {
             host: components["schemas"]["Facet"];
             level: components["schemas"]["Facet"];
@@ -9718,6 +10033,34 @@ export interface components {
         };
         LogLineList: {
             items: components["schemas"]["LogLine"][];
+        };
+        LogMetric: {
+            canEdit: boolean;
+            /** @description With one function after |: count, sum, avg, min, max or p1…p99, and maybe by. The list of projects is not used */
+            choice: components["schemas"]["LogChoice"];
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** @description Why the last lines were not counted, for the owner of the hub */
+            error: string;
+            /** @description There are more series than fit, so new ones are not counted */
+            full: boolean;
+            id: string;
+            labels: string[];
+            /** @description Name of the metric, like log_errors_total */
+            name: string;
+            /** @description null for data without a project */
+            project: null | string;
+            /** @description How many series it has now */
+            series: number;
+            /**
+             * @description Lines and sums are counters. Other functions give a value of every minute
+             * @enum {string}
+             */
+            type: "counter" | "gauge";
+        };
+        LogMetricList: {
+            items: components["schemas"]["LogMetric"][];
         };
         LogPage: {
             lines: components["schemas"]["LogLine"][];
@@ -10186,6 +10529,9 @@ export interface components {
             /** Format: int64 */
             forMs: number;
             /** @enum {string} */
+            kind?: "metric" | "count";
+            log?: components["schemas"]["Cond"];
+            /** @enum {string} */
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             project?: null | string;
             query: string;
@@ -10451,10 +10797,10 @@ export interface components {
             forMs: number;
             id: string;
             /**
-             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @description What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines
              * @enum {string}
              */
-            kind?: "metric" | "log";
+            kind?: "metric" | "log" | "count";
             labels: components["schemas"]["Label"][];
             lastError: string;
             /** Format: date-time */
@@ -10469,7 +10815,7 @@ export interface components {
             pending: number;
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL, empty for a rule on logs */
+            /** @description PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
@@ -10556,6 +10902,34 @@ export interface components {
             groups?: string[];
             ok: boolean;
             role?: string;
+        };
+        SaveQueryIn: {
+            choice: components["schemas"]["LogChoice"];
+            name: string;
+            /** @description Only its author sees it */
+            personal: boolean;
+            /** @description Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one */
+            project: null | string;
+            /** @description How the page shows it, a word that the UI knows */
+            view: string;
+        };
+        SavedQuery: {
+            canEdit: boolean;
+            choice: components["schemas"]["LogChoice"];
+            createdBy: string;
+            id: string;
+            name: string;
+            /** @description Only its author sees it */
+            personal: boolean;
+            /** @description Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one */
+            project: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description How the page shows it, a word that the UI knows */
+            view: string;
+        };
+        SavedQueryList: {
+            items: components["schemas"]["SavedQuery"][];
         };
         Scrape: {
             /** @enum {string} */
@@ -10895,7 +11269,7 @@ export interface components {
         };
         StepType2: {
             /** @enum {string} */
-            kind: "metrics" | "catalog" | "logs" | "histogram" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "search" | "chart";
+            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "search" | "chart";
             link: components["schemas"]["Link"];
             /** @description The query or the name of what was looked at, may be empty */
             text: string;
@@ -11177,6 +11551,16 @@ export interface components {
             /** @enum {null|string} */
             tint?: "blue" | "green" | "orange" | "ink" | null;
         };
+        UpdateQueryIn: {
+            choice: components["schemas"]["LogChoice"];
+            name: string;
+            /** @description Only its author sees it */
+            personal: boolean;
+            /** @description Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one */
+            project: null | string;
+            /** @description How the page shows it, a word that the UI knows */
+            view: string;
+        };
         UpdateRoleIn: {
             description?: null | string;
             name?: null | string;
@@ -11205,10 +11589,10 @@ export interface components {
              */
             forMs: number;
             /**
-             * @description What the rule looks at: metrics, if it is empty, or new lines of logs
+             * @description What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines
              * @enum {string}
              */
-            kind?: "metric" | "log";
+            kind?: "metric" | "log" | "count";
             labels: components["schemas"]["Label"][];
             log?: components["schemas"]["Cond"];
             name: string;
@@ -11219,7 +11603,7 @@ export interface components {
             op: "" | ">" | ">=" | "<" | "<=" | "==" | "!=";
             /** @description The rule sees only the data of this project; null means the whole organization */
             project: null | string;
-            /** @description PromQL, empty for a rule on logs */
+            /** @description PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words */
             query: string;
             /** @enum {string} */
             severity: "critical" | "warning" | "info";

@@ -6,13 +6,16 @@ import { useAuth } from './auth'
 import { containerList, hostList } from './fleet'
 import { useList } from './list'
 import { onChange } from './live'
+import { askCount, countedProject, useCounting } from './counting'
 import { lineOf } from './logs'
 import { answerOf } from './metrics'
 import { useProjects } from './projects'
 import { sourceList } from './sourceList'
 import { useTimeRange } from '@/composables/useTimeRange'
+import { answersOf, choiceOf } from '@/lib/dashboards/counts'
 import { uid } from '@/lib/dashboards/look'
 import { shapeWidget, typeInfo } from '@/lib/dashboards/widgets'
+import { choiceLink } from '@/lib/logCount'
 import { t } from '@/i18n'
 
 // Hub dashboards: the list, the open dashboard and the data of its widgets
@@ -193,6 +196,7 @@ export function useWidgetOptions(kinds) {
 
 // ——— Widget data ———
 const TYPING_MS = 300
+const COUNT_REST_MS = 60_000
 const EMPTY = (widget) => ({ queries: [], ...shapeWidget(widget, []) })
 
 /** A question to the hub is not asked again until it changes; the key is the question text */
@@ -233,9 +237,10 @@ const askedOf = ({ mode, preset, queries }) => (mode === 'preset' ? { mode, pres
 /** Data of a metrics widget; widget and vars are functions. null while there is no data */
 export function useWidgetData(widget, vars) {
   const isMetrics = () => typeInfo(widget().type).data === 'metrics'
+  const isCount = () => widget().data.mode === 'count'
   const blank = () => widget().data.mode === 'promql' && !widget().data.queries.some((q) => q.expr.trim())
   const question = computed(() => {
-    if (!isMetrics() || !vars() || !params().org || blank()) return ''
+    if (!isMetrics() || isCount() || !vars() || !params().org || blank()) return ''
     const { from, to, step } = time.range.value
     return JSON.stringify({ params: params(), range: { from, to, step }, data: askedOf(widget().data), vars: vars() })
   })
@@ -247,8 +252,26 @@ export function useWidgetData(widget, vars) {
     })
     return { vars: values, queries: res.queries, answers: res.queries.map((q) => ({ ...answerOf(q.answer, range), legend: q.legend })) }
   })
+  // A log count is not recomputed on every refresh: it reads lines from disk
+  const choice = computed(() => (isMetrics() && isCount() && vars() ? choiceOf(widget(), vars()) : null))
+  const counting = useCounting(
+    () => {
+      const { from, to } = time.range.value
+      return choice.value && params().org ? { same: [params().org, choice.value, to - from], at: { from, to } } : null
+    },
+    ({ same: [org, body], at: range }, signal) => askCount(org, body, new Date(range.from).toISOString(), new Date(range.to).toISOString(), signal),
+    { typing: TYPING_MS, least: COUNT_REST_MS },
+  )
   return computed(() => {
     if (!isMetrics()) return null
+    if (isCount()) {
+      if (!choice.value) return vars() ? EMPTY(widget()) : null
+      const found = counting.answer.value
+      const { from, to } = time.range.value
+      const link = choiceLink(choice.value, { from: String(from), to: String(to) })
+      if (counting.failed.value) return { ...EMPTY(widget()), link, error: counting.failed.value }
+      return found && { queries: [], link, ...shapeWidget(widget(), answersOf(found, countedProject), vars()) }
+    }
     if (blank()) return EMPTY(widget())
     const a = answer.value
     return a && (a.error ? { ...EMPTY(widget()), error: a.error } : { queries: a.queries, ...shapeWidget(widget(), a.answers, a.vars) })

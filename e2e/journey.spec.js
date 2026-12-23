@@ -1,6 +1,7 @@
-// The path of a new team: setup wizard → first host → rule → notification → acknowledge and silence → log alert → container log.
+// The path of a new team: setup wizard → first host → rule → notification → acknowledge and silence → log alert → a count and what to make of it → container log.
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { startWorld, until } from './world.js'
 
@@ -156,7 +157,7 @@ test('an alert on words in logs comes with the line and a link to it', async () 
   await button('New rule').click()
   const rule = page.getByRole('dialog', { name: 'Alert rule' })
   await rule.getByLabel(/^Name/).fill('Database is lost')
-  await rule.getByRole('tab', { name: 'Logs', exact: true }).click()
+  await rule.getByRole('tab', { name: 'Words in logs', exact: true }).click()
   await rule.getByPlaceholder('For example, database connection failed').fill('Database * failed')
   await page.keyboard.press('Enter')
   await button('5**', rule).click()
@@ -183,6 +184,8 @@ test('an alert on words in logs comes with the line and a link to it', async () 
 test('log lines are counted by fields from the text', async () => {
   await say('10.0.0.1 "GET /cart" 500 in 20ms', '10.0.0.2 "GET /cart" 502 in 40ms', '10.0.0.3 "POST /pay" 500 in 900ms')
   await open('/logs')
+  // The link from the notification picked an exact period, and that one does not refresh by itself
+  await page.getByText('1h', { exact: true }).click()
   const search = page.getByRole('textbox', { name: 'Search logs' })
   await expect(async () => {
     await search.fill('GET cart')
@@ -225,6 +228,70 @@ test('log lines are counted by fields from the text', async () => {
   await bars.first().getByRole('button').click()
   await expect(search).toHaveValue('status:>=500 path:=/pay')
   await expect(page.locator('.logs-list').getByText('10.0.0.3')).toBeVisible()
+})
+
+test('a count is saved, put on a dashboard, watched and kept as a metric', async () => {
+  const search = page.getByRole('textbox', { name: 'Search logs' })
+  const count = '| p95(took) by path'
+  await search.fill(count)
+  await search.press('Enter')
+  await expect(page.locator('.cres__bars li')).toHaveCount(2)
+  const save = async (what) => {
+    await button('Save').click()
+    await page.locator('.lsave__menu').getByRole('button', { name: what }).click()
+  }
+
+  const file = page.waitForEvent('download')
+  await button('Download').click()
+  await button('CSV').click()
+  expect(readFileSync(await (await file).path(), 'utf8')).toBe('\uFEFFpath,"p95(took), s"\r\n/pay,0.9\r\n/cart,0.04\r\n')
+
+  await save(/^Query/)
+  const form = page.locator('.lsave__form')
+  await form.getByLabel('Name').fill('Slow pages')
+  await button('Save', form).click()
+  await expect(form).toBeHidden()
+  await search.fill('')
+  await search.press('Enter')
+  await button('Saved').click()
+  await page.getByRole('link', { name: /^Slow pages/ }).click()
+  await expect(search).toHaveValue(count)
+
+  // The metric counts only new lines
+  await save(/^Metric/)
+  const metric = page.getByRole('dialog', { name: 'Metric from logs' })
+  await expect(metric.getByLabel('Name of the metric')).toHaveValue('log_took_p95_seconds')
+  await button('Start counting', metric).click()
+  const chart = metric.getByRole('link', { name: 'Open in Metrics →' })
+  await expect(chart).toBeVisible()
+  const metricUrl = await chart.getAttribute('href')
+  await button('Close', metric).last().click()
+
+  await save(/^Alert/)
+  const rule = page.getByRole('dialog', { name: 'Alert rule' })
+  await rule.getByLabel(/^Name/).fill('Slow page')
+  await rule.getByPlaceholder('threshold').fill('1.5')
+  await expect(rule.getByText('in seconds: 2 is 2 s')).toBeVisible()
+  await button('Create rule', rule).click()
+  await expect(rule).toBeHidden()
+
+  await say('10.0.0.4 "GET /slow" 200 in 1800ms', '10.0.0.4 "GET /cart" 200 in 30ms')
+  const hook = await until('a webhook about an alert on a count', () => world.hooks.find((h) => h.alert.name === 'Slow page'), 90_000)
+  expect(hook).toMatchObject({ kind: 'fired', alert: { value: 1.8, labels: { path: '/slow' } } })
+
+  await save(/^Dashboard widget/)
+  await button('New dashboard', page.locator('.pin')).click()
+  await page.getByRole('link', { name: 'Open →' }).click()
+  await expect(page.locator('.wframe')).toContainText(/\/slow\s*1[.,]8/)
+
+  await page.goto(hook.alert.url)
+  await expect(search).toHaveValue(count)
+  await expect(page.locator('.cres__bars li').first()).toHaveText(/\/slow\s*1\.8/)
+
+  await expect(async () => {
+    await page.goto(metricUrl)
+    await expect(page.locator('main').getByText('/slow').first()).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 120_000 })
 })
 
 test('the log of a container goes in real time', async () => {

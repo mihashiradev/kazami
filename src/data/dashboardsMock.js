@@ -69,6 +69,8 @@ export function seeds() {
         W('timeseries', t('dashboards.seed.prod.cpuByHost'), 8, 4, promql(q('host_cpu_usage_percent{project="prod"}', '{{host}}')), { style: 'area', legend: true }),
         W('pie', t('dashboards.preset.host_net'), 4, 4, promql(q('sum by (host) (rate(host_network_receive_bytes_total{project="prod"}[5m]))', '{{host}}')), {}),
         W('bargauge', t('dashboards.seed.prod.ctrByMem'), 6, 4, promql(q('topk(8, container_memory_rss_bytes{project="prod"})', '{{host}} · {{container}}')), { limit: 8 }),
+        W('bargauge', t('logs.demo.errors'), 6, 4, { mode: 'count', count: { query: 'level:error | count by name', project: ['prod'] } }, { limit: 8 }),
+        W('timeseries', t('logs.demo.slow'), 6, 4, { mode: 'count', count: { query: '| p95(rt) by name', project: ['prod'] } }, { style: 'line', legend: true, unit: 'seconds' }),
         W('table', t('dashboards.seed.prod.disks'), 6, 4, promql(q('host_disk_usage_percent{project="prod"}', '{{host}} {{mount}}')), { thresholds: THR_PCT, sparkline: true }),
       ],
     },

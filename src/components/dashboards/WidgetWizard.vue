@@ -7,10 +7,12 @@ import UiStepper from '@/components/ui/UiStepper.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
+import CountEditor from '@/components/logs/CountEditor.vue'
 import WidgetBody from './WidgetBody.vue'
 import OptionSelect from './OptionSelect.vue'
 import { EXAMPLES, presetQuery } from '@backend/dashboards'
 import { useProjects } from '@backend/projects'
+import { choiceOf, freshCount } from '@/lib/dashboards/counts'
 import { DASH_COLORS, uid } from '@/lib/dashboards/look'
 import { LEVEL_LABEL, TYPES as LOG_TYPES } from '@/lib/logFields'
 import {
@@ -112,6 +114,7 @@ function toPromql() {
 }
 function setMode(mode) {
   const d = draft.value.data
+  if (mode === 'count') d.count ??= freshCount()
   if (mode === 'promql' && d.mode === 'preset' && !d.queries.some((q) => q.expr.trim())) return toPromql()
   d.mode = mode
 }
@@ -121,6 +124,21 @@ const addQuery = () => draft.value.data.queries.length < MOST_QUERIES && draft.v
 const removeQuery = (i) => {
   draft.value.data.queries.splice(i, 1)
   if (!draft.value.data.queries.length) addQuery()
+}
+
+// Counting over logs: its lists are like the filters on the logs page
+const countOne = (kind) => computed({
+  get: () => draft.value.data.count[kind]?.[0] ?? 'all',
+  set: (v) => (v === 'all' ? delete draft.value.data.count[kind] : (draft.value.data.count[kind] = [v])),
+})
+const countHost = countOne('host')
+const countProject = countOne('project')
+const countChoice = computed(() => choiceOf(draft.value, props.vars ?? {}) ?? {})
+const countRest = computed(() => ['level', 'type', 'name'].flatMap((k) => (draft.value.data.count[k] ?? []).map((value) => ({ k, value }))))
+function dropRest({ k, value }) {
+  const { count } = draft.value.data
+  count[k] = count[k].filter((v) => v !== value)
+  if (!count[k].length) delete count[k]
 }
 
 // Logs
@@ -166,11 +184,13 @@ const previewH = computed(() => Math.min(380, draft.value.h * 84 - 12))
 const canNext = computed(() => {
   if (step.value !== 1 || !isMetrics.value) return true
   const d = draft.value.data
+  if (d.mode === 'count') return !!choiceOf(draft.value, {})
   return d.mode === 'preset' || d.queries.some((q) => q.expr.trim())
 })
 
 function save() {
   const w = draft.value
+  if (w.data.mode !== 'count') delete w.data.count
   if (w.data.mode === 'promql') w.data.queries = w.data.queries.filter((q) => q.expr.trim())
   emit('save', { ...w, title: w.title.trim() || autoTitle(w, projectName) })
   open.value = false
@@ -214,6 +234,7 @@ function save() {
               :options="[
                 { value: 'preset', label: t('dashboards.wiz.preset') },
                 { value: 'promql', label: 'PromQL' },
+                { value: 'count', label: t('dashboards.wiz.count') },
               ]"
               size="sm"
               :label="t('dashboards.wiz.dataSource')"
@@ -264,6 +285,27 @@ function save() {
                 <span>PromQL</span>
                 <code>{{ generated }}</code>
                 <button type="button" :disabled="!generated" @click="toPromql">{{ t('dashboards.wiz.editAsPromql') }}</button>
+              </div>
+            </template>
+
+            <template v-else-if="draft.data.mode === 'count'">
+              <CountEditor v-model="draft.data.count.query" :choice="{ ...countChoice, query: undefined }" :every="draft.type === 'timeseries'" />
+              <p class="wiz__hint">
+                {{ t('dashboards.wiz.countHint') }}
+                <template v-if="hostVars.length">{{ t('dashboards.wiz.countVars') }} <code>host:${{ hostVars[0].name }}</code></template>
+              </p>
+              <div class="wiz__grid2">
+                <label class="f">
+                  <span>{{ t('dashboards.wiz.project') }}</span>
+                  <UiSelect v-model="countProject" :options="projectOptions" />
+                </label>
+                <label class="f">
+                  <span>{{ t('dashboards.wiz.host') }}</span>
+                  <OptionSelect v-model="countHost" kind="host" :before="beforeHosts('all')" />
+                </label>
+              </div>
+              <div v-if="countRest.length" class="wiz__rest">
+                <button v-for="r in countRest" :key="r.k + r.value" type="button" :aria-label="t('ui.removeTag', { tag: r.value })" @click="dropRest(r)">{{ r.k }}: {{ r.value }}<X :size="12" /></button>
               </div>
             </template>
 
@@ -508,6 +550,27 @@ function save() {
 </template>
 
 <style scoped>
+.wiz__rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wiz__rest button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  background: var(--surface-card-mist);
+}
+
+.wiz__rest button:hover {
+  background: var(--active-bg);
+}
+
 .wiz {
   display: flex;
   flex-direction: column;
@@ -1024,6 +1087,7 @@ function save() {
 
   .wiz__form,
   .wiz__preview {
+    min-height: auto;
     overflow: visible;
   }
 

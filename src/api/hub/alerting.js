@@ -167,7 +167,7 @@ export function useAlerting() {
     saveRule(r) {
       const body = {
         name: r.name, project: r.project ?? null, query: r.query, op: r.op, threshold: Number(r.threshold) || 0, forMs: r.for, severity: r.severity, summary: r.summary, labels: r.labels, enabled: r.enabled,
-        kind: r.kind ?? 'metric', ...(r.kind === 'log' && { log: r.log }),
+        kind: r.kind ?? 'metric', ...(['log', 'count'].includes(r.kind) && { log: r.log }),
       }
       return save(
         r.id ? api('put', '/orgs/{org}/alert-rules/{id}', { params: at(r.id), body, version: r.version }) : api('post', '/orgs/{org}/alert-rules', { params: params(), body }),
@@ -286,6 +286,8 @@ export function useAlertDetails(alert) {
       const from = Date.parse(c.from)
       return { unit: found.value.unit, values: c.values, times: c.values.map((_, i) => from + i * c.stepMs), op: found.value.op, threshold: found.value.threshold }
     }),
+    /** The count that a rule watches: { query, log, project } */
+    count: computed(() => (found.value?.kind === 'count' ? { query: found.value.query, log: found.value.log, project: alert()?.rule.project ?? null } : null)),
     timeline: computed(() => (found.value?.events ?? []).map(eventOf)),
     deliveries: computed(() => sent.value.map(withChannel)),
   }
@@ -331,7 +333,7 @@ export function useRulePreview(draft) {
   return usePreview(
     () => {
       const d = draft()
-      return d?.query.trim() ? { query: d.query, op: d.op, threshold: Number(d.threshold) || 0, forMs: d.for, ...(d.project && { project: d.project }) } : null
+      return d?.query.trim() ? { query: d.query, op: d.op, threshold: Number(d.threshold) || 0, forMs: d.for, ...(d.project && { project: d.project }), ...(d.kind === 'count' && { kind: d.kind, log: d.log }) } : null
     },
     async (body, signal) => {
       const p = await api('post', '/orgs/{org}/alert-rules/preview', { params: params(), body, signal })

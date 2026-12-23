@@ -1,11 +1,11 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { metricStore } from '@/data/metricsMock'
-import { evaluateRule, isLogRule, newLogCondition, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
+import { evaluateRule, isCountRule, isLogRule, newLogCondition, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
 import { BUCKETS } from '@/lib/logFields'
 import { logMatrix } from '@/lib/logStore'
 import { wordPattern } from '@/lib/logwatch'
-import { linesOf, runLogRule } from './logRules'
+import { linesOf, runCountRule, runLogRule } from './logRules'
 import { channelType } from '@/lib/channels'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { projectOfLabels } from '@/lib/projects'
@@ -31,6 +31,10 @@ function seeds() {
       {
         id: 'r-logs', kind: 'log', name: t('alerts.demo.rules.logs.name'), query: '', op: '>=', threshold: 3, for: 0, severity: 'critical', summary: '', labels: [], enabled: true, createdAt: now - 5 * 86400000,
         log: { ...newLogCondition(), words: ['payment provider timeout', 'connection re*', 'dependency * unreachable'], level: ['error'], windowMs: 900_000 },
+      },
+      {
+        id: 'r-slow', kind: 'count', name: t('alerts.demo.rules.slow.name'), query: '| p95(rt) by name', op: '>', threshold: 0.115, for: 0, severity: 'warning', summary: tplText('alerts.demo.rules.slow.summary'), labels: [], enabled: true, createdAt: now - 2 * 86400000,
+        log: { ...newLogCondition(), windowMs: 900_000 },
       },
       { id: 'r-disk', name: t('alerts.demo.rules.disk.name'), query: 'host_disk_usage_percent{mount="/"}', op: '>', threshold: 90, for: 300000, severity: 'critical', summary: tplText('alerts.demo.rules.disk.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
       { id: 'r-restart', name: t('alerts.demo.rules.restart.name'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, for: 60000, severity: 'warning', summary: tplText('alerts.demo.rules.restart.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
@@ -177,7 +181,7 @@ function build(tel) {
     void tel.state.anchor
     const store = metricStore(tel)
     const logs = logMatrix(tel)
-    return Object.fromEntries(state.rules.map((r) => [r.id, !r.enabled ? null : isLogRule(r) ? runLogRule(r, logs) : evaluateRule(r, store)]))
+    return Object.fromEntries(state.rules.map((r) => [r.id, !r.enabled ? null : isLogRule(r) ? runLogRule(r, logs) : isCountRule(r) ? runCountRule(r, logs) : evaluateRule(r, store)]))
   })
 
   // Active alerts with silences and acknowledgements taken into account
@@ -199,7 +203,7 @@ function build(tel) {
   const history = computed(() => {
     void tel.state.anchor
     const store = metricStore(tel)
-    const auto = state.rules.filter((r) => r.enabled).flatMap((r) => (isLogRule(r) ? evaluation.value[r.id].events : ruleHistory(r, store)).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
+    const auto = state.rules.filter((r) => r.enabled).flatMap((r) => (isLogRule(r) || isCountRule(r) ? evaluation.value[r.id].events : ruleHistory(r, store)).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
     return [...auto, ...pastEvents(store.times[0]), ...state.events].sort((a, b) => b.ts - a.ts).map((e) => ({ ...e, title: e.labels?.alertname ?? '' }))
   })
 
@@ -408,13 +412,16 @@ export function useAlertDetails(alert) {
       if (!ev) return null
       const own = a.key.slice(a.ruleId.length + 1)
       const s = ev.query.find(({ labels: { __name__, ...base } }) => labelString(base) === own)
-      return s ? { unit: ev.unit, values: s.values, times: metricStore(tel).times, op: a.rule.op, threshold: Number(a.rule.threshold) } : null
+      return s ? { unit: ev.unit, values: s.values, times: ev.times ?? metricStore(tel).times, op: a.rule.op, threshold: Number(a.rule.threshold) } : null
     }),
+    /** The count that a rule watches: { query, log, project } */
+    count: computed(() => (alert() && isCountRule(alert().rule) ? alert().rule : null)),
     timeline: computed(() => al.history.value.filter((e) => e.key && e.key === alert()?.key).slice(0, 20)),
     deliveries: computed(() => (alert() ? al.deliveries.value.filter((d) => d.id.startsWith(`${alert().key}@`)).slice(0, 8) : [])),
   }
 }
 
+const PREVIEW = 3 * 3_600_000
 /** What the rule sees now: query series, future alerts and how many times it would have fired */
 export function useRulePreview(draft) {
   const tel = useTelemetry()
@@ -425,7 +432,8 @@ export function useRulePreview(draft) {
       if (!d?.query.trim()) return null
       void tel.state.anchor
       const store = metricStore(tel)
-      const e = evaluateRule({ ...d, name: d.name || t('alerts.rule.newTitle') }, store)
+      const rule = { ...d, name: d.name || t('alerts.rule.newTitle') }
+      const e = isCountRule(d) ? runCountRule(rule, logMatrix(tel), PREVIEW) : evaluateRule(rule, store)
       if (e.error) return { error: e.error, series: [], times: [], instances: [], total: 0, fired: 0 }
       // First the series that fire, then a few more for comparison
       const hot = new Set(e.instances.map((i) => i.key))
@@ -436,10 +444,10 @@ export function useRulePreview(draft) {
         error: '',
         unit: e.unit,
         series: ranked.slice(0, 8),
-        times: store.times,
+        times: e.times ?? store.times,
         instances: e.instances,
         total: e.instances.length,
-        fired: ruleHistory(d, store).filter((x) => x.type === 'fired').length,
+        fired: (e.events ?? ruleHistory(d, store)).filter((x) => x.type === 'fired').length,
       }
     }),
   }

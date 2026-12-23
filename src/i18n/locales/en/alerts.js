@@ -125,10 +125,23 @@ export default {
     scopeProjectHint: 'The rule sees only the data of this project. Admins of the project can change it too',
     firedBefore: 'It would have fired {n} time in this period | It would have fired {n} times in this period',
   },
+  count: {
+    kind: 'Count',
+    query: 'What to count',
+    hint: 'One number: count, uniq, sum, avg, min, max or p95. With “Split by” every group has an alert of its own.',
+    window: 'Over what time to count',
+    within: 'over the last {window}',
+    previewEmpty: 'Finish the count, and a chart will appear here.',
+    unit: {
+      seconds: 'in seconds: 2 is 2 s, 0.2 is 200 ms',
+      bytes: 'in bytes: 1048576 is 1 MiB',
+      percent: 'in percent',
+    },
+  },
   log: {
     kind: 'What to check',
     kindMetric: 'Metrics',
-    kindLog: 'Logs',
+    kindLog: 'Words in logs',
     words: 'Words or phrases, any one is enough',
     wordsPlaceholder: 'For example, database connection failed',
     wordsHint: 'Enter adds a phrase, case does not matter. * is one character: 5** finds 500 and 502 but not 5432. A separate * is any word: user * not found',
@@ -239,6 +252,7 @@ export default {
     anna: 'Anna',
     rules: {
       logs: { name: 'Connection errors in logs' },
+      slow: { name: 'Slow responses of the web server', summary: '95% of responses of {name} take up to {value}' },
       disk: { name: 'Disk over 90% full', summary: 'Partition {mount} on {host} is {value} full' },
       restart: { name: 'Container in restart loop', summary: '{container} on {host}: {value} restarts in 15 min' },
       agent: { name: 'Agent silent', summary: 'Agent {host} is not reporting' },

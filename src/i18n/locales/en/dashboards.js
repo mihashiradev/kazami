@@ -75,6 +75,7 @@ export default {
     expand: 'Expand',
     duplicate: 'Duplicate',
     openMetrics: 'Open in Metrics',
+    openLogs: 'Open in Logs',
     resize: 'Drag to resize',
   },
 
@@ -110,6 +111,9 @@ export default {
       bars: 'Bars',
     },
     preset: 'Preset metric',
+    count: 'Logs',
+    countHint: 'It counts over the period of the dashboard. Conditions and functions are the same as on the Logs page.',
+    countVars: 'Dashboard variables work in the text too:',
     dataSource: 'Data source',
     project: 'Project',
     host: 'Host',

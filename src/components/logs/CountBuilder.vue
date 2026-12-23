@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import { fieldLabel as usualLabel } from '@/lib/logCount'
 import { FUNCTIONS, USUAL, callText } from '@/lib/logSteps'
 import { t, te } from '@/i18n'
 
@@ -9,6 +10,8 @@ import { t, te } from '@/i18n'
 const props = defineProps({
   steps: { type: Object, default: null }, // parseSteps(); null means the text still has an error
   fields: { type: Array, required: true }, // [{ name, number, example }]: what the lines contain
+  single: { type: Boolean, default: false }, // one number per group: for an alert and a metric
+  overTime: { type: Boolean, default: true },
 })
 const emit = defineEmits(['change'])
 
@@ -32,7 +35,6 @@ function refuse(text) {
 }
 
 const withCurrent = (list, value) => (value && !list.includes(value) ? [...list, value] : list)
-const usualLabel = (f) => (te(`logs.count.usual.${f}`) ? t(`logs.count.usual.${f}`) : f)
 const found = computed(() => props.fields.map((f) => f.name))
 // An average is more often computed over durations and sizes, and almost never over codes and numbers
 const rank = (f) => (/\d[a-zµ]+$/i.test(f.example ?? '') || /ms$|sec|duration|time|took|latency|elapsed|size|bytes/i.test(f.name) ? 0 : /(status|code|port|pid|id)$/i.test(f.name) ? 2 : 1)
@@ -106,18 +108,18 @@ const limitOptions = computed(() => [{ value: 0, label: t('logs.count.limitAuto'
             @update:model-value="setCall(i, { fn: c.fn, field: $event })"
           />
         </span>
-        <UiSelect v-if="steps.calls.length < MAX_CALLS" :key="`+${steps.calls.length} ${refused}`" class="is-more" model-value="" :options="moreFns" size="sm" @update:model-value="setFn(steps.calls.length, $event)" />
+        <UiSelect v-if="!single && steps.calls.length < MAX_CALLS" :key="`+${steps.calls.length} ${refused}`" class="is-more" model-value="" :options="moreFns" size="sm" @update:model-value="setFn(steps.calls.length, $event)" />
       </div>
       <div class="cbuild__part">
         <span>{{ t('logs.count.by') }}</span>
         <UiSelect v-for="(f, i) in steps.by" :key="f" :model-value="f" :options="byOptions(i)" size="sm" @update:model-value="setBy(i, $event)" />
         <UiSelect v-if="steps.by.length < MAX_BY" :key="`+${steps.by.length}`" :class="{ 'is-more': steps.by.length }" model-value="" :options="byOptions(steps.by.length)" size="sm" @update:model-value="setBy(steps.by.length, $event)" />
       </div>
-      <div class="cbuild__part">
+      <div v-if="overTime" class="cbuild__part">
         <span>{{ t('logs.count.every') }}</span>
         <UiSelect :model-value="steps.every" :options="everyOptions" size="sm" @update:model-value="change({ every: $event })" />
       </div>
-      <div v-if="steps.by.length" class="cbuild__part">
+      <div v-if="steps.by.length && !single" class="cbuild__part">
         <span>{{ t('logs.count.limit') }}</span>
         <UiSelect :model-value="steps.limit" :options="limitOptions" size="sm" @update:model-value="change({ limit: Number($event) })" />
       </div>

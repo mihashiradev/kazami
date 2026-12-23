@@ -10,7 +10,7 @@ import AlertLabels from './AlertLabels.vue'
 import { useAlertDetails, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { useAuth } from '@/composables/useAuth'
-import { forLabel, isLogRule, renderTemplate, ruleText, ruleWhen, severityInfo, situationLink } from '@/lib/alerting'
+import { countLink, forLabel, isLogRule, renderTemplate, ruleText, ruleWhen, severityInfo, situationLink } from '@/lib/alerting'
 import { unitFormat } from '@/lib/promql/format'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
@@ -30,7 +30,7 @@ const a = computed(() => props.alert)
 const sev = computed(() => severityInfo(a.value?.rule.severity))
 const summary = computed(() => (a.value && !(a.value.line && !a.value.rule.summary) ? renderTemplate(a.value.rule.summary || a.value.rule.name, a.value.labels, a.value.valueText) : ''))
 
-const { chart: found, timeline: events, deliveries } = useAlertDetails(() => (open.value ? a.value : null))
+const { chart: found, count, timeline: events, deliveries } = useAlertDetails(() => (open.value ? a.value : null))
 // The series of this very instance
 const chart = computed(() => {
   const c = found.value
@@ -66,6 +66,7 @@ const host = computed(() => a.value?.labels.host)
 const channels = computed(() => al.state.channels.filter((c) => a.value?.route.channels.includes(c.id)))
 const logsLink = computed(() => {
   if (a.value.line) return situationLink(a.value.line)
+  if (count.value) return countLink(count.value, a.value.firedAt)
   const q = { from: String(a.value.since - 10 * 60000), to: String(Date.now()) }
   if (host.value) q.host = host.value
   if (a.value.labels.container) q.name = a.value.labels.container
@@ -109,7 +110,7 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
         <UiButton v-if="auth.aiOn.value" variant="ghost" size="sm" as="RouterLink" :to="aiLink"><MessageSquareText />{{ t('alerts.details.ask') }}</UiButton>
         <UiButton v-if="host" variant="quiet" size="sm" as="RouterLink" :to="`/hosts/${host}`"><Server />{{ t('alerts.details.host') }}</UiButton>
         <UiButton variant="quiet" size="sm" as="RouterLink" :to="logsLink"><FileText />{{ t('alerts.details.logs') }}</UiButton>
-        <UiButton v-if="a.rule.query" variant="quiet" size="sm" as="RouterLink" :to="{ path: '/metrics', query: { q: a.rule.query } }"><LineChart />{{ t('alerts.details.query') }}</UiButton>
+        <UiButton v-if="a.rule.query && a.rule.kind !== 'count'" variant="quiet" size="sm" as="RouterLink" :to="{ path: '/metrics', query: { q: a.rule.query } }"><LineChart />{{ t('alerts.details.query') }}</UiButton>
       </div>
 
       <div class="adet__body">
