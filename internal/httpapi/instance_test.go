@@ -119,6 +119,10 @@ func TestBackupsBySchedule(t *testing.T) {
 		h.wait(d)
 		owner.login(ownerEmail, ownerPassword) // the session is over by then
 	}
+	// Backups go at night and on Sundays: the story always begins at noon of a Monday.
+	noon := h.now().UTC().Truncate(24 * time.Hour).Add(12 * time.Hour)
+	noon = noon.AddDate(0, 0, 7-(int(noon.Weekday())+6)%7)
+	wait(noon.Sub(h.now()))
 	tick := func() { require.NoError(t, h.deps.Instance.Tick(t.Context())) }
 	count := func() int { return len(owner.ok("GET", "/instance/backups", nil).at("items").([]any)) }
 	alert := func() bool {
