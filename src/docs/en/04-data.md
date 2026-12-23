@@ -7,7 +7,7 @@ description: Where to find your data, how to filter logs and how to build a dash
 
 **Metrics** is an explorer for every metric the hub receives. You write queries in PromQL, the Prometheus query language. The editor suggests metric and label names as you type.
 
-Don't know PromQL? Start with the metric catalog on the left: pick a metric and Kazami builds the query for you.
+Don't know PromQL? Start with the metric catalog on the left: pick a metric and Kazami builds the query for you. You can change it without PromQL: the **Builder** button in the query line opens the fields Metric, Conditions, Function and Combine. The fields and the text are linked: change one and the other follows. A query that is too complex for the builder stays text.
 
 ## Logs
 
@@ -33,9 +33,48 @@ The search looks for whole words. A line has to contain all words of the query.
 | `-healthcheck` | Lines without this word |
 | `host:db-01,db-02 level:error` | Filters: `host`, `level`, `project`, `type`, `name`. A minus in front excludes |
 | `trace_id:4bf92f…` | All lines of one request |
+| `status:>=500 took:>1.5s` | Lines where a field is larger or smaller: `>`, `>=`, `<`, `<=`. It knows `ms`, `s`, `KB`, `MB` |
+| `path:=/cart` | The field is exactly this value. `path:*` means that the field is there |
 | `/time.?out/` | A regular expression, also slow |
 
 Upper and lower case do not matter for words in the usual form: `timeout`, `Timeout` and `TIMEOUT` are the same. Type a word like `PaymentError` exactly as it is in the log.
+
+### How to count lines
+
+The **Count** switch next to the search shows numbers instead of lines: how many there are, who has the most and how they changed. Choose what to **show**, which field to **split by** and the **period**. You can also write it in the search box after a `|` and press Enter:
+
+```text
+level:error | count by name
+status:>=500 | top 10 path
+name:api | p95(duration_ms) by path every 5m
+```
+
+| Step | What it does |
+| --- | --- |
+| `count` | The number of lines. `count(field)` takes only lines that have the field |
+| `uniq(field)` | The number of different values |
+| `sum`, `avg`, `min`, `max` | The sum, average, minimum and maximum of the numbers in a field |
+| `p50` … `p99` | Percentiles: `p95(duration)` is the value that 95% of lines don't exceed |
+| `by field, field` | Splits by fields, up to four at once |
+| `every 5m` | Shows how it changed: `30s`, `5m`, `1h`, `1d` or `auto` |
+| `top 10 field` | The ten most frequent values |
+| `sort by count asc`, `limit 20` | The order and the number of rows in the result |
+
+The result is a number, bars, a table or lines over time. Click a row or a bar to open the logs themselves with this condition.
+
+A count over all logs of a long period takes up to half a minute. A filter by container, host or level makes it many times faster.
+
+### Fields in lines
+
+Kazami reads fields from JSON and `key=value` pairs by itself. You can search and count by them at once, in old lines too. The details of a line list all fields: the funnel keeps lines with the same value, the sum sign counts lines by this field.
+
+If a line is plain text, explain once what is where:
+
+1. Open the line and press **Fields from the line**.
+2. Click a word or select a part of the line with the mouse and name it: `ip`, `path`, `status`.
+3. Check the table below: it shows what will be found in the lines nearby. Save.
+
+You get a pattern like `<ip> - "<method> <path>" <status>`. It works for all lines of this container or service in the project. Making patterns takes the right to change metrics and logs.
 
 ### Which logs are collected
 

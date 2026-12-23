@@ -29,7 +29,7 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | --- | --- | :---: |
 | **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
-| **Logs** | Containers, system journals and services in one search, with filters and a live stream | ✅ |
+| **Logs** | Containers, system journals and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines | ✅ |
 | **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
 | **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
 | **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |

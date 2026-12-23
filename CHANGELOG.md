@@ -19,6 +19,9 @@
 
 **New**
 
+- Counts in logs: `level:error | count by name`, `status:>=500 | top 10 path`, `name:api | p95(duration_ms) by path every 5m`. The steps are written after `|` or picked in a builder. The result is a number, bars, a table or lines over time, and a row opens the logs behind it.
+- Fields from lines: JSON and `key=value` pairs are read by themselves, for plain text the parts of a line are marked with the mouse. Fields work in filters (`status:>=500`, `path:=/cart`) and counts, in old lines too.
+- A query builder for metrics: metric, conditions, function and grouping instead of PromQL.
 - An MCP server at `/mcp`: Claude, Cursor and other assistants look at hosts, metrics, logs and alerts with an API token. They cannot change anything, and see logs, secrets and addresses only as the settings of Kazami AI allow.
 - New channels: Microsoft Teams, Mattermost, Matrix, ntfy, Gotify and Pushover.
 - Notifications on a phone or a computer, even when Kazami is closed. Everybody turns them on in the profile for each device. Kazami can be installed on the home screen. The hub needs HTTPS with a certificate that browsers trust.
