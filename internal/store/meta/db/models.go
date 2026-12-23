@@ -369,6 +369,17 @@ type Invite struct {
 	UpdatedAt  int64
 }
 
+type LogPattern struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Type      string
+	Name      string
+	Pattern   string
+	CreatedBy string
+	CreatedAt int64
+}
+
 type MailSetting struct {
 	OrgID         string
 	Enabled       bool

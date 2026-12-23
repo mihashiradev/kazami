@@ -122,3 +122,45 @@ func (a *api) tailLogs(ctx context.Context, c *call, in logSourceIn) error {
 	}
 	return nil // the page is closed
 }
+
+type logStatsIn struct {
+	orgPath
+	telemetry.LogQuery
+	UTCOffset int `json:"utcOffset,omitempty" minimum:"-840" maximum:"840" description:"The clock of the reader in minutes from UTC, so that days begin at their midnight"`
+}
+
+func (a *api) logStats(ctx context.Context, c *call, in logStatsIn) (telemetry.LogStats, error) {
+	return a.Telemetry.LogStats(ctx, c.org, in.LogQuery, in.UTCOffset)
+}
+
+func (a *api) logFields(ctx context.Context, c *call, in logFacetsIn) (list[telemetry.LogField], error) {
+	items, err := a.Telemetry.LogFields(ctx, c.org, in.LogQuery)
+	return list[telemetry.LogField]{items}, err
+}
+
+func (a *api) logPatterns(ctx context.Context, c *call, _ orgPath) (list[telemetry.LogPattern], error) {
+	items, err := a.Telemetry.LogPatterns(ctx, c.org)
+	return list[telemetry.LogPattern]{items}, err
+}
+
+type createPatternIn struct {
+	orgPath
+	telemetry.PatternInput
+}
+
+func (a *api) createLogPattern(ctx context.Context, c *call, in createPatternIn) (telemetry.LogPattern, error) {
+	return a.Telemetry.CreateLogPattern(ctx, c.who, c.org, in.PatternInput)
+}
+
+type updatePatternIn struct {
+	orgItemPath
+	Pattern string `json:"pattern" maxLength:"1000"`
+}
+
+func (a *api) updateLogPattern(ctx context.Context, c *call, in updatePatternIn) (telemetry.LogPattern, error) {
+	return a.Telemetry.UpdateLogPattern(ctx, c.who, c.org, in.ID, in.Pattern)
+}
+
+func (a *api) deleteLogPattern(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	return empty{}, a.Telemetry.DeleteLogPattern(ctx, c.who, c.org, in.ID)
+}

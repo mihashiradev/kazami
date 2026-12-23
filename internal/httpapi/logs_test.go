@@ -367,3 +367,91 @@ func TestLogTail(t *testing.T) {
 	require.LessOrEqual(t, len(e.Lines), tailRate)
 	require.Equal(t, "499", e.Lines[len(e.Lines)-1].Message, "the newest ones are shown")
 }
+
+func TestLogStats(t *testing.T) {
+	h, owner := ready(t)
+	shop, lab := newProject(owner, "Shop"), newProject(owner, "Lab")
+	at := h.now().Add(-10 * time.Minute).Truncate(time.Minute)
+	for project, lines := range map[string][]string{
+		shop: {`error {"path":"/cart","status":500,"duration_ms":20}`, `info {"path":"/cart","status":200,"duration_ms":40}`, `error path=/pay status=502 took=2s`, `info 10.0.0.1 - "GET /home" 503`},
+		lab:  {`error path=/pay status=500 duration_ms=100`},
+	} {
+		_, key := newKey(owner, project, project)
+		require.Equal(t, 200, h.otlpLogs(key, logData(at, map[string]string{"service.name": "app-" + project}, lines...)).code)
+	}
+	h.flushLogs()
+	count := func(b *client, query string, change m) result {
+		q := h.around(change)
+		q["query"] = query
+		return b.ok("POST", "/orgs/acme/logs/stats", q)
+	}
+	groups := func(res result) map[string]float64 {
+		out := map[string]float64{}
+		for _, g := range res.at("groups").([]any) {
+			by := []string{}
+			for _, v := range g.(m)["by"].([]any) {
+				by = append(by, v.(string))
+			}
+			out[strings.Join(by, " ")] = g.(m)["values"].([]any)[0].([]any)[0].(float64)
+		}
+		return out
+	}
+	require.Equal(t, map[string]float64{"app-" + shop: 2, "app-" + lab: 1}, groups(count(owner, "level:error | count by name", nil)))
+	require.Equal(t, map[string]float64{shop: 4, lab: 1}, groups(count(owner, "| count by project", nil)))
+	require.Equal(t, map[string]float64{"/pay": 2, "/cart": 1}, groups(count(owner, "status:>=500 | top 10 path", nil)))
+	res := count(owner, "| p95(duration_ms), max(took) by path every 5m", m{"utcOffset": 120})
+	require.EqualValues(t, 300_000, res.at("stepMs"))
+	require.Equal(t, "p95(duration_ms), max(took) by path every 5m", res.at("steps"))
+	require.Equal(t, []any{
+		m{"name": "p95(duration_ms)", "fn": "p95", "field": "duration_ms", "unit": "seconds"}, m{"name": "max(took)", "fn": "max", "field": "took", "unit": "seconds"},
+	}, res.at("functions"))
+	var pay m
+	for _, g := range res.at("groups").([]any) {
+		if g.(m)["by"].([]any)[0] == "/pay" {
+			pay = g.(m)
+		}
+	}
+	var known []float64
+	for _, one := range pay["values"].([]any) {
+		for _, v := range one.([]any) {
+			if v != nil {
+				known = append(known, v.(float64))
+			}
+		}
+	}
+	require.Equal(t, []float64{0.1, 2}, known)
+
+	for query, text := range map[string]string{"| stats count()": "stats", "| avg(level)": "avg(level)", "| count every 1s": "1s", "x": "|"} {
+		q := h.around(m{"query": query})
+		require.Contains(t, owner.do("POST", "/orgs/acme/logs/stats", q).fails(400, "bad_query").text, text)
+	}
+
+	// A pattern works at once, for old lines too, and only in its project.
+	in := m{"project": shop, "type": "service", "name": "app-" + shop, "pattern": `<ip> - "<method> <path>" <status>`}
+	saved := owner.ok("POST", "/orgs/acme/logs/patterns", in)
+	require.Equal(t, []any{"ip", "method", "path", "status"}, saved.at("fields"))
+	require.Equal(t, map[string]float64{"/pay": 2, "/cart": 1, "/home": 1}, groups(count(owner, "status:>=500 | top 10 path", nil)))
+	require.Equal(t, []string{`10.0.0.1 - "GET /home" 503`}, h.messages(owner, m{"query": "status:=503"}))
+	fields := owner.ok("POST", "/orgs/acme/logs/fields", h.around(m{"query": "status:503"}))
+	require.Equal(t, "pattern", find(t, items(fields), "name", "method")["from"])
+
+	owner.do("POST", "/orgs/acme/logs/patterns", m{"project": shop, "type": "service", "name": "x", "pattern": "<a><b>"}).fails(422, "validation_failed")
+	owner.do("POST", "/orgs/acme/logs/patterns", m{"project": "none", "type": "service", "name": "x", "pattern": "<a> x"}).fails(422, "validation_failed")
+
+	// People count and see only what they may read, and a viewer changes nothing.
+	ann := invite(h, owner, "ann@example.com", newRole(owner, "Nobody", nil))
+	ann.do("POST", "/orgs/acme/logs/stats", h.around(m{"query": "| count"})).fails(403, "forbidden")
+	owner.ok("POST", "/orgs/acme/projects/"+lab+"/members", m{"email": "ann@example.com", "role": "viewer"})
+	require.Equal(t, map[string]float64{lab: 1}, groups(count(ann, "| count by project", nil)))
+	require.Empty(t, ann.ok("GET", "/orgs/acme/logs/patterns", nil).at("items"))
+	id := saved.at("id").(string)
+	ann.do("DELETE", "/orgs/acme/logs/patterns/"+id, nil).fails(404, "not_found")
+	owner.ok("POST", "/orgs/acme/projects/"+shop+"/members", m{"email": "ann@example.com", "role": "viewer"})
+	require.Equal(t, false, find(t, items(ann.ok("GET", "/orgs/acme/logs/patterns", nil)), "id", id)["canEdit"])
+	ann.do("PUT", "/orgs/acme/logs/patterns/"+id, m{"pattern": "<a> x"}).fails(403, "forbidden")
+
+	owner.ok("PUT", "/orgs/acme/logs/patterns/"+id, m{"pattern": `<ip> - "<verb> <path>" <status>`})
+	require.Equal(t, map[string]float64{"GET": 1}, groups(count(owner, "| count by verb", nil)))
+	owner.ok("DELETE", "/orgs/acme/logs/patterns/"+id, nil)
+	require.Empty(t, groups(count(owner, "| count by verb", nil)))
+}

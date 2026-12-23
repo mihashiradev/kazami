@@ -32,7 +32,7 @@ const (
 
 // LogQuery chooses lines of logs.
 type LogQuery struct {
-	Query   string    `json:"query,omitempty" description:"Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/"`
+	Query   string    `json:"query,omitempty" description:"Words, \"phrases\", prefix*, *part, -without, host:a,b, field:>=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m"`
 	Level   []string  `json:"level,omitempty" items.enum:"error,warn,info,debug"`
 	Type    []string  `json:"type,omitempty" items.enum:"container,system,service"`
 	Project []string  `json:"project,omitempty" description:"Short names of projects, - for data without a project"`
@@ -69,6 +69,7 @@ type LogPage struct {
 type logStore struct {
 	place
 	*manager.LogRef
+	patterns []logs.Pattern
 }
 
 // logSearch is a query with the stores that it needs.
@@ -78,6 +79,13 @@ type logSearch struct {
 	without  []string // projects that are not wanted
 	stores   []logStore
 	warnings []Warning
+}
+
+// of returns the filter for a store.
+func (q *logSearch) of(s logStore) logs.Filter {
+	f := q.filter
+	f.Patterns, f.Project = s.patterns, cmp.Or(s.project, noProject)
+	return f
 }
 
 func (q *logSearch) release() {
@@ -92,10 +100,17 @@ func (q *logSearch) wants(p place) bool {
 }
 
 func logError(err error) error {
-	var bad *logs.RegexpError
+	var (
+		bad  *logs.RegexpError
+		step *logs.StepError
+	)
 	switch {
 	case err == nil:
 		return nil
+	case errors.As(err, &step):
+		return apperr.New(http.StatusBadRequest, "bad_query", "err.logStep."+step.Kind, "text", step.Text)
+	case errors.Is(err, logs.ErrGroups):
+		return apperr.New(http.StatusUnprocessableEntity, "query_too_heavy", "err.logGroups")
 	case errors.As(err, &bad):
 		return apperr.New(http.StatusBadRequest, "bad_query", "err.logRegexp", "text", bad.Text)
 	case errors.Is(err, logs.ErrTerms):
@@ -164,7 +179,16 @@ func (s *Service) search(ctx context.Context, m *core.Membership, in LogQuery, a
 	if !all {
 		places = slices.DeleteFunc(places, func(p place) bool { return !q.wants(p) })
 	}
-	return q, s.openLogs(ctx, q, places)
+	if err := s.openLogs(ctx, q, places); err != nil {
+		return nil, err
+	}
+	if len(x.Conds) > 0 || x.Stats != nil {
+		if err := s.addPatterns(ctx, m, q); err != nil {
+			q.release()
+			return nil, err
+		}
+	}
+	return q, nil
 }
 
 func (s *Service) openLogs(ctx context.Context, q *logSearch, places []place) error {
@@ -179,7 +203,7 @@ func (s *Service) openLogs(ctx context.Context, q *logSearch, places []place) er
 	for i, p := range places {
 		switch err := errs[i]; {
 		case err == nil:
-			q.stores = append(q.stores, logStore{p, refs[i]})
+			q.stores = append(q.stores, logStore{place: p, LogRef: refs[i]})
 			full = full || refs[i].Full()
 		case errors.Is(err, manager.ErrNoData), errors.Is(err, manager.ErrUnknown):
 		case errors.Is(err, manager.ErrBroken):
@@ -238,15 +262,10 @@ func (s *Service) SearchLogs(ctx context.Context, m *core.Membership, in LogQuer
 		return LogPage{}, err
 	}
 	defer q.release()
-	out := LogPage{Lines: []LogLine{}, Terms: []logs.Term{}, Warnings: q.warnings}
-	for _, t := range q.filter.Expr.Terms {
-		if !t.Not {
-			out.Terms = append(out.Terms, t)
-		}
-	}
+	out := LogPage{Lines: []LogLine{}, Terms: q.filter.Expr.Marks(), Warnings: q.warnings}
 	found, nexts := make([][]logs.Line, len(q.stores)), make([]time.Time, len(q.stores))
 	if err := everywhere(ctx, q.stores, func(ctx context.Context, i int, st logStore) (err error) {
-		found[i], nexts[i], err = s.logs.Search(ctx, st.Store, q.filter, limit)
+		found[i], nexts[i], err = s.logs.Search(ctx, st.Store, q.of(st), limit)
 		return err
 	}); err != nil {
 		return LogPage{}, err
@@ -315,7 +334,7 @@ func (s *Service) LogHistogram(ctx context.Context, m *core.Membership, in LogQu
 	out := LogHistogram{From: in.From, StepMs: step.Milliseconds(), Counts: make([][4]int64, buckets)}
 	var mu sync.Mutex
 	err = everywhere(ctx, q.stores, func(ctx context.Context, _ int, st logStore) error {
-		list, err := s.logs.Histogram(ctx, st.Store, q.filter, step)
+		list, err := s.logs.Histogram(ctx, st.Store, q.of(st), step)
 		mu.Lock()
 		defer mu.Unlock()
 		for _, b := range list {
@@ -412,7 +431,7 @@ func (s *Service) countFacets(ctx context.Context, q *logSearch, st logStore, t 
 	if slices.Contains(q.without, project) {
 		return nil
 	}
-	groups, err := s.logs.Groups(ctx, st.Store, q.filter, "")
+	groups, err := s.logs.Groups(ctx, st.Store, q.of(st), "")
 	if err != nil {
 		return err
 	}
@@ -434,7 +453,7 @@ func (s *Service) countFacets(ctx context.Context, q *logSearch, st logStore, t 
 	for _, name := range logs.Facets {
 		own := groups
 		if q.filter.Chosen(name) {
-			if own, err = s.logs.Groups(ctx, st.Store, q.filter, name); err != nil {
+			if own, err = s.logs.Groups(ctx, st.Store, q.of(st), name); err != nil {
 				return err
 			}
 		}

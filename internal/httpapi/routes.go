@@ -166,6 +166,12 @@ func (a *api) routes() []route {
 		{"POST", "/orgs/{org}/logs/search", inOrg, "", 0, "logs", "Find lines of logs, new ones first", on(a.searchLogs)},
 		{"POST", "/orgs/{org}/logs/histogram", inOrg, "", 0, "logs", "Count lines over time by level", on(a.logHistogram)},
 		{"POST", "/orgs/{org}/logs/facets", inOrg, "", 0, "logs", "Count lines by the values of the filters", on(a.logFacets)},
+		{"POST", "/orgs/{org}/logs/stats", inOrg, "", 0, "logs", "Count lines by the steps after | in the query", on(a.logStats)},
+		{"POST", "/orgs/{org}/logs/fields", inOrg, "", 0, "logs", "Fields of the newest lines that fit", on(a.logFields)},
+		{"GET", "/orgs/{org}/logs/patterns", inOrg, "", 0, "logs", "Patterns that read fields from lines", on(a.logPatterns)},
+		{"POST", "/orgs/{org}/logs/patterns", inOrg, "", 0, "logs", "Save a pattern for a container or a service", on(a.createLogPattern)},
+		{"PUT", "/orgs/{org}/logs/patterns/{id}", inOrg, "", 0, "logs", "Change a pattern", on(a.updateLogPattern)},
+		{"DELETE", "/orgs/{org}/logs/patterns/{id}", inOrg, "", 0, "logs", "Delete a pattern", on(a.deleteLogPattern)},
 		{"GET", "/orgs/{org}/logs/context", inOrg, "", 0, "logs", "Neighbours of a line in its source", on(a.logContext)},
 		{"GET", "/orgs/{org}/logs/tail", inOrg, "", 0, "logs", "New lines of a source as they come", stream[logSourceIn, tailEvent](a.tailLogs)},
 

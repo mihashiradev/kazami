@@ -5274,6 +5274,65 @@
         ]
       }
     },
+    "/orgs/{org}/logs/fields": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Fields of the newest lines that fit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogFacetsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogFieldList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/logs/histogram": {
       "post": {
         "tags": [
@@ -5333,6 +5392,229 @@
         ]
       }
     },
+    "/orgs/{org}/logs/patterns": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Patterns that read fields from lines",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPatternList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Save a pattern for a container or a service",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePatternIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPattern"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/patterns/{id}": {
+      "put": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Change a pattern",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePatternIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPattern"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Delete a pattern",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/logs/search": {
       "post": {
         "tags": [
@@ -5377,6 +5659,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/stats": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Count lines by the steps after | in the query",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogStatsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogStats"
                 }
               }
             }
@@ -11350,6 +11691,41 @@
         ],
         "type": "object"
       },
+      "CreatePatternIn": {
+        "properties": {
+          "name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "pattern": {
+            "description": "Text of a line with named parts: \u003cip\u003e - \"\u003cmethod\u003e \u003cpath\u003e\" \u003cstatus\u003e. \u003c_\u003e is a part without a name",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "project": {
+            "description": "null for data without a project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "enum": [
+              "container",
+              "system",
+              "service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "type",
+          "name",
+          "pattern"
+        ],
+        "type": "object"
+      },
       "CreateProjectIn": {
         "properties": {
           "description": {
@@ -13551,7 +13927,7 @@
             "type": "array"
           },
           "query": {
-            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b, field:\u003e=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m",
             "type": "string"
           },
           "to": {
@@ -13574,6 +13950,116 @@
         "required": [
           "from",
           "to"
+        ],
+        "type": "object"
+      },
+      "LogField": {
+        "properties": {
+          "example": {
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "attribute",
+              "text",
+              "pattern"
+            ],
+            "type": "string"
+          },
+          "lines": {
+            "description": "How many of the newest lines have it",
+            "type": "integer"
+          },
+          "name": {
+            "description": "As it is written in a query; @ means that a usual field has the same name",
+            "type": "string"
+          },
+          "number": {
+            "description": "All values are numbers, durations or sizes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "from",
+          "number",
+          "example",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "LogFieldList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogField"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "LogFunction": {
+        "properties": {
+          "field": {
+            "description": "Empty if lines are counted",
+            "type": "string"
+          },
+          "fn": {
+            "description": "count, uniq, sum, avg, min, max or p1…p99",
+            "type": "string"
+          },
+          "name": {
+            "description": "As in the query: p95(duration_ms)",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "none",
+              "seconds",
+              "bytes",
+              "percent"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fn",
+          "field",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "LogGroup": {
+        "properties": {
+          "by": {
+            "description": "Values of the fields",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "values": {
+            "description": "For every function: its values by step of time, one value if there are no steps; null if there is nothing to count",
+            "items": {
+              "items": {
+                "type": [
+                  "null",
+                  "number"
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "values"
         ],
         "type": "object"
       },
@@ -13650,7 +14136,7 @@
             "type": "array"
           },
           "query": {
-            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b, field:\u003e=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m",
             "type": "string"
           },
           "to": {
@@ -13816,6 +14302,78 @@
         ],
         "type": "object"
       },
+      "LogPattern": {
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "Names of the parts",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "description": "Of the container or the service, on any host",
+            "type": "string"
+          },
+          "pattern": {
+            "type": "string"
+          },
+          "project": {
+            "description": "null for data without a project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "enum": [
+              "container",
+              "system",
+              "service"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project",
+          "type",
+          "name",
+          "pattern",
+          "fields",
+          "createdBy",
+          "createdAt",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "LogPatternList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogPattern"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "LogPreview": {
         "properties": {
           "counts": {
@@ -13857,6 +14415,135 @@
           "total",
           "lines",
           "query"
+        ],
+        "type": "object"
+      },
+      "LogStats": {
+        "properties": {
+          "by": {
+            "description": "Fields that the lines are grouped by",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "description": "The start of the first step",
+            "format": "date-time",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/LogFunction"
+            },
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/LogGroup"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "There are more groups than here",
+            "type": "boolean"
+          },
+          "stepMs": {
+            "description": "0 if the period is not divided",
+            "format": "int64",
+            "type": "integer"
+          },
+          "steps": {
+            "description": "The steps of the query in their usual form",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps",
+          "from",
+          "stepMs",
+          "by",
+          "functions",
+          "groups",
+          "more",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "LogStatsIn": {
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "host": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "error",
+                "warn",
+                "info",
+                "debug"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Names of containers and services, journald for the log of a system",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b, field:\u003e=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m",
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "utcOffset": {
+            "description": "The clock of the reader in minutes from UTC, so that days begin at their midnight",
+            "maximum": 840,
+            "minimum": -840,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ],
         "type": "object"
       },
@@ -16561,7 +17248,7 @@
             "type": "array"
           },
           "query": {
-            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b and /regexp/",
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b, field:\u003e=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m",
             "type": "string"
           },
           "to": {
@@ -18532,6 +19219,18 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "UpdatePatternIn": {
+        "properties": {
+          "pattern": {
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
         "type": "object"
       },
       "UpdateProjectIn": {

@@ -4668,6 +4668,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/logs/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fields of the newest lines that fit */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogFacetsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogFieldList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/logs/histogram": {
         parameters: {
             query?: never;
@@ -4719,6 +4770,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/logs/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Patterns that read fields from lines */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogPatternList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Save a pattern for a container or a service */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreatePatternIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogPattern"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/patterns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a pattern */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdatePatternIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogPattern"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a pattern */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/logs/search": {
         parameters: {
             query?: never;
@@ -4752,6 +4967,57 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["LogPage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/logs/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count lines by the steps after | in the query */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LogStatsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogStats"];
                     };
                 };
                 default: {
@@ -8676,6 +8942,15 @@ export interface components {
             /** @enum {string} */
             tint?: "blue" | "green" | "orange" | "ink";
         };
+        CreatePatternIn: {
+            name: string;
+            /** @description Text of a line with named parts: <ip> - "<method> <path>" <status>. <_> is a part without a name */
+            pattern: string;
+            /** @description null for data without a project */
+            project: null | string;
+            /** @enum {string} */
+            type: "container" | "system" | "service";
+        };
         CreateProjectIn: {
             description?: string;
             name: string;
@@ -9352,7 +9627,7 @@ export interface components {
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
-            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
             query?: string;
             /**
              * Format: date-time
@@ -9360,6 +9635,36 @@ export interface components {
              */
             to: string;
             type?: ("container" | "system" | "service")[];
+        };
+        LogField: {
+            example: string;
+            /** @enum {string} */
+            from: "attribute" | "text" | "pattern";
+            /** @description How many of the newest lines have it */
+            lines: number;
+            /** @description As it is written in a query; @ means that a usual field has the same name */
+            name: string;
+            /** @description All values are numbers, durations or sizes */
+            number: boolean;
+        };
+        LogFieldList: {
+            items: components["schemas"]["LogField"][];
+        };
+        LogFunction: {
+            /** @description Empty if lines are counted */
+            field: string;
+            /** @description count, uniq, sum, avg, min, max or p1…p99 */
+            fn: string;
+            /** @description As in the query: p95(duration_ms) */
+            name: string;
+            /** @enum {string} */
+            unit: "none" | "seconds" | "bytes" | "percent";
+        };
+        LogGroup: {
+            /** @description Values of the fields */
+            by: string[];
+            /** @description For every function: its values by step of time, one value if there are no steps; null if there is nothing to count */
+            values: (null | number)[][];
         };
         LogHistogram: {
             /** @description For every step: errors, warnings, info, debug */
@@ -9379,7 +9684,7 @@ export interface components {
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
-            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
             query?: string;
             /**
              * Format: date-time
@@ -9425,6 +9730,25 @@ export interface components {
             terms: components["schemas"]["Term"][];
             warnings: components["schemas"]["Warning"][];
         };
+        LogPattern: {
+            canEdit: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+            /** @description Names of the parts */
+            fields: string[];
+            id: string;
+            /** @description Of the container or the service, on any host */
+            name: string;
+            pattern: string;
+            /** @description null for data without a project */
+            project: null | string;
+            /** @enum {string} */
+            type: "container" | "system" | "service";
+        };
+        LogPatternList: {
+            items: components["schemas"]["LogPattern"][];
+        };
         LogPreview: {
             /** @description How many lines fit, over time */
             counts: number[];
@@ -9438,6 +9762,47 @@ export interface components {
             stepMs: number;
             /** Format: int64 */
             total: number;
+        };
+        LogStats: {
+            /** @description Fields that the lines are grouped by */
+            by: string[];
+            /**
+             * Format: date-time
+             * @description The start of the first step
+             */
+            from: string;
+            functions: components["schemas"]["LogFunction"][];
+            groups: components["schemas"]["LogGroup"][];
+            /** @description There are more groups than here */
+            more: boolean;
+            /**
+             * Format: int64
+             * @description 0 if the period is not divided
+             */
+            stepMs: number;
+            /** @description The steps of the query in their usual form */
+            steps: string;
+            warnings: components["schemas"]["Warning"][];
+        };
+        LogStatsIn: {
+            /** Format: date-time */
+            from: string;
+            host?: string[];
+            level?: ("error" | "warn" | "info" | "debug")[];
+            /** @description Names of containers and services, journald for the log of a system */
+            name?: string[];
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
+            query?: string;
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+            type?: ("container" | "system" | "service")[];
+            /** @description The clock of the reader in minutes from UTC, so that days begin at their midnight */
+            utcOffset?: number;
         };
         Login: {
             /** @description Send it back to /auth/mfa with the code */
@@ -10254,7 +10619,7 @@ export interface components {
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
-            /** @description Words, "phrases", prefix*, *part, -without, host:a,b and /regexp/ */
+            /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
             query?: string;
             /**
              * Format: date-time
@@ -10794,6 +11159,9 @@ export interface components {
             tint?: "blue" | "green" | "orange" | "ink" | null;
             /** @enum {null|integer} */
             weekStart?: 0 | 1 | null;
+        };
+        UpdatePatternIn: {
+            pattern: string;
         };
         UpdateProjectIn: {
             /** @description Required when data will be kept for less time: older data is deleted */
