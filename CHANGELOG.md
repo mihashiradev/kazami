@@ -19,6 +19,9 @@
 
 **New**
 
+- Start, stop and restart of containers from their page. It is off by default and is allowed only on the machine: in the wizard, with `install.sh --actions` or with `KAZAMI_ACTIONS=true` of the agent. Owners and admins have the right, other roles get it separately, API tokens and AI never do. Everything is in the audit log. The label `kazami.actions=false` protects a container.
+- Docker Swarm: a container is called by its place in the service, so its history goes on when Swarm replaces it. Containers are grouped by stack and by service. A new container instead of a failed one counts as a restart.
+- Podman is checked and described in the help. A container that somebody has stopped is not shown as failed any more.
 - Hardware of hosts: health of disks (SMART), mdraid arrays, ZFS pools, fans, battery and graphics cards of NVIDIA, AMD and Intel. The host page has a list of disks and arrays, new organizations get an alert on a broken one. SMART is off by default, because it needs more rights: turn it on in the wizard, with `install.sh --smart` or as the help tells.
 - Results of counts: a query is saved for yourself, a project or everybody, put on a dashboard, watched by an alert (`p95(took)` over 2 seconds) or turned into a metric that is counted as lines arrive and outlives them. A result is saved as CSV or JSON. Kazami AI and MCP assistants count lines with `logs_count`.
 - Counts in logs: `level:error | count by name`, `status:>=500 | top 10 path`, `name:api | p95(duration_ms) by path every 5m`. The steps are written after `|` or picked in a builder. The result is a number, bars, a table or lines over time, and a row opens the logs behind it.

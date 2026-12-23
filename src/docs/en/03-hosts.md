@@ -30,7 +30,7 @@ Click **Add host** to open a four-step wizard.
 
 ### What the agent does
 
-- **It only reads.** The disks of the server are connected to it without the right to write, and it only asks Docker questions: the agent can’t start, stop or change containers.
+- **It only reads.** The disks of the server are connected to it without the right to write, and it only asks Docker questions. The agent starts and stops containers only if you [allow it](#control-of-containers) on the server yourself.
 - **It waits for nothing from outside.** The agent sends data to the hub by itself, so you don’t have to open any ports on the server.
 - **It keeps data while the connection is down.** While the hub is away, the agent writes data to the disk (up to 256 MB) and sends it when the connection is back. That is what the `kazami-agent` volume in the command is for, so don’t remove it.
 
@@ -50,12 +50,34 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_BUFFER_MB` | How much disk space to use while the hub is away, 256 by default |
 | `KAZAMI_CA_FILE` | A file with the certificate of your own authority if the hub uses one |
 | `KAZAMI_HUB_PIN` | Fingerprint of the key of a hub that has signed its certificate itself |
+| `KAZAMI_ACTIONS` | `true` lets people start, stop and restart containers of this server, see below |
+| `KAZAMI_DOCKER_SOCKET` | Where to find Docker or Podman, `/var/run/docker.sock` by default |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
 ### A server without Docker
 
 The agent is a single program, so it can also run as a systemd service. Put `kazami-agent` into `/usr/local/bin` and the ready service file `kazami-agent.service` into `/etc/systemd/system`, and write the address of the hub and the key into `/etc/kazami-agent.env`. Then run `systemctl enable --now kazami-agent`.
+
+### Podman
+
+The agent sees containers of Podman 4 and newer the same way as containers of Docker. First turn on the Podman socket on the server, and the start of containers after a reboot:
+
+```bash
+sudo systemctl enable --now podman.socket podman-restart
+```
+
+Then take the command from the wizard, replace `docker run` with `sudo podman run`, and the lines `--restart` and `docker.sock` with these:
+
+```bash
+  --restart always \
+  --security-opt label=disable \
+  -v /run/podman/podman.sock:/var/run/docker.sock:ro \
+```
+
+The line `label=disable` is needed where SELinux works: without it the agent isn’t let to the socket. If the agent runs as a systemd service, `KAZAMI_DOCKER_SOCKET=/run/podman/podman.sock` in `/etc/kazami-agent.env` is enough.
+
+**Containers of an ordinary user.** Every user has their own Podman, and the agent looks into one only. Run `systemctl --user enable --now podman.socket` as that user, connect the socket `/run/user/1000/podman/podman.sock` (with the number of the user instead of 1000) and add `--cap-add DAC_OVERRIDE` to the command: without this right the socket of another user can’t be opened.
 
 ### Health of disks
 
@@ -148,3 +170,28 @@ A failed container tells why it failed: the exit code, a lack of memory and the 
 A removed container leaves the lists at once. One that failed and was removed stays for another day, so that you don't miss it.
 
 Click a container to see its details, charts, logs and **Events**: starts, failures and restarts over 30 days.
+
+### Control of containers
+
+On its page a container can be **started**, **stopped** and **restarted**. This is off by default: you give the permission on the server itself, and nobody can turn it on from Kazami, not even the owner.
+
+- **A new host**: turn on **Allow control** in the wizard.
+- **The server with the hub**: run the installer again with `--actions`.
+- **The agent already runs**: remove the container of the agent and run the same command with `-e KAZAMI_ACTIONS=true` added. The key and the volume stay the same.
+
+The buttons are seen by the owner, admins and people whose role has the right **Control of containers**. An engineer doesn’t have it by default. API tokens, Kazami AI and assistants over MCP can’t control containers.
+
+A stop and a restart ask for a second click. Every action gets into the **Audit log**: who did what and when, and if it failed, why. If the agent doesn’t answer within 10 seconds, the order is cancelled and won’t be carried out later.
+
+To forbid this for one container, give it the label `kazami.actions=false`. The hub and the agent already have it. Kazami can’t remove containers, change their settings or open a terminal in them.
+
+> **Important.** With this permission, whoever gets into the hub can stop containers on the server. Turn it on where you really need it, and ask people to turn on sign-in with a code.
+
+### Docker Swarm
+
+Put an agent on every server of the cluster: it sees only the containers of its own server. There is nothing to set up.
+
+- A container is called by its place in the service: `shop_api.2` is the second copy of the service `api` from the stack `shop`. When Swarm replaces a container with a new one, its history and charts go on under the same name.
+- In **Containers** the grouping **Stack** gathers Swarm stacks and Compose projects, and **Service** gathers all copies of a service on all servers.
+- Swarm doesn’t restart a failed container but makes a new one. Kazami counts this as a restart, so a restart loop is seen here too.
+- Such containers have no control buttons: Swarm would put a new one in place of a stopped one at once. Change the service itself, for example with `docker service update --force shop_api`.

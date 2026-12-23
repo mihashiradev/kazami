@@ -26,7 +26,7 @@ Organization roles:
 | --- | --- |
 | **Owner** | Full access, including deleting the organization. |
 | **Admin** | Everything except owning the organization. |
-| **Engineer** | Hosts, dashboards, rules, responding to alerts. |
+| **Engineer** | Hosts, dashboards, rules, responding to alerts. Can’t control containers. |
 | **Viewer** | Can only view charts, logs and alerts. |
 
 In **Roles and permissions** you can create a custom role and choose **No access**, **View** or **Edit** for each area.
