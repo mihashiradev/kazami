@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +35,9 @@ type Container struct {
 	docker.Details
 	Restarts, OOMKills uint64 // seen by the agent itself
 
+	crashes uint32 // tasks of Swarm that failed in this place before
+	counted bool   // it is in the crashes of its place
+
 	stopped  bool   // by somebody, not by itself
 	lastLine string // before the last failure
 	lineOf   time.Time
@@ -48,9 +50,6 @@ type Container struct {
 // Running reports whether the container works now.
 func (c *Container) Running() bool { return c.Summary.State == "running" }
 
-// Compose returns the project of Docker Compose, empty if there is none.
-func (c *Container) Compose() string { return c.Labels["com.docker.compose.project"] }
-
 // Tracker keeps the list of containers.
 type Tracker struct {
 	docker *docker.Client
@@ -60,13 +59,14 @@ type Tracker struct {
 
 	mu      sync.Mutex
 	list    map[string]*Container
+	crashes map[string]uint32 // by the place of a service
 	version string
 	err     error
 }
 
 // New makes a tracker.
 func New(d *docker.Client, log *slog.Logger) *Tracker {
-	return &Tracker{docker: d, log: log, Changed: func() {}, list: map[string]*Container{}, err: errors.New("not connected yet")}
+	return &Tracker{docker: d, log: log, Changed: func() {}, list: map[string]*Container{}, crashes: map[string]uint32{}, err: errors.New("not connected yet")}
 }
 
 // Run follows the engine until ctx is done.
@@ -194,6 +194,9 @@ func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
 	next := make(map[string]*Container, len(rows))
 	var look []*Container
 	for _, r := range rows {
+		if infra(r.Image, r.Name()) {
+			continue
+		}
 		one := &Container{Summary: r}
 		if old := t.list[r.ID]; old != nil {
 			*one = *old
@@ -222,6 +225,7 @@ func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
 			c.OOMKills, c.Restarts, c.stopped, c.cpu, c.cpuAt = old.OOMKills, old.Restarts, old.stopped, old.cpu, old.cpuAt
 		}
 	}
+	t.replaced(next)
 	t.list = next
 	return ctx.Err()
 }
@@ -236,7 +240,9 @@ func (c *Container) ExitCode() int32 { return c.Details.State.ExitCode }
 
 // Stopped reports whether somebody stopped the container. 143 is how a program ends when it is
 // asked to stop: the agent may not have been there at that moment.
-func (c *Container) Stopped() bool { return !c.Running() && (c.stopped || c.ExitCode() == 143) }
+func (c *Container) Stopped() bool {
+	return !c.Running() && (c.stopped || c.Details.State.StoppedByUser || c.ExitCode() == 143)
+}
 
 // explain finds the last line that a failed container wrote. It is one line and not a log, so it
 // does not wait until the hub turns logs on. The owner can forbid it as well.
@@ -272,7 +278,11 @@ func (t *Tracker) All() ([]Container, string, error) {
 	defer t.mu.Unlock()
 	out := make([]Container, 0, len(t.list))
 	for _, c := range t.list {
-		out = append(out, *c)
+		one := *c
+		if one.Swarm() {
+			one.crashes = t.crashes[one.Name()]
+		}
+		out = append(out, one)
 	}
 	slices.SortFunc(out, func(a, b Container) int { return cmp.Compare(a.Name(), b.Name()) })
 	if t.err != nil {
@@ -292,8 +302,8 @@ func (c *Container) Report() *agentproto.Container {
 	out := &agentproto.Container{
 		Id: c.ID, Name: c.Name(), Image: c.Image, ImageId: c.ImageID, State: c.Summary.State,
 		ExitCode: c.ExitCode(), StartedAtMs: ms(c.Details.State.StartedAt), FinishedAtMs: ms(c.Details.State.FinishedAt),
-		RestartCount: c.RestartCount, RestartPolicy: c.HostConfig.RestartPolicy.Name, OomKilled: c.Details.State.OOMKilled,
-		ComposeProject: c.Compose(), ComposeService: c.Labels["com.docker.compose.service"],
+		RestartCount: c.RestartCount + c.crashes, RestartPolicy: c.HostConfig.RestartPolicy.Name, OomKilled: c.Details.State.OOMKilled,
+		ComposeProject: c.Compose(), ComposeService: c.Service(), Swarm: c.Swarm(), Locked: c.NoActions(),
 		MemoryLimitBytes: uint64(max(0, c.HostConfig.Memory)),
 	}
 	if h := c.health(); h != "none" {
@@ -322,7 +332,7 @@ func (c *Container) health() string {
 
 // Collect reads the metrics of all containers.
 func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
-	all, _, err := t.All()
+	all, _, err := t.Current()
 	if err != nil {
 		return nil, nil // the report already tells about it
 	}
@@ -346,7 +356,7 @@ func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
 		}
 		add("up", up)
 		add("health_ok", healthy)
-		add("restarts_total", float64(uint64(c.RestartCount)+c.Restarts))
+		add("restarts_total", float64(uint64(c.RestartCount)+uint64(c.crashes)+c.Restarts))
 		add("oom_kills_total", float64(c.OOMKills))
 		var err error
 		if c.Running() {
@@ -391,12 +401,6 @@ func (t *Tracker) measure(c *Container, s docker.Stats, add func(string, float64
 	read, written := s.Disk()
 	add("disk_read_bytes_total", float64(read))
 	add("disk_written_bytes_total", float64(written))
-}
-
-// NoLogs reports whether the owner of a container asked not to collect its log.
-func (c *Container) NoLogs() bool {
-	v := strings.ToLower(c.Labels["kazami.logs"])
-	return v == "false" || v == "0" || v == "off"
 }
 
 // Meta describes the metrics of this package.

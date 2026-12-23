@@ -250,7 +250,11 @@ type Container struct {
 	MemoryLimitBytes uint64                 `protobuf:"varint,17,opt,name=memory_limit_bytes,json=memoryLimitBytes,proto3" json:"memory_limit_bytes,omitempty"` // 0 if there is no limit
 	Stopped          bool                   `protobuf:"varint,18,opt,name=stopped,proto3" json:"stopped,omitempty"`                                             // somebody stopped it, so its exit code is not a failure
 	// The last line that the container wrote before it failed, empty if it did not fail.
-	LastLine      string `protobuf:"bytes,19,opt,name=last_line,json=lastLine,proto3" json:"last_line,omitempty"`
+	LastLine string `protobuf:"bytes,19,opt,name=last_line,json=lastLine,proto3" json:"last_line,omitempty"`
+	// A task of a Swarm service. The stack and the service are in compose_project and compose_service.
+	Swarm bool `protobuf:"varint,20,opt,name=swarm,proto3" json:"swarm,omitempty"`
+	// The owner has forbidden to start and stop it with the label kazami.actions=false.
+	Locked        bool `protobuf:"varint,21,opt,name=locked,proto3" json:"locked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -418,6 +422,20 @@ func (x *Container) GetLastLine() string {
 	return ""
 }
 
+func (x *Container) GetSwarm() bool {
+	if x != nil {
+		return x.Swarm
+	}
+	return false
+}
+
+func (x *Container) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
+}
+
 type Port struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Container     uint32                 `protobuf:"varint,1,opt,name=container,proto3" json:"container,omitempty"`
@@ -494,7 +512,9 @@ type AgentInfo struct {
 	DroppedBatches uint64                 `protobuf:"varint,4,opt,name=dropped_batches,json=droppedBatches,proto3" json:"dropped_batches,omitempty"`
 	InsecureTls    bool                   `protobuf:"varint,5,opt,name=insecure_tls,json=insecureTls,proto3" json:"insecure_tls,omitempty"`
 	// What does not work now.
-	Problems      []*Problem `protobuf:"bytes,6,rep,name=problems,proto3" json:"problems,omitempty"`
+	Problems []*Problem `protobuf:"bytes,6,rep,name=problems,proto3" json:"problems,omitempty"`
+	// The agent was started with the permission to start and stop containers.
+	Actions       bool `protobuf:"varint,7,opt,name=actions,proto3" json:"actions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -569,6 +589,13 @@ func (x *AgentInfo) GetProblems() []*Problem {
 		return x.Problems
 	}
 	return nil
+}
+
+func (x *AgentInfo) GetActions() bool {
+	if x != nil {
+		return x.Actions
+	}
+	return false
 }
 
 type Problem struct {
@@ -747,6 +774,209 @@ func (x *AgentConfig) GetLogs() *LogConfig {
 	return nil
 }
 
+// ActionPoll asks the hub what to do with containers. Only an agent with the permission sends it,
+// and the hub answers when there is something to do or after a while. The result of an action
+// goes in the same message, and then the hub does not wait.
+type ActionPoll struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Done          *ActionResult          `protobuf:"bytes,1,opt,name=done,proto3" json:"done,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionPoll) Reset() {
+	*x = ActionPoll{}
+	mi := &file_report_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionPoll) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionPoll) ProtoMessage() {}
+
+func (x *ActionPoll) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionPoll.ProtoReflect.Descriptor instead.
+func (*ActionPoll) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ActionPoll) GetDone() *ActionResult {
+	if x != nil {
+		return x.Done
+	}
+	return nil
+}
+
+type ActionResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`       // of the action
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"` // empty after a success
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionResult) Reset() {
+	*x = ActionResult{}
+	mi := &file_report_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionResult) ProtoMessage() {}
+
+func (x *ActionResult) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionResult.ProtoReflect.Descriptor instead.
+func (*ActionResult) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ActionResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ActionResult) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type ActionOrders struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Actions       []*Action              `protobuf:"bytes,1,rep,name=actions,proto3" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ActionOrders) Reset() {
+	*x = ActionOrders{}
+	mi := &file_report_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ActionOrders) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ActionOrders) ProtoMessage() {}
+
+func (x *ActionOrders) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ActionOrders.ProtoReflect.Descriptor instead.
+func (*ActionOrders) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ActionOrders) GetActions() []*Action {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+type Action struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ContainerId   string                 `protobuf:"bytes,2,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"` // start, stop or restart
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Action) Reset() {
+	*x = Action{}
+	mi := &file_report_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Action) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Action) ProtoMessage() {}
+
+func (x *Action) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Action.ProtoReflect.Descriptor instead.
+func (*Action) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Action) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Action) GetContainerId() string {
+	if x != nil {
+		return x.ContainerId
+	}
+	return ""
+}
+
+func (x *Action) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 type LogConfig struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Containers        bool                   `protobuf:"varint,1,opt,name=containers,proto3" json:"containers,omitempty"`
@@ -760,7 +990,7 @@ type LogConfig struct {
 
 func (x *LogConfig) Reset() {
 	*x = LogConfig{}
-	mi := &file_report_proto_msgTypes[8]
+	mi := &file_report_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +1002,7 @@ func (x *LogConfig) String() string {
 func (*LogConfig) ProtoMessage() {}
 
 func (x *LogConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[8]
+	mi := &file_report_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +1015,7 @@ func (x *LogConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogConfig.ProtoReflect.Descriptor instead.
 func (*LogConfig) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{8}
+	return file_report_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LogConfig) GetContainers() bool {
@@ -841,7 +1071,7 @@ const file_report_proto_rawDesc = "" +
 	"\x03ips\x18\a \x03(\tR\x03ips\x12%\n" +
 	"\x0edocker_version\x18\b \x01(\tR\rdockerVersion\x12 \n" +
 	"\fboot_time_ms\x18\t \x01(\x03R\n" +
-	"bootTimeMs\"\xe0\x04\n" +
+	"bootTimeMs\"\x8e\x05\n" +
 	"\tContainer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -863,19 +1093,22 @@ const file_report_proto_rawDesc = "" +
 	"\bnetworks\x18\x10 \x03(\tR\bnetworks\x12,\n" +
 	"\x12memory_limit_bytes\x18\x11 \x01(\x04R\x10memoryLimitBytes\x12\x18\n" +
 	"\astopped\x18\x12 \x01(\bR\astopped\x12\x1b\n" +
-	"\tlast_line\x18\x13 \x01(\tR\blastLine\"m\n" +
+	"\tlast_line\x18\x13 \x01(\tR\blastLine\x12\x14\n" +
+	"\x05swarm\x18\x14 \x01(\bR\x05swarm\x12\x16\n" +
+	"\x06locked\x18\x15 \x01(\bR\x06locked\"m\n" +
 	"\x04Port\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +
 	"\ahost_ip\x18\x03 \x01(\tR\x06hostIp\x12\x1a\n" +
-	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xee\x01\n" +
+	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\x88\x02\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
 	"\rstarted_at_ms\x18\x02 \x01(\x03R\vstartedAtMs\x12!\n" +
 	"\fbuffer_bytes\x18\x03 \x01(\x04R\vbufferBytes\x12'\n" +
 	"\x0fdropped_batches\x18\x04 \x01(\x04R\x0edroppedBatches\x12!\n" +
 	"\finsecure_tls\x18\x05 \x01(\bR\vinsecureTls\x124\n" +
-	"\bproblems\x18\x06 \x03(\v2\x18.kazami.agent.v1.ProblemR\bproblems\"5\n" +
+	"\bproblems\x18\x06 \x03(\v2\x18.kazami.agent.v1.ProblemR\bproblems\x12\x18\n" +
+	"\aactions\x18\a \x01(\bR\aactions\"5\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"v\n" +
@@ -886,7 +1119,19 @@ const file_report_proto_rawDesc = "" +
 	"\vAgentConfig\x12,\n" +
 	"\x12metrics_interval_s\x18\x01 \x01(\rR\x10metricsIntervalS\x12*\n" +
 	"\x11report_interval_s\x18\x02 \x01(\rR\x0freportIntervalS\x12.\n" +
-	"\x04logs\x18\x03 \x01(\v2\x1a.kazami.agent.v1.LogConfigR\x04logs\"\x9e\x01\n" +
+	"\x04logs\x18\x03 \x01(\v2\x1a.kazami.agent.v1.LogConfigR\x04logs\"?\n" +
+	"\n" +
+	"ActionPoll\x121\n" +
+	"\x04done\x18\x01 \x01(\v2\x1d.kazami.agent.v1.ActionResultR\x04done\"4\n" +
+	"\fActionResult\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"A\n" +
+	"\fActionOrders\x121\n" +
+	"\aactions\x18\x01 \x03(\v2\x17.kazami.agent.v1.ActionR\aactions\"O\n" +
+	"\x06Action\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fcontainer_id\x18\x02 \x01(\tR\vcontainerId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x9e\x01\n" +
 	"\tLogConfig\x12\x1e\n" +
 	"\n" +
 	"containers\x18\x01 \x01(\bR\n" +
@@ -907,7 +1152,7 @@ func file_report_proto_rawDescGZIP() []byte {
 	return file_report_proto_rawDescData
 }
 
-var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_report_proto_goTypes = []any{
 	(*Report)(nil),         // 0: kazami.agent.v1.Report
 	(*HostFacts)(nil),      // 1: kazami.agent.v1.HostFacts
@@ -917,21 +1162,27 @@ var file_report_proto_goTypes = []any{
 	(*Problem)(nil),        // 5: kazami.agent.v1.Problem
 	(*ReportResponse)(nil), // 6: kazami.agent.v1.ReportResponse
 	(*AgentConfig)(nil),    // 7: kazami.agent.v1.AgentConfig
-	(*LogConfig)(nil),      // 8: kazami.agent.v1.LogConfig
+	(*ActionPoll)(nil),     // 8: kazami.agent.v1.ActionPoll
+	(*ActionResult)(nil),   // 9: kazami.agent.v1.ActionResult
+	(*ActionOrders)(nil),   // 10: kazami.agent.v1.ActionOrders
+	(*Action)(nil),         // 11: kazami.agent.v1.Action
+	(*LogConfig)(nil),      // 12: kazami.agent.v1.LogConfig
 }
 var file_report_proto_depIdxs = []int32{
-	1, // 0: kazami.agent.v1.Report.facts:type_name -> kazami.agent.v1.HostFacts
-	2, // 1: kazami.agent.v1.Report.containers:type_name -> kazami.agent.v1.Container
-	4, // 2: kazami.agent.v1.Report.agent:type_name -> kazami.agent.v1.AgentInfo
-	3, // 3: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
-	5, // 4: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
-	7, // 5: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
-	8, // 6: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: kazami.agent.v1.Report.facts:type_name -> kazami.agent.v1.HostFacts
+	2,  // 1: kazami.agent.v1.Report.containers:type_name -> kazami.agent.v1.Container
+	4,  // 2: kazami.agent.v1.Report.agent:type_name -> kazami.agent.v1.AgentInfo
+	3,  // 3: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
+	5,  // 4: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
+	7,  // 5: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
+	12, // 6: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
+	9,  // 7: kazami.agent.v1.ActionPoll.done:type_name -> kazami.agent.v1.ActionResult
+	11, // 8: kazami.agent.v1.ActionOrders.actions:type_name -> kazami.agent.v1.Action
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_report_proto_init() }
@@ -945,7 +1196,7 @@ func file_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_report_proto_rawDesc), len(file_report_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

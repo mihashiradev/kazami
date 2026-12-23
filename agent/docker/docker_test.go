@@ -21,21 +21,90 @@ import (
 // serve starts a fake engine on a socket.
 func serve(t *testing.T, h http.HandlerFunc) *Client {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "kz") // the path of a socket must be short
-	require.NoError(t, err)
-	socket := filepath.Join(dir, "d.sock")
-	ln, err := net.Listen("unix", socket)
-	require.NoError(t, err)
-	srv := &httptest.Server{Listener: ln, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	c := New(engine(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			t.Errorf("the agent must only read: %s %s", r.Method, r.URL)
 		}
 		h(w, r)
-	})}}
-	srv.Start()
-	c := New(socket)
-	t.Cleanup(func() { c.http.CloseIdleConnections(); srv.Close(); _ = os.RemoveAll(dir) })
+	}))
+	t.Cleanup(c.http.CloseIdleConnections)
 	return c
+}
+
+func engine(t *testing.T, h http.HandlerFunc) (socket string) {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "kz") // the path of a socket must be short
+	require.NoError(t, err)
+	socket = filepath.Join(dir, "d.sock")
+	ln, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	srv := &httptest.Server{Listener: ln, Config: &http.Server{Handler: h}}
+	srv.Start()
+	t.Cleanup(func() { srv.Close(); _ = os.RemoveAll(dir) })
+	return socket
+}
+
+func TestActor(t *testing.T) {
+	var calls []string
+	a := NewActor(engine(t, func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		switch r.URL.Path {
+		case "/containers/abc/start":
+			w.WriteHeader(http.StatusNotModified) // it runs already
+		case "/containers/abc/stop", "/containers/abc/restart":
+			w.WriteHeader(http.StatusNoContent)
+		case "/containers/bad/start":
+			w.WriteHeader(500)
+			_, _ = io.WriteString(w, `{"message":"port is already allocated"}`)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(a.http.CloseIdleConnections)
+	for _, kind := range []string{"start", "stop", "restart"} {
+		require.NoError(t, a.Do(t.Context(), "abc", kind))
+	}
+	require.ErrorContains(t, a.Do(t.Context(), "bad", "start"), "port is already allocated")
+	require.ErrorIs(t, a.Do(t.Context(), "gone", "stop"), ErrNotFound)
+	made := len(calls)
+	for _, kind := range []string{"kill", "", "../abc/exec", "Start"} {
+		require.Error(t, a.Do(t.Context(), "abc", kind))
+	}
+	require.Len(t, calls, made, "nothing else reaches the engine")
+}
+
+func TestStoppedInPodman(t *testing.T) {
+	version, own := `{"Version":"6.2.1","Components":[{"Name":"Podman Engine"}]}`, 0
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version":
+			_, _ = io.WriteString(w, version)
+		case "/containers/up/json":
+			_, _ = io.WriteString(w, `{"State":{"Status":"running"}}`)
+		case "/containers/down/json", "/containers/old/json":
+			_, _ = io.WriteString(w, `{"State":{"Status":"exited","ExitCode":137}}`)
+		case "/v4.0.0/libpod/containers/down/json":
+			own++
+			_, _ = io.WriteString(w, `{"State":{"Status":"exited","ExitCode":137,"StoppedByUser":true}}`)
+		default:
+			w.WriteHeader(400)
+		}
+	})
+	_, err := c.Version(t.Context())
+	require.NoError(t, err)
+	for id, stopped := range map[string]bool{"up": false, "down": true, "old": false} {
+		d, err := c.Inspect(t.Context(), id)
+		require.NoError(t, err)
+		require.Equal(t, stopped, d.State.StoppedByUser, id)
+	}
+	require.Equal(t, 1, own)
+
+	version = `{"Version":"29.1.0","Components":[{"Name":"Engine"}]}`
+	_, err = c.Version(t.Context())
+	require.NoError(t, err)
+	_, err = c.Inspect(t.Context(), "down")
+	require.NoError(t, err)
+	require.Equal(t, 1, own, "Docker is not asked")
 }
 
 func TestListAndInspect(t *testing.T) {

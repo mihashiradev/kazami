@@ -235,7 +235,7 @@ func (c *Collector) container(ctx context.Context, one containers.Container, sin
 	resource := []wire.Label{
 		{Name: "kazami.source", Value: "container"}, {Name: "host.id", Value: c.HostID},
 		{Name: "container.id", Value: one.ID}, {Name: "container.name", Value: one.Name()}, {Name: "container.image.name", Value: one.Image},
-		{Name: "compose.project", Value: one.Compose()}, {Name: "compose.service", Value: one.Labels["com.docker.compose.service"]},
+		{Name: "compose.project", Value: one.Compose()}, {Name: "compose.service", Value: one.Service()},
 	}
 	var mu sync.Mutex
 	streams := [2]*joiner{}

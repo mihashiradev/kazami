@@ -54,6 +54,10 @@ message Container {
   bool stopped = 18; // somebody stopped it, so its exit code is not a failure
   // The last line that the container wrote before it failed, empty if it did not fail.
   string last_line = 19;
+  // A task of a Swarm service. The stack and the service are in compose_project and compose_service.
+  bool swarm = 20;
+  // The owner has forbidden to start and stop it with the label kazami.actions=false.
+  bool locked = 21;
 }
 
 message Port {
@@ -71,6 +75,8 @@ message AgentInfo {
   bool insecure_tls = 5;
   // What does not work now.
   repeated Problem problems = 6;
+  // The agent was started with the permission to start and stop containers.
+  bool actions = 7;
 }
 
 message Problem {
@@ -92,6 +98,28 @@ message AgentConfig {
   uint32 metrics_interval_s = 1;
   uint32 report_interval_s = 2;
   LogConfig logs = 3;
+}
+
+// ActionPoll asks the hub what to do with containers. Only an agent with the permission sends it,
+// and the hub answers when there is something to do or after a while. The result of an action
+// goes in the same message, and then the hub does not wait.
+message ActionPoll {
+  ActionResult done = 1;
+}
+
+message ActionResult {
+  string id = 1; // of the action
+  string error = 2; // empty after a success
+}
+
+message ActionOrders {
+  repeated Action actions = 1;
+}
+
+message Action {
+  string id = 1;
+  string container_id = 2;
+  string kind = 3; // start, stop or restart
 }
 
 message LogConfig {

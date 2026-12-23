@@ -1,5 +1,5 @@
 // Package docker reads containers through the Docker socket. The client can only send GET
-// requests, so it cannot change anything.
+// requests, so it cannot change anything. Changes are possible only with an Actor.
 package docker
 
 import (
@@ -13,8 +13,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -25,19 +27,25 @@ const maxAnswer = 32 << 20
 var ErrNotFound = errors.New("no such container")
 
 // Client talks to the Docker engine or to Podman.
-type Client struct{ http *http.Client }
+type Client struct {
+	http   *http.Client
+	podman atomic.Bool // set by Version
+}
 
 // New makes a client. Nothing is connected yet.
 func New(socket string) *Client {
-	return &Client{&http.Client{Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
-		},
-		MaxIdleConnsPerHost: 8, IdleConnTimeout: time.Minute, ResponseHeaderTimeout: time.Minute,
+	return &Client{http: &http.Client{Transport: &http.Transport{
+		DialContext: dial(socket), MaxIdleConnsPerHost: 8, IdleConnTimeout: time.Minute, ResponseHeaderTimeout: time.Minute,
 	}}}
 }
 
-// get is the only way to the engine.
+func dial(socket string) func(ctx context.Context, _, _ string) (net.Conn, error) {
+	return func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
+	}
+}
+
+// get is the only way of a Client to the engine.
 func (c *Client) get(ctx context.Context, path string, query url.Values) (*http.Response, error) {
 	// The address without a version means the newest API that the engine has.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path+"?"+query.Encode(), nil)
@@ -46,25 +54,35 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (*http.
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
-		var addr *url.Error
-		if errors.As(err, &addr) {
-			err = addr.Err // the address in the text says nothing
-		}
-		return nil, err
+		return nil, plain(err)
 	}
 	if res.StatusCode == http.StatusOK {
 		return res, nil
 	}
 	defer func() { _ = res.Body.Close() }()
+	return nil, refusal(res)
+}
+
+// plain drops the address from an error of a request: it says nothing.
+func plain(err error) error {
+	var addr *url.Error
+	if errors.As(err, &addr) {
+		return addr.Err
+	}
+	return err
+}
+
+// refusal reads why the engine did not do what it was asked.
+func refusal(res *http.Response) error {
 	if res.StatusCode == http.StatusNotFound {
-		return nil, ErrNotFound
+		return ErrNotFound
 	}
 	var body struct{ Message string }
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
 	if json.Unmarshal(raw, &body) != nil {
 		body.Message = strings.TrimSpace(string(raw))
 	}
-	return nil, fmt.Errorf("docker answered %d: %s", res.StatusCode, body.Message)
+	return fmt.Errorf("docker answered %d: %s", res.StatusCode, body.Message)
 }
 
 func (c *Client) json(ctx context.Context, path string, query url.Values, out any) error {
@@ -76,10 +94,14 @@ func (c *Client) json(ctx context.Context, path string, query url.Values, out an
 	return json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(out)
 }
 
-// Version returns the version of the engine.
+// Version returns the version of the engine and finds out whether it is Podman.
 func (c *Client) Version(ctx context.Context) (string, error) {
-	var v struct{ Version string }
+	var v struct {
+		Version    string
+		Components []struct{ Name string }
+	}
 	err := c.json(ctx, "/version", nil, &v)
+	c.podman.Store(slices.ContainsFunc(v.Components, func(one struct{ Name string }) bool { return strings.HasPrefix(one.Name, "Podman") }))
 	return v.Version, err
 }
 
@@ -89,6 +111,7 @@ type Summary struct {
 	Names           []string
 	Image, ImageID  string
 	State, Status   string
+	Created         int64 // seconds
 	Labels          map[string]string
 	Ports           []Port
 	NetworkSettings struct{ Networks map[string]struct{} }
@@ -129,6 +152,8 @@ type Details struct {
 		StartedAt  time.Time
 		FinishedAt time.Time
 		Health     *struct{ Status string }
+		// StoppedByUser is known to Podman only: it sends no event when somebody stops a container.
+		StoppedByUser bool
 	}
 	Config     struct{ Tty bool }
 	HostConfig struct {
@@ -141,7 +166,18 @@ type Details struct {
 // Inspect describes a container.
 func (c *Client) Inspect(ctx context.Context, id string) (Details, error) {
 	var out Details
-	return out, c.json(ctx, "/containers/"+url.PathEscape(id)+"/json", nil, &out)
+	path := "/containers/" + url.PathEscape(id) + "/json"
+	err := c.json(ctx, path, nil, &out)
+	if err != nil || out.State.Status == "running" || !c.podman.Load() {
+		return out, err
+	}
+	var own struct{ State struct{ StoppedByUser bool } }
+	// Its own API needs a version, and the oldest one that Podman 4, 5 and 6 all know is 4.0.0.
+	// Podman 3 refuses: then a stopped container looks like a failed one, but it is still seen.
+	if c.json(ctx, "/v4.0.0/libpod"+path, nil, &own) == nil {
+		out.State.StoppedByUser = own.State.StoppedByUser
+	}
+	return out, nil
 }
 
 // Stats is one reading of the counters of a container.

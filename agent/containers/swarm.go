@@ -1,0 +1,144 @@
+package containers
+
+import (
+	"slices"
+	"strings"
+	"time"
+)
+
+// Swarm never starts a container again: it makes a new one, which it calls a task, and keeps up to
+// five old ones. So a service that has been updated twice looks like three containers, two of them
+// dead. We show one container for every place of a service, and its name does not change.
+const (
+	labelStack       = "com.docker.stack.namespace"
+	labelService     = "com.docker.swarm.service.name"
+	labelTask        = "com.docker.swarm.task.id"
+	labelNode        = "com.docker.swarm.node.id"
+	labelProject     = "com.docker.compose.project"
+	labelPart        = "com.docker.compose.service"
+	labelPodProject  = "io.podman.compose.project"
+	labelPodPart     = "io.podman.compose.service"
+	labelActions     = "kazami.actions"
+	labelLogs        = "kazami.logs"
+	failedTaskStays  = 10 * time.Minute // Swarm may have moved it to another machine
+	podInfraEnd      = "-infra"
+	podInfraImage    = "pause"
+	stackServiceJoin = "_"
+)
+
+// Swarm reports whether the container is a task of a service.
+func (c *Container) Swarm() bool { return c.Labels[labelTask] != "" }
+
+// Name returns the name of the container. A task "shop_api.2.rou2us406hg1" is called "shop_api.2",
+// and a task of a service that runs on every machine is called as the service.
+func (c *Container) Name() string {
+	name := c.Summary.Name()
+	if c.Swarm() {
+		name = strings.TrimSuffix(name, "."+c.Labels[labelTask])
+		name = strings.TrimSuffix(name, "."+c.Labels[labelNode])
+	}
+	return name
+}
+
+func (c *Container) label(names ...string) string {
+	for _, name := range names {
+		if v := c.Labels[name]; v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// Compose returns the project of Compose or the stack of Swarm, empty if there is none.
+func (c *Container) Compose() string { return c.label(labelProject, labelStack, labelPodProject) }
+
+// Service returns the name of the service inside of the project or stack.
+func (c *Container) Service() string {
+	if name := c.Labels[labelService]; name != "" {
+		return strings.TrimPrefix(name, c.Labels[labelStack]+stackServiceJoin)
+	}
+	return c.label(labelPart, labelPodPart)
+}
+
+func (c *Container) forbids(label string) bool {
+	switch strings.ToLower(c.Labels[label]) {
+	case "false", "0", "off":
+		return true
+	}
+	return false
+}
+
+// NoLogs reports whether the owner of a container asked not to collect its log.
+func (c *Container) NoLogs() bool { return c.forbids(labelLogs) }
+
+// NoActions reports whether the owner of a container forbade to start and stop it.
+func (c *Container) NoActions() bool { return c.forbids(labelActions) }
+
+// infra reports whether this is the container that Podman makes for the network of a pod.
+func infra(image, name string) bool {
+	return strings.HasSuffix(name, podInfraEnd) && (image == "" || strings.Contains(image, podInfraImage))
+}
+
+// newer reports whether a is the present task of a place and b is an old one.
+func newer(a, b *Container) bool {
+	if a.Running() != b.Running() {
+		return a.Running()
+	}
+	if a.Created != b.Created {
+		return a.Created > b.Created
+	}
+	return a.ID > b.ID
+}
+
+// places finds the present task of every place of a service.
+func places(list map[string]*Container) map[string]*Container {
+	out := map[string]*Container{}
+	for _, c := range list {
+		if !c.Swarm() {
+			continue
+		}
+		name := c.Name()
+		if now := out[name]; now == nil || newer(c, now) {
+			out[name] = c
+		}
+	}
+	return out
+}
+
+// replaced counts the tasks that failed and got a successor: for Swarm this is a restart.
+func (t *Tracker) replaced(list map[string]*Container) {
+	now := places(list)
+	for name := range t.crashes {
+		if now[name] == nil {
+			delete(t.crashes, name)
+		}
+	}
+	for _, c := range list {
+		if name := c.Name(); c.Swarm() && !c.counted && c.failed() && now[name] != c {
+			c.counted = true
+			t.crashes[name]++
+		}
+	}
+}
+
+// Current is All without the past of Swarm: old tasks, and tasks that work on another machine now.
+func (t *Tracker) Current() ([]Container, string, error) {
+	all, version, err := t.All()
+	list := make(map[string]*Container, len(all))
+	for i := range all {
+		list[all[i].ID] = &all[i]
+	}
+	now := places(list)
+	return slices.DeleteFunc(all, func(c Container) bool {
+		if !c.Swarm() {
+			return false
+		}
+		if now[c.Name()].ID != c.ID {
+			return true
+		}
+		if c.Summary.State != "exited" && c.Summary.State != "dead" {
+			return false
+		}
+		return !c.failed() || time.Since(c.Details.State.FinishedAt) > failedTaskStays
+	}), version, err
+}
