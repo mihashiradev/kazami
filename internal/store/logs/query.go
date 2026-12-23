@@ -34,12 +34,22 @@ const (
 type Filter struct {
 	Levels, Types, Hosts, Names []string
 	Expr                        Expr
+	Patterns                    []Pattern // of the store
+	Project                     string    // of the store, for counts by project
 	From, To                    time.Time // both ends are included
 }
 
 // logsQL translates a filter without one of its lists.
 func (f Filter) logsQL(skip string) string {
-	var stream, parts []string
+	text, _ := f.build(skip, nil)
+	return text
+}
+
+// build also lets need name the fields that the rest of the query uses. It returns the conditions
+// that lines must fit before and after their fields are read.
+func (f Filter) build(skip string, need func(*reading) (before, after []string)) (string, *reading) {
+	r := &reading{patterns: f.Patterns, project: f.Project}
+	var stream, parts, checks []string
 	for _, one := range []Values{{Field: Type, Any: f.Types}, {Field: Host, Any: f.Hosts}, {Field: Name, Any: f.Names}} {
 		if len(one.Any) > 0 && one.Field != skip {
 			stream = append(stream, one.Field+" in ("+quoteAll(one.Any)+")")
@@ -59,10 +69,28 @@ func (f Filter) logsQL(skip string) string {
 	for _, t := range f.Expr.Terms {
 		parts = append(parts, t.logsQL())
 	}
-	if len(parts) == 0 {
-		return "*"
+	for _, c := range f.Expr.Conds {
+		if c.Field == Message {
+			parts = append(parts, Values{Field: fieldMessage, Any: c.Any, Not: c.Not}.logsQL())
+			continue
+		}
+		checks = append(checks, c.after(r))
+		if !c.Not {
+			parts = append(parts, c.before(r))
+		}
 	}
-	return strings.Join(parts, " ")
+	if need != nil {
+		before, after := need(r)
+		parts, checks = append(parts, before...), append(checks, after...)
+	}
+	if len(parts) == 0 {
+		parts = []string{"*"}
+	}
+	out := strings.Join(parts, " ") + r.pipes()
+	if len(checks) > 0 {
+		out += " | filter " + strings.Join(checks, " ")
+	}
+	return out, r
 }
 
 // Line is a line that has been found.
@@ -82,13 +110,17 @@ func (l Line) before(o Line) int {
 type Engine struct {
 	slots   chan struct{}
 	workers int
+	// Counting may take long. It has a place of its own, so it does not hold up the search, and at
+	// most half of the processors, so alerts are checked in time.
+	counting chan struct{}
+	counters int
 }
 
 // NewEngine makes an engine for a number of processors.
 func NewEngine() *Engine {
 	cpus := runtime.GOMAXPROCS(0)
 	workers := max(2, cpus/4)
-	return &Engine{slots: make(chan struct{}, max(2, cpus/workers)), workers: workers}
+	return &Engine{slots: make(chan struct{}, max(2, cpus/workers)), workers: workers, counting: make(chan struct{}, 1), counters: max(2, cpus/2)}
 }
 
 // run calls each for every block of the answer. Values are not valid after it returns.
@@ -157,7 +189,7 @@ func (e *Engine) lines(ctx context.Context, s *Store, query string, from, to tim
 				TraceID: strings.Clone(trace[i]), SpanID: strings.Clone(span[i]),
 			}}
 			for _, c := range all {
-				if !Reserved(c.Name) && c.Values[i] != "" {
+				if !Reserved(c.Name) && !strings.HasPrefix(c.Name, internal) && c.Values[i] != "" {
 					l.Attrs = append(l.Attrs, Attr{strings.Clone(c.Name), strings.Clone(c.Values[i])})
 				}
 			}

@@ -11,7 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-// The language of the search: words, "phrases", prefix*, *part, -without, field:a,b and /regexp/.
+// The language of the search: words, "phrases", prefix*, *part, -without, field:a,b, field:>=5 and
+// /regexp/. Steps that count the found lines may follow after |.
 // Words are looked up in the index of the engine, which knows only whole words with their case.
 // So a word is searched in several spellings: as typed, in lower case, Capitalized and in UPPER case.
 
@@ -68,18 +69,44 @@ type Values struct {
 type Expr struct {
 	Terms  []Term
 	Fields []Values
+	Conds  []Cond
+	Stats  *Stats // nil if nothing is counted
 }
 
-// Parse reads a query. Any text is a query, except for wrong regular expressions.
+// Marks lists what to highlight in the lines.
+func (x Expr) Marks() []Term {
+	out := []Term{}
+	for _, t := range x.Terms {
+		if !t.Not {
+			out = append(out, t)
+		}
+	}
+	for _, c := range x.Conds {
+		if c.Op == opLoose && !c.Not {
+			out = append(out, Term{Kind: Word, Any: spellings(c.Text)})
+		}
+	}
+	return out
+}
+
+// Parse reads a query. Any text is a query, except for wrong regular expressions and steps.
 func Parse(text string) (Expr, error) {
+	rest, after := splitSteps(strings.ToValidUTF8(text, "�"))
+	x, err := parseSearch(rest)
+	if err == nil {
+		x.Stats, err = parseSteps(after)
+	}
+	return x, err
+}
+
+func parseSearch(rest string) (Expr, error) {
 	var x Expr
-	rest := strings.ToValidUTF8(text, "�")
 	for {
 		rest = strings.TrimLeftFunc(rest, unicode.IsSpace)
 		if rest == "" {
 			return x, nil
 		}
-		if len(x.Terms)+len(x.Fields) >= maxTerms {
+		if len(x.Terms)+len(x.Fields)+len(x.Conds) >= maxTerms {
 			return x, ErrTerms
 		}
 		not := false
@@ -107,10 +134,15 @@ func Parse(text string) (Expr, error) {
 			}
 			x.Terms = append(x.Terms, Term{Kind: Regexp, Any: []string{re}, Not: not})
 		default:
+			if c, tail, ok := condition(rest); ok && builtin(c.Field) == "" || ok && c.Field == Message && c.Op == opEqual {
+				c.Not = not
+				x.Conds, rest = append(x.Conds, c), tail
+				continue
+			}
 			var word string
 			word, rest = nextWord(rest)
 			if key, value, ok := strings.Cut(word, ":"); ok && value != "" && queryFields[strings.ToLower(key)] != "" {
-				if list := splitValues(value); len(list) > 0 {
+				if list := splitValues(strings.TrimPrefix(value, "=")); len(list) > 0 {
 					x.Fields = append(x.Fields, Values{queryFields[strings.ToLower(key)], list, not})
 				}
 				continue
@@ -133,7 +165,7 @@ func nextWord(s string) (word, rest string) {
 	open := false
 	for i, r := range s {
 		switch {
-		case r == '"' && i > 0 && (open || s[i-1] == ':' || s[i-1] == ','):
+		case r == '"' && i > 0 && (open || s[i-1] == ':' || s[i-1] == ',' || s[i-1] == '='):
 			open = !open
 		case unicode.IsSpace(r) && !open:
 			return s[:i], s[i:]

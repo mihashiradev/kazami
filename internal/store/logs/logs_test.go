@@ -111,7 +111,7 @@ func TestSearch(t *testing.T) {
 		"trace_id:db-01":                      {0}, // it is in the text
 		"trace_id:4bf92f3577b34da6":           {4},
 		"status=200":                          {1},
-		`| stats count()`:                     {5},
+		`"| stats count()"`:                   {5},
 		`"{json} |"`:                          {5},
 		"nothing":                             {},
 	} {
@@ -288,6 +288,8 @@ func FuzzParse(f *testing.F) {
 		query := Filter{Expr: x}.logsQL("")
 		_, err = logstorage.ParseQuery(query)
 		require.NoError(t, err, query)
-		require.NotContains(t, literal.ReplaceAllString(query, ""), "|", query)
+		for _, step := range strings.Split(literal.ReplaceAllString(query, ""), "|")[1:] {
+			require.Regexp(t, `^ (unpack_json|unpack_logfmt|coalesce|math|filter)[ (]`, step, query) // they only read fields
+		}
 	})
 }

@@ -19,6 +19,8 @@ import (
 // TestLoad fills a store with a day of logs and measures the queries of the UI:
 //
 //	KAZAMI_LINES=100000000 go test -tags load -run TestLoad -timeout 20m -v ./internal/store/logs
+//
+// KAZAMI_COUNTS=1 measures only counts.
 func TestLoad(t *testing.T) {
 	total := int64(10_000_000)
 	if v := os.Getenv("KAZAMI_LINES"); v != "" {
@@ -74,6 +76,40 @@ func TestLoad(t *testing.T) {
 	t.Logf("%d lines written in %s", total, time.Since(started).Round(time.Second))
 
 	ctx := context.Background()
+	for _, query := range []string{
+		"level:error | count by name", "| count by name every auto", "| top 10 host", "name:app-3 | p95(duration) by type every 5m", "name:app-3 | top 10 path",
+		"status:>=500 | top 10 path", "| p95(duration) by type", "| avg(rt)", "| top 10 request_id",
+	} {
+		x, err := Parse(query)
+		require.NoError(t, err)
+		f := Filter{Expr: x, From: begin, To: end}
+		span, start, err := x.Stats.Step(begin, end, 0)
+		require.NoError(t, err)
+		// A search must not wait for the count.
+		counted := make(chan struct{})
+		slowest := time.Duration(0)
+		go func() {
+			defer close(counted)
+			at := time.Now()
+			out, err := e.Stats(ctx, []Shard{{Store: s, Project: "shop", Patterns: []Pattern{{Container, "app-3", `"<method> <path> HTTP/1.1" <status> `}}}}, f, span, start)
+			t.Logf("%-46s %8s, %d rows, error %v", query, time.Since(at).Round(time.Millisecond), len(out.Rows), err)
+		}()
+		for done := false; !done; {
+			at := time.Now()
+			_, _, err := e.Search(ctx, s, Filter{Hosts: []string{"host-007"}, Names: []string{"app-3"}, From: begin, To: end}, 200)
+			require.NoError(t, err)
+			slowest = max(slowest, time.Since(at))
+			select {
+			case <-counted:
+				done = true
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		t.Logf("%-46s the slowest search meanwhile %s", "", slowest.Round(time.Millisecond))
+	}
+	if os.Getenv("KAZAMI_COUNTS") != "" {
+		return
+	}
 	for _, q := range []struct {
 		name, query string
 		change      func(*Filter)
