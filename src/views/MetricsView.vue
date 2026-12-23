@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOpen, Copy, Eye, EyeOff, Link2, Play, Plus, Tag, X } from 'lucide-vue-next'
+import { BookOpen, Copy, Eye, EyeOff, Link2, Play, Plus, SlidersHorizontal, Tag, X } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiKbd from '@/components/ui/UiKbd.vue'
@@ -9,6 +9,7 @@ import TimeRangeControls from '@/components/widgets/TimeRangeControls.vue'
 import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
 import MetricsResult from '@/components/metrics/MetricsResult.vue'
 import MetricBrowser from '@/components/metrics/MetricBrowser.vue'
+import QueryBuilder from '@/components/metrics/QueryBuilder.vue'
 import { useMetrics } from '@backend/metrics'
 import { useAuth } from '@/composables/useAuth'
 import { useMetricQueries } from '@/composables/useMetricQueries'
@@ -73,6 +74,7 @@ const { queries, results, busy } = page
 const active = ref(0)
 const editors = ref([])
 const browserOpen = usePreference('metrics.browser', true, [true, false])
+const builderOpen = usePreference('metrics.builder', false, [true, false])
 
 // Run: commit the text as a query (on Enter / button / typing pause)
 function run(i = null) {
@@ -184,6 +186,9 @@ const shareLink = () => copy(window.location.href, 'link')
               @focusin="active = i"
             />
             <div class="mquery__tools">
+              <button type="button" :class="{ 'is-on': builderOpen }" :aria-pressed="builderOpen" :title="t('metrics.build.toggle')" :aria-label="t('metrics.build.toggle')" @click="builderOpen = !builderOpen">
+                <SlidersHorizontal :size="15" />
+              </button>
               <button type="button" :class="{ 'is-on': r.q.showLegend }" :title="t('metrics.query.legend')" :aria-label="t('metrics.query.legend')" @click="r.q.showLegend = !r.q.showLegend">
                 <Tag :size="15" />
               </button>
@@ -199,6 +204,8 @@ const shareLink = () => copy(window.location.href, 'link')
               </button>
             </div>
           </div>
+
+          <QueryBuilder v-if="builderOpen" v-model="r.q.expr" @run="run(i)" @focusin="active = i" />
 
           <div v-if="r.q.showLegend" class="mquery__legend">
             <label>
@@ -492,8 +499,8 @@ const shareLink = () => copy(window.location.href, 'link')
     padding: 18px 14px 40px;
   }
 
-  .mquery__tools button:nth-child(1),
-  .mquery__tools button:nth-child(3) {
+  .mquery__tools button:nth-child(2),
+  .mquery__tools button:nth-child(4) {
     display: none;
   }
 }
