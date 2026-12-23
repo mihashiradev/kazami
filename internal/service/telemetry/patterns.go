@@ -78,8 +78,8 @@ func checkPattern(f apperr.Fields, p logs.Pattern) {
 }
 
 // addPatterns gives the stores of a query their patterns.
-func (s *Service) addPatterns(ctx context.Context, m *core.Membership, q *logSearch) error {
-	rows, err := s.Store.Read().ListLogPatterns(ctx, m.Org.ID)
+func (s *Service) addPatterns(ctx context.Context, org string, q *logSearch) error {
+	rows, err := s.Store.Read().ListLogPatterns(ctx, org)
 	if err != nil {
 		return err
 	}
@@ -120,13 +120,7 @@ func (s *Service) LogPatterns(ctx context.Context, m *core.Membership) ([]LogPat
 }
 
 func (s *Service) recordPattern(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, action string, r db.LogPattern, diff map[string]audit.Change) error {
-	params := map[string]any{}
-	if r.ProjectID != nil {
-		params["project"] = *r.ProjectID
-	}
-	return audit.Record(ctx, q, s.Now(), audit.Entry{
-		OrgID: m.Org.ID, Actor: who.Actor(), Action: action, TargetKind: "logPattern", TargetID: r.ID, TargetName: r.Name, Params: params, Diff: diff,
-	})
+	return s.record(ctx, q, who, m, action, "logPattern", r.ID, r.Name, r.ProjectID, diff)
 }
 
 func patternRight(m *core.Membership, project *string) error {
@@ -179,6 +173,9 @@ func (s *Service) CreateLogPattern(ctx context.Context, who *core.Identity, m *c
 		}
 		return errors.Join(q.CreateLogPattern(ctx, db.CreateLogPatternParams(row)), s.recordPattern(ctx, q, who, m, audit.CreatePattern, row, nil))
 	})
+	if err == nil {
+		err = s.reloadMetrics(ctx, m.Org.ID)
+	}
 	return logPatternOf(m, row), err
 }
 
@@ -211,16 +208,22 @@ func (s *Service) UpdateLogPattern(ctx context.Context, who *core.Identity, m *c
 		row.Pattern = text
 		return errors.Join(q.UpdateLogPattern(ctx, db.UpdateLogPatternParams{OrgID: m.Org.ID, ID: patternID, Pattern: text}), s.recordPattern(ctx, q, who, m, audit.UpdatePattern, row, diff))
 	})
+	if err == nil {
+		err = s.reloadMetrics(ctx, m.Org.ID)
+	}
 	return logPatternOf(m, row), err
 }
 
 // DeleteLogPattern deletes a pattern.
 func (s *Service) DeleteLogPattern(ctx context.Context, who *core.Identity, m *core.Membership, patternID string) error {
-	return s.Store.Tx(ctx, func(q *db.Queries) error {
+	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		row, err := findPattern(ctx, q, m, patternID)
 		if err != nil {
 			return err
 		}
 		return errors.Join(q.DeleteLogPattern(ctx, db.DeleteLogPatternParams{OrgID: m.Org.ID, ID: patternID}), s.recordPattern(ctx, q, who, m, audit.RemovePattern, row, nil))
-	})
+	}); err != nil {
+		return err
+	}
+	return s.reloadMetrics(ctx, m.Org.ID)
 }

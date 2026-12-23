@@ -140,6 +140,15 @@ func (m *Manager) Open(k Key) *Ref {
 	return &Ref{s, l}
 }
 
+// OpenLogs is Open for logs.
+func (m *Manager) OpenLogs(k Key) *LogRef {
+	s, l := m.logs.peek(k)
+	if l == nil {
+		return nil
+	}
+	return &LogRef{s, l}
+}
+
 // End finishes the series that have a value of a label, see metrics.Store.End. A store that is
 // not open has had no data lately, so there is nothing to finish.
 func (m *Manager) End(ctx context.Context, k Key, name, value string) error {

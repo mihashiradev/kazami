@@ -5392,6 +5392,164 @@
         ]
       }
     },
+    "/orgs/{org}/logs/metrics": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Metrics that are made of new lines",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogMetricList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Make a metric of new lines",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLogMetricIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogMetric"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/metrics/{id}": {
+      "delete": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Stop making a metric, its points stay",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/logs/patterns": {
       "get": {
         "tags": [
@@ -5570,6 +5728,229 @@
           "logs"
         ],
         "summary": "Delete a pattern",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/queries": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Saved queries: personal ones and those of projects",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQueryList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Save a query",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQueryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQuery"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/logs/queries/{id}": {
+      "put": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Change a saved query",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateQueryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQuery"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "Delete a saved query",
         "parameters": [
           {
             "name": "org",
@@ -11691,6 +12072,32 @@
         ],
         "type": "object"
       },
+      "CreateLogMetricIn": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/LogChoice",
+            "description": "With one function after |: count, sum, avg, min, max or p1…p99, and maybe by. The list of projects is not used"
+          },
+          "name": {
+            "description": "Name of the metric, like log_errors_total",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "project": {
+            "description": "null for data without a project",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "project",
+          "choice"
+        ],
+        "type": "object"
+      },
       "CreatePatternIn": {
         "properties": {
           "name": {
@@ -11834,10 +12241,11 @@
             "type": "integer"
           },
           "kind": {
-            "description": "What the rule looks at: metrics, if it is empty, or new lines of logs",
+            "description": "What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines",
             "enum": [
               "metric",
-              "log"
+              "log",
+              "count"
             ],
             "type": "string"
           },
@@ -11875,7 +12283,7 @@
             ]
           },
           "query": {
-            "description": "PromQL, empty for a rule on logs",
+            "description": "PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words",
             "type": "string"
           },
           "severity": {
@@ -12420,6 +12828,14 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "metric",
+              "log",
+              "count"
+            ],
+            "type": "string"
+          },
           "labels": {
             "additionalProperties": {
               "type": "string"
@@ -12429,6 +12845,9 @@
           "line": {
             "$ref": "#/components/schemas/Line",
             "description": "The line that has raised an alert on logs, null for other alerts and for those who may not read logs"
+          },
+          "log": {
+            "$ref": "#/components/schemas/Cond"
           },
           "name": {
             "type": "string"
@@ -12524,6 +12943,7 @@
           "threshold",
           "forMs",
           "chart",
+          "kind",
           "events"
         ],
         "type": "object"
@@ -13855,6 +14275,58 @@
         ],
         "type": "object"
       },
+      "LogChoice": {
+        "properties": {
+          "host": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "items": {
+              "enum": [
+                "error",
+                "warn",
+                "info",
+                "debug"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Names of containers and services, journald for the log of a system",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Words, \"phrases\", prefix*, *part, -without, host:a,b, field:\u003e=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m",
+            "type": "string"
+          },
+          "type": {
+            "items": {
+              "enum": [
+                "container",
+                "system",
+                "service"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "LogFacets": {
         "properties": {
           "host": {
@@ -14255,6 +14727,94 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/LogLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "LogMetric": {
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/LogChoice",
+            "description": "With one function after |: count, sum, avg, min, max or p1…p99, and maybe by. The list of projects is not used"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "error": {
+            "description": "Why the last lines were not counted, for the owner of the hub",
+            "type": "string"
+          },
+          "full": {
+            "description": "There are more series than fit, so new ones are not counted",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Name of the metric, like log_errors_total",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "project": {
+            "description": "null for data without a project",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "series": {
+            "description": "How many series it has now",
+            "type": "integer"
+          },
+          "type": {
+            "description": "Lines and sums are counters. Other functions give a value of every minute",
+            "enum": [
+              "counter",
+              "gauge"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "project",
+          "choice",
+          "id",
+          "type",
+          "labels",
+          "series",
+          "full",
+          "error",
+          "createdBy",
+          "createdAt",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "LogMetricList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LogMetric"
             },
             "type": "array"
           }
@@ -15892,6 +16452,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "metric",
+              "count"
+            ],
+            "type": "string"
+          },
+          "log": {
+            "$ref": "#/components/schemas/Cond"
+          },
           "op": {
             "enum": [
               "",
@@ -16707,10 +17277,11 @@
             "type": "string"
           },
           "kind": {
-            "description": "What the rule looks at: metrics, if it is empty, or new lines of logs",
+            "description": "What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines",
             "enum": [
               "metric",
-              "log"
+              "log",
+              "count"
             ],
             "type": "string"
           },
@@ -16761,7 +17332,7 @@
             ]
           },
           "query": {
-            "description": "PromQL, empty for a rule on logs",
+            "description": "PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words",
             "type": "string"
           },
           "severity": {
@@ -17056,6 +17627,107 @@
           "ok",
           "at",
           "by"
+        ],
+        "type": "object"
+      },
+      "SaveQueryIn": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/LogChoice"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personal": {
+            "description": "Only its author sees it",
+            "type": "boolean"
+          },
+          "project": {
+            "description": "Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "view": {
+            "description": "How the page shows it, a word that the UI knows",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "personal",
+          "project",
+          "choice",
+          "view"
+        ],
+        "type": "object"
+      },
+      "SavedQuery": {
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/LogChoice"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personal": {
+            "description": "Only its author sees it",
+            "type": "boolean"
+          },
+          "project": {
+            "description": "Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "view": {
+            "description": "How the page shows it, a word that the UI knows",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "personal",
+          "project",
+          "choice",
+          "view",
+          "id",
+          "createdBy",
+          "updatedAt",
+          "canEdit"
+        ],
+        "type": "object"
+      },
+      "SavedQueryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SavedQuery"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -19292,6 +19964,41 @@
         },
         "type": "object"
       },
+      "UpdateQueryIn": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/LogChoice"
+          },
+          "name": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personal": {
+            "description": "Only its author sees it",
+            "type": "boolean"
+          },
+          "project": {
+            "description": "Who may read the logs of this project sees it; null means the whole organization. Not used for a personal one",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "view": {
+            "description": "How the page shows it, a word that the UI knows",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "personal",
+          "project",
+          "choice",
+          "view"
+        ],
+        "type": "object"
+      },
       "UpdateRoleIn": {
         "properties": {
           "description": {
@@ -19378,10 +20085,11 @@
             "type": "integer"
           },
           "kind": {
-            "description": "What the rule looks at: metrics, if it is empty, or new lines of logs",
+            "description": "What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines",
             "enum": [
               "metric",
-              "log"
+              "log",
+              "count"
             ],
             "type": "string"
           },
@@ -19419,7 +20127,7 @@
             ]
           },
           "query": {
-            "description": "PromQL, empty for a rule on logs",
+            "description": "PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words",
             "type": "string"
           },
           "severity": {

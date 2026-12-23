@@ -119,6 +119,9 @@ func (m Message) link(a *alerting.Alert) string {
 	if a != nil && a.Line != nil && m.Kind != KindTest {
 		return m.Hub + "/logs?" + situation(q, a.Line).Encode()
 	}
+	if a != nil && a.Search != nil && m.Kind != KindTest {
+		return m.Hub + "/logs?" + counted(q, a).Encode()
+	}
 	if a != nil && m.Kind != KindTest {
 		q.Set("alert", a.ID)
 	}
@@ -134,7 +137,6 @@ const (
 // situation opens the log around a line with the line chosen. The UI makes the same links, see
 // src/lib/alerting.js.
 func situation(q url.Values, l *alerting.Line) url.Values {
-	ms := func(t time.Time) string { return strconv.FormatInt(t.UnixMilli(), 10) }
 	for name, v := range map[string]string{
 		"type": l.Type, "host": l.Host, "name": l.Name, "project": l.Project, "line": l.ID, "at": l.Time.UTC().Format(time.RFC3339Nano),
 		"from": ms(l.Time.Add(-before)), "to": ms(l.Time.Add(after)),
@@ -143,6 +145,23 @@ func situation(q url.Values, l *alerting.Line) url.Values {
 			q.Set(name, v)
 		}
 	}
+	return q
+}
+
+func ms(t time.Time) string { return strconv.FormatInt(t.UnixMilli(), 10) }
+
+// counted opens the count that has raised an alert, from the lines that it had counted. The UI makes
+// the same links, see src/lib/alerting.js.
+func counted(q url.Values, a *alerting.Alert) url.Values {
+	c := a.Search
+	q.Set("q", c.Query)
+	for name, list := range map[string][]string{"level": c.Level, "type": c.Type, "host": c.Host, "name": c.Name, "project": {c.Project}} {
+		if text := strings.Join(list, ","); text != "" {
+			q.Set(name, text)
+		}
+	}
+	q.Set("from", ms(a.FiredAt.Add(-time.Duration(c.WindowMs)*time.Millisecond)))
+	q.Set("to", ms(a.FiredAt.Add(after)))
 	return q
 }
 
@@ -180,7 +199,7 @@ func (m Message) card(lang i18n.Lang) card {
 				i.Line = short(a.Line.Text, maxLine/min(len(m.Alerts), 3))
 			}
 		}
-		if a.Line != nil && len(m.Alerts) > 1 {
+		if (a.Line != nil || a.Search != nil) && len(m.Alerts) > 1 {
 			i.URL = m.link(&a)
 		}
 		c.Items = append(c.Items, i)

@@ -185,7 +185,7 @@ func TestLogsOfAgent(t *testing.T) {
 
 // restart forgets everything that ingestion keeps in memory.
 func (h *hub) restart() {
-	h.deps.Ingest = ingest.New(h.deps.Core, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: h.deps.Hosts, Logs: logs.NewEngine()})
+	h.deps.Ingest = ingest.New(h.deps.Core, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: h.deps.Hosts, Logs: logs.NewEngine(), Meter: h.deps.Telemetry.Meter})
 	h.h = New(h.deps)
 }
 

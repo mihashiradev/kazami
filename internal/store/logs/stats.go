@@ -41,6 +41,10 @@ type StatsAnswer struct {
 }
 
 const (
+	// Pages with several counts wait for each other here.
+	countWait    = 30 * time.Second
+	watchTimeout = 10 * time.Second
+
 	// marker stands in a query for the part that every store has its own.
 	marker    = internal + "store"
 	countVar  = internal + "c"
@@ -162,32 +166,41 @@ func (s Stats) logsQL(r *reading, step time.Duration, start time.Time, limit int
 
 // Stats counts the lines of several stores together. start and step come from Stats.Step.
 func (e *Engine) Stats(ctx context.Context, parts []Shard, f Filter, step time.Duration, start time.Time) (StatsAnswer, error) {
-	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
-	defer cancel()
-	wait := time.NewTimer(slotWait)
+	return e.stats(ctx, e.counting, e.counters, queryTimeout, parts, f, step, start)
+}
+
+// Watch counts for alerts: it has a place of its own and less time.
+func (e *Engine) Watch(ctx context.Context, parts []Shard, f Filter) (StatsAnswer, error) {
+	return e.stats(ctx, e.watching, e.watchers, watchTimeout, parts, f, 0, f.From)
+}
+
+func (e *Engine) stats(ctx context.Context, slot chan struct{}, workers int, limited time.Duration, parts []Shard, f Filter, step time.Duration, start time.Time) (StatsAnswer, error) {
+	wait := time.NewTimer(countWait)
 	defer wait.Stop()
 	select {
-	case e.counting <- struct{}{}:
-		defer func() { <-e.counting }()
+	case slot <- struct{}{}:
+		defer func() { <-slot }()
 	case <-ctx.Done():
 		return StatsAnswer{}, stopped(ctx)
 	case <-wait.C:
 		return StatsAnswer{}, ErrBusy
 	}
+	ctx, cancel := context.WithTimeout(ctx, limited)
+	defer cancel()
 	s := *f.Expr.Stats
 	if step == 0 {
 		limit := min(MaxRows, cmp.Or(s.Limit, defaultRows))
-		out, err := e.count(ctx, parts, f, s, 0, start, limit+1)
+		out, err := e.count(ctx, workers, parts, f, s, 0, start, limit+1)
 		if out.More = len(out.Rows) > limit; out.More {
 			out.Rows = out.Rows[:limit]
 		}
 		return out, err
 	}
 	limit := min(MaxLines, cmp.Or(s.Limit, defaultLines))
-	out, err := e.count(ctx, parts, f, s, step, start, maxFetch+1)
+	out, err := e.count(ctx, workers, parts, f, s, step, start, maxFetch+1)
 	if len(s.By) > 0 && (errors.Is(err, ErrHeavy) || err == nil && len(out.Rows) > maxFetch) {
 		// There are too many groups to follow all of them, so find those that will be shown first.
-		return e.countTop(ctx, parts, f, s, step, start, limit)
+		return e.countTop(ctx, workers, parts, f, s, step, start, limit)
 	}
 	if err != nil {
 		return StatsAnswer{}, err
@@ -199,8 +212,8 @@ func (e *Engine) Stats(ctx context.Context, parts []Shard, f Filter, step time.D
 	return out, nil
 }
 
-func (e *Engine) countTop(ctx context.Context, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int) (StatsAnswer, error) {
-	top, err := e.count(ctx, parts, f, s, 0, start, limit+1)
+func (e *Engine) countTop(ctx context.Context, workers int, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int) (StatsAnswer, error) {
+	top, err := e.count(ctx, workers, parts, f, s, 0, start, limit+1)
 	if err != nil {
 		return StatsAnswer{}, err
 	}
@@ -222,7 +235,7 @@ func (e *Engine) countTop(ctx context.Context, parts []Shard, f Filter, s Stats,
 		}
 		return strings.Join(b, " or ")
 	}
-	out, err := e.countOnly(ctx, parts, f, s, step, start, maxFetch+1, only)
+	out, err := e.countOnly(ctx, workers, parts, f, s, step, start, maxFetch+1, only)
 	if err != nil {
 		return StatsAnswer{}, err
 	}
@@ -284,13 +297,13 @@ func (s Stats) best(rows []StatsRow, limit int) ([]StatsRow, bool) {
 	return rows, more
 }
 
-func (e *Engine) count(ctx context.Context, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int) (StatsAnswer, error) {
-	return e.countOnly(ctx, parts, f, s, step, start, limit, nil)
+func (e *Engine) count(ctx context.Context, workers int, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int) (StatsAnswer, error) {
+	return e.countOnly(ctx, workers, parts, f, s, step, start, limit, nil)
 }
 
 // countOnly counts in every store and joins the answers as a cluster of the engine does. only
 // chooses the groups to count, nil means all.
-func (e *Engine) countOnly(ctx context.Context, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int, only func(*reading) string) (StatsAnswer, error) {
+func (e *Engine) countOnly(ctx context.Context, workers int, parts []Shard, f Filter, s Stats, step time.Duration, start time.Time, limit int, only func(*reading) string) (StatsAnswer, error) {
 	need := func(r *reading) (before, after []string) {
 		if before, after = s.need(r); only != nil {
 			after = append(after, "("+only(r)+")")
@@ -305,9 +318,11 @@ func (e *Engine) countOnly(ctx context.Context, parts []Shard, f Filter, s Stats
 	var r *reading
 	for i, p := range parts {
 		f.Patterns, f.Project = p.Patterns, p.Project
-		own[i], r = f.build("", need)
+		var where, pipes string
+		where, pipes, r = f.build("", need)
+		own[i] = where + pipes
 	}
-	q, err := logstorage.ParseQuery(fmt.Sprintf("options(concurrency=%d) %s | %s", e.counters, quote(marker), s.logsQL(r, step, start, limit)))
+	q, err := logstorage.ParseQuery(fmt.Sprintf("options(concurrency=%d) %s | %s", workers, quote(marker), s.logsQL(r, step, start, limit)))
 	if err != nil {
 		return out, fmt.Errorf("count logs: %w", err) // a mistake of the hub
 	}
@@ -321,7 +336,7 @@ func (e *Engine) countOnly(ctx context.Context, parts []Shard, f Filter, s Stats
 		defer mu.Unlock()
 		out.add(s, r, block, step > 0)
 	})
-	err = join.Run(ctx, e.counters, func(stop <-chan struct{}, q *logstorage.Query, write logstorage.WriteDataBlockFunc) error {
+	err = join.Run(ctx, workers, func(stop <-chan struct{}, q *logstorage.Query, write logstorage.WriteDataBlockFunc) error {
 		_, tail, ok := strings.Cut(q.String(), " | ")
 		if !ok {
 			return fmt.Errorf("count logs: no steps in %q", q.String())
@@ -336,7 +351,7 @@ func (e *Engine) countOnly(ctx context.Context, parts []Shard, f Filter, s Stats
 			}
 		}()
 		for i, p := range parts { // one after another: a store uses all the processors that a count may take
-			one, err := logstorage.ParseQuery(fmt.Sprintf("options(concurrency=%d) %s | %s", e.counters, own[i], tail))
+			one, err := logstorage.ParseQuery(fmt.Sprintf("options(concurrency=%d) %s | %s", workers, own[i], tail))
 			if err != nil {
 				return fmt.Errorf("count logs %q: %w", own[i], err) // a mistake of the hub
 			}
@@ -402,6 +417,34 @@ func (a *StatsAnswer) add(s Stats, r *reading, block *logstorage.DataBlock, time
 	for i, row := range rows {
 		if lines[i] != "0" { // a count without groups answers even if nothing has been found
 			a.Rows = append(a.Rows, row)
+		}
+	}
+}
+
+// One checks that there is one number for a group, as metrics and alerts need it.
+func (s *Stats) One() error {
+	switch {
+	case s == nil:
+		return &StepError{StepCount, ""}
+	case len(s.Calls) > 1:
+		return &StepError{StepOne, s.Calls[1].String()}
+	case s.Every > 0 || s.Auto:
+		return &StepError{StepOne, "every"}
+	case s.Limit > 0:
+		return &StepError{StepOne, "limit"}
+	case s.Sort != "" || s.Asc:
+		return &StepError{StepOne, "sort"}
+	}
+	return s.Check()
+}
+
+// Only leaves the lines that belong to a group of a count.
+func (x *Expr) Only(by, values []string) {
+	for i, name := range by {
+		if b := builtin(name); b != "" && b != fieldMessage {
+			x.Fields = append(x.Fields, Values{Field: b, Any: []string{values[i]}})
+		} else {
+			x.Conds = append(x.Conds, Cond{Field: name, Op: opEqual, Any: []string{values[i]}})
 		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/logmeter"
 	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -131,6 +132,8 @@ type Service struct {
 	Tail *logs.Tail
 	// Watch compares new lines with the rules of alerts.
 	Watch *logwatch.Watcher
+	// Meter makes metrics of new lines.
+	Meter *logmeter.Meter
 
 	mu         sync.Mutex
 	keys       map[string]*key // by the text of the key
@@ -182,6 +185,8 @@ type Options struct {
 	Logs           *logs.Engine
 	// Bus tells open pages about new sources.
 	Bus *live.Bus
+	// Meter makes metrics of new lines, one without rules by default.
+	Meter *logmeter.Meter
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
 }
@@ -189,8 +194,11 @@ type Options struct {
 // New makes the service.
 func New(c *core.Core, o Options) *Service {
 	slots, parts := budget(o.Memory)
+	if o.Meter == nil {
+		o.Meter = logmeter.New()
+	}
 	s := &Service{
-		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), Watch: logwatch.New(), batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
+		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), Watch: logwatch.New(), Meter: o.Meter, batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
 		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},

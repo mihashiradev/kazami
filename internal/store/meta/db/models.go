@@ -369,6 +369,16 @@ type Invite struct {
 	UpdatedAt  int64
 }
 
+type LogMetric struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Name      string
+	Choice    string
+	CreatedBy string
+	CreatedAt int64
+}
+
 type LogPattern struct {
 	OrgID     string
 	ID        string
@@ -378,6 +388,19 @@ type LogPattern struct {
 	Pattern   string
 	CreatedBy string
 	CreatedAt int64
+}
+
+type LogQuery struct {
+	OrgID     string
+	ID        string
+	UserID    *string
+	ProjectID *string
+	Name      string
+	Choice    string
+	View      string
+	CreatedBy string
+	CreatedAt int64
+	UpdatedAt int64
 }
 
 type MailSetting struct {

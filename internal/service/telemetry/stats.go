@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"math"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -41,32 +40,6 @@ type LogStats struct {
 	Warnings  []Warning     `json:"warnings"`
 }
 
-var (
-	reMillis  = regexp.MustCompile(`(?:(?:^|[_.\-])(?:ms|millis|milliseconds)|[a-z]M(?:s|illis))$`)
-	reSeconds = regexp.MustCompile(`(?:^|[_.\-])(?:s|sec|secs|seconds)$`)
-	reBytes   = regexp.MustCompile(`(?:(?:^|[_.\-])bytes|[a-z]Bytes)$`)
-	rePercent = regexp.MustCompile(`(?:^|[_.\-])(?:percent|pct)$`)
-)
-
-// logUnit tells the unit of a function and how to turn its values into this unit.
-func logUnit(c logs.Call, found string) (unit string, scale float64) {
-	switch {
-	case c.Fn == logs.Count || c.Fn == logs.Uniq:
-		return "none", 1
-	case found == logs.Nanos:
-		return "seconds", 1e-9
-	case found == logs.Bytes, reBytes.MatchString(c.Field):
-		return "bytes", 1
-	case reMillis.MatchString(c.Field):
-		return "seconds", 1e-3
-	case reSeconds.MatchString(c.Field):
-		return "seconds", 1
-	case rePercent.MatchString(c.Field):
-		return "percent", 1
-	}
-	return "none", 1
-}
-
 // LogStats counts lines. utcOffset is the clock of the reader in minutes from UTC: days begin at
 // their midnight.
 func (s *Service) LogStats(ctx context.Context, m *core.Membership, in LogQuery, utcOffset int) (LogStats, error) {
@@ -89,11 +62,7 @@ func (s *Service) LogStats(ctx context.Context, m *core.Membership, in LogQuery,
 	if err != nil {
 		return LogStats{}, logError(err)
 	}
-	parts := make([]logs.Shard, len(q.stores))
-	for i, st := range q.stores {
-		parts[i] = logs.Shard{Store: st.Store, Project: cmp.Or(st.project, noProject), Patterns: st.patterns}
-	}
-	found, err := s.logs.Stats(ctx, parts, q.filter, step, start)
+	found, err := s.logs.Stats(ctx, q.shards(), q.filter, step, start)
 	if err != nil {
 		return LogStats{}, logError(err)
 	}
@@ -111,7 +80,7 @@ func (s *Service) LogStats(ctx context.Context, m *core.Membership, in LogQuery,
 		if i < len(found.Units) {
 			unit = found.Units[i]
 		}
-		f.Unit, scales[i] = logUnit(c, unit)
+		f.Unit, scales[i] = c.Unit(unit)
 		out.Functions[i] = f
 	}
 	for _, row := range found.Rows {
@@ -132,6 +101,14 @@ func (s *Service) LogStats(ctx context.Context, m *core.Membership, in LogQuery,
 		}
 	}
 	return out, nil
+}
+
+func (q *logSearch) shards() []logs.Shard {
+	out := make([]logs.Shard, len(q.stores))
+	for i, st := range q.stores {
+		out[i] = logs.Shard{Store: st.Store, Project: cmp.Or(st.project, noProject), Patterns: st.patterns}
+	}
+	return out
 }
 
 // emptyGroup has zeros where no line means zero lines.
@@ -164,7 +141,7 @@ func (s *Service) LogFields(ctx context.Context, m *core.Membership, in LogQuery
 		return nil, err
 	}
 	defer q.release()
-	if err := s.addPatterns(ctx, m, q); err != nil {
+	if err := s.addPatterns(ctx, m.Org.ID, q); err != nil {
 		return nil, err
 	}
 	q.filter.Expr.Stats = nil

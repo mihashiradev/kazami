@@ -13,3 +13,14 @@ type Line struct {
 	Project string    `json:"project" description:"Empty if there is none"`
 	Text    string    `json:"text"`
 }
+
+// Search is the count of lines that has raised an alert.
+type Search struct {
+	Query    string   `json:"query"`
+	Level    []string `json:"level,omitempty"`
+	Type     []string `json:"type,omitempty"`
+	Host     []string `json:"host,omitempty"`
+	Name     []string `json:"name,omitempty"`
+	Project  string   `json:"project,omitempty"`
+	WindowMs int64    `json:"windowMs"`
+}

@@ -71,6 +71,7 @@ type Service struct {
 
 	mu   sync.Mutex
 	orgs map[string]*orgState
+	rest map[string]time.Time // until when slow rules on counts are left alone
 
 	took     prometheus.Histogram
 	failures prometheus.Counter
@@ -163,8 +164,8 @@ type Label struct {
 type RuleInput struct {
 	Name      string  `json:"name" maxLength:"120"`
 	Project   *string `json:"project" description:"The rule sees only the data of this project; null means the whole organization"`
-	Kind      string  `json:"kind,omitempty" enum:"metric,log" description:"What the rule looks at: metrics, if it is empty, or new lines of logs"`
-	Query     string  `json:"query" description:"PromQL, empty for a rule on logs"`
+	Kind      string  `json:"kind,omitempty" enum:"metric,log,count" description:"What the rule looks at: metrics, if it is empty, words in new lines of logs, or a count of lines"`
+	Query     string  `json:"query" description:"PromQL. For a count: a search in logs with one function after |, like service:api | p95(duration) by path. Empty for a rule on words"`
 	Op        string  `json:"op" enum:",>,>=,<,<=,==,!=" description:"Empty means that any data is an alert. Always >= for a rule on logs"`
 	Threshold float64 `json:"threshold" description:"For a rule on logs, how many lines of one source are an alert"`
 	ForMs     int64   `json:"forMs" description:"How long the condition has to hold"`
@@ -172,7 +173,7 @@ type RuleInput struct {
 	Summary   string  `json:"summary" maxLength:"500" description:"Text of the message, with places like {{host}} and {{value}}"`
 	Labels    []Label `json:"labels"`
 	Enabled   bool    `json:"enabled"`
-	// Log is only for rules on logs.
+	// Log is only for rules on logs. A count has only the sources and the window.
 	Log *logwatch.Cond `json:"log,omitempty"`
 }
 
@@ -203,7 +204,7 @@ func ruleOf(r db.AlertRule) (Rule, error) {
 	if err := json.Unmarshal([]byte(r.Labels), &set); err != nil {
 		return out, err
 	}
-	if r.Kind == KindLog {
+	if r.Kind != KindMetric {
 		if err := json.Unmarshal([]byte(r.Log), &out.Log); err != nil {
 			return out, err
 		}
@@ -287,6 +288,10 @@ func (s *Service) checkRule(ctx context.Context, m *core.Membership, in *RuleInp
 	switch in.Kind {
 	case KindLog:
 		if log, err = checkLog(m, in, f); err != nil {
+			return "", "", err
+		}
+	case KindCount:
+		if log, err = checkCount(m, in, f); err != nil {
 			return "", "", err
 		}
 	case KindMetric:
@@ -626,7 +631,10 @@ type Details struct {
 	Threshold float64 `json:"threshold"`
 	ForMs     int64   `json:"forMs"`
 	Chart     *Chart  `json:"chart" description:"null for alerts of the hub itself"`
-	Events    []Event `json:"events" description:"The newest first"`
+	Kind      string  `json:"kind" enum:"metric,log,count"`
+	// Log is only for alerts on counts of lines.
+	Log    *logwatch.Cond `json:"log,omitempty"`
+	Events []Event        `json:"events" description:"The newest first"`
 }
 
 const chartPoints = 240
@@ -640,7 +648,7 @@ func (s *Service) Get(ctx context.Context, m *core.Membership, alertID string) (
 	if len(found) == 0 {
 		return Details{}, apperr.NotFound()
 	}
-	d := Details{Alert: found[0]}
+	d := Details{Alert: found[0], Kind: KindMetric}
 	rows, err := s.Store.Read().ListEventsOfAlert(ctx, db.ListEventsOfAlertParams{OrgID: m.Org.ID, AlertID: alertID, Limit: 20})
 	if err != nil {
 		return d, err
@@ -655,9 +663,17 @@ func (s *Service) Get(ctx context.Context, m *core.Membership, alertID string) (
 	if w != nil && w.alerts[alertID] != nil {
 		series = w.alerts[alertID].Series
 		d.Query, d.Op, d.Threshold, d.ForMs = w.query, w.op, w.threshold, w.hold.Milliseconds()
+		d.Kind = cmp.Or(w.kind, KindMetric)
+		if d.Kind == KindCount {
+			d.Log = w.log
+		}
 	}
 	o.mu.Unlock()
 	if series == nil || d.Query == "" {
+		return d, nil
+	}
+	if d.Kind == KindCount {
+		d.Chart = s.chartOfCount(ctx, m.Org.ID, w, series, d.Since)
 		return d, nil
 	}
 	d.Chart, err = s.chart(ctx, m.Org.ID, w, series, d.Since)

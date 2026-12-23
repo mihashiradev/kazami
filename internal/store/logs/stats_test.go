@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,24 +49,10 @@ func TestSteps(t *testing.T) {
 	}
 }
 
-// board writes lines of several kinds to two stores.
-func board(t *testing.T) (parts []Shard, f Filter) {
-	t.Helper()
-	at := time.Now().Add(-2 * time.Hour).Truncate(time.Hour).UTC()
+// shopRows and bankRows are lines of several kinds.
+func shopRows() []Row {
 	nginx := Source{Container, "web-01", "nginx"}
-	shop, bank := open(t, t.TempDir()), open(t, t.TempDir())
-	t.Cleanup(func() { require.NoError(t, errors.Join(shop.Close(), bank.Close())) })
-	write := func(s *Store, batch string, rows []Row) {
-		for i := range rows {
-			rows[i].Number, rows[i].Time = i, at.Add(time.Duration(i)*time.Minute)
-			if rows[i].Level == "" {
-				rows[i].Level = "info"
-			}
-		}
-		require.NoError(t, s.Write(batch, rows))
-		s.Flush()
-	}
-	write(shop, "S", []Row{
+	return []Row{
 		{Source: api, Message: `{"path":"/cart","status":200,"duration_ms":10,"user":{"id":"u1"},"name":"json name"}`},
 		{Source: api, Message: `{"path":"\/cart","status":500,"duration_ms":30,"user":{"id":"u2"}}`, Level: "error"},
 		{Source: api, Message: `path=/pay status=502 duration_ms=70 user.id=u1 took=1.5s size=2KB`, Level: "error"},
@@ -75,13 +62,37 @@ func board(t *testing.T) (parts []Shard, f Filter) {
 		{Source: nginx, Message: `worker process 500 exited`},
 		{Source: pay, Message: "done", Attrs: []Attr{{"status", "500"}, {"path", "/attr"}, {"image", "x"}}},
 		{Source: sys, Message: "plain text, error status:500 here"},
-	})
-	write(bank, "B", []Row{
+	}
+}
+
+func bankRows() []Row {
+	return []Row{
 		{Source: cart, Message: `path=/pay status=500 duration_ms=1000 took=3s`, Level: "error"},
 		{Source: cart, Message: `path=/pay status=200 duration_ms=NaN`},
-	})
-	patterns := []Pattern{{Container, "nginx", `<ip> - "<method> <path>" <status>`}}
-	return []Shard{{shop, "shop", patterns}, {bank, "bank", nil}}, Filter{From: at.Add(-time.Minute), To: at.Add(time.Hour)}
+	}
+}
+
+var boardPatterns = []Pattern{{Container, "nginx", `<ip> - "<method> <path>" <status>`}}
+
+// board writes the lines to two stores.
+func board(t *testing.T) (parts []Shard, f Filter) {
+	t.Helper()
+	at := time.Now().Add(-2 * time.Hour).Truncate(time.Hour).UTC()
+	shop, bank := open(t, t.TempDir()), open(t, t.TempDir())
+	t.Cleanup(func() { require.NoError(t, errors.Join(shop.Close(), bank.Close())) })
+	for batch, s := range map[string]*Store{"S": shop, "B": bank} {
+		rows := shopRows()
+		if s == bank {
+			rows = bankRows()
+		}
+		for i := range rows {
+			rows[i].Number, rows[i].Time = i, at.Add(time.Duration(i)*time.Minute)
+			rows[i].Level = cmp.Or(rows[i].Level, "info")
+		}
+		require.NoError(t, s.Write(batch, rows))
+		s.Flush()
+	}
+	return []Shard{{shop, "shop", boardPatterns}, {bank, "bank", nil}}, Filter{From: at.Add(-time.Minute), To: at.Add(time.Hour)}
 }
 
 func count(t *testing.T, parts []Shard, f Filter, text string) (string, StatsAnswer) {
@@ -175,7 +186,7 @@ func TestStatsOverTime(t *testing.T) {
 	x, err := Parse("| max(duration_ms) by path, project every 1h | limit 1")
 	require.NoError(t, err)
 	f.Expr = x
-	out, err = NewEngine().countTop(context.Background(), parts, f, *x.Stats, time.Hour, at, 1)
+	out, err = NewEngine().countTop(context.Background(), 2, parts, f, *x.Stats, time.Hour, at, 1)
 	require.NoError(t, err)
 	require.Len(t, out.Rows, 1)
 	require.Equal(t, []string{"/pay", "bank"}, out.Rows[0].By)
@@ -270,7 +281,8 @@ func FuzzCounts(f *testing.F) {
 		}
 		query := filter.logsQL("")
 		if s := x.Stats; s != nil && s.Check() == nil {
-			own, r := filter.build("", s.need)
+			where, pipes, r := filter.build("", s.need)
+			own := where + pipes
 			query = own + " | " + s.logsQL(r, time.Minute, time.Unix(7, 0), 10)
 			if again, err := Parse("| " + s.String()); err != nil || again.Stats.String() != s.String() {
 				t.Fatalf("%q is written as %q: %v", text, s.String(), err)

@@ -22,6 +22,7 @@ import (
 const (
 	KindMetric = "metric"
 	KindLog    = "log"
+	KindCount  = "count"
 )
 
 const (
@@ -55,6 +56,11 @@ func checkCond(c *logwatch.Cond, f apperr.Fields) {
 	}
 	texts("words", "err.logWords", &c.Words, 1)
 	texts("without", "err.logWithout", &c.Without, 0)
+	checkSources(c, f)
+}
+
+// checkSources checks whose lines a rule looks at, and for how long.
+func checkSources(c *logwatch.Cond, f apperr.Fields) {
 	choice := func(name string, list *[]string, known ...string) {
 		if *list == nil {
 			*list = []string{}
@@ -97,7 +103,7 @@ func checkLog(m *core.Membership, in *RuleInput, f apperr.Fields) (string, error
 
 // stepOf evaluates a rule of any kind.
 func (s *Service) stepOf(ctx context.Context, org string, w *working, src *sources, now time.Time) (alerting.Step, error) {
-	if w.log == nil {
+	if w.kind != KindLog {
 		return s.step(ctx, w, src.of(w.project), now)
 	}
 	w.unit = "none"

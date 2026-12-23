@@ -172,6 +172,13 @@ func (a *api) routes() []route {
 		{"POST", "/orgs/{org}/logs/patterns", inOrg, "", 0, "logs", "Save a pattern for a container or a service", on(a.createLogPattern)},
 		{"PUT", "/orgs/{org}/logs/patterns/{id}", inOrg, "", 0, "logs", "Change a pattern", on(a.updateLogPattern)},
 		{"DELETE", "/orgs/{org}/logs/patterns/{id}", inOrg, "", 0, "logs", "Delete a pattern", on(a.deleteLogPattern)},
+		{"GET", "/orgs/{org}/logs/queries", inOrg, "", 0, "logs", "Saved queries: personal ones and those of projects", on(a.savedQueries)},
+		{"POST", "/orgs/{org}/logs/queries", inOrg, "", 0, "logs", "Save a query", on(a.saveQuery)},
+		{"PUT", "/orgs/{org}/logs/queries/{id}", inOrg, "", 0, "logs", "Change a saved query", on(a.updateQuery)},
+		{"DELETE", "/orgs/{org}/logs/queries/{id}", inOrg, "", 0, "logs", "Delete a saved query", on(a.deleteQuery)},
+		{"GET", "/orgs/{org}/logs/metrics", inOrg, "", 0, "logs", "Metrics that are made of new lines", on(a.logMetrics)},
+		{"POST", "/orgs/{org}/logs/metrics", inOrg, "", 0, "logs", "Make a metric of new lines", on(a.createLogMetric)},
+		{"DELETE", "/orgs/{org}/logs/metrics/{id}", inOrg, "", 0, "logs", "Stop making a metric, its points stay", on(a.deleteLogMetric)},
 		{"GET", "/orgs/{org}/logs/context", inOrg, "", 0, "logs", "Neighbours of a line in its source", on(a.logContext)},
 		{"GET", "/orgs/{org}/logs/tail", inOrg, "", 0, "logs", "New lines of a source as they come", stream[logSourceIn, tailEvent](a.tailLogs)},
 

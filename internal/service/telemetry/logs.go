@@ -30,16 +30,21 @@ const (
 	noProject = "-"
 )
 
+// LogChoice chooses lines of logs of any time.
+type LogChoice struct {
+	Query   string   `json:"query,omitempty" description:"Words, \"phrases\", prefix*, *part, -without, host:a,b, field:>=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m"`
+	Level   []string `json:"level,omitempty" items.enum:"error,warn,info,debug"`
+	Type    []string `json:"type,omitempty" items.enum:"container,system,service"`
+	Project []string `json:"project,omitempty" description:"Short names of projects, - for data without a project"`
+	Host    []string `json:"host,omitempty"`
+	Name    []string `json:"name,omitempty" description:"Names of containers and services, journald for the log of a system"`
+}
+
 // LogQuery chooses lines of logs.
 type LogQuery struct {
-	Query   string    `json:"query,omitempty" description:"Words, \"phrases\", prefix*, *part, -without, host:a,b, field:>=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m"`
-	Level   []string  `json:"level,omitempty" items.enum:"error,warn,info,debug"`
-	Type    []string  `json:"type,omitempty" items.enum:"container,system,service"`
-	Project []string  `json:"project,omitempty" description:"Short names of projects, - for data without a project"`
-	Host    []string  `json:"host,omitempty"`
-	Name    []string  `json:"name,omitempty" description:"Names of containers and services, journald for the log of a system"`
-	From    time.Time `json:"from"`
-	To      time.Time `json:"to" description:"Included"`
+	LogChoice
+	From time.Time `json:"from"`
+	To   time.Time `json:"to" description:"Included"`
 }
 
 // LogLine is a line of a log.
@@ -147,20 +152,24 @@ func (q *logSearch) projectsOf(x *logs.Expr) {
 	})
 }
 
-// search checks a query and opens the stores. With all it also opens the stores of projects
-// that the filter leaves out.
-func (s *Service) search(ctx context.Context, m *core.Membership, in LogQuery, all bool) (*logSearch, error) {
-	f := apperr.Fields{}
+// checkChoice checks everything except for the period and the grammar of the query.
+func checkChoice(f apperr.Fields, in LogChoice) {
 	for name, list := range map[string][]string{"level": in.Level, "type": in.Type, "project": in.Project, "host": in.Host, "name": in.Name} {
 		if len(list) > maxChosen {
 			f.Add(name, "err.tooMany", "n", maxChosen)
 		}
 	}
-	if in.From.IsZero() || in.From.After(in.To) {
-		f.Add("from", "err.value")
-	}
 	if len(in.Query) > maxQuery {
 		f.Add("query", "err.long", "n", maxQuery)
+	}
+}
+
+// newSearch reads a query.
+func newSearch(in LogQuery) (*logSearch, error) {
+	f := apperr.Fields{}
+	checkChoice(f, in.LogChoice)
+	if in.From.IsZero() || in.From.After(in.To) {
+		f.Add("from", "err.value")
 	}
 	if err := f.Err(); err != nil {
 		return nil, err
@@ -172,6 +181,16 @@ func (s *Service) search(ctx context.Context, m *core.Membership, in LogQuery, a
 	q := &logSearch{projects: in.Project, warnings: []Warning{}}
 	q.projectsOf(&x)
 	q.filter = logs.Filter{Levels: in.Level, Types: in.Type, Hosts: in.Host, Names: in.Name, Expr: x, From: in.From, To: in.To}
+	return q, nil
+}
+
+// search checks a query and opens the stores. With all it also opens the stores of projects
+// that the filter leaves out.
+func (s *Service) search(ctx context.Context, m *core.Membership, in LogQuery, all bool) (*logSearch, error) {
+	q, err := newSearch(in)
+	if err != nil {
+		return nil, err
+	}
 	places, err := s.places(ctx, m)
 	if err != nil {
 		return nil, err
@@ -182,8 +201,8 @@ func (s *Service) search(ctx context.Context, m *core.Membership, in LogQuery, a
 	if err := s.openLogs(ctx, q, places); err != nil {
 		return nil, err
 	}
-	if len(x.Conds) > 0 || x.Stats != nil {
-		if err := s.addPatterns(ctx, m, q); err != nil {
+	if len(q.filter.Expr.Conds) > 0 || q.filter.Expr.Stats != nil {
+		if err := s.addPatterns(ctx, m.Org.ID, q); err != nil {
 			q.release()
 			return nil, err
 		}

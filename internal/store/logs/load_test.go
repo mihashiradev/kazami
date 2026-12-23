@@ -107,6 +107,16 @@ func TestLoad(t *testing.T) {
 		}
 		t.Logf("%-46s the slowest search meanwhile %s", "", slowest.Round(time.Millisecond))
 	}
+	// What a rule on a count does every 30 seconds.
+	for _, query := range []string{"level:error | count by name", "name:app-3 | p95(duration) by type", "| count by name", "| p95(duration) by type"} {
+		x, err := Parse(query)
+		require.NoError(t, err)
+		for _, window := range []time.Duration{5 * time.Minute, time.Hour} {
+			at := time.Now()
+			out, err := e.Watch(ctx, []Shard{{Store: s, Project: "shop"}}, Filter{Expr: x, From: end.Add(-window), To: end})
+			t.Logf("rule: %-40s %6s %8s, %d rows, error %v", query, window, time.Since(at).Round(time.Millisecond), len(out.Rows), err)
+		}
+	}
 	if os.Getenv("KAZAMI_COUNTS") != "" {
 		return
 	}

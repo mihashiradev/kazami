@@ -41,14 +41,14 @@ type Filter struct {
 
 // logsQL translates a filter without one of its lists.
 func (f Filter) logsQL(skip string) string {
-	text, _ := f.build(skip, nil)
-	return text
+	where, pipes, _ := f.build(skip, nil)
+	return where + pipes
 }
 
-// build also lets need name the fields that the rest of the query uses. It returns the conditions
-// that lines must fit before and after their fields are read.
-func (f Filter) build(skip string, need func(*reading) (before, after []string)) (string, *reading) {
-	r := &reading{patterns: f.Patterns, project: f.Project}
+// build returns the conditions on lines and the steps that read their fields and check them. need names
+// the fields that the rest of the query uses, and the conditions before and after they are read.
+func (f Filter) build(skip string, need func(*reading) (before, after []string)) (where, pipes string, r *reading) {
+	r = &reading{patterns: f.Patterns, project: f.Project}
 	var stream, parts, checks []string
 	for _, one := range []Values{{Field: Type, Any: f.Types}, {Field: Host, Any: f.Hosts}, {Field: Name, Any: f.Names}} {
 		if len(one.Any) > 0 && one.Field != skip {
@@ -86,11 +86,11 @@ func (f Filter) build(skip string, need func(*reading) (before, after []string))
 	if len(parts) == 0 {
 		parts = []string{"*"}
 	}
-	out := strings.Join(parts, " ") + r.pipes()
+	pipes = r.pipes()
 	if len(checks) > 0 {
-		out += " | filter " + strings.Join(checks, " ")
+		pipes += " | filter " + strings.Join(checks, " ")
 	}
-	return out, r
+	return strings.Join(parts, " "), pipes, r
 }
 
 // Line is a line that has been found.
@@ -114,13 +114,17 @@ type Engine struct {
 	// most half of the processors, so alerts are checked in time.
 	counting chan struct{}
 	counters int
+	// Counts for alerts wait neither for people nor for each other for long: they are short.
+	watching chan struct{}
+	watchers int
 }
 
 // NewEngine makes an engine for a number of processors.
 func NewEngine() *Engine {
 	cpus := runtime.GOMAXPROCS(0)
 	workers := max(2, cpus/4)
-	return &Engine{slots: make(chan struct{}, max(2, cpus/workers)), workers: workers, counting: make(chan struct{}, 1), counters: max(2, cpus/2)}
+	return &Engine{slots: make(chan struct{}, max(2, cpus/workers)), workers: workers, counting: make(chan struct{}, 1), counters: max(2, cpus/2),
+		watching: make(chan struct{}, 1), watchers: max(1, cpus/4)}
 }
 
 // run calls each for every block of the answer. Values are not valid after it returns.

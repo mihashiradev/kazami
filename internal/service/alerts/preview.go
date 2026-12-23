@@ -10,6 +10,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -30,6 +31,9 @@ type PreviewInput struct {
 	Op        string  `json:"op" enum:",>,>=,<,<=,==,!="`
 	Threshold float64 `json:"threshold"`
 	ForMs     int64   `json:"forMs"`
+	Kind      string  `json:"kind,omitempty" enum:"metric,count"`
+	// Log is only for a count: whose lines, and for how long.
+	Log *logwatch.Cond `json:"log,omitempty"`
 }
 
 // PreviewLine is a series on the chart.
@@ -62,6 +66,9 @@ func (s *Service) Preview(ctx context.Context, m *core.Membership, in PreviewInp
 	if !slices.Contains(alerting.Ops, in.Op) {
 		return Preview{}, apperr.Field("op", "err.value")
 	}
+	if in.Kind == KindCount {
+		return s.previewCount(ctx, m, in)
+	}
 	to := s.Now().Truncate(time.Second) // the last point must be of now, not of the last full minute
 	from := to.Add(-previewSpan)
 	project := textOf(in.Project)
@@ -79,7 +86,7 @@ func (s *Service) Preview(ctx context.Context, m *core.Membership, in PreviewInp
 	hot := map[string]bool{}
 	for _, r := range hits {
 		series := seriesOf(r.Labels)
-		fired, now := episodes(r.Points, time.Duration(in.ForMs)*time.Millisecond, to)
+		fired, now := episodes(r.Points, previewStep, time.Duration(in.ForMs)*time.Millisecond, to)
 		out.Fired += fired
 		if now == nil {
 			continue
@@ -111,8 +118,8 @@ func (s *Service) Preview(ctx context.Context, m *core.Membership, in PreviewInp
 
 // episodes counts how many times a condition held long enough and tells about the last time if it is
 // not over.
-func episodes(points []metrics.Point, hold time.Duration, end time.Time) (fired int, now *PreviewAlert) {
-	step := previewStep.Milliseconds()
+func episodes(points []metrics.Point, every, hold time.Duration, end time.Time) (fired int, now *PreviewAlert) {
+	step := every.Milliseconds()
 	for i := 0; i < len(points); {
 		k := i
 		for k+1 < len(points) && points[k+1].T-points[k].T <= step {

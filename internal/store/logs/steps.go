@@ -58,6 +58,8 @@ const (
 	StepCount   = "count"   // nothing is counted
 	StepMany    = "many"    // too many fields or functions
 	StepShort   = "short"   // the period would have too many steps of time
+	StepOne     = "one"     // only one function is possible here, without steps of time, sort and limit
+	StepLive    = "live"    // a metric cannot be made of it line by line
 )
 
 // StepError is a mistake in the steps after |.

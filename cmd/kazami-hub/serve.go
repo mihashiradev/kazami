@@ -79,11 +79,14 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		ProjectSeries: projectSeries, OrgSeries: orgSeries,
 	})
 	sup := supervisor.New(ctx, log)
+	last := func(context.Context) {} // what has to be written before the stores close
 	defer func() {
 		// ctx is already done and nobody writes any more.
 		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
 		defer cancel()
-		err = errors.Join(err, sup.Stop(closeCtx), stores.Close(closeCtx), db.Close(closeCtx))
+		stopped := sup.Stop(closeCtx)
+		last(closeCtx)
+		err = errors.Join(err, stopped, stores.Close(closeCtx), db.Close(closeCtx))
 	}()
 	if err := db.BindKey(ctx, keys); err != nil {
 		return err
@@ -121,7 +124,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	logEngine := logs.NewEngine()
 	telemetrySvc, bus := telemetry.New(c, logEngine, memory), live.New()
 	hostsSvc := hosts.New(c, telemetrySvc, bus)
-	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus})
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus, Meter: telemetrySvc.Meter})
+	last = ingestSvc.WriteCounts // the lines of the last seconds are in the logs, so the metrics must know them too
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
 	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
@@ -129,7 +133,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc)
 	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Search: searchSvc})
-	if err := errors.Join(alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {
+	if err := errors.Join(telemetrySvc.Prepare(ctx), alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {
 		return err
 	}
 
@@ -202,6 +206,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		sup.Go("syslog", func(ctx context.Context) error { return ingestSvc.ServeSyslog(ctx, udp, tcp) })
 	}
 	sup.Go("alerts", alertsSvc.Run)
+	sup.Go("count-for-alerts", alertsSvc.RunCounts)
 	sup.Go("plan-notifications", notifySvc.RunPlans)
 	sup.Go("send-notifications", notifySvc.RunQueue)
 	sup.Go("backups", instanceSvc.Run)

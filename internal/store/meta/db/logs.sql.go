@@ -9,6 +9,33 @@ import (
 	"context"
 )
 
+const createLogMetric = `-- name: CreateLogMetric :exec
+INSERT INTO log_metrics (org_id, id, project_id, name, choice, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateLogMetricParams struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Name      string
+	Choice    string
+	CreatedBy string
+	CreatedAt int64
+}
+
+func (q *Queries) CreateLogMetric(ctx context.Context, arg CreateLogMetricParams) error {
+	_, err := q.db.ExecContext(ctx, createLogMetric,
+		arg.OrgID,
+		arg.ID,
+		arg.ProjectID,
+		arg.Name,
+		arg.Choice,
+		arg.CreatedBy,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const createLogPattern = `-- name: CreateLogPattern :exec
 INSERT INTO log_patterns (org_id, id, project_id, type, name, pattern, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
@@ -38,6 +65,53 @@ func (q *Queries) CreateLogPattern(ctx context.Context, arg CreateLogPatternPara
 	return err
 }
 
+const createLogQuery = `-- name: CreateLogQuery :exec
+INSERT INTO log_queries (org_id, id, user_id, project_id, name, choice, view, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type CreateLogQueryParams struct {
+	OrgID     string
+	ID        string
+	UserID    *string
+	ProjectID *string
+	Name      string
+	Choice    string
+	View      string
+	CreatedBy string
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+func (q *Queries) CreateLogQuery(ctx context.Context, arg CreateLogQueryParams) error {
+	_, err := q.db.ExecContext(ctx, createLogQuery,
+		arg.OrgID,
+		arg.ID,
+		arg.UserID,
+		arg.ProjectID,
+		arg.Name,
+		arg.Choice,
+		arg.View,
+		arg.CreatedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const deleteLogMetric = `-- name: DeleteLogMetric :exec
+DELETE FROM log_metrics WHERE org_id = ? AND id = ?
+`
+
+type DeleteLogMetricParams struct {
+	OrgID string
+	ID    string
+}
+
+func (q *Queries) DeleteLogMetric(ctx context.Context, arg DeleteLogMetricParams) error {
+	_, err := q.db.ExecContext(ctx, deleteLogMetric, arg.OrgID, arg.ID)
+	return err
+}
+
 const deleteLogPattern = `-- name: DeleteLogPattern :exec
 DELETE FROM log_patterns WHERE org_id = ? AND id = ?
 `
@@ -50,6 +124,44 @@ type DeleteLogPatternParams struct {
 func (q *Queries) DeleteLogPattern(ctx context.Context, arg DeleteLogPatternParams) error {
 	_, err := q.db.ExecContext(ctx, deleteLogPattern, arg.OrgID, arg.ID)
 	return err
+}
+
+const deleteLogQuery = `-- name: DeleteLogQuery :exec
+DELETE FROM log_queries WHERE org_id = ? AND id = ?
+`
+
+type DeleteLogQueryParams struct {
+	OrgID string
+	ID    string
+}
+
+func (q *Queries) DeleteLogQuery(ctx context.Context, arg DeleteLogQueryParams) error {
+	_, err := q.db.ExecContext(ctx, deleteLogQuery, arg.OrgID, arg.ID)
+	return err
+}
+
+const getLogMetric = `-- name: GetLogMetric :one
+SELECT org_id, id, project_id, name, choice, created_by, created_at FROM log_metrics WHERE org_id = ? AND id = ?
+`
+
+type GetLogMetricParams struct {
+	OrgID string
+	ID    string
+}
+
+func (q *Queries) GetLogMetric(ctx context.Context, arg GetLogMetricParams) (LogMetric, error) {
+	row := q.db.QueryRowContext(ctx, getLogMetric, arg.OrgID, arg.ID)
+	var i LogMetric
+	err := row.Scan(
+		&i.OrgID,
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Choice,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getLogPattern = `-- name: GetLogPattern :one
@@ -75,6 +187,68 @@ func (q *Queries) GetLogPattern(ctx context.Context, arg GetLogPatternParams) (L
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getLogQuery = `-- name: GetLogQuery :one
+SELECT org_id, id, user_id, project_id, name, choice, "view", created_by, created_at, updated_at FROM log_queries WHERE org_id = ? AND id = ?
+`
+
+type GetLogQueryParams struct {
+	OrgID string
+	ID    string
+}
+
+func (q *Queries) GetLogQuery(ctx context.Context, arg GetLogQueryParams) (LogQuery, error) {
+	row := q.db.QueryRowContext(ctx, getLogQuery, arg.OrgID, arg.ID)
+	var i LogQuery
+	err := row.Scan(
+		&i.OrgID,
+		&i.ID,
+		&i.UserID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Choice,
+		&i.View,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listLogMetrics = `-- name: ListLogMetrics :many
+SELECT org_id, id, project_id, name, choice, created_by, created_at FROM log_metrics WHERE org_id = ? ORDER BY name, created_at, id
+`
+
+func (q *Queries) ListLogMetrics(ctx context.Context, orgID string) ([]LogMetric, error) {
+	rows, err := q.db.QueryContext(ctx, listLogMetrics, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LogMetric{}
+	for rows.Next() {
+		var i LogMetric
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.Choice,
+			&i.CreatedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLogPatterns = `-- name: ListLogPatterns :many
@@ -113,6 +287,71 @@ func (q *Queries) ListLogPatterns(ctx context.Context, orgID string) ([]LogPatte
 	return items, nil
 }
 
+const listLogQueries = `-- name: ListLogQueries :many
+SELECT org_id, id, user_id, project_id, name, choice, "view", created_by, created_at, updated_at FROM log_queries WHERE org_id = ? ORDER BY name, created_at, id
+`
+
+func (q *Queries) ListLogQueries(ctx context.Context, orgID string) ([]LogQuery, error) {
+	rows, err := q.db.QueryContext(ctx, listLogQueries, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LogQuery{}
+	for rows.Next() {
+		var i LogQuery
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ID,
+			&i.UserID,
+			&i.ProjectID,
+			&i.Name,
+			&i.Choice,
+			&i.View,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrgsWithLogMetrics = `-- name: ListOrgsWithLogMetrics :many
+SELECT DISTINCT org_id FROM log_metrics
+`
+
+func (q *Queries) ListOrgsWithLogMetrics(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgsWithLogMetrics)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var org_id string
+		if err := rows.Scan(&org_id); err != nil {
+			return nil, err
+		}
+		items = append(items, org_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateLogPattern = `-- name: UpdateLogPattern :exec
 UPDATE log_patterns SET pattern = ? WHERE org_id = ? AND id = ?
 `
@@ -125,5 +364,34 @@ type UpdateLogPatternParams struct {
 
 func (q *Queries) UpdateLogPattern(ctx context.Context, arg UpdateLogPatternParams) error {
 	_, err := q.db.ExecContext(ctx, updateLogPattern, arg.Pattern, arg.OrgID, arg.ID)
+	return err
+}
+
+const updateLogQuery = `-- name: UpdateLogQuery :exec
+UPDATE log_queries SET user_id = ?, project_id = ?, name = ?, choice = ?, view = ?, updated_at = ? WHERE org_id = ? AND id = ?
+`
+
+type UpdateLogQueryParams struct {
+	UserID    *string
+	ProjectID *string
+	Name      string
+	Choice    string
+	View      string
+	UpdatedAt int64
+	OrgID     string
+	ID        string
+}
+
+func (q *Queries) UpdateLogQuery(ctx context.Context, arg UpdateLogQueryParams) error {
+	_, err := q.db.ExecContext(ctx, updateLogQuery,
+		arg.UserID,
+		arg.ProjectID,
+		arg.Name,
+		arg.Choice,
+		arg.View,
+		arg.UpdatedAt,
+		arg.OrgID,
+		arg.ID,
+	)
 	return err
 }

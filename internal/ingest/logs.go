@@ -317,6 +317,7 @@ func (s *Service) writeLogs(ctx context.Context, proto string, k *key, b LogBatc
 		s.Tail.Publish(k.store.String(), b.ID, rows)
 		s.Watch.See(k.org, k.project, b.ID, rows, now)
 		s.addCounts(k, rows)
+		s.Meter.See(ctx, k.store, rows, now)
 	}
 	s.countLines(proto, k, total, rejected)
 	return rejected, nil
@@ -412,6 +413,16 @@ func (s *Service) WriteCounts(ctx context.Context) {
 		}
 	}
 	s.mu.Unlock()
+	for store, found := range s.Meter.Take(now, countEvery) {
+		todo[store] = append(todo[store], found.Series...)
+		list := make([]Meta, len(found.Meta))
+		for i, m := range found.Meta {
+			list[i] = Meta(m)
+		}
+		if err := s.describe(ctx, store, list); err != nil && ctx.Err() == nil {
+			s.Log.ErrorContext(ctx, "descriptions of metrics from logs are not saved", "error", err)
+		}
+	}
 	for store, series := range todo {
 		ref, err := s.Stores.Write(ctx, store)
 		if err == nil {

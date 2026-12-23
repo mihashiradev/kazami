@@ -44,6 +44,7 @@ func (h *hub) evaluate() {
 	h.t.Helper()
 	h.jobs.Wait() // new rules are checked in the background
 	require.NoError(h.t, h.deps.Alerts.EvaluateAll(context.Background()))
+	require.NoError(h.t, h.deps.Alerts.CountAll(context.Background()))
 	h.sendDue()
 }
 

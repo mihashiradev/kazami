@@ -15,6 +15,8 @@ import (
 	"github.com/prometheus/prometheus/model/labels"
 
 	"github.com/mihashiradev/kazami/internal/alerting"
+	"github.com/mihashiradev/kazami/internal/apperr"
+	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/logwatch"
 	"github.com/mihashiradev/kazami/internal/notify"
 	"github.com/mihashiradev/kazami/internal/platform/id"
@@ -22,6 +24,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/live"
 	notifier "github.com/mihashiradev/kazami/internal/service/notify"
 	"github.com/mihashiradev/kazami/internal/store/manager"
+	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
@@ -70,12 +73,13 @@ var builtIn = map[string]working{
 // working is a rule with its alerts.
 type working struct {
 	id, name, severity, summary, project string
+	kind                                 string
 	query, op                            string
 	threshold                            float64
 	hold                                 time.Duration
 	unit                                 string
 	labels                               map[string]string
-	log                                  *logwatch.Cond // nil for rules on metrics
+	log                                  *logwatch.Cond // nil for rules on metrics; a count has no words in it
 	alerts                               map[string]*alerting.Instance
 	acks                                 map[string]*Ack
 }
@@ -113,7 +117,7 @@ func (s *Service) org(id string) *orgState {
 
 func workingOf(r db.AlertRule) (*working, error) {
 	w := &working{
-		id: r.ID, name: r.Name, severity: r.Severity, summary: r.Summary, query: r.Query, op: r.Op, threshold: r.Threshold, hold: time.Duration(r.ForMs) * time.Millisecond,
+		id: r.ID, name: r.Name, kind: r.Kind, severity: r.Severity, summary: r.Summary, query: r.Query, op: r.Op, threshold: r.Threshold, hold: time.Duration(r.ForMs) * time.Millisecond,
 		labels: map[string]string{}, alerts: map[string]*alerting.Instance{}, acks: map[string]*Ack{},
 	}
 	if r.ProjectID != nil {
@@ -122,7 +126,7 @@ func workingOf(r db.AlertRule) (*working, error) {
 	if w.summary == "" {
 		w.summary = r.Name
 	}
-	if r.Kind == KindLog {
+	if r.Kind != KindMetric {
 		if err := json.Unmarshal([]byte(r.Log), &w.log); err != nil {
 			return nil, err
 		}
@@ -144,7 +148,7 @@ func (s *Service) Load(ctx context.Context) error {
 			return err
 		}
 		s.org(r.OrgID).rules[r.ID] = w
-		if w.log != nil {
+		if w.kind == KindLog {
 			watched[r.OrgID] = append(watched[r.OrgID], w.watch())
 		}
 	}
@@ -368,10 +372,26 @@ type changes struct {
 
 // evaluate evaluates the rules of an organization, or one of them if only is set.
 func (s *Service) evaluate(ctx context.Context, org string, disk float64, only string) error {
+	q, now := s.Store.Read(), s.Now()
+	var count *counted
+	if only != "" {
+		r, err := q.GetAlertRule(ctx, db.GetAlertRuleParams{OrgID: org, ID: only})
+		if meta.NotFound(err) || err == nil && !r.Enabled {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if r.Kind == KindCount { // it may take seconds, and others must not wait
+			if count = s.ask(ctx, r, now); ctx.Err() != nil {
+				return ctx.Err()
+			}
+		}
+	}
 	o := s.org(org)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	q, now := s.Store.Read(), s.Now()
+	now = s.Now() // it may have waited for others
 	rows, err := q.ListAlertRules(ctx, org)
 	if err != nil {
 		return err
@@ -391,7 +411,7 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 		if working[i], err = workingOf(r); err != nil {
 			return err
 		}
-		if working[i].log != nil {
+		if working[i].kind == KindLog {
 			watched = append(watched, working[i].watch())
 		}
 	}
@@ -404,13 +424,23 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 		}
 		o.rules[r.ID] = w
 		text := r.LastError
-		if only == "" || only == r.ID {
-			step, err := s.stepOf(ctx, org, w, src, now)
+		due := only == "" || only == r.ID
+		if w.kind == KindCount { // CountAll looks after them; the rule may have been changed since the count
+			due = count != nil && only == r.ID && count.version == r.Version
+		}
+		if due {
+			var step alerting.Step
+			var err error
+			if w.kind == KindCount {
+				step, err = s.stepOfCount(w, count, now)
+			} else {
+				step, err = s.stepOf(ctx, org, w, src, now)
+			}
 			if err != nil && ctx.Err() != nil {
 				return err
 			}
 			if text = ""; err != nil {
-				text = err.Error()
+				text = errorText(err)
 				s.failures.Inc()
 			}
 			at := now.UnixMilli()
@@ -454,6 +484,15 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 		s.publish(org)
 	}
 	return s.notify.Update(ctx, org, o.firing())
+}
+
+// errorText describes a failure of a rule. Texts for people have no language here, so it is English.
+func errorText(err error) string {
+	var known *apperr.Error
+	if errors.As(err, &known) {
+		return i18n.T(i18n.EN, known.Message)
+	}
+	return err.Error()
 }
 
 // hubSamples looks at the state of the hub itself.
@@ -619,7 +658,7 @@ func (o *orgState) firing() []alerting.Alert {
 			all := w.labelsOf(i.Series)
 			out = append(out, alerting.Alert{
 				ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Project: all[alerting.LabelProject], Labels: all, Summary: w.summary,
-				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil, Line: i.Line,
+				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil, Line: i.Line, Search: w.search(),
 			})
 		}
 	}
