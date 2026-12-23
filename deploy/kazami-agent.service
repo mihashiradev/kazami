@@ -18,6 +18,7 @@ StateDirectory=kazami-agent
 StateDirectoryMode=0700
 
 # It runs as root to read the journal, the Docker socket and all disks, but it cannot change anything.
+# Only with KAZAMI_ACTIONS=true in kazami-agent.env may people start, stop and restart containers from the hub.
 # Health of disks (KAZAMI_SMART=true) needs more: put these lines into `systemctl edit kazami-agent`:
 #   [Service]
 #   CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN

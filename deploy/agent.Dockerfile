@@ -31,7 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends systemd libzstd
 FROM gcr.io/distroless/static-debian12
 COPY --from=journal /out/ /
 COPY --from=build /out/kazami-agent /usr/local/bin/kazami-agent
-# The agent must not collect its own log.
-LABEL kazami.logs=false
+# The agent must not collect its own log, and nobody should stop it from the hub: there would be
+# nobody left to start it again.
+LABEL kazami.logs=false kazami.actions=false
 VOLUME /var/lib/kazami-agent
 ENTRYPOINT ["/usr/local/bin/kazami-agent"]

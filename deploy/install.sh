@@ -14,6 +14,7 @@ usage='Usage: install.sh [options]
   --self-signed       the hub signs its certificate itself, for a network without the internet
   --no-agent          do not watch this server
   --smart             ask the disks about their health; the agent gets the rights of an administrator
+  --actions           let people start, stop and restart containers of this server from Kazami
   --dir DIR           where to keep the settings, /opt/kazami by default
   --yes               ask nothing and take the default answers
 '
@@ -163,7 +164,7 @@ END
 
 write_compose() {
   # Only a program with these rights may ask a disk. The rules let it read disks (SATA, NVMe) and ZFS, not write.
-  caps= rules= health=
+  caps= rules= health= control=
   if [ -n "$smart" ]; then
     caps=', SYS_RAWIO, SYS_ADMIN'
     rules="
@@ -171,6 +172,8 @@ write_compose() {
     health='
       KAZAMI_SMART: "true"'
   fi
+  [ -z "$actions" ] || control='
+      KAZAMI_ACTIONS: "true"'
   cat >"$dir/docker-compose.yml.new" <<END
 $marker It is replaced by every update: your own changes belong
 # to docker-compose.override.yml next to it.
@@ -214,7 +217,7 @@ services:
       KAZAMI_TOKEN: \${KAZAMI_AGENT_TOKEN:-}
       # A server often cannot reach itself through its outer address.
       KAZAMI_HUB_CONNECT: 127.0.0.1:443
-      KAZAMI_HUB_PIN: \${KAZAMI_HUB_PIN:-}$health
+      KAZAMI_HUB_PIN: \${KAZAMI_HUB_PIN:-}$health$control
     volumes:
       - /:/host:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -257,7 +260,7 @@ hub_ready() { curl -fsS --max-time 3 http://127.0.0.1/readyz; }
 certificate_ready() { curl -fsS --max-time 5 --noproxy '*' --connect-to ::127.0.0.1:443 "$url/readyz"; }
 
 main() {
-  dir=/opt/kazami address='' own='' agent=1 smart='' yes='' again='' wanted=''
+  dir=/opt/kazami address='' own='' agent=1 smart='' actions='' yes='' again='' wanted=''
   while [ $# -gt 0 ]; do
     case $1 in
       --address) [ $# -gt 1 ] || fail "--address needs a value"; wanted=$2; shift ;;
@@ -267,6 +270,7 @@ main() {
       --self-signed) own=1 ;;
       --no-agent) agent= ;;
       --smart) smart=1 ;;
+      --actions) actions=1 ;;
       --yes | -y) yes=1 ;;
       --help | -h) printf '%s' "$usage"; exit 0 ;;
       *) printf '%s' "$usage" >&2; fail "unknown option $1" ;;
@@ -283,6 +287,7 @@ main() {
     [ -z "$own" ] || tls=--tls-self-signed
     agent=$(env_of COMPOSE_PROFILES)
     [ "$(env_of KAZAMI_SMART)" != true ] || smart=1
+    [ "$(env_of KAZAMI_ACTIONS)" != true ] || actions=1
     say "Kazami is already here, updating it. The key and the data stay."
   fi
   if [ -n "$wanted" ]; then
@@ -306,6 +311,7 @@ main() {
     [ "$tls" = "$(env_of KAZAMI_TLS)" ] || set_env KAZAMI_TLS "$tls"
   fi
   [ -z "$smart" ] || [ "$(env_of KAZAMI_SMART)" = true ] || set_env KAZAMI_SMART true
+  [ -z "$actions" ] || [ "$(env_of KAZAMI_ACTIONS)" = true ] || set_env KAZAMI_ACTIONS true
   write_compose
   fetch
 
