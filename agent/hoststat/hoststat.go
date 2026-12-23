@@ -31,6 +31,13 @@ type Reader struct {
 
 	last  procfs.CPUStat // of the previous reading
 	stuck map[string]chan struct{}
+
+	now    func() time.Time
+	pool   func(device, name string) ([]byte, error)
+	spun   map[string]bool   // fans that have worked
+	meters map[string]meter  // counters of cards
+	names  map[string]string // of cards by their numbers
+	smi    smi
 }
 
 // Usage is the size of a file system in bytes.
@@ -38,7 +45,10 @@ type Usage struct{ Total, Used, Available uint64 }
 
 // New opens /proc and /sys under root.
 func New(root string) (*Reader, error) {
-	r := &Reader{root: root, usage: usage, stuck: map[string]chan struct{}{}}
+	r := &Reader{
+		root: root, usage: usage, stuck: map[string]chan struct{}{}, now: time.Now, pool: pool,
+		spun: map[string]bool{}, meters: map[string]meter{}, names: map[string]string{}, smi: smi{run: runSMI},
+	}
 	var err1, err2, err3 error
 	r.proc, err1 = procfs.NewFS(r.path("proc"))
 	r.init, err2 = procfs.NewFS(r.path("proc/1"))
@@ -68,6 +78,7 @@ func (r *Reader) Collect() ([]wire.Sample, error) {
 	var errs []error
 	for name, read := range map[string]func(*samples) error{
 		"cpu": r.cpu, "memory": r.memory, "load": r.load, "disks": r.disks, "disk io": r.diskIO, "network": r.network, "temperature": r.temperature,
+		"raid": r.raid, "zfs": r.zfsHealth, "fans": r.fans, "battery": r.battery, "gpu": r.gpus,
 	} {
 		if err := protect(func() error { return read(&out) }); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", name, err))
@@ -139,8 +150,13 @@ func (r *Reader) memory(out *samples) error {
 	}
 	total, free := get(info.MemTotalBytes), get(info.MemFreeBytes)
 	used := total - get(info.MemAvailableBytes)
-	cached, buffers := get(info.CachedBytes)+get(info.SReclaimableBytes), get(info.BuffersBytes)
+	arc, spare := r.zfsCache()
+	used = max(0, used-spare)
+	cached, buffers := arc+get(info.CachedBytes)+get(info.SReclaimableBytes), get(info.BuffersBytes)
 	out.add("memory_total_bytes", total)
+	if arc > 0 {
+		out.add("zfs_cache_bytes", arc)
+	}
 	out.add("memory_used_bytes", used)
 	if total > 0 {
 		out.add("memory_usage_percent", used/total*100)
@@ -177,7 +193,7 @@ func (r *Reader) mounts() ([]*procfs.MountInfo, error) {
 	}
 	best := map[string]*procfs.MountInfo{}
 	for _, m := range all {
-		if !slices.Contains(fileSystems, m.FSType) || strings.HasPrefix(m.Source, "/dev/loop") {
+		if !slices.Contains(fileSystems, m.FSType) || strings.HasPrefix(m.Source, "/dev/loop") || strings.Contains(m.MountPoint, "/docker/zfs/graph/") { // layers of images
 			continue
 		}
 		m.MountPoint = mountEscapes.Replace(m.MountPoint)
@@ -199,7 +215,19 @@ func (r *Reader) disks(out *samples) error {
 		return err
 	}
 	var errs []error
+	pools := r.zfsPools()
+	mounted := map[string]bool{}
 	for _, m := range list {
+		// A dataset knows only its own files, and its neighbours take the same space: the size of the
+		// pool tells when the space ends. The list goes from the shortest path.
+		name, _, _ := strings.Cut(m.Source, "/")
+		if p, ok := pools[name]; ok && m.FSType == "zfs" {
+			if !mounted[name] {
+				mounted[name] = true
+				p.add(out, m.MountPoint)
+			}
+			continue
+		}
 		u, err := r.sizeOf(m.MountPoint)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", m.MountPoint, err))
@@ -214,6 +242,11 @@ func (r *Reader) disks(out *samples) error {
 		// As df does: the space reserved for root is not free for others.
 		if can := u.Used + u.Available; can > 0 {
 			out.add("disk_usage_percent", float64(u.Used)/float64(can)*100, labels...)
+		}
+	}
+	for name, p := range pools {
+		if !mounted[name] {
+			p.add(out, name)
 		}
 	}
 	return errors.Join(errs...)
@@ -243,7 +276,7 @@ func (r *Reader) sizeOf(mount string) (Usage, error) {
 	}
 }
 
-var virtualDisks = regexp.MustCompile(`^(loop|ram|zram|fd|sr|dm-|nbd)`)
+var virtualDisks = regexp.MustCompile(`^(loop|ram|zram|fd|sr|dm-|md\d|nbd)`)
 
 func (r *Reader) diskIO(out *samples) error {
 	// Partitions are counted in their disks, and only disks are in /sys/block.
