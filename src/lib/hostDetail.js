@@ -2,6 +2,7 @@
 // (cpu, mem, disk, net, load, temp), so they update together with them.
 // When a hub is connected, the function is replaced with a request for detailed metrics.
 import { noiseAt } from './random'
+import { GPUS } from '@/data/hardwareMock'
 import { t } from '@/i18n'
 
 const map = (values, fn) => values.map((v, i) => (v == null ? null : fn(v, i)))
@@ -58,6 +59,10 @@ export function hostSections(host, base) {
 
   const running = map(cpu, (v, i) => round(Math.max(1, (v / 100) * host.cores * 0.7 * (1 + noiseAt(`${k}run`, i) * 0.4)), 0))
   const blocked = map(iowait, (v, i) => round(Math.max(0, v * 0.35 * (1 + noiseAt(`${k}blk`, i))), 0))
+
+  const gpu = GPUS[k]
+  const gpuLoad = map(cpu, (v, i) => round(Math.min(100, cpuRatio(v) * 58 * (1 + noiseAt(`${k}gpu`, i) * 0.4)), 0))
+  const one = (values) => [{ name: gpu.name, values }]
 
   return [
     {
@@ -175,6 +180,20 @@ export function hostSections(host, base) {
         },
       ],
     },
+    ...(gpu
+      ? [
+          {
+            id: 'gpu',
+            title: t('hosts.detail.gpu'),
+            charts: [
+              { id: 'gpu-usage', title: t('hosts.detail.gpuUsage'), unit: '%', decimals: 0, max: 100, series: one(gpuLoad) },
+              { id: 'gpu-mem', title: t('hosts.detail.gpuMem'), unit: t('hosts.unit.gb'), decimals: 1, series: one(map(gpuLoad, (v) => round(gpu.memGb * (0.3 + v / 250), 1))) },
+              { id: 'gpu-temp', title: t('hosts.host.temp'), unit: '°C', decimals: 0, series: one(map(gpuLoad, (v) => round(38 + v * 0.35, 0))) },
+              { id: 'gpu-power', title: t('hosts.detail.gpuPower'), unit: t('hosts.unit.watt'), decimals: 0, series: one(map(gpuLoad, (v) => round(gpu.watts * (0.18 + v * 0.007), 0))) },
+            ],
+          },
+        ]
+      : []),
     {
       id: 'system',
       title: t('hosts.detail.system'),

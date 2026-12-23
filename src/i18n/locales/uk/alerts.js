@@ -104,17 +104,20 @@ export default {
     tpl: {
       cpu: 'CPU хоста',
       disk: 'Диск',
+      storage: 'Здоров’я дисків',
       mem: 'Пам’ять до ліміту',
       restarts: 'Рестарти',
       logErrors: 'Помилки в логах',
       hostDown: 'Хост мовчить',
     },
     tplName: {
+      storage: 'Диск або масив несправний',
       disk: 'Закінчується місце на диску',
       restarts: 'Часті рестарти',
       logErrors: 'Багато помилок у логах',
     },
     tplSummary: {
+      storage: '{device} на {host} несправний або втратив захист від збою',
       mem: '{container} на {host}: {value} ліміту',
       restarts: '{container}: {value} рестартів за 15 хв',
       logErrors: '{host}: {value} помилок за хвилину',

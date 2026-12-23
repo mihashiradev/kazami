@@ -104,17 +104,20 @@ export default {
     tpl: {
       cpu: 'Host CPU',
       disk: 'Disk',
+      storage: 'Disk health',
       mem: 'Memory vs limit',
       restarts: 'Restarts',
       logErrors: 'Log errors',
       hostDown: 'Host silent',
     },
     tplName: {
+      storage: 'Disk or array has failed',
       disk: 'Running out of disk space',
       restarts: 'Frequent restarts',
       logErrors: 'Too many log errors',
     },
     tplSummary: {
+      storage: '{device} on {host} has failed or lost its protection',
       mem: '{container} on {host}: {value} of limit',
       restarts: '{container}: {value} restarts in 15 min',
       logErrors: '{host}: {value} errors per minute',

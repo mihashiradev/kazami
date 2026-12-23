@@ -68,6 +68,7 @@ function setKind(kind) {
 const TEMPLATES = [
   { label: t('alerts.rule.tpl.cpu'), query: 'host_cpu_usage_percent', op: '>', threshold: 90, name: t('alerts.demo.rules.cpu.name'), summary: 'CPU {{host}} — {{value}}' },
   { label: t('alerts.rule.tpl.disk'), query: 'host_disk_usage_percent', op: '>', threshold: 85, name: t('alerts.rule.tplName.disk'), summary: '{{host}} {{mount}}: {{value}}' },
+  { label: t('alerts.rule.tpl.storage'), query: 'host_storage_health', op: '<', threshold: 1, name: t('alerts.rule.tplName.storage'), summary: tplText('alerts.rule.tplSummary.storage') },
   { label: t('alerts.rule.tpl.mem'), query: 'container_memory_rss_bytes / container_memory_limit_bytes * 100', op: '>', threshold: 90, name: t('alerts.demo.rules.mem.name'), summary: tplText('alerts.rule.tplSummary.mem') },
   { label: t('alerts.rule.tpl.restarts'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, name: t('alerts.rule.tplName.restarts'), summary: tplText('alerts.rule.tplSummary.restarts') },
   { label: t('alerts.rule.tpl.logErrors'), query: 'sum by (host, project) (rate(log_lines_total{level="error"}[5m])) * 60', op: '>', threshold: 5, name: t('alerts.rule.tplName.logErrors'), summary: tplText('alerts.rule.tplSummary.logErrors') },

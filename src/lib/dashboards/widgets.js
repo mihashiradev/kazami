@@ -38,6 +38,7 @@ export const PRESETS = [
   { id: 'host_disk', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_disk'), by: ['host', 'project'], filters: ['project', 'host'] },
   { id: 'host_load', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_load'), by: ['host'], filters: ['project', 'host'] },
   { id: 'host_net', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_net'), by: ['host', 'project'], filters: ['project', 'host'] },
+  { id: 'host_gpu', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_gpu'), by: ['host', 'project'], filters: ['project', 'host'] },
   { id: 'host_up', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_up'), by: ['project'], filters: ['project'] },
   { id: 'ctr_cpu', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_cpu'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },
   { id: 'ctr_mem', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },

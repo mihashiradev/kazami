@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Check, Container, FileCode2, Radio, Waypoints, X } from 'lucide-vue-next'
 import { useAddHost } from '@backend/hosts'
 import UiModal from '@/components/ui/UiModal.vue'
+import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiStepper from '@/components/ui/UiStepper.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -49,6 +50,8 @@ const name = ref('')
 const picked = ref() // the project the person chose; null means no project
 const tagsText = ref('')
 const protocol = ref('grpc')
+const smart = ref(false) // the agent needs extra permissions, so only on request
+const nvidia = ref(false)
 const otlpView = ref('env')
 const key = ref(null) // { id, token, for }; for: the parameters it was issued for
 const token = computed(() => key.value?.token ?? '')
@@ -132,6 +135,7 @@ function reset() {
   name.value = ''
   picked.value = undefined
   tagsText.value = ''
+  smart.value = nvidia.value = false
   protocol.value = api.grpcTls ? 'grpc' : 'http'
   check.value = 'idle'
   key.value = null
@@ -145,12 +149,17 @@ onBeforeUnmount(stopCheck)
 // ─── Texts to copy ───
 const tagsEnv = computed(() => tags.value.join(','))
 
+// SATA disks, NVMe disks and ZFS: read, but not write
+const DISK_RULES = ['b 8:* r', 'b 259:* r', 'c 10:249 r']
+
 const runCmd = computed(() =>
   [
     'docker run -d --name kazami-agent \\',
     '  --restart unless-stopped \\',
     '  --pid host --network host \\',
     '  --read-only --cap-drop ALL --cap-add DAC_READ_SEARCH \\',
+    ...(smart.value ? ['  --cap-add SYS_RAWIO --cap-add SYS_ADMIN \\', ...DISK_RULES.map((r) => `  --device-cgroup-rule '${r}' \\`), '  -e KAZAMI_SMART=true \\'] : []),
+    ...(nvidia.value ? ['  --gpus all \\'] : []),
     '  -v /:/host:ro \\',
     '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
     '  -v kazami-agent:/var/lib/kazami-agent \\',
@@ -174,7 +183,11 @@ const composeYaml = computed(() =>
     '    network_mode: host',
     '    read_only: true',
     '    cap_drop: [ALL]',
-    '    cap_add: [DAC_READ_SEARCH]',
+    `    cap_add: [DAC_READ_SEARCH${smart.value ? ', SYS_RAWIO, SYS_ADMIN' : ''}]`,
+    ...(smart.value ? ['    device_cgroup_rules:', ...DISK_RULES.map((r) => `      - '${r}'`)] : []),
+    ...(nvidia.value
+      ? ['    deploy:', '      resources:', '        reservations:', '          devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]']
+      : []),
     '    volumes:',
     '      - /:/host:ro',
     '      - /var/run/docker.sock:/var/run/docker.sock:ro',
@@ -185,6 +198,7 @@ const composeYaml = computed(() =>
     ...(HUB.value.pin ? [`      KAZAMI_HUB_PIN: ${HUB.value.pin}`] : []),
     `      KAZAMI_HOSTNAME: ${nameValue.value}`,
     ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
+    ...(smart.value ? ['      KAZAMI_SMART: "true"'] : []),
     '',
     'volumes:',
     '  kazami-agent:',
@@ -348,6 +362,15 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   <UiTag v-for="tg in tags" :key="tg" :tag="tg" />
                 </TransitionGroup>
               </label>
+              <div v-if="!isOtlp" class="field">
+                <span class="field__label">{{ t('hosts.wizard.hardware') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
+                <div class="hardware">
+                  <UiSwitch v-model="smart">{{ t('hosts.wizard.smart') }}</UiSwitch>
+                  <span v-if="smart" class="field__hint">{{ t('hosts.wizard.smartHint') }}</span>
+                  <UiSwitch v-model="nvidia">{{ t('hosts.wizard.nvidia') }}</UiSwitch>
+                  <span v-if="nvidia" class="field__hint">{{ t('hosts.wizard.nvidiaHint') }}</span>
+                </div>
+              </div>
               <p v-if="issuing.error.value" class="field__hint is-error" role="alert">{{ issuing.error.value }}</p>
             </section>
 
@@ -730,6 +753,12 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   outline: 0;
   background: transparent;
   font-size: 14px;
+}
+
+.hardware {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
 }
 
 .field__hint {

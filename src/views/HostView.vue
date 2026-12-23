@@ -15,6 +15,7 @@ import ChartPanel from '@/components/charts/ChartPanel.vue'
 import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
 import HostManage from '@/components/hosts/HostManage.vue'
+import StorageTable from '@/components/hosts/StorageTable.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
@@ -27,7 +28,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, row, points, sections, containers, alerts, manage } = useHostPage(() => route.params.id)
+const { state, failed, renamed, row, points, sections, storage, containers, alerts, manage } = useHostPage(() => route.params.id)
 const host = computed(() => row.value?.host)
 const project = computed(() => row.value?.project)
 // A link with the old host name opens it under the new one
@@ -64,6 +65,7 @@ const gauges = computed(() => {
 // ─── Section navigation: a click scrolls, scrolling highlights ───
 const NAV = computed(() => [
   ...sections.value.map((s) => ({ value: s.id, label: s.title })),
+  ...(storage.value.length ? [{ value: 'storage', label: t('hosts.storage.title') }] : []),
   { value: 'containers', label: t('hosts.host.navContainers', { n: containers.value.length }) },
 ])
 const active = ref('cpu')
@@ -187,6 +189,11 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 
     <SelectionBar v-if="sections.length" :points="points" :query="{ host: host.id }" />
     <p v-else-if="state === 'ready'" class="host-page__none">{{ t('hosts.host.noCharts') }}</p>
+
+    <section v-if="storage.length" id="sec-storage" class="host-sec">
+      <h2>{{ t('hosts.storage.title') }}</h2>
+      <StorageTable :items="storage" />
+    </section>
 
     <section id="sec-containers" class="host-sec">
       <h2>

@@ -75,7 +75,7 @@ function seriesOf(rows = {}, { scale = 1, order, name = (k) => k } = {}) {
   return keys.map((k) => ({ name: name(k), values: scaled(rows[k], scale) }))
 }
 
-const HOST_PRESETS = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds', 'host_swap', 'host_disk', 'host_disk_io', 'host_traffic', 'host_tcp', 'host_temp', 'host_procs']
+const HOST_PRESETS = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds', 'host_swap', 'host_disk', 'host_disk_io', 'host_traffic', 'host_tcp', 'host_temp', 'host_disk_temp', 'host_fans', 'host_battery', 'host_procs', 'host_gpu', 'host_gpu_mem', 'host_gpu_temp', 'host_gpu_power']
 
 /** Sections of the host page; charts without data are not shown (no sensors — no temperature) */
 function hostSections(host, p) {
@@ -120,10 +120,23 @@ function hostSections(host, p) {
       title: t('hosts.detail.system'),
       charts: [
         { id: 'temp', title: t('hosts.detail.temp'), unit: '°C', decimals: 0, threshold: { value: 80, label: t('hosts.detail.threshold', { v: '80 °C' }) }, series: seriesOf(p.host_temp, { order: ['package'] }) },
+        { id: 'disk-temp', title: t('hosts.detail.diskTemp'), unit: '°C', decimals: 0, series: seriesOf(p.host_disk_temp) },
+        { id: 'fans', title: t('hosts.detail.fans'), unit: t('hosts.unit.rpm'), decimals: 0, series: seriesOf(p.host_fans) },
+        { id: 'battery', title: t('hosts.detail.battery'), unit: '%', decimals: 0, max: 100, series: seriesOf(p.host_battery) },
         { id: 'procs', title: t('hosts.detail.procs'), unit: '', decimals: 0, series: seriesOf(p.host_procs, { order: ['running', 'blocked'], name: names({ running: t('hosts.detail.procsRunning'), blocked: t('hosts.detail.procsBlocked') }) }) },
       ],
     },
   ]
+  sections.splice(-1, 0, {
+    id: 'gpu',
+    title: t('hosts.detail.gpu'),
+    charts: [
+      { id: 'gpu-usage', title: t('hosts.detail.gpuUsage'), unit: '%', decimals: 0, max: 100, series: seriesOf(p.host_gpu) },
+      { id: 'gpu-mem', title: t('hosts.detail.gpuMem'), unit: t('hosts.unit.gb'), decimals: 1, series: seriesOf(p.host_gpu_mem, { scale: GB }) },
+      { id: 'gpu-temp', title: t('hosts.host.temp'), unit: '°C', decimals: 0, series: seriesOf(p.host_gpu_temp) },
+      { id: 'gpu-power', title: t('hosts.detail.gpuPower'), unit: t('hosts.unit.watt'), decimals: 0, series: seriesOf(p.host_gpu_power) },
+    ],
+  })
   return sections.map((s) => ({ ...s, charts: s.charts.filter((c) => c.series.length) })).filter((s) => s.charts.length)
 }
 
@@ -131,11 +144,12 @@ export function useHostPage(id) {
   alertList.use()
   const { projects } = useProjects()
   const page = usePage(id, ['hosts', 'containers'], async () => {
-    const [host, boxes] = await Promise.all([
+    const [host, boxes, storage] = await Promise.all([
       api('get', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: id() } }),
       api('get', '/orgs/{org}/containers', { params: { org: org() }, query: { host: id() } }),
+      api('get', '/orgs/{org}/hosts/{id}/storage', { params: { org: org(), id: id() } }),
     ])
-    return { host, boxes: boxes.items }
+    return { host, boxes: boxes.items, storage: storage.items }
   })
   const row = computed(() => page.data.value && hostRowOf(page.data.value.host))
   const { data, failed } = usePresetCharts(() => (row.value ? { host: row.value.id } : null), HOST_PRESETS)
@@ -151,6 +165,8 @@ export function useHostPage(id) {
     row,
     points: usePoints(data),
     sections: computed(() => hostSections(row.value.host, data.value.byId)),
+    /** Disks, arrays and pools: empty if the agent does not know about them */
+    storage: computed(() => page.data.value?.storage ?? []),
     containers: computed(() => page.data.value.boxes.map((c) => containerRowOf(c, row.value.status))),
     alerts: computed(() =>
       firing.value

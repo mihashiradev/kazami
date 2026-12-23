@@ -201,6 +201,7 @@ export default {
     host_disk: 'Заполнение дисков',
     host_load: 'Load на ядро',
     host_net: 'Входящий трафик',
+    host_gpu: 'Загрузка видеокарт',
     host_up: 'Хосты на связи',
     ctr_cpu: 'CPU контейнеров',
     ctr_mem: 'Память контейнеров',

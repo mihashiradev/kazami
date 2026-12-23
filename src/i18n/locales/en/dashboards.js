@@ -197,6 +197,7 @@ export default {
     host_disk: 'Disk usage',
     host_load: 'Load per core',
     host_net: 'Inbound traffic',
+    host_gpu: 'GPU usage',
     host_up: 'Hosts online',
     ctr_cpu: 'Container CPU',
     ctr_mem: 'Container memory',

@@ -137,6 +137,7 @@ const QUERIES = {
   host_disk: { metric: 'host_disk_usage_percent' },
   host_load: { expr: (f) => `host_load1${f} / host_cpu_cores${f}` },
   host_net: { metric: 'host_network_receive_bytes_total', counter: true },
+  host_gpu: { metric: 'host_gpu_usage_percent' },
   host_up: { metric: 'host_up', agg: 'sum' },
   ctr_cpu: { metric: 'container_cpu_usage_percent' },
   ctr_mem: { metric: 'container_memory_rss_bytes' },

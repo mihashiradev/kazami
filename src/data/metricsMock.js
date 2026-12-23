@@ -7,6 +7,7 @@
 // Series are generated lazily — only for the metrics that appear in a query,
 // and are recalculated when the period changes.
 import { HOSTS } from '@/data/mock'
+import { GPUS, STORAGE } from '@/data/hardwareMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { hash } from '@/lib/random'
@@ -25,6 +26,11 @@ export const METRIC_CATALOG = [
   { name: 'host_load1', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_load1'), labels: ['host', 'project', 'os', 'arch'] },
   { name: 'host_cpu_cores', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_cpu_cores'), labels: ['host', 'project', 'os', 'arch'] },
   { name: 'host_temperature_celsius', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_temperature_celsius'), labels: ['host', 'project'] },
+  { name: 'host_storage_health', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_storage_health'), labels: ['host', 'project', 'device', 'kind'] },
+  { name: 'host_disk_errors', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_disk_errors'), labels: ['host', 'project', 'device', 'kind'] },
+  { name: 'host_disk_wear_percent', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_disk_wear_percent'), labels: ['host', 'project', 'device'] },
+  { name: 'host_gpu_usage_percent', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_gpu_usage_percent'), labels: ['host', 'project', 'gpu'] },
+  { name: 'host_gpu_memory_used_bytes', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_gpu_memory_used_bytes'), labels: ['host', 'project', 'gpu'] },
   { name: 'host_network_receive_bytes_total', type: 'counter', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_network_receive_bytes_total'), labels: ['host', 'project', 'device'] },
   { name: 'host_network_transmit_bytes_total', type: 'counter', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_network_transmit_bytes_total'), labels: ['host', 'project', 'device'] },
   { name: 'container_up', type: 'gauge', group: t('metrics.group.containers'), help: t('metrics.catalog.container_up'), labels: ['host', 'project', 'container', 'image', 'compose'] },
@@ -130,6 +136,11 @@ const GENERATORS = {
     })
     return [...root, ...docker]
   },
+  host_storage_health: (t, T) => storage(T, (s) => [[{ kind: s.kind }, 1]]),
+  host_disk_errors: (t, T) => storage(T, (s) => Object.entries(s.errors).map(([kind, n]) => [{ kind }, n])),
+  host_disk_wear_percent: (t, T) => storage(T, (s) => (s.wearPercent == null ? [] : [[{}, s.wearPercent]])),
+  host_gpu_usage_percent: (t, T) => gpus(t, T, (v) => v),
+  host_gpu_memory_used_bytes: (t, T) => gpus(t, T, (v, g) => g.memGb * (0.3 + v / 250) * GiB),
   host_network_receive_bytes_total: (t, T) => netCounter(t, T, 0.6, 'rx'),
   host_network_transmit_bytes_total: (t, T) => netCounter(t, T, 0.4, 'tx'),
 
@@ -221,6 +232,19 @@ const GENERATORS = {
         }),
       }
     }),
+}
+
+/** Series of disks and arrays; rows(s) — [labels, value] */
+function storage(T, rows) {
+  return HOSTS.filter((h) => STORAGE[h.id]).flatMap((h) =>
+    STORAGE[h.id].flatMap((s) => rows(s).map(([labels, v]) => ({ labels: { host: h.id, project: h.project, device: s.device, ...labels }, values: T.times.map(() => v) }))),
+  )
+}
+
+function gpus(t, T, map) {
+  return hostGauge(t, T, 'cpu', (v, h) => (GPUS[h.id] ? map(Math.min(100, (v / h.base.cpu) * 58), GPUS[h.id]) : null))
+    .filter((s) => GPUS[s.labels.host])
+    .map((s) => ({ labels: { host: s.labels.host, project: s.labels.project, gpu: GPUS[s.labels.host].name }, values: s.values }))
 }
 
 function netCounter(t, T, share, key) {

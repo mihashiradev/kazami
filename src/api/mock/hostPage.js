@@ -4,6 +4,7 @@ import { ALERTS } from '@/data/mock'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { containerSeries } from '@/lib/containers'
 import { hostSections } from '@/lib/hostDetail'
+import { STORAGE } from '@/data/hardwareMock'
 
 // Host and container pages on demo data. The shape is the same as in hub/hostPage.js
 
@@ -37,6 +38,7 @@ export function useHostPage(id) {
     row,
     points: usePoints(),
     sections: computed(() => hostSections(row.value.host, tel.state.series[row.value.id])),
+    storage: computed(() => (row.value?.host.online && STORAGE[row.value.id]) || []),
     containers: computed(() => all.rows.value.filter((c) => c.host === id())),
     alerts: computed(() => ALERTS.filter((a) => a.host === id() && a.state === 'firing')),
     manage: null,

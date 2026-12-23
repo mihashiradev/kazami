@@ -37,6 +37,7 @@ function seeds() {
         log: { ...newLogCondition(), windowMs: 900_000 },
       },
       { id: 'r-disk', name: t('alerts.demo.rules.disk.name'), query: 'host_disk_usage_percent{mount="/"}', op: '>', threshold: 90, for: 300000, severity: 'critical', summary: tplText('alerts.demo.rules.disk.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
+      { id: 'r-storage', name: t('alerts.rule.tplName.storage'), query: 'host_storage_health', op: '<', threshold: 1, for: 0, severity: 'critical', summary: tplText('alerts.rule.tplSummary.storage'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
       { id: 'r-restart', name: t('alerts.demo.rules.restart.name'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, for: 60000, severity: 'warning', summary: tplText('alerts.demo.rules.restart.summary'), labels: [], enabled: true, createdAt: now - 40 * 86400000 },
       { id: 'r-agent', name: t('alerts.demo.rules.agent.name'), query: 'host_up', op: '==', threshold: 0, for: 120000, severity: 'critical', summary: tplText('alerts.demo.rules.agent.summary'), labels: [], enabled: true, createdAt: now - 60 * 86400000 },
       { id: 'r-health', name: t('alerts.demo.rules.health.name'), query: 'container_health_ok', op: '==', threshold: 0, for: 300000, severity: 'warning', summary: tplText('alerts.demo.rules.health.summary'), labels: [], enabled: true, createdAt: now - 20 * 86400000 },
