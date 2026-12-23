@@ -1,6 +1,7 @@
 #!/bin/sh
 # Test of deploy/install.sh on a clean server: a container with its own Docker, so nothing on this machine changes.
-# A taken port stops the script, then: install, setup, the server sends data, a second run keeps the key and the data.
+# A taken port stops the script, then: install, setup, the server sends data, a second run keeps the key and the data,
+# --smart gives the agent more rights and later runs keep them.
 # Usage: sh deploy/install-test.sh [hub image] [agent image]
 set -eu
 
@@ -20,7 +21,7 @@ docker save "$hub_image" "$agent_image" | docker exec -i "$name" docker load -q 
 docker exec -i "$name" sh -c 'cat >/install.sh' <"$(dirname "$0")/install.sh"
 
 # As people run it: the script comes through a pipe and nobody answers.
-install() { in_server "cat /install.sh | KAZAMI_HUB_IMAGE=$hub_image KAZAMI_AGENT_IMAGE=$agent_image sh -s"; }
+install() { in_server "cat /install.sh | KAZAMI_HUB_IMAGE=$hub_image KAZAMI_AGENT_IMAGE=$agent_image sh -s -- ${1:-}"; }
 
 docker exec -d "$name" nc -lk -p 443
 sleep 1
@@ -56,4 +57,12 @@ out=$(install) || fail "the second run failed: $out"
 [ "$before" = "$(in_server 'md5sum /opt/kazami/.env')" ] || fail "the second run changed .env"
 echo "$out" | grep -q '^Done: https://' || fail "the second run did not say that the hub is ready: $out"
 api GET /orgs/acme/hosts | grep -q '"name":"web-01"' || fail "the second run lost the data"
+
+rights() { in_server "docker inspect -f '{{.HostConfig.CapAdd}} {{.HostConfig.DeviceCgroupRules}} {{.Config.Env}}' kazami-agent"; }
+case $(rights) in *SYS_ADMIN* | *KAZAMI_SMART*) fail "the agent has rights that nobody gave: $(rights)" ;; esac
+for option in --smart ''; do
+  out=$(install $option) || fail "the run with '$option' failed: $out"
+  case $(rights) in *SYS_ADMIN*SYS_RAWIO*'b 259:* r'*KAZAMI_SMART=true*) ;; *) fail "no rights to ask disks after '$option': $(rights)" ;; esac
+  [ "$(in_server 'docker inspect -f {{.State.Running}} kazami-agent')" = true ] || fail "the agent does not run with these rights"
+done
 echo "OK"

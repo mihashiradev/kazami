@@ -19,11 +19,13 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     ./cmd/kazami-agent
 
 # journalctl with its libraries and nothing else of Debian. It opens the libraries of
-# compression by name, so ldd does not show them.
+# compression by name, so ldd does not show them. The last four are for nvidia-smi, which
+# Docker puts into the container itself (--gpus all).
 FROM debian:stable-slim AS journal
 RUN apt-get update && apt-get install -y --no-install-recommends systemd libzstd1 liblz4-1 liblzma5 && \
     mkdir /out && lib=$(dirname "$(ldconfig -p | sed -n 's/.*=> \(.*libzstd\.so\.1\)$/\1/p' | head -n1)") && \
-    { echo /usr/bin/journalctl; ldd /usr/bin/journalctl | grep -o '/[^ ]*'; ls "$lib"/libzstd.so.1 "$lib"/liblz4.so.1 "$lib"/liblzma.so.5; } | \
+    { echo /usr/bin/journalctl; ldd /usr/bin/journalctl | grep -o '/[^ ]*'; ls "$lib"/libzstd.so.1 "$lib"/liblz4.so.1 "$lib"/liblzma.so.5 \
+      "$lib"/libm.so.6 "$lib"/libdl.so.2 "$lib"/libpthread.so.0 "$lib"/librt.so.1; } | \
     sort -u | while read -r f; do cp --parents -L "$f" /out; done && mkdir -p /out/var/lib/kazami-agent
 
 FROM gcr.io/distroless/static-debian12

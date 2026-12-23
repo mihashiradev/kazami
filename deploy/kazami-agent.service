@@ -18,6 +18,9 @@ StateDirectory=kazami-agent
 StateDirectoryMode=0700
 
 # It runs as root to read the journal, the Docker socket and all disks, but it cannot change anything.
+# Health of disks (KAZAMI_SMART=true) needs more: put these lines into `systemctl edit kazami-agent`:
+#   [Service]
+#   CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes
 ProtectSystem=strict
