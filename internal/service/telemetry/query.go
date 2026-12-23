@@ -209,7 +209,7 @@ func (s *Service) evaluate(ctx context.Context, places []place, x *metrics.Expr,
 	}
 	for i, r := range res.Rows {
 		row := Row{Metric: r.Labels.Map()}
-		if step == 0 {
+		if out.Data.ResultType != "matrix" {
 			row.Value = pair(r.Points[0])
 		} else {
 			row.Values = make([][]any, len(r.Points))
