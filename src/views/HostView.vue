@@ -15,6 +15,7 @@ import ChartPanel from '@/components/charts/ChartPanel.vue'
 import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
 import HostManage from '@/components/hosts/HostManage.vue'
+import ServiceCards from '@/components/services/ServiceCards.vue'
 import StorageTable from '@/components/hosts/StorageTable.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
@@ -28,7 +29,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, row, points, sections, storage, containers, alerts, manage } = useHostPage(() => route.params.id)
+const { state, failed, renamed, row, points, sections, storage, containers, services, alerts, manage } = useHostPage(() => route.params.id)
 const host = computed(() => row.value?.host)
 const project = computed(() => row.value?.project)
 // A link with the old host name opens it under the new one
@@ -66,6 +67,7 @@ const gauges = computed(() => {
 const NAV = computed(() => [
   ...sections.value.map((s) => ({ value: s.id, label: s.title })),
   ...(storage.value.length ? [{ value: 'storage', label: t('hosts.storage.title') }] : []),
+  ...(services?.value.length ? [{ value: 'services', label: t('services.host.nav', { n: services.value.length }) }] : []),
   { value: 'containers', label: t('hosts.host.navContainers', { n: containers.value.length }) },
 ])
 const active = ref('cpu')
@@ -193,6 +195,11 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
     <section v-if="storage.length" id="sec-storage" class="host-sec">
       <h2>{{ t('hosts.storage.title') }}</h2>
       <StorageTable :items="storage" />
+    </section>
+
+    <section v-if="services?.length" id="sec-services" class="host-sec">
+      <h2>{{ t('services.host.title') }} <span class="tnum">{{ t('services.host.count', { n: services.length }) }}</span></h2>
+      <ServiceCards :services="services" :host="host.id" />
     </section>
 
     <section id="sec-containers" class="host-sec">

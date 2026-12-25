@@ -15,6 +15,7 @@ export default {
     pages: 'Розділи',
     dashboards: 'Дашборди',
     hosts: 'Хости',
+    services: 'Сервіси',
     containers: 'Контейнери',
     alerts: 'Алерти',
     projects: 'Проєкти',

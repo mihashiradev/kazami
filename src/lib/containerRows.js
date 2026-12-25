@@ -67,6 +67,8 @@ export function sortContainers(rows, sort) {
   })
 }
 
+const serviceName = (r) => r.service && [r.compose, r.service].filter(Boolean).join(' / ')
+
 /**
  * Groups. by: none | host | compose | service | image.
  * A service is all its copies on all hosts: you see at once how many of them are running.
@@ -79,7 +81,7 @@ export function groupContainers(rows, by) {
   const keyOf = {
     host: (r) => r.host,
     compose: (r) => r.compose,
-    service: (r) => r.service && [r.compose, r.service].filter(Boolean).join(' / '),
+    service: (r) => r.serviceId ?? serviceName(r),
     image: (r) => r.repo,
   }[by]
   const map = new Map()
@@ -94,10 +96,11 @@ export function groupContainers(rows, by) {
       const tags = [...new Set(list.map((r) => r.tag))]
       return {
         key: `${by}:${key}`,
-        label: key || t('containers.noCompose'),
+        label: (by === 'service' ? serviceName(list[0]) : key) || t('containers.noCompose'),
         by,
         host: by === 'host' ? { id: list[0].host, status: list[0].hostStatus } : null,
-        project: by === 'host' ? list[0].project : null,
+        serviceId: by === 'service' ? list[0].serviceId : null,
+        project: by === 'host' || (by === 'service' && list[0].serviceId) ? list[0].project : null,
         rows: list,
         problems,
         hosts: new Set(list.map((r) => r.host)).size,

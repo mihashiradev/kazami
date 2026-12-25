@@ -15,6 +15,7 @@ export default {
     pages: 'Pages',
     dashboards: 'Dashboards',
     hosts: 'Hosts',
+    services: 'Services',
     containers: 'Containers',
     alerts: 'Alerts',
     projects: 'Projects',

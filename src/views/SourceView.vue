@@ -13,10 +13,11 @@ import UiTag from '@/components/ui/UiTag.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
+import ServiceCards from '@/components/services/ServiceCards.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import { Controls } from '@backend/controls'
 import { useAction } from '@/composables/useAction'
-import { useFamilies, useSources } from '@backend/sources'
+import { useFamilies, useSourceServices, useSources } from '@backend/sources'
 import { num } from '@/lib/format'
 import { HEAVY_SERIES, KINDS, METRIC_TYPES, RULE_TYPES, SOURCE_STATUS, effectiveSeries, lastSeen, rate, richText, ruleMatches, seriesCount, seriesText } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
@@ -28,6 +29,7 @@ const route = useRoute()
 const router = useRouter()
 const src = useSources({ rates: true })
 const fam = useFamilies(() => route.params.id)
+const services = useSourceServices(() => route.params.id)
 const { busy, error, run } = useAction()
 let seq = 0
 const uid = (p) => `${p}${Date.now().toString(36)}${(++seq).toString(36)}`
@@ -201,7 +203,7 @@ async function drop() {
           <UiLetterBadge :letter="project.letter" :tint="project.tint" size="xs" />
           {{ project.name }} ·
         </template>
-        {{ [s.addr, s.version].filter(Boolean).join(' · ') }} · {{ t('sources.since', { date: date(s.firstSeen) }) }} · {{ lastSeen(s) }}
+        {{ [s.via && t('sources.polledBy', { hosts: s.via.join(', ') }), s.addr, s.version].filter(Boolean).join(' · ') }} · {{ t('sources.since', { date: date(s.firstSeen) }) }} · {{ lastSeen(s) }}
       </p>
       <div v-if="s.tags.length" class="src__tags"><UiTag v-for="tag in s.tags" :key="tag" :tag="tag" /></div>
 
@@ -268,6 +270,11 @@ async function drop() {
         <TimeChart :series="[{ name: c.title, values: c.values }]" :labels="src.timeline.value.axis" :decimals="0" :height="150" />
       </section>
     </div>
+
+    <section v-if="services.length" class="src__services">
+      <h2>{{ t('services.source.services') }}</h2>
+      <ServiceCards :services="services" />
+    </section>
 
     <div class="src__tabs">
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('sources.section')" />
@@ -436,6 +443,16 @@ async function drop() {
 </template>
 
 <style scoped>
+.src__services {
+  margin-bottom: 24px;
+}
+
+.src__services h2 {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
 .src__err {
   margin: 12px 0;
   font-size: 12.5px;

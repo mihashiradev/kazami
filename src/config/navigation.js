@@ -10,6 +10,7 @@ import {
   Bell,
   Megaphone,
   Waypoints,
+  Layers,
   Signpost,
   UserRound,
   Settings,
@@ -24,12 +25,15 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-vue-next'
+import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
 export const MAIN_NAV = [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview') },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
+  // The hub does not count services yet: the section exists only in the demo
+  ...(DEMO ? [{ to: '/services', label: t('nav.services'), icon: Layers, keywords: t('nav.kw.services') }] : []),
   { to: '/containers', label: t('nav.containers'), icon: Container, keywords: 'docker podman compose' },
   { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },

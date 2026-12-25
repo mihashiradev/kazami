@@ -179,7 +179,9 @@ export const CONTAINERS = [
   ctr('billing-api', 'api-01', 'billing', 'billing/api:3.2', 22, 780),
   ctr('postgres', 'db-01', 'db', 'postgres:16', 27, 24000),
   ctr('pgbouncer', 'db-01', 'db', 'bitnami/pgbouncer:1.23', 4, 64),
+  ctr('node-exporter', 'db-01', 'monitoring', 'prom/node-exporter:v1.8.2', 1, 22),
   ctr('redis', 'cache-01', 'cache', 'redis:7.4', 6, 9800),
+  ctr('node-exporter', 'cache-01', 'monitoring', 'prom/node-exporter:v1.8.2', 1, 20),
   ctr('queue-consumer', 'worker-01', 'jobs', 'jobs/consumer:5.1', 44, 1400, {
     status: 'restarting',
     restarts: 7,
@@ -198,6 +200,8 @@ export const CONTAINERS = [
     reason: 'exit 1 · SMTP: authentication failed',
     sinceMin: 47,
   }),
+  ctr('postgres', 'stg-db-01', 'db', 'postgres:17', 6, 2900),
+  ctr('node-exporter', 'stg-db-01', 'monitoring', 'prom/node-exporter:v1.8.2', 1, 21),
   ctr('caddy', 'edge-fra-1', 'edge', 'caddy:2.8', 12, 90),
   ctr('caddy', 'edge-sg-1', 'edge', 'caddy:2.8', 16, 95),
 ]

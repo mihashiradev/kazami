@@ -5,6 +5,7 @@ import { useTelemetry } from '@/composables/useTelemetry'
 import { HOSTS, HUB, PROJECTS, SOURCES } from '@/data/mock'
 import { EXTRA_SOURCES, KINDS, SEED_TOKENS, SOURCE_DETAILS } from '@/data/sourcesMock'
 import { useIngestKeys } from './ingestKeys'
+import { useServices } from './services'
 import { projectById } from '@/data/fleetMock'
 import { effectiveSeries } from '@/lib/sources'
 import { hash, noiseAt, seeded } from '@/lib/random'
@@ -75,11 +76,22 @@ const HELP = {}
 for (const d of Object.values(SOURCE_DETAILS)) for (const fam of d.families ?? []) HELP[fam.name] ??= fam.help
 const localized = (s) => ({ ...s, families: (s.families ?? []).map((fam) => (HELP[fam.name] ? { ...fam, help: HELP[fam.name] } : fam)) })
 
+// Sources that appeared together with service metrics: like the services, they live until reload
+const fromServices = reactive([])
+const LIKE = { postgres: 'postgres-db-01', mysql: 'mysql-web-02', redis: 'redis-cache-01', nginx: 'nginx-prod' }
+export function addServiceSource({ id, name, type, project, address, via }) {
+  const like = SOURCE_DETAILS[LIKE[type]]
+  fromServices.push({
+    ...localized(like), id, name, project, via, protocol: 'prometheus', addr: address, signals: ['metrics'], lastMin: 0, tags: [type], addedAt: Date.now(),
+    firstSeen: new Date().toISOString().slice(0, 10), resource: { job: type, instance: via.join(', ') },
+  })
+}
+
 let derived = null
 function build(tel) {
   const sources = computed(() => {
     const now = Date.now()
-    return [...baseList(), ...state.added.map(localized)]
+    return [...baseList(), ...fromServices, ...state.added.map(localized)]
       .filter((s) => !state.rejected.includes(s.id))
       .map((s) => {
         const o = state.overrides[s.id] ?? {}
@@ -317,6 +329,12 @@ export function useSources() {
 }
 
 const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', remote_write: 'k3s-home', syslog: 'syslog-office' }
+
+/** Services the source reports on */
+export function useSourceServices(id) {
+  const { rows } = useServices()
+  return computed(() => rows.value.filter((s) => s.source === id()))
+}
 
 /** Source metrics */
 export function useFamilies(id) {

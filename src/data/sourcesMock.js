@@ -8,8 +8,40 @@ export { KINDS, METRIC_TYPES } from '@/lib/sources'
 
 const f = (name, type, series, help, labels = [], heavy = null) => ({ name, type, series, help, labels, heavy })
 
+// A source polled by an agent: via — on which hosts
+const byAgent = (via, version, url, families) => ({
+  kind: 'scrape', interval: 15, version, firstSeen: '2026-12-02', via,
+  scrape: { url, timeout: 10, durationMs: 34, lastError: null },
+  resource: { job: version.split(/[_ ]/)[0], instance: via.join(', ') },
+  families,
+})
+
 // Details by source id
 export const SOURCE_DETAILS = {
+  'postgres-db-01': byAgent(['db-01'], 'postgres_exporter 0.21.1', 'http://127.0.0.1:9187/probe', [
+    f('pg_stat_activity_count', 'gauge', 84, t('sources.help.pgActivity'), ['datname', 'state', 'usename']),
+    f('pg_stat_database_xact_commit', 'counter', 6, t('sources.help.pgCommits'), ['datname']),
+    f('pg_stat_database_blks_hit', 'counter', 6, t('sources.help.pgHits'), ['datname']),
+    f('pg_database_size_bytes', 'gauge', 6, t('sources.help.pgSize'), ['datname']),
+    f('pg_locks_count', 'gauge', 54, t('sources.help.pgLocks'), ['datname', 'mode']),
+  ]),
+  'redis-cache-01': byAgent(['cache-01'], 'redis_exporter 1.100.0', 'http://127.0.0.1:9121/scrape', [
+    f('redis_memory_used_bytes', 'gauge', 1, t('sources.help.redisMemory')),
+    f('redis_commands_processed_total', 'counter', 1, t('sources.help.redisCommands')),
+    f('redis_keyspace_hits_total', 'counter', 1, t('sources.help.redisHits')),
+    f('redis_evicted_keys_total', 'counter', 1, t('sources.help.redisEvicted')),
+  ]),
+  'nginx-prod': byAgent(['web-01', 'web-02', 'api-01', 'worker-01'], 'nginx stub_status', 'http://127.0.0.1:8080/stub_status', [
+    f('nginx_http_requests_total', 'counter', 64, t('sources.help.nginxRequests'), ['host', 'status']),
+    f('nginx_connections_active', 'gauge', 4, t('sources.help.nginxActive'), ['host']),
+    f('nginx_request_duration_seconds', 'histogram', 176, t('sources.help.nginxDuration'), ['host', 'le']),
+  ]),
+  'mysql-web-02': byAgent(['web-02'], 'mysqld_exporter 0.21.0', 'http://127.0.0.1:9104/probe', [
+    f('mysql_global_status_threads_connected', 'gauge', 1, t('sources.help.mysqlThreads')),
+    f('mysql_global_status_queries', 'counter', 1, t('sources.help.mysqlQueries')),
+    f('mysql_global_status_slow_queries', 'counter', 1, t('sources.help.mysqlSlow')),
+    f('mysql_global_status_innodb_buffer_pool_reads', 'counter', 1, t('sources.help.mysqlPool')),
+  ]),
   'otel-gateway': {
     kind: 'otlp',
     transport: 'gRPC',
@@ -166,6 +198,11 @@ export const SOURCE_DETAILS = {
 export const EXTRA_SOURCES = [
   { id: 'syslog-office', name: 'office-gw', protocol: 'syslog', addr: '192.168.1.1', project: 'edge', signals: ['logs'], lastMin: 0, tags: ['office', 'mikrotik'] },
   { id: 'k3s-home', name: 'k3s-lab', protocol: 'prometheus', addr: '10.1.0.40', project: 'stage', signals: ['metrics'], lastMin: 0, tags: ['k3s', 'lab'] },
+  // Databases, caches and web servers are polled by the agent on their host
+  { id: 'postgres-db-01', name: 'postgres', protocol: 'prometheus', addr: '127.0.0.1:5432', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['postgres'] },
+  { id: 'redis-cache-01', name: 'redis', protocol: 'prometheus', addr: '127.0.0.1:6379', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['redis'] },
+  { id: 'nginx-prod', name: 'nginx', protocol: 'prometheus', addr: '127.0.0.1:8080/stub_status', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['nginx'] },
+  { id: 'mysql-web-02', name: 'wordpress-db', protocol: 'prometheus', addr: '127.0.0.1:3306', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['mysql'] },
 ]
 
 // Ingest keys. A source that comes with a project key is assigned to it at once;

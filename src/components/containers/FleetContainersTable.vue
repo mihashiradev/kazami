@@ -70,6 +70,9 @@ const groupCount = (g) =>
         <RouterLink v-if="g.host" :to="`/hosts/${g.host.id}`" class="fct-group__link">
           {{ t('containers.table.hostLink') }} <ArrowRight :size="13" aria-hidden="true" />
         </RouterLink>
+        <RouterLink v-if="g.serviceId" :to="`/services/${g.serviceId}`" class="fct-group__link">
+          {{ t('services.open') }} <ArrowRight :size="13" aria-hidden="true" />
+        </RouterLink>
       </div>
 
       <template v-if="!collapsed.has(g.key)">

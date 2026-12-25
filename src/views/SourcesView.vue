@@ -252,7 +252,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             <UiStatusDot :status="SOURCE_STATUS[s.status].dot" />
             <span>
               <b>{{ s.name }}</b>
-              <small class="tnum">{{ s.addr }} · {{ s.signals.map(signalLabel).join(', ') }}</small>
+              <small class="tnum">{{ s.via ? t('sources.polledBy', { hosts: s.via.join(', ') }) : s.addr }} · {{ s.signals.map(signalLabel).join(', ') }}</small>
             </span>
           </span>
           <span><KindBadge :kind="s.kind" :transport="s.transport" /></span>

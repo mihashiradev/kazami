@@ -68,6 +68,9 @@ function sourceOf(s) {
 
 const sources = computed(() => list.items.value.filter((s) => s.state !== 'rejected').map(sourceOf))
 
+/** Source services: the hub does not count them yet */
+export const useSourceServices = () => ref([])
+
 /** Source metrics: loaded when its page is open */
 export function useFamilies(id) {
   const items = shallowRef(/** @type {any[]} */ ([]))

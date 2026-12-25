@@ -27,7 +27,7 @@ const summaryOf = useProjectSummary()
 const project = computed(() => pr.byId(route.params.id))
 const summary = computed(() => (project.value ? summaryOf(project.value.id) : null))
 
-const TABS = ['overview', 'hosts', 'containers', 'alerts', 'sources', 'settings']
+const TABS = ['overview', 'hosts', 'services', 'containers', 'alerts', 'sources', 'settings']
 const tab = computed(() => route.meta.tab ?? 'overview')
 const page = (v) => pages[`project${v[0].toUpperCase()}${v.slice(1)}`]
 const tabs = computed(() => {
@@ -35,6 +35,7 @@ const tabs = computed(() => {
   return [
     { value: 'overview', label: t('projects.page.tabOverview') },
     { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts ?? '…'}` },
+    { value: 'services', label: t('nav.services') },
     { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers ?? '…'}` },
     { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
     { value: 'sources', label: `${t('projects.stat.sources')} · ${s.sources}` },

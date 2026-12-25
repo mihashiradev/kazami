@@ -12,6 +12,7 @@ export function allContainers() {
       hostObj: h,
       hostStatus: hostStatus(h),
       project: projectById(h.project),
+      serviceId: `${h.project}-${c.compose}-${c.service}`, // one program in all copies of the project
       state: containerState(c),
       stateKey: stateKey(c),
       ...splitImage(c.image),

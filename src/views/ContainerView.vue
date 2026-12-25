@@ -62,6 +62,7 @@ const details = computed(() => {
     { key: 'ID', value: ctr.cid, mono: true, copy: true },
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
     { key: ctr.swarm ? 'Swarm' : 'Compose', value: origin.value || '—' },
+    ...(ctr.serviceId ? [{ key: t('services.open'), value: ctr.service, to: `/services/${ctr.serviceId}` }] : []),
     { key: t('containers.page.network'), value: ctr.network, mono: true },
     { key: t('containers.page.ports'), value: ctr.ports.length ? ctr.ports.join(', ') : t('containers.page.notPublished'), mono: !!ctr.ports.length },
     { key: 'Restart policy', value: ctr.swarm ? 'Swarm' : ctr.restartPolicy, mono: !ctr.swarm },

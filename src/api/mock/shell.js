@@ -5,6 +5,8 @@ import { EXTRA_SOURCES } from '@/data/sourcesMock'
 import { useAlerting } from '@backend/alerting'
 import { useSources } from './sources'
 import { useDashboards } from './dashboards'
+import { useServices } from './services'
+import { iconOf, typeLabel } from '@/lib/services'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
 import { hostStatus, projectById, hostsOfProject } from '@/data/fleetMock'
 import { matching } from '@/lib/search'
@@ -107,10 +109,23 @@ function dashboardItems() {
   }))
 }
 
+// Services by their current state
+const serviceItems = () =>
+  useServices().rows.value.map((s) => ({
+    id: `service:${s.id}`,
+    group: 'services',
+    title: s.name,
+    subtitle: [s.project.name, typeLabel(s), s.hosts.join(', ')].filter(Boolean).join(' · '),
+    to: `/services/${s.id}`,
+    icon: iconOf(s),
+    status: s.dot,
+    keywords: s.stack,
+  }))
+
 /** Before a query is typed: hosts that need attention */
 export function useSearchItems(query) {
   return {
-    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
+    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...serviceItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
     busy: ref(false),
     failed: ref(''),
   }
