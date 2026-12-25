@@ -25,6 +25,7 @@ export default {
     sso: 'Вход через SSO',
     api: 'API-токены',
     security: 'Безопасность',
+    sources: 'Источники данных',
     data: 'Данные и бэкапы',
     waiting: '{n} ждёт | {n} ждут | {n} ждут',
   },

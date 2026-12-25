@@ -13,13 +13,13 @@ const props = defineProps({
   badge: { type: Object, default: null },
   exact: { type: Boolean, default: false },
   keywords: { type: String, default: '' }, // used by search
+  also: { type: Array, default: () => [] }, // other addresses of the same section
 })
 
 // The section is highlighted on nested pages too: /hosts/web-01 → "Hosts"
 const route = useRoute()
-const active = computed(() =>
-  props.exact ? route.path === props.to : route.path === props.to || route.path.startsWith(`${props.to}/`),
-)
+const within = (to) => route.path === to || route.path.startsWith(`${to}/`)
+const active = computed(() => (props.exact ? route.path === props.to : within(props.to) || props.also.some(within)))
 </script>
 
 <template>

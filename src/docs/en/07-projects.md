@@ -12,8 +12,7 @@ Each project has its own tabs:
 - **Overview** — project health and what needs attention;
 - **Hosts** and **Containers** — only this project's machines;
 - **Alerts** — the project's rules and firing alerts;
-- **Sources** — assigned sources and ingest keys;
-- **Settings** — name, description, data retention and members.
+- **Settings** — name, description, data retention, members, sources and ingest keys.
 
 ## Members and roles
 

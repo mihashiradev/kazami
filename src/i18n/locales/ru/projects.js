@@ -217,6 +217,7 @@ export default {
   },
 
   settings: {
+    sourcesTitle: 'Источники и ключи приёма',
     nameEmpty: 'Название не может быть пустым',
     emailTypo: 'Похоже, в адресе опечатка',
     alreadyMember: 'Этот человек уже в проекте',

@@ -15,9 +15,9 @@ import { t } from '@/i18n'
 
 const { sidebarOpen, openPalette, closeSidebar } = useLayout()
 
-// "Settings" is seen by those who have access to users or organization settings
+// "Settings" is seen by those who have access to at least one of its sections
 const auth = useAuth()
-const canSettings = computed(() => auth.allowed('org') || auth.allowed('users'))
+const canSettings = computed(() => auth.allowed('org') || auth.allowed('users') || auth.allowed('sources'))
 const { current: org } = useOrganizations()
 
 const { counts, projects, favorites } = useShell()
@@ -66,7 +66,8 @@ const nav = computed(() => MAIN_NAV.filter((item) => item.to !== '/ai' || auth.a
     </div>
 
     <div class="sidebar__bottom">
-      <SidebarItem v-if="canSettings" v-bind="SETTINGS_NAV" />
+      <!-- The number is the sources that have no project chosen yet -->
+      <SidebarItem v-if="canSettings" v-bind="SETTINGS_NAV" :count="auth.allowed('sources') ? counts['/sources'] : 0" />
       <div class="sidebar__account">
         <AccountMenu />
       </div>

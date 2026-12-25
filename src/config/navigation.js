@@ -40,7 +40,6 @@ export const MAIN_NAV = [
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards') },
   { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts') },
   { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') },
-  { to: '/sources', label: t('nav.sources'), icon: Waypoints, keywords: t('nav.kw.sources') },
 ]
 
 export const ALL_PROJECTS = { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid }
@@ -50,8 +49,8 @@ export const SETTINGS_NAV = {
   label: t('nav.settings'),
   icon: Settings,
   keywords: t('nav.kw.settings'),
+  also: ['/sources'],
 }
-
 
 // Sections that are not in the menu but are found by search
 export const EXTRA_PAGES = [
@@ -61,7 +60,7 @@ export const EXTRA_PAGES = [
   { to: '/help', label: t('nav.help'), icon: BookOpen, keywords: t('nav.kw.help') },
 ]
 
-// Settings sections; without area a section is visible to everyone
+// Settings sections; without area a section is visible to everyone. Sources is a separate page: the table and charts need the full width
 export const SETTINGS_SECTIONS = [
   { to: '/settings', key: 'general', page: 'settingsGeneral', area: 'org', label: t('settings.nav.general'), keywords: t('nav.kw.settings'), icon: SlidersHorizontal },
   { to: '/settings/orgs', key: 'orgs', page: 'settingsOrgs', label: t('settings.nav.orgs'), keywords: t('nav.kw.orgs'), icon: Building2 },
@@ -71,5 +70,6 @@ export const SETTINGS_SECTIONS = [
   { to: '/settings/ai', key: 'ai', page: 'settingsAi', area: 'org', label: 'Kazami AI', icon: MessageSquareText },
   { to: '/settings/api', key: 'api', page: 'settingsApi', area: 'org', label: t('settings.nav.api'), icon: Braces },
   { to: '/settings/security', key: 'security', page: 'settingsSecurity', area: 'org', label: t('settings.nav.security'), icon: LockKeyhole },
+  { to: '/sources', key: 'sources', page: 'sources', area: 'sources', label: t('settings.nav.sources'), keywords: t('nav.kw.sources'), icon: Waypoints },
   { to: '/settings/data', key: 'data', page: 'settingsData', area: 'org', label: t('settings.nav.data'), icon: Database },
 ]

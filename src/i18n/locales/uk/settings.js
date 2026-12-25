@@ -25,6 +25,7 @@ export default {
     sso: 'Вхід через SSO',
     api: 'API-токени',
     security: 'Безпека',
+    sources: 'Джерела даних',
     data: 'Дані й бекапи',
     waiting: '{n} чекає | {n} чекають | {n} чекають',
   },

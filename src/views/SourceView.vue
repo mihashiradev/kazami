@@ -46,7 +46,7 @@ const may = computed(() => !!s.value && src.canEdit(s.value))
 // A source the hub discovered itself will reappear after deletion: one can only stop accepting its data
 const deletable = computed(() => !!s.value && (s.value.addedAt || s.value.kind === 'scrape' || s.value.kind === 'syslog'))
 const HUB = computed(() => src.endpoints.value)
-const crumbs = [{ label: t('sources.title'), to: '/sources' }]
+const crumbs = [{ label: t('common.settings'), to: '/settings' }, { label: t('sources.title'), to: '/sources' }]
 const status = computed(() => (s.value ? SOURCE_STATUS[s.value.status] : null))
 const project = computed(() => (s.value?.project ? (src.projectById(s.value.project) ?? { name: s.value.project, letter: '?', tint: 'ink' }) : null))
 const kind = computed(() => (s.value ? KINDS[s.value.kind] : null))

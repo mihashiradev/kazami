@@ -5,6 +5,7 @@ import { tr, useSettings } from '@/composables/useSettings'
 import { HUB } from '@/data/mock'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
+import { useSources } from './sources'
 
 // The same settings sections as in hub/settings.js, on the useSettings demo data
 const st = useSettings()
@@ -13,6 +14,7 @@ const MIN = 60000
 export const savedAt = st.savedAt
 
 export function useSettingsNotes() {
+  const sources = useSources()
   const { orgs } = useOrganizations()
   return computed(() => {
     const s = st.state
@@ -26,6 +28,7 @@ export function useSettingsNotes() {
       sso: { dot: s.sso.enabled ? (s.sso.lastTest?.ok ? 'ok' : 'warn') : null },
       ai: { dot: ai.enabled ? (aiReady ? 'ok' : 'warn') : null },
       api: { count: s.apiTokens.length },
+      sources: { count: sources.counts.value.all, dot: sources.counts.value.unknown ? 'warn' : null },
     }
   })
 }

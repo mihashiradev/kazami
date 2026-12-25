@@ -16,13 +16,10 @@ const stopped = computed(() => containers.value.total - containers.value.running
 const items = computed(() => [
   { label: t('nav.hosts'), value: online.value.length, of: rows.value.length, note: t('widgets.summary.offline', { n: offline.value }), tone: offline.value ? 'warn' : 'muted', to: '/hosts' },
   { label: t('nav.containers'), value: containers.value.running, of: containers.value.total, note: t('widgets.summary.stopped', { n: stopped.value }), tone: stopped.value ? 'warn' : 'muted', to: '/containers' },
-  {
-    label: t('nav.sources'),
-    value: src.counts.value.all,
-    note: src.counts.value.unknown ? t('widgets.summary.unassigned', { n: src.counts.value.unknown }) : 'OTLP, Prometheus, syslog',
-    tone: src.counts.value.unknown ? 'warn' : 'muted',
-    to: '/sources',
-  },
+  // Sources are set up once: the tile appears only when some source has no project chosen
+  ...(src.counts.value.unknown
+    ? [{ label: t('nav.sources'), value: src.counts.value.all, note: t('widgets.summary.unassigned', { n: src.counts.value.unknown }), tone: 'warn', to: '/sources' }]
+    : []),
   { label: t('widgets.summary.hub'), value: hub.value.healthy ? t('widgets.summary.hubOk') : t('widgets.summary.hubDown'), note: hub.value.note, to: hub.value.healthy ? '/settings' : '/alerts', hub: true },
 ])
 </script>
@@ -44,7 +41,7 @@ const items = computed(() => [
 .summary {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   padding: 8px;
 }
 

@@ -217,6 +217,7 @@ export default {
   },
 
   settings: {
+    sourcesTitle: 'Sources and ingest keys',
     nameEmpty: 'Name can’t be empty',
     emailTypo: 'Looks like a typo in the address',
     alreadyMember: 'This person is already in the project',

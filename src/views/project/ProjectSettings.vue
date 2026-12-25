@@ -288,7 +288,7 @@ async function remove() {
       <RouterLink :to="usage.keysTo" class="plink">
         <KeyRound :size="18" />
         <span>
-          <b>{{ t('projects.sources.keysTitle') }}</b>
+          <b>{{ t('projects.settings.sourcesTitle') }}</b>
           <small class="tnum">{{ usage.keys ? t('projects.settings.activeKeys', usage.keys) : t('projects.settings.noOwnKeys') }}</small>
         </span>
       </RouterLink>

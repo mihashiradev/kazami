@@ -134,7 +134,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 </script>
 
 <template>
-  <PageTopBar :title="t('sources.title')">
+  <PageTopBar :title="t('sources.title')" :crumbs="[{ label: t('common.settings'), to: '/settings' }]">
     <component :is="Controls" class="hide-sm" />
     <UiButton v-if="tab === 'tokens' && (keys.everywhere.value || keys.projects.value.length)" variant="primary" size="sm" @click="tokenOpen = true">
       <KeyRound />

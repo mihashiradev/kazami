@@ -3,7 +3,7 @@ title: Data sources
 description: How to connect OpenTelemetry, Prometheus and syslog without an agent.
 ---
 
-The agent isn't the only way to send data to Kazami. Anything that sends telemetry on its own is a **source**.
+The agent isn't the only way to send data to Kazami. Anything that sends telemetry on its own is a **source**. You find them in **Settings → Data sources**.
 
 ![Sources](sources.jpg)
 
@@ -29,7 +29,7 @@ Click **Connect** — the wizard shows the hub address and a ready-to-use config
 
 If data arrives from a source that isn't assigned to a project, it goes to **Unknown**. The data is stored, but project alerts won't fire on it.
 
-Assign the source to a project from the list or from its page. The left menu shows a counter of unknown sources.
+Assign the source to a project from the list or from its page. The left menu shows the number of unknown sources next to **Settings**.
 
 > **Important.** Only new data goes to the project. What came before stays at the level of the organization.
 

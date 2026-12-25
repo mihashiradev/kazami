@@ -21,9 +21,11 @@ const notes = useSettingsNotes()
 const sections = computed(() => SETTINGS_SECTIONS.filter((s) => !s.area || auth.allowed(s.area)).map((s) => ({ ...s, ...notes.value[s.key] })))
 const current = computed(() => SETTINGS_SECTIONS.find((s) => s.key === route.meta.section) ?? SETTINGS_SECTIONS[0])
 
-// The role sees only people: open them right away
+// The role has no access to general settings: open the first section it can see
 watchEffect(() => {
-  if (current.value.key === 'general' && !canSee.value && auth.allowed('users')) router.replace('/settings/users')
+  if (current.value.key !== 'general' || canSee.value) return
+  if (auth.allowed('users')) router.replace('/settings/users')
+  else if (auth.allowed('sources')) router.replace('/sources')
 })
 
 // "Saved", briefly after each change

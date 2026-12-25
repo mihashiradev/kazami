@@ -25,6 +25,7 @@ export default {
     sso: 'SSO sign-in',
     api: 'API tokens',
     security: 'Security',
+    sources: 'Data sources',
     data: 'Data and backups',
     waiting: '{n} pending | {n} pending',
   },

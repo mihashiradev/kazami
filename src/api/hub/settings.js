@@ -6,6 +6,7 @@ import { auditOf } from './audit'
 import { useAuth } from './auth'
 import { loadMembers, useMembers } from './members'
 import { useOrganizations } from './organizations'
+import { useSources } from './sources'
 import { bytesText } from '@/lib/format'
 import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
@@ -21,12 +22,14 @@ const ms = (iso) => (iso ? Date.parse(iso) : null)
 export function useSettingsNotes() {
   const { orgs } = useOrganizations()
   const { state } = useMembers()
+  const { counts } = useSources()
   if (auth.allowed('users') && !state.loaded) loadMembers().catch(() => {})
   return computed(() => {
     const invited = state.users.filter((u) => u.status === 'invited').length
     return {
       orgs: { count: orgs.value.length },
       ai: { dot: auth.org.value?.ai ? 'ok' : null },
+      sources: { count: counts.value.all, dot: counts.value.unknown ? 'warn' : null },
       ...(state.loaded && {
         users: { count: state.users.length, note: invited ? t('settings.nav.waiting', invited) : '' },
         roles: { count: state.roles.length },
