@@ -55,6 +55,16 @@ export const weekday = (ms) => {
 /** Axis labels: time up to a day and a half, then the day */
 export const axisLabels = (times) => times.map(times.at(-1) - times[0] > 36 * 3_600_000 ? dayShort : clock)
 
+const TICKS = [5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 10080].map((m) => m * 60_000)
+/** Round axis ticks: 14:00, 15:00… No more than max; day ticks are labeled with the day */
+export function roundTimes(from, to, max) {
+  const step = TICKS.find((x) => (to - from) / x <= max) ?? TICKS.at(-1)
+  const shift = offsetAt(from)
+  const out = []
+  for (let ms = Math.ceil((from + shift) / step) * step - shift; ms <= to; ms += step) out.push({ ms, text: step >= 86_400_000 ? dayShort(ms) : clock(ms) })
+  return out
+}
+
 /** Time with the day, if the moment is not today: "Dec 18, 23:40" */
 export function stamp(ms, { sec = false, now = Date.now() } = {}) {
   const day = (x) => new Date(x).toLocaleDateString('en-CA', { timeZone: view.timeZone })

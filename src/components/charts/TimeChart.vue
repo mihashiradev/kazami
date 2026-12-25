@@ -2,8 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import { useElementSize } from '@/composables/useElementSize'
 import { useTweenedArray } from '@/composables/useTween'
-import { useCrosshair } from '@/composables/useCrosshair'
-import { useTimeSelection } from '@/composables/useTimeSelection'
+import { usePlotPointer } from '@/composables/usePlotPointer'
 import { monotonePath, niceCeil, runs, thinLabels } from '@/lib/chart'
 import { num } from '@/lib/format'
 
@@ -27,10 +26,6 @@ const props = defineProps({
 const uid = useId()
 const plot = ref(null)
 const { width } = useElementSize(plot)
-const hover = useCrosshair()
-// Selecting a window by dragging the mouse, if the page supports it
-const selection = useTimeSelection()
-let drag = null
 
 const PAD = { top: 12, right: 4, bottom: 2, left: 4 }
 const count = computed(() => props.series[0]?.values.length ?? 0)
@@ -61,6 +56,7 @@ const flat = computed(() => tops.value.flatMap((vals) => vals.map((v) => (v == n
 const shown = useTweenedArray(flat)
 
 const innerW = computed(() => Math.max(0, width.value - PAD.left - PAD.right))
+const { hover, selection, on } = usePlotPointer({ plot, count, left: PAD.left, width: innerW })
 const innerH = computed(() => props.height - PAD.top - PAD.bottom)
 const xAt = (i) => PAD.left + (count.value > 1 ? (i / (count.value - 1)) * innerW.value : 0)
 const yAt = (u) => PAD.top + (1 - u) * innerH.value
@@ -140,33 +136,6 @@ const thresholdY = computed(() => {
   return v != null && v <= domainMax.value ? yAt(v / domainMax.value) : null
 })
 
-function onPointer(e) {
-  if (!plot.value || count.value < 2) return
-  const rect = plot.value.getBoundingClientRect()
-  const ratio = (e.clientX - rect.left - PAD.left) / innerW.value
-  hover.value = Math.min(count.value - 1, Math.max(0, Math.round(ratio * (count.value - 1))))
-}
-
-function onDown(e) {
-  onPointer(e)
-  if (!selection || e.button !== 0 || e.pointerType !== 'mouse' || hover.value == null) return
-  drag = { start: hover.value, moved: false }
-  e.currentTarget.setPointerCapture(e.pointerId)
-}
-
-function onMove(e) {
-  onPointer(e)
-  if (!drag || hover.value == null) return
-  if (hover.value !== drag.start) drag.moved = true
-  if (drag.moved) selection.value = { a: Math.min(drag.start, hover.value), b: Math.max(drag.start, hover.value) }
-}
-
-function onUp() {
-  // A simple click without dragging clears the selection
-  if (drag && !drag.moved && selection) selection.value = null
-  drag = null
-}
-
 const band = computed(() => {
   const r = selection?.value
   if (!r || r.b >= count.value) return null
@@ -189,11 +158,7 @@ const xLabels = computed(() => thinLabels(props.labels, { innerW: innerW.value, 
       class="time-chart__plot"
       :style="{ height: `${height}px` }"
       :class="{ 'is-selectable': selection }"
-      @pointermove="onMove"
-      @pointerdown="onDown"
-      @pointerup="onUp"
-      @pointercancel="onUp"
-      @pointerleave="hover = null"
+      v-on="on"
     >
       <svg v-if="width" :width="width" :height="height" aria-hidden="true">
         <g class="time-chart__grid">

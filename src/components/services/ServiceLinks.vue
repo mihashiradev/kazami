@@ -63,17 +63,12 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
 <style scoped>
 .sl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 28px;
-  margin-bottom: 26px;
-  padding: 14px 8px 10px;
-  border-radius: var(--radius-card);
-  background: var(--surface-card-mist);
+  gap: 10px;
 }
 
 .sl > div + div {
-  border-left: 1px solid var(--line);
-  padding-left: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .sl h3 {
@@ -134,17 +129,5 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-slate-gray);
-}
-
-@container (max-width: 900px) {
-  .sl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sl > div + div {
-    border-top: 1px solid var(--line);
-    border-left: 0;
-    padding: 12px 0 0;
-  }
 }
 </style>

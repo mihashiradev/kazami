@@ -3,11 +3,11 @@ import { useTelemetry } from '@/composables/useTelemetry'
 import { ALERTS } from '@/data/mock'
 import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
+import { eventsOf, finePoints, frequentLines, incidentOf, lanesOf, statesOf } from '@/data/serviceDetailMock'
 import { CONNECTED, EXTRA_SERVICES, classify, rulesOf, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
-import { containerSeries } from '@/lib/containers'
-import { SERVICE_STATE, TYPES } from '@/lib/services'
-import { sleep } from '@/lib/time'
+import { SERVICE_STATE, TYPES, sortServices, typeLabel } from '@/lib/services'
+import { sleep, stamp } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
 import { addServiceSource, useSources } from './sources'
@@ -170,29 +170,9 @@ export function useServicePage(id) {
   const src = useSources()
   const s = computed(() => rows.value.find((x) => x.id === id()) ?? null)
 
-  // Resources: a line per container, the extra ones as a single sum
-  const TOP = 4
-  const resources = computed(() => {
-    const x = s.value
-    if (!x) return []
-    const pick = (i) => {
-      const per = x.containers
-        .map((c) => ({ name: x.hosts.length > 1 || x.containers.length === 1 ? c.host : c.name, chart: containerSeries(c, c.hostObj, tel.state.series[c.host], tel.period.value)[i] }))
-        .filter((p) => p.chart.series[0].values.some((v) => v != null))
-      const top = per.slice(0, TOP).map((p) => ({ name: p.name, values: p.chart.series[0].values }))
-      const others = per.slice(TOP)
-      if (others.length) top.push({ name: t('services.page.others', others.length), values: top[0].values.map((_, k) => others.reduce((n, p) => n + (p.chart.series[0].values[k] ?? 0), 0)) })
-      return top
-    }
-    const flat = (base, d) => x.wave.map((w) => (w == null ? null : +(base * (1 + (w - 1) * d)).toFixed(1)))
-    const own = (base, d) => [{ name: x.name, values: flat(base, d) }]
-    const list = x.containers.length ? [pick(0), pick(1)] : [own(x.cpu, 1), own(x.mem, 0.1)]
-    return [
-      { id: `${x.id}-cpu`, title: 'CPU', unit: '%', decimals: 1, series: list[0] },
-      { id: `${x.id}-mem`, title: t('hosts.chart.memory'), unit: t('hosts.unit.mb'), decimals: 0, series: list[1] },
-      ...(x.containers.length ? [{ id: `${x.id}-net`, title: t('services.m.received'), unit: t('hosts.unit.kbps'), decimals: 0, series: pick(2) }] : []),
-    ].filter((c) => c.series.length)
-  })
+  const of = (get, empty = []) => computed(() => (s.value ? get(s.value) : empty))
+  const points = computed(() => finePoints(tel))
+  const timeAt = (i) => points.value.start + i * points.value.stepMs
 
   const rules = computed(() => (s.value ? rulesOf(s.value).map((r) => ({ ...r, on: switched[`${s.value.id}/${r.key}`] ?? r.on })) : []))
 
@@ -203,13 +183,19 @@ export function useServicePage(id) {
     twins: computed(() => (s.value?.key ? rows.value.filter((x) => x.key === s.value.key && x.id !== s.value.id).length : 0)),
     hosts: computed(() => hosts.value.filter((h) => s.value?.hosts.includes(h.id))),
     source: computed(() => (s.value?.source ? src.byId(s.value.source) : null)),
-    resources,
+    /** Lanes on a shared axis: type indicators, resources, logs */
+    lanes: of((x) => lanesOf(x, tel, TYPES[x.type] ? t('services.page.typed', { type: typeLabel(x) }) : t('services.page.requests'))),
+    states: of((x) => statesOf(x, tel)),
+    incident: of(incidentOf, null),
+    events: of(eventsOf),
+    frequent: of((x) => frequentLines(x, tel)),
+    /** Who else is in the same stack */
+    neighbours: of((x) => (x.stack ? sortServices(rows.value.filter((y) => y.id !== x.id && y.stack === x.stack && y.project.id === x.project.id && (x.swarm || !x.hosts.length || !y.hosts.length || y.hosts.some((h) => x.hosts.includes(h))))).slice(0, 6) : [])),
     rules,
     setRule: (key, on) => (switched[`${s.value.id}/${key}`] = on),
     points: {
-      axis: computed(() => tel.axisLabels.value),
-      tips: computed(() => tel.labels.value),
-      timeAt: tel.timeAt,
+      tips: computed(() => Array.from({ length: points.value.n }, (_, i) => stamp(timeAt(i)))),
+      timeAt,
       period: computed(() => tel.state.period),
       zoom: null,
       logs: true,

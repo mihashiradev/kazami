@@ -12,18 +12,19 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
-import ChartPanel from '@/components/charts/ChartPanel.vue'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
-import GaugeTile from '@/components/hosts/GaugeTile.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
 import ConnectModal from '@/components/services/ConnectModal.vue'
+import ServiceAside from '@/components/services/ServiceAside.vue'
+import ServiceErrors from '@/components/services/ServiceErrors.vue'
 import ServiceLinks from '@/components/services/ServiceLinks.vue'
+import ServiceTimeline from '@/components/services/ServiceTimeline.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
-import { bytesMb, num, timeAgo } from '@/lib/format'
-import { TYPES, iconOf, typeLabel } from '@/lib/services'
+import { timeAgo } from '@/lib/format'
+import { iconOf, typeLabel } from '@/lib/services'
 import { t } from '@/i18n'
 
 // Service page: how the program is doing as a whole, what it consists of and what is known about it.
@@ -33,7 +34,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, s, twins, hosts, source, resources, rules, setRule, points } = useServicePage(() => route.params.id)
+const { state, s, twins, hosts, source, lanes, states, incident, events, frequent, neighbours, rules, setRule, points } = useServicePage(() => route.params.id)
 const crumbs = [{ label: t('services.list.title'), to: '/services' }]
 
 const tabs = computed(() => [
@@ -48,17 +49,13 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'summary' ? undefined : v } }),
 })
 
-const gauges = computed(() => {
-  const x = s.value
-  const many = x.total > 1
-  const sum = many ? t(x.origin === 'otlp' ? 'services.page.sumInstances' : 'services.page.sumContainers') : ''
-  return [
-    ...x.main.map(({ key, label, value, unit, sub, ratio = null, level = 'ok' }) => ({ key, label, value, unit, sub, ratio, level })),
-    { key: 'cpu', label: 'CPU', value: num(x.cpu, 1), unit: '%', sub: sum },
-    { key: 'ram', label: t('hosts.chart.memory'), value: bytesMb(x.mem), sub: sum },
-    ...(x.restarts == null || x.main.length > 3 ? [] : [{ key: 'restarts', label: t('services.page.restarts'), value: String(x.restarts), sub: t(many ? 'services.page.restartsAll' : 'services.page.restartsOne'), level: x.restarts > 2 ? 'crit' : 'ok' }]),
-  ]
+// What is wrong, if there is no separate alert about it
+const ISSUE = { restarting: 'containers.page.issueRestarting', exited: 'containers.page.issueExited', unhealthy: 'containers.page.issueUnhealthy' }
+const issue = computed(() => {
+  const c = s.value.alerts.length ? null : s.value.containers.find((x) => ISSUE[x.stateKey] && x.reason)
+  return c && { title: t(ISSUE[c.stateKey]), text: [s.value.total > 1 && c.host, c.reason, timeAgo(c.sinceMin)].filter(Boolean).join(' · '), tone: c.state.dot }
 })
+const critical = computed(() => [...s.value.alerts, ...s.value.hostAlerts].some((a) => a.severity === 'critical') || issue.value?.tone === 'crit')
 
 const sort = ref({ key: 'attention', dir: 'desc' })
 const containerGroups = computed(() => [{ key: 'all', label: null, rows: sortContainers(s.value.containers, sort.value) }])
@@ -102,23 +99,14 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
       </ul>
     </header>
 
-    <ul v-if="s.alerts.length || s.hostAlerts.length" class="svc__alerts" :class="{ 'is-crit': [...s.alerts, ...s.hostAlerts].some((a) => a.severity === 'critical') }">
-      <li v-for="a in s.alerts" :key="a.id"><UiStatusDot :status="a.severity === 'critical' ? 'crit' : 'warn'" /><span><b>{{ a.name }}</b> · {{ a.value }} · {{ timeAgo(a.sinceMin) }}</span></li>
+    <ul v-if="s.alerts.length || s.hostAlerts.length || issue" class="svc__alerts" :class="{ 'is-crit': critical }">
+      <li v-if="issue"><UiStatusDot :status="issue.tone" /><span><b>{{ issue.title }}</b> · {{ issue.text }}</span></li>
+      <li v-for="a in s.alerts" :key="a.id"><UiStatusDot :status="a.severity === 'critical' ? 'crit' : 'warn'" /><span><b>{{ a.name }}</b> · {{ [a.value, s.reason, timeAgo(a.sinceMin)].filter(Boolean).join(' · ') }}</span></li>
       <li v-for="a in s.hostAlerts" :key="a.id">
         <UiStatusDot :status="a.severity === 'critical' ? 'crit' : 'warn'" />
         <RouterLink :to="`/hosts/${a.host}`">{{ t('services.page.onHost', { host: a.host, alert: a.name, value: a.value }) }}</RouterLink>
       </li>
     </ul>
-
-    <section class="svc__gauges" :aria-label="t('hosts.host.gaugesAria')">
-      <GaugeTile v-for="g in gauges" :key="g.key" v-bind="g" />
-    </section>
-
-    <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
-    <p v-if="twins || s.joined" class="svc__same">
-      <span>{{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}</span>
-      <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
-    </p>
 
     <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" class="svc__tabs" />
 
@@ -131,18 +119,19 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
         <UiButton variant="primary" @click="connecting = true"><Plug />{{ t('services.offer.action') }}</UiButton>
       </section>
 
-      <section v-if="s.charts.length" class="svc__sec">
-        <h2>{{ TYPES[s.type] ? t('services.page.typed', { type: typeLabel(s) }) : t('services.page.requests') }}</h2>
-        <div class="svc__grid">
-          <ChartPanel v-for="c in s.charts" :key="c.id" :chart="c" :labels="points.axis.value" :tip-labels="points.tips.value" :height="150" />
+      <div class="svc__layout">
+        <div class="svc__main">
+          <ServiceTimeline v-if="lanes.length || states.length" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'" />
+          <ServiceErrors :lines="frequent" :query="logQuery" />
         </div>
-      </section>
-      <section v-if="resources.length" class="svc__sec">
-        <h2>{{ t('services.page.resources') }}</h2>
-        <div class="svc__grid">
-          <ChartPanel v-for="c in resources" :key="c.id" :chart="c" :labels="points.axis.value" :tip-labels="points.tips.value" :height="150" />
-        </div>
-      </section>
+        <ServiceAside :service="s" :events="events" :neighbours="neighbours">
+          <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
+          <p v-if="twins || s.joined" class="svc__same">
+            {{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}
+            <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
+          </p>
+        </ServiceAside>
+      </div>
       <SelectionBar :points="points" :query="logQuery" />
     </template>
 
@@ -237,11 +226,12 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
 
 .svc__same {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin: -14px 0 26px;
-  padding: 0 18px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 12px 10px 6px;
+  border-top: 1px solid var(--line);
   font-size: 13px;
   line-height: 1.45;
   color: var(--color-slate-gray);
@@ -294,34 +284,33 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
   text-underline-offset: 3px;
 }
 
-.svc__gauges {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
 .svc__tabs {
   margin-bottom: 20px;
 }
 
-.svc__sec {
-  margin-bottom: 28px;
+/* Charts and details side by side; on a narrow screen the details move down */
+.svc__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 22cqi, 400px);
+  gap: 12px;
+  align-items: start;
+}
+
+.svc__main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+@container (max-width: 1080px) {
+  .svc__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .svc h2 {
   font-size: 15px;
   font-weight: 500;
-}
-
-.svc__sec h2 {
-  margin-bottom: 12px;
-}
-
-.svc__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-  gap: 12px;
 }
 
 .svc__offer {
@@ -330,7 +319,7 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
   align-items: center;
   justify-content: space-between;
   gap: 14px 28px;
-  margin-bottom: 26px;
+  margin-bottom: 12px;
   padding: 18px 20px;
   border-radius: var(--radius-card);
   box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -406,10 +395,6 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
 @media (max-width: 639.98px) {
   .svc {
     padding: 18px 14px 64px;
-  }
-
-  .svc__gauges {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

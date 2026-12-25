@@ -62,6 +62,8 @@ const S = (key) => t(`services.m.${key}`)
  * Metrics of a service by its type.
  * wave — load of the service's hosts relative to usual (1 — as always), null — the host was silent.
  * main — main numbers (the first two show in the list), charts — ready-made charts.
+ * A chart has: of — which main number it shows, kind — bars | mirror (otherwise a line),
+ * compare — comparing with yesterday makes sense, min — bottom of the scale.
  */
 export function typedMetrics(s, wave) {
   const load = s.origin === 'otlp' ? s.load : { ...DEFAULT[s.type], ...LOAD[s.id] }
@@ -89,12 +91,12 @@ export function typedMetrics(s, wave) {
         { key: 'size', label: S('dbSize'), value: num(lastValue(size), size.at(-1) < 100 ? 1 : 0), unit: t('services.unit.gb'), sub: S('allDbs') },
       ],
       charts: [
-        chart('connections', '', 0, [{ name: S('active'), values: active }, { name: S('idle'), values: idle }, { name: S('waiting'), values: waiting }], { stacked: true, ...limit(load.max, num(load.max)) }),
-        chart('transactions', PER_SEC, 0, [{ name: 'commit', values: tps }, { name: 'rollback', values: line(load.tps * 0.006, 'rb', { noise: 0.8, d: 1 }) }]),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { max: 100 }),
+        chart('connections', '', 0, [{ name: S('active'), values: active }, { name: S('idle'), values: idle }, { name: S('waiting'), values: waiting }], { of: 'conn', stacked: true, ...limit(load.max, num(load.max)) }),
+        chart('transactions', PER_SEC, 0, [{ name: 'commit', values: tps }, { name: 'rollback', values: line(load.tps * 0.006, 'rb', { noise: 0.8, d: 1 }) }], { of: 'tps', compare: true }),
+        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
         chart('rows', t('services.unit.kPerSec'), 1, [{ name: S('read'), values: line(load.rows, 'rr', { noise: 0.3, d: 1 }) }, { name: S('written'), values: line(load.rows * 0.07, 'rw', { noise: 0.4, d: 1 }) }]),
-        chart('slowQueries', '', 0, [{ name: S('over5s'), values: line(load.slow, 'slow', { noise: 1.6 }) }, { name: S('locks'), values: line(load.slow * 0.6, 'lock', { noise: 2 }) }]),
-        chart('dbSize', t('services.unit.gb'), 1, [{ name: S('allDbs'), values: size }]),
+        chart('slowQueries', '', 0, [{ name: S('over5s'), values: line(load.slow, 'slow', { noise: 1.6 }) }, { name: S('locks'), values: line(load.slow * 0.6, 'lock', { noise: 2 }) }], { kind: 'bars', stacked: true }),
+        chart('dbSize', t('services.unit.gb'), 1, [{ name: S('allDbs'), values: size }], { of: 'size' }),
       ],
     }
   }
@@ -112,10 +114,10 @@ export function typedMetrics(s, wave) {
         { key: 'slow', label: S('slowQueries'), value: num(load.slow, 1), unit: PER_SEC, sub: S('nowSub') },
       ],
       charts: [
-        chart('connections', '', 0, [{ name: S('open'), values: conn }], limit(load.max, num(load.max))),
-        chart('queries', PER_SEC, 0, [{ name: S('read'), values: qps }, { name: S('written'), values: line(load.qps * 0.12, 'w', { noise: 0.4 }) }]),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { max: 100 }),
-        chart('slowQueries', PER_SEC, 1, [{ name: S('slowQueries'), values: line(load.slow, 'slow', { noise: 1.6, d: 1 }) }]),
+        chart('connections', '', 0, [{ name: S('open'), values: conn }], { of: 'conn', ...limit(load.max, num(load.max)) }),
+        chart('queries', PER_SEC, 0, [{ name: S('read'), values: qps }, { name: S('written'), values: line(load.qps * 0.12, 'w', { noise: 0.4 }) }], { of: 'qps', compare: true }),
+        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
+        chart('slowQueries', PER_SEC, 1, [{ name: S('slowQueries'), values: line(load.slow, 'slow', { noise: 1.6, d: 1 }) }], { of: 'slow', kind: 'bars', stacked: true }),
       ],
     }
   }
@@ -133,9 +135,9 @@ export function typedMetrics(s, wave) {
         { key: 'keys', label: S('keys'), value: num(load.keys, 1), unit: t('services.unit.mln'), sub: S('allDbs') },
       ],
       charts: [
-        chart('commands', PER_SEC, 0, [{ name: 'GET', values: line(load.ops * 0.7, 'get') }, { name: 'SET', values: line(load.ops * 0.18, 'set') }, { name: S('others'), values: line(load.ops * 0.12, 'oth') }], { stacked: true }),
-        chart('memoryUsed', t('hosts.unit.mb'), 0, [{ name: S('used'), values: mem }], limit(load.max, bytesMb(load.max))),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { max: 100 }),
+        chart('commands', PER_SEC, 0, [{ name: 'GET', values: line(load.ops * 0.7, 'get') }, { name: 'SET', values: line(load.ops * 0.18, 'set') }, { name: S('others'), values: line(load.ops * 0.12, 'oth') }], { of: 'ops', stacked: true, compare: true }),
+        chart('memoryUsed', t('hosts.unit.mb'), 0, [{ name: S('used'), values: mem }], { of: 'mem', bytes: true, ...limit(load.max, bytesMb(load.max)) }),
+        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
         chart('clients', '', 0, [{ name: S('open'), values: line(load.clients, 'cl', { amp: 0.4 }) }]),
         chart('evicted', PER_SEC, 1, [{ name: S('evicted'), values: line(load.evicted, 'ev') }, { name: S('expired'), values: line(load.ops * 0.004, 'exp', { noise: 0.6, d: 1 }) }]),
       ],
@@ -159,13 +161,13 @@ export function typedMetrics(s, wave) {
       ...(nginx ? [{ key: 'active', label: S('connections'), value: num(lastValue(line(load.active, 'act'))), unit: '', sub: S('nowSub') }] : []),
     ],
     charts: [
-      chart('requestsByCode', PER_SEC, 1, [{ name: '2xx', values: share(0.92) }, { name: '3xx', values: share(0.05) }, { name: '4xx', values: share(0.025) }, { name: '5xx', values: failed }], { stacked: true }),
-      chart('errors', '%', 1, [{ name: '5xx', values: err }], { threshold: { value: 5, label: t('services.m.alertAt', { v: '5 %' }) } }),
-      chart('latency', MS, 0, [{ name: 'p95', values: p95 }, { name: 'p50', values: line(load.p50 ?? load.p95 * 0.3, 'p50', { amp: 0.5, noise: 0.25 }) }]),
+      chart('requestsByCode', PER_SEC, 1, [{ name: '2xx', values: share(0.92) }, { name: '3xx', values: share(0.05) }, { name: '4xx', values: share(0.025) }, { name: '5xx', values: failed }], { of: 'rps', kind: 'bars', stacked: true, compare: true, colors: ['var(--series-1)', 'var(--series-4)', 'var(--status-warn)', 'var(--status-crit)'] }),
+      chart('errors', '%', 1, [{ name: '5xx', values: err }], { of: 'err', threshold: { value: 5, label: t('services.m.alertAt', { v: '5 %' }) } }),
+      chart('latency', MS, 0, [{ name: 'p95', values: p95 }, { name: 'p50', values: line(load.p50 ?? load.p95 * 0.3, 'p50', { amp: 0.5, noise: 0.25 }) }], { of: 'p95', compare: true }),
       ...(nginx
         ? [
-            chart('connections', '', 0, [{ name: S('active'), values: line(load.active, 'act') }]),
-            chart('traffic', t('hosts.unit.mbit'), 0, [{ name: S('sent'), values: line(load.out, 'out') }, { name: S('in'), values: line(load.out * 0.08, 'in') }]),
+            chart('connections', '', 0, [{ name: S('active'), values: line(load.active, 'act') }], { of: 'active' }),
+            chart('traffic', t('hosts.unit.mbit'), 0, [{ name: S('in'), values: line(load.out * 0.08, 'in') }, { name: S('sent'), values: line(load.out, 'out') }], { kind: 'mirror' }),
           ]
         : []),
     ],

@@ -1,0 +1,391 @@
+<script setup>
+import { computed, ref } from 'vue'
+import LaneChart from '@/components/charts/LaneChart.vue'
+import { useCrosshair } from '@/composables/useCrosshair'
+import { useElementSize } from '@/composables/useElementSize'
+import { bytesMb, num } from '@/lib/format'
+import { roundTimes } from '@/lib/time'
+import { t } from '@/i18n'
+
+// A service over time: state, readings and logs one under another on one axis.
+// The cursor is shared: you see what happened to everything else at the moment of the failure
+const props = defineProps({
+  groups: { type: Array, required: true }, // [{ key, title, note, legend, lanes }]
+  states: { type: Array, default: () => [] },
+  incident: { type: Object, default: null }, // { at, tone }
+  points: { type: Object, required: true },
+})
+defineEmits(['containers'])
+
+const MAX = 5
+const hover = useCrosshair()
+const axis = ref(null)
+const { width } = useElementSize(axis)
+
+const count = computed(() => props.points.tips.value.length)
+const start = computed(() => props.points.timeAt(0))
+const end = computed(() => props.points.timeAt(count.value - 1))
+const share = (ms) => (ms - start.value) / (end.value - start.value)
+const ticks = computed(() => roundTimes(start.value, end.value, Math.max(2, Math.floor(width.value / 110))).map((x) => ({ ...x, x: share(x.ms) * width.value })).filter((x) => x.x > 16 && x.x < width.value - 16))
+const cursor = computed(() => (hover.value == null || hover.value >= count.value ? null : { x: (hover.value / (count.value - 1)) * width.value, text: props.points.tips.value[hover.value] }))
+const zone = computed(() => (props.incident ? { x: Math.max(0, Math.min(1, share(props.incident.at))), tone: props.incident.tone } : null))
+const compared = computed(() => props.groups.some((g) => g.lanes.some((l) => l.prev)))
+const week = computed(() => props.points.period.value === '7d')
+
+const index = computed(() => (hover.value == null || hover.value >= count.value ? count.value - 1 : hover.value))
+const show = (lane, v) => (v == null ? '—' : lane.bytes ? bytesMb(v) : num(v, lane.decimals))
+const sum = (lane, i) => (lane.stacked ? lane.series.reduce((n, s) => (s.values[i] == null ? n : (n ?? 0) + s.values[i]), null) : lane.series[0].values[i])
+const swatch = (lane, k) => lane.colors?.[k] ?? `var(--series-${(k % 5) + 1})`
+
+/** The number on the left: under the cursor, or the last one without it. For logs without a cursor, the total for the period */
+function head(lane) {
+  const i = index.value
+  if (lane.total && hover.value == null) return { value: num(lane.total.value), unit: lane.total.label, level: lane.total.level }
+  const value = sum(lane, i)
+  return { value: show(lane, value), unit: lane.bytes || value == null ? '' : lane.total ? t('services.page.linesUnit') : lane.unit, level: hover.value == null ? lane.level : 'ok' }
+}
+const past = (lane) => (lane.prev ? t(week.value ? 'services.page.weekAgo' : 'services.page.yesterday', { v: show(lane, lane.prev[index.value]) }) : '')
+const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
+</script>
+
+<template>
+  <section class="tl" :aria-label="t('services.page.timeline')">
+    <div v-if="states.length" class="tl__states">
+      <div v-for="(s, k) in states.slice(0, MAX)" :key="s.id" class="tl__row">
+        <span class="tl__state">
+          <template v-if="states.length === 1">{{ t('services.list.state') }}</template>
+          <RouterLink v-else :to="s.to">{{ s.name }}</RouterLink>
+        </span>
+        <div class="tl__strip" role="img" :aria-label="`${s.name}: ${s.label}`">
+          <i v-for="p in s.parts" :key="p.from" :class="`is-${p.tone}`" :style="{ flexGrow: p.to - p.from }" />
+        </div>
+        <button v-if="k === MAX - 1 && states.length > MAX" type="button" class="tl__more" @click="$emit('containers')">{{ t('services.page.more', { n: states.length - MAX }) }}</button>
+      </div>
+    </div>
+
+    <div v-for="(g, n) in groups" :key="g.key" class="tl__group">
+      <header v-if="g.title" class="tl__head">
+        <h2>{{ g.title }}</h2>
+        <span v-if="g.note">{{ g.note }}</span>
+        <ul v-if="g.legend.length" class="tl__legend">
+          <li v-for="(name, k) in g.legend" :key="name"><i :style="{ background: `var(--series-${(k % 5) + 1})` }" />{{ name }}</li>
+        </ul>
+        <span v-if="n === 0 && compared" class="tl__prev"><i />{{ week ? t('services.page.weekAgoLegend') : t('services.page.yesterdayLegend') }}</span>
+      </header>
+
+      <div v-for="lane in g.lanes" :key="lane.id" class="tl__row tl__lane">
+        <div class="tl__info">
+          <h3>{{ lane.title }}</h3>
+          <p v-if="lane.kind === 'mirror'" class="tl__pair tnum">
+            <span v-for="(s, k) in lane.series" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}<b>{{ show(lane, s.values[index]) }}</b></span>
+            <small>{{ lane.unit }}</small>
+          </p>
+          <template v-else>
+            <p class="tl__value tnum" :class="`is-${head(lane).level}`">{{ head(lane).value }}<small>{{ head(lane).unit }}</small></p>
+            <p v-if="under(lane)" class="tl__sub tnum">{{ under(lane) }}</p>
+            <ul v-if="lane.series.length > 1 && !g.legend.length" class="tl__legend">
+              <li v-for="(s, k) in lane.series" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}</li>
+            </ul>
+          </template>
+        </div>
+        <LaneChart :lane="lane" :incident="zone" :height="lane.kind !== 'mirror' && lane.series.length > 1 && !g.legend.length ? 104 : 92" />
+      </div>
+    </div>
+
+    <div class="tl__row tl__axis" aria-hidden="true">
+      <span />
+      <div ref="axis" class="tl__times tnum">
+        <span v-for="x in ticks" :key="x.ms" :class="{ 'is-dim': cursor && Math.abs(cursor.x - x.x) < 54 }" :style="{ left: `${x.x}px` }">{{ x.text }}</span>
+        <b v-if="cursor" :style="{ left: `${Math.min(width - 24, Math.max(24, cursor.x))}px` }">{{ cursor.text }}</b>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.tl {
+  --scale: 58px;
+  container-type: inline-size;
+  min-width: 0;
+  padding: 16px 8px 6px 20px;
+  border-radius: var(--radius-card);
+  background: var(--surface-card-mist);
+}
+
+.tl__row {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+}
+
+/* ——— State ——— */
+.tl__states {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.tl__states .tl__row {
+  grid-template-columns: 208px minmax(0, 1fr) var(--scale);
+  align-items: center;
+}
+
+.tl__state {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-slate-gray);
+}
+
+.tl__state a:hover {
+  color: var(--color-ink-black);
+}
+
+.tl__strip {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.tl__strip i {
+  flex: 1 1 0;
+  min-width: 4px;
+  border-radius: 2px;
+  background: var(--neutral);
+}
+
+.tl__strip .is-ok {
+  background: var(--status-ok);
+}
+
+.tl__strip .is-warn {
+  background: var(--status-warn);
+}
+
+.tl__strip .is-crit {
+  background: var(--status-crit);
+}
+
+.tl__more {
+  padding-left: 8px;
+  font-size: 11.5px;
+  text-align: left;
+  color: var(--color-slate-gray);
+}
+
+/* ——— Group ——— */
+.tl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin-right: 12px;
+  padding: 10px 0 8px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.tl__head h2 {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-ink-black);
+}
+
+.tl__group + .tl__group .tl__head {
+  padding-top: 18px;
+}
+
+.tl__prev {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+}
+
+.tl__prev i {
+  width: 18px;
+  border-top: 2px dotted var(--color-slate-gray);
+}
+
+.tl__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 11px;
+  font-size: 11.5px;
+  color: var(--color-slate-gray);
+}
+
+.tl__legend li,
+.tl__pair span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tl__legend i,
+.tl__pair i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+/* ——— Lane ——— */
+.tl__lane {
+  border-top: 1px solid var(--line);
+}
+
+.tl__info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 6px 14px 6px 0;
+}
+
+.tl__info h3 {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--color-slate-gray);
+}
+
+.tl__value {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.4px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.tl__value small {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-slate-gray);
+}
+
+.tl__value.is-warn {
+  color: var(--warn-mid);
+}
+
+.tl__value.is-crit {
+  color: var(--status-crit);
+}
+
+.tl__sub {
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-slate-gray);
+}
+
+.tl__info .tl__legend {
+  margin-top: 3px;
+}
+
+.tl__pair {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.tl__pair b {
+  margin-left: auto;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.2px;
+  color: var(--color-ink-black);
+}
+
+.tl__pair small {
+  position: absolute;
+  top: -20px;
+  right: 0;
+  font-size: 11.5px;
+}
+
+/* ——— Axis: on a long service it sticks to the bottom of the screen so the time under the cursor stays visible ——— */
+.tl__axis {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-bottom: 6px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-card-mist);
+}
+
+.tl__times {
+  position: relative;
+  height: 24px;
+  margin-right: var(--scale);
+  font-size: 11.5px;
+  color: var(--color-slate-gray);
+}
+
+.tl__times > * {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.tl__times .is-dim {
+  opacity: 0;
+}
+
+.tl__times b {
+  padding: 0 8px;
+  border-radius: 9999px;
+  font-weight: 500;
+  color: var(--color-paper-white);
+  background: var(--color-ink-black);
+}
+
+/* Narrow: the label is above the chart, not to the left */
+@container (max-width: 680px) {
+  .tl__row,
+  .tl__states .tl__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tl__states .tl__row {
+    gap: 5px;
+  }
+
+  .tl__strip {
+    margin-right: var(--scale);
+  }
+
+  .tl__info {
+    padding: 12px 12px 2px 0;
+  }
+
+  .tl__pair small {
+    position: static;
+  }
+
+  .tl__pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+  }
+
+  .tl__pair b {
+    margin-left: 2px;
+  }
+
+  .tl__axis > span {
+    display: none;
+  }
+}
+</style>

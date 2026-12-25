@@ -107,14 +107,16 @@ const map = (values, fn) => values.map((v, i) => (v == null ? null : fn(v, i)))
 const r1 = (v) => Math.round(v * 10) / 10
 
 /**
- * Container series for the period. A restart loop looks like a memory "sawtooth" up to the limit,
+ * Container series for the period. Before a restart loop memory grows to the limit, then a "sawtooth";
  * a crashed container is a break in the data at the moment of the crash.
  */
 export function containerSeries(c, host, hostBase, period) {
   const k = c.id
   const ratio = (v) => v / (host.base.cpu || 1)
-  let cpu = map(hostBase.cpu, (v, i) => r1(Math.max(0.05, c.cpu * ratio(v) * (1 + noiseAt(`${k}cpu`, i) * 0.5))))
-  let mem = map(hostBase.cpu, (_, i) => Math.round(c.memMb * (1 + noiseAt(`${k}mem`, i) * 0.06)))
+  // A stopped one is at zero now, but it worked before it stopped
+  const usual = { cpu: c.cpu || 0.9, mem: c.memMb || c.memLimitMb * 0.55 }
+  let cpu = map(hostBase.cpu, (v, i) => r1(Math.max(0.05, usual.cpu * ratio(v) * (1 + noiseAt(`${k}cpu`, i) * 0.5))))
+  let mem = map(hostBase.cpu, (_, i) => Math.round(usual.mem * (1 + noiseAt(`${k}mem`, i) * 0.06)))
   const share = Math.min(0.25, Math.max(0.02, c.cpu / 40))
   let rx = map(hostBase.net, (v, i) => r1(v * 128 * share * 0.6 * (1 + noiseAt(`${k}rx`, i) * 0.4)))
   let tx = map(hostBase.net, (v, i) => r1(v * 128 * share * 0.4 * (1 + noiseAt(`${k}tx`, i) * 0.4)))
@@ -122,10 +124,12 @@ export function containerSeries(c, host, hostBase, period) {
   let write = map(hostBase.cpu, (v, i) => r1(Math.max(0, share * 2 * ratio(v) * (1 + noiseAt(`${k}bw`, i)))))
 
   if (c.status === 'restarting') {
-    // Memory grows to the limit, the container is killed (OOM) and starts again
-    const cycle = 4
-    mem = mem.map((v, i) => (v == null ? null : Math.round(c.memLimitMb * (0.35 + ((i % cycle) / (cycle - 1)) * 0.64))))
-    cpu = cpu.map((v, i) => (v == null ? null : i % cycle === 0 ? r1(v * 2.2) : v))
+    // Memory leaks up to the limit, the container is killed (OOM), starts again and hits the limit again
+    const last = period.points - 1
+    const cut = Math.max(1, last - Math.floor(c.sinceMin / period.step))
+    const fresh = (i) => i > cut && (last - i) % 2 === 1
+    mem = map(mem, (v, i) => Math.round(i <= cut ? c.memLimitMb * (0.42 + 0.55 * (i / cut) ** 1.6 + noiseAt(`${k}mem`, i) * 0.03) : c.memMb * (fresh(i) ? 0.45 : 1)))
+    cpu = map(cpu, (v, i) => (fresh(i) ? r1(v * 2.2) : v))
   }
 
   if (c.status === 'exited' || c.status === 'stopped') {
