@@ -2,14 +2,16 @@
 import { Search, X } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import OrgSwitcher from './OrgSwitcher.vue'
+import ProjectSwitcher from './ProjectSwitcher.vue'
 import SidebarItem from './SidebarItem.vue'
 import SidebarGroup from './SidebarGroup.vue'
 import { computed } from 'vue'
-import { MAIN_NAV, ALL_PROJECTS, SETTINGS_NAV } from '@/config/navigation'
+import { MAIN_NAV, SETTINGS_NAV } from '@/config/navigation'
 import AccountMenu from '@/components/account/AccountMenu.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { useLayout } from '@/composables/useLayout'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { useShell } from '@backend/shell'
 import { t } from '@/i18n'
 
@@ -20,8 +22,16 @@ const auth = useAuth()
 const canSettings = computed(() => auth.allowed('org') || auth.allowed('users') || auth.allowed('sources'))
 const { current: org } = useOrganizations()
 
-const { counts, projects, favorites } = useShell()
-const nav = computed(() => MAIN_NAV.filter((item) => item.to !== '/ai' || auth.aiOn.value).map((item) => ({ ...item, count: counts.value[item.to] })))
+const { counts, favorites } = useShell()
+const { project } = useProjectScope()
+// With a project selected, its overview is the "Overview"
+const nav = computed(() =>
+  MAIN_NAV.filter((item) => item.to !== '/ai' || auth.aiOn.value).map((item) => ({
+    ...item,
+    count: counts.value[item.to],
+    ...(item.to === '/' && project.value && { to: `/projects/${project.value.id}` }),
+  })),
+)
 </script>
 
 <template>
@@ -36,25 +46,16 @@ const nav = computed(() => MAIN_NAV.filter((item) => item.to !== '/ai' || auth.a
       </UiButton>
     </div>
 
+    <ProjectSwitcher v-if="org" />
+
     <div class="sidebar__scroll">
       <!-- Without an organization there are no sections: only the profile and help -->
       <template v-if="org">
         <nav :aria-label="t('layout.sidebar.main')">
           <SidebarGroup>
-            <SidebarItem v-for="item in nav" :key="item.to" v-bind="item" />
+            <SidebarItem v-for="item in nav" :key="item.label" v-bind="item" />
           </SidebarGroup>
         </nav>
-
-        <SidebarGroup :title="t('layout.sidebar.projects')">
-          <SidebarItem
-            v-for="p in projects"
-            :key="p.id"
-            :to="`/projects/${p.id}`"
-            :label="p.name"
-            :badge="{ letter: p.letter, tint: p.tint }"
-          />
-          <SidebarItem v-bind="ALL_PROJECTS" exact />
-        </SidebarGroup>
 
         <SidebarGroup :title="t('layout.sidebar.favorites')">
           <SidebarItem v-for="f in favorites" :key="f.to" v-bind="f" exact />

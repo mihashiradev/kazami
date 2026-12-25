@@ -11,6 +11,7 @@ import MetricsResult from '@/components/metrics/MetricsResult.vue'
 import MetricBrowser from '@/components/metrics/MetricBrowser.vue'
 import QueryBuilder from '@/components/metrics/QueryBuilder.vue'
 import { useMetrics } from '@backend/metrics'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { useAuth } from '@/composables/useAuth'
 import { useMetricQueries } from '@/composables/useMetricQueries'
 import { usePreference } from '@/composables/usePreference'
@@ -149,6 +150,7 @@ async function copy(text, key) {
   }
 }
 const shareLink = () => copy(window.location.href, 'link')
+const { project } = useProjectScope()
 </script>
 
 <template>
@@ -162,6 +164,9 @@ const shareLink = () => copy(window.location.href, 'link')
         <div>
           <h1>{{ t('metrics.title') }}</h1>
           <p>{{ t('metrics.subtitle') }}</p>
+          <i18n-t v-if="project" keypath="metrics.scopeHint" tag="p">
+            <template #filter><code>{project="{{ project.id }}"}</code></template>
+          </i18n-t>
         </div>
         <div class="mpage__head-actions">
           <UiButton size="sm" variant="ghost" @click="shareLink">

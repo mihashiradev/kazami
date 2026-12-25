@@ -9,6 +9,7 @@ import { dashboardList } from './dashboards'
 import { useProjects } from './projects'
 import { useSources } from './sources'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { t } from '@/i18n'
 
 const auth = useAuth()
@@ -19,13 +20,13 @@ export function useShell() {
   alertList.use()
   dashboardList.use()
   const src = useSources()
+  const { inScope } = useProjectScope()
   return {
-    counts: computed(() => ({ '/alerts': firing.value.length, '/sources': src.counts.value.unknown })),
-    projects,
-    // Recently changed first
+    counts: computed(() => ({ '/alerts': firing.value.filter((a) => inScope(a.labels.project)).length, '/sources': src.counts.value.unknown })),
+    // Favorite dashboards of the selected project and shared ones; recently changed first
     favorites: computed(() =>
       dashboardList.items.value
-        .filter((d) => d.favorite)
+        .filter((d) => d.favorite && (!d.project || inScope(d.project)))
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .map((d) => ({ to: `/dashboards/${d.id}`, label: d.title, icon: DASH_ICONS[d.icon], iconColor: colorValue(d.color) })),
     ),

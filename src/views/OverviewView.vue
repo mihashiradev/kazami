@@ -12,6 +12,7 @@ import OverviewSimple from '@/components/overview/OverviewSimple.vue'
 import OverviewCustom from '@/components/overview/OverviewCustom.vue'
 import NextSteps from '@/components/overview/NextSteps.vue'
 import { useOverview } from '@/composables/useOverview'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { useAuth } from '@/composables/useAuth'
 import { waitingFirstHost } from '@/composables/useSetup'
 import { t } from '@/i18n'
@@ -41,6 +42,9 @@ const mode = computed(() => ov.state.mode)
 // Only the custom view has a setup mode. From settings one can go straight into it: /?edit=1
 const route = useRoute()
 const router = useRouter()
+// A project is selected: show its overview. This does not affect editing the general overview (/?edit=1)
+const { project } = useProjectScope()
+if (!route.query.edit) watch(project, (p) => p && router.replace(`/projects/${p.id}`), { immediate: true })
 const editing = ref(mode.value === 'custom' && route.query.edit === '1')
 if (route.query.edit) router.replace({ query: {} })
 watch(mode, (m) => m !== 'custom' && (editing.value = false))

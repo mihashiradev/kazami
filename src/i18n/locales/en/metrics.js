@@ -1,6 +1,7 @@
 export default {
   title: 'Metrics',
   subtitle: 'PromQL queries across hosts, containers, logs and OTLP services',
+  scopeHint: 'The project selected on the left does not apply to queries: add {filter} to the metric',
   link: 'Link',
   linkCopied: 'Link copied',
   runFailed: 'Failed to run: {msg}',

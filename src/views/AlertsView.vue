@@ -17,6 +17,7 @@ import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import { useAlertHistory, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { useOrganizations } from '@/composables/useOrganizations'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { matcherText, ruleText, ruleWhen, severityInfo } from '@/lib/alerting'
 import { duration, normalize } from '@/lib/format'
 import { clock, dayShort, stamp } from '@/lib/time'
@@ -34,19 +35,30 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'active' ? undefined : v } }),
 })
 
+// ——— Selected project ———
+const { project, inScope } = useProjectScope()
+const active = computed(() => al.active.value.filter((a) => inScope(al.projectOf(a.labels))))
+// Shared rules and silences apply to this project too; others are those limited to another project or its host
+const ownRules = computed(() => al.state.rules.filter((r) => !r.project || inScope(r.project)))
+const ownSilences = computed(() =>
+  al.state.silences.filter((s) =>
+    s.matchers.every((m) => m.op !== '=' || !['project', 'host'].includes(m.label) || inScope(m.label === 'project' ? m.value : al.hostProject(m.value))),
+  ),
+)
+
 // ——— Counters ———
-const firing = computed(() => al.active.value.filter((a) => a.status === 'firing'))
+const firing = computed(() => active.value.filter((a) => a.status === 'firing'))
 const counts = computed(() => {
   const c = { firing: 0, pending: 0, acked: 0, silenced: 0 }
-  for (const a of al.active.value) c[a.status]++
+  for (const a of active.value) c[a.status]++
   return c
 })
 const critical = computed(() => firing.value.filter((a) => a.rule.severity === 'critical').length)
-const activeSilences = computed(() => al.state.silences.filter((s) => al.silenceActive(s)))
+const activeSilences = computed(() => ownSilences.value.filter((s) => al.silenceActive(s)))
 
 const tabs = computed(() => [
-  { value: 'active', label: t('alerts.view.tabs.active', { n: al.active.value.length }) },
-  { value: 'rules', label: t('alerts.view.tabs.rules', { n: al.state.rules.length }) },
+  { value: 'active', label: t('alerts.view.tabs.active', { n: active.value.length }) },
+  { value: 'rules', label: t('alerts.view.tabs.rules', { n: ownRules.value.length }) },
   { value: 'silences', label: t('alerts.view.tabs.silences', { n: activeSilences.value.length }) },
   { value: 'history', label: t('alerts.view.tabs.history') },
 ])
@@ -62,7 +74,7 @@ const tokens = computed(() => normalize(query.value.trim()).split(/\s+/).filter(
 const matchesQuery = (hay) => tokens.value.every((tok) => normalize(hay).includes(tok))
 
 const shown = computed(() =>
-  al.active.value
+  active.value
     .filter((a) => status.value === 'all' || a.status === status.value)
     .filter((a) => severity.value === 'all' || a.rule.severity === severity.value)
     .filter((a) => matchesQuery(`${a.rule.name} ${Object.values(a.labels).join(' ')}`))
@@ -116,7 +128,7 @@ function duplicateRule(r) {
 const confirmDelete = ref(null)
 const firingByRule = computed(() => {
   const out = {}
-  for (const a of al.active.value) {
+  for (const a of active.value) {
     out[a.ruleId] ??= { firing: 0, pending: 0 }
     if (a.state === 'firing') out[a.ruleId].firing++
     else out[a.ruleId].pending++
@@ -124,7 +136,7 @@ const firingByRule = computed(() => {
   return out
 })
 const rules = computed(() =>
-  al.state.rules
+  ownRules.value
     .filter((r) => matchesQuery(`${r.name} ${ruleText(r)}`))
     .sort((a, b) => Number(!!a.builtIn) - Number(!!b.builtIn) || Number(b.enabled) - Number(a.enabled) || SEV_ORDER[a.severity] - SEV_ORDER[b.severity]),
 )
@@ -153,7 +165,7 @@ function editSilence(s) {
 }
 const silences = computed(() => {
   const now = Date.now()
-  return [...al.state.silences]
+  return ownSilences.value
     .map((s) => ({ ...s, src: s, state: s.endsAt <= now ? 'expired' : s.startsAt > now ? 'planned' : 'active' }))
     .sort((a, b) => (a.state === 'expired') - (b.state === 'expired') || b.startsAt - a.startsAt)
 })
@@ -182,7 +194,7 @@ const HISTORY_OPTIONS = [
   { value: 'actions', label: t('alerts.history.actions') },
 ]
 const WHO = { all: '', fired: 'alerts', actions: 'people' }
-const past = useAlertHistory(() => (tab.value === 'history' ? { who: WHO[historyKind.value] } : null))
+const past = useAlertHistory(() => (tab.value === 'history' ? { who: WHO[historyKind.value], project: project.value?.id } : null))
 const historyRows = computed(() => past.items.value.filter((e) => matchesQuery(`${e.title} ${e.comment ?? ''} ${Object.values(e.labels ?? {}).join(' ')}`)))
 // Split by day
 const historyDays = computed(() => {
@@ -255,7 +267,7 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
       <ActiveAlertList v-if="shown.length" :alerts="shown" @open="openDetails" @silence="silenceAlert" />
       <div v-else-if="al.ready.value" class="alerts__empty">
         <UiStatusDot status="ok" />
-        <p>{{ al.active.value.length ? t('alerts.view.emptyFiltered') : t('alerts.view.emptyAll') }}</p>
+        <p>{{ active.length ? t('alerts.view.emptyFiltered') : t('alerts.view.emptyAll') }}</p>
       </div>
     </section>
 

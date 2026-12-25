@@ -9,6 +9,7 @@ import UiSegmented from '@/components/ui/UiSegmented.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
 import { useDashboards } from '@backend/dashboards'
 import { useProjects } from '@backend/projects'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
 import { typeInfo } from '@/lib/dashboards/widgets'
 import { normalize, timeAgo } from '@/lib/format'
@@ -16,8 +17,11 @@ import { t } from '@/i18n'
 
 // Dashboard list: favorites on top, search by name and tags.
 const router = useRouter()
-const { list, ready, failed, canCreate, scopes, create, setFavorite } = useDashboards()
+const { list: every, ready, failed, canCreate, scopes, create, setFavorite } = useDashboards()
 const { projects } = useProjects()
+const { inScope } = useProjectScope()
+// Shared dashboards show any project, so they are always visible
+const list = computed(() => every.value.filter((d) => !d.project || inScope(d.project)))
 const projectName = (id) => projects.value.find((p) => p.id === id)?.name ?? ''
 
 const query = ref('')

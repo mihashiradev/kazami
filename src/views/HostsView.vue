@@ -5,6 +5,7 @@ import { Plus } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { hasAlerts, useFleet } from '@backend/fleet'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -14,13 +15,15 @@ import HostsTable from '@/components/hosts/HostsTable.vue'
 import FleetMap from '@/components/hosts/FleetMap.vue'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import { usePreference } from '@/composables/usePreference'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { groupRows, sortRows } from '@/lib/hostRows'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
 
-const { rows: all, projects, ready, failed, canAdd } = useFleet()
+const { rows: fleet, projects, ready, failed, canAdd } = useFleet()
+const { project, inScope } = useProjectScope()
+const all = computed(() => fleet.value.filter((r) => inScope(r.project.id)))
 const query = ref('')
-const project = ref('all')
 const status = ref('all')
 // ?add=1: open the wizard right away (links from "Sources")
 const route = useRoute()
@@ -55,7 +58,6 @@ const metricOptions = [
   { value: 'disk', label: t('hosts.chart.disk') },
   { value: 'load', label: 'Load' },
 ]
-const projectOptions = computed(() => [{ value: 'all', label: t('hosts.list.allProjects') }, ...projects.value.map((p) => ({ value: p.id, label: p.name }))])
 const statusOptions = computed(() => [
   { value: 'all', label: t('common.all') },
   { value: 'problems', label: t('hosts.list.statusProblems', { n: problems.value }) },
@@ -67,19 +69,17 @@ const haystack = (h) => normalize([h.id, h.os, h.arch, h.ip, ...(h.tags ?? [])].
 const filtered = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   return all.value
-    .filter((r) => project.value === 'all' || r.project.id === project.value)
     .filter((r) => status.value === 'all' || (status.value === 'offline' ? !r.host.online : r.problem))
     .filter((r) => tokens.every((tok) => haystack(r.host).includes(tok)))
 })
 
-const groups = computed(() => groupRows(sortRows(filtered.value, sort.value), groupBy.value, projects.value))
+const groups = computed(() => groupRows(sortRows(filtered.value, sort.value), project.value ? 'none' : groupBy.value, projects.value))
 
 // Cards: first what needs attention, then by name
 const cards = computed(() => sortRows(filtered.value, { key: 'attention', dir: 'desc' }))
 
 function reset() {
   query.value = ''
-  project.value = 'all'
   status.value = 'all'
 }
 
@@ -104,18 +104,18 @@ const summary = computed(() => t('hosts.list.summary', { count: t('hosts.count',
     </header>
 
     <p v-if="failed" class="is-crit" role="alert">{{ failed }}</p>
-    <HostsEmpty v-if="ready && !all.length" :can-add="canAdd" @add="wizardOpen = true" />
+    <ScopeEmpty v-if="fleet.length && !all.length" />
+    <HostsEmpty v-else-if="ready && !all.length" :can-add="canAdd" @add="wizardOpen = true" />
 
     <template v-if="all.length">
       <div class="hosts-page__toolbar">
         <UiSearchInput v-model="query" :placeholder="t('hosts.list.search')" class="hosts-page__search" />
-        <UiSegmented v-model="project" :options="projectOptions" size="sm" :label="t('hosts.list.project')" />
         <UiSegmented v-model="status" :options="statusOptions" size="sm" :label="t('hosts.list.status')" />
       </div>
 
       <div class="hosts-page__viewbar">
         <UiSegmented v-model="view" :options="viewOptions" size="sm" :label="t('hosts.list.view')" />
-        <UiSegmented v-if="view !== 'cards'" v-model="groupBy" :options="groupOptions" size="sm" :label="t('hosts.list.grouping')" />
+        <UiSegmented v-if="view !== 'cards' && !project" v-model="groupBy" :options="groupOptions" size="sm" :label="t('hosts.list.grouping')" />
         <UiSegmented v-if="view === 'map'" v-model="mapMetric" :options="metricOptions" size="sm" :label="t('hosts.list.mapMetric')" />
         <span class="hosts-page__found tnum">
           {{ filtered.length === all.length ? t('hosts.list.shownAll') : t('hosts.list.found', { n: filtered.length, total: all.length }) }}

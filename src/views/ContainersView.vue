@@ -2,14 +2,16 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Controls } from '@backend/controls'
-import { useFleet, useFleetContainers } from '@backend/fleet'
+import { useFleetContainers } from '@backend/fleet'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
 import ContainerStateBar from '@/components/containers/ContainerStateBar.vue'
 import { usePreference } from '@/composables/usePreference'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { STATES, groupContainers, isProblem, sortContainers } from '@/lib/containerRows'
 import { normalize } from '@/lib/format'
 import { t } from '@/i18n'
@@ -19,13 +21,13 @@ import { t } from '@/i18n'
 // (?state=problems), so that an alert or the overview can link to the list.
 const route = useRoute()
 const router = useRouter()
-const { rows: all, ready, failed } = useFleetContainers()
-const { projects } = useFleet()
+const { rows: fleet, ready, failed } = useFleetContainers()
+const { inScope } = useProjectScope()
+const all = computed(() => fleet.value.filter((c) => inScope(c.project.id)))
 
 const STATE_KEYS = ['all', 'problems', ...STATES.map((s) => s.key)]
 
 const query = ref('')
-const project = ref('all')
 const state = ref(STATE_KEYS.includes(route.query.state) ? route.query.state : 'all')
 const groupBy = usePreference('containers.group', 'none', ['none', 'host', 'compose', 'service', 'image'])
 const sort = ref({ key: 'attention', dir: 'desc' })
@@ -46,7 +48,6 @@ const stateOptions = computed(() => [
   ...(counts.value.stopped ? [{ value: 'stopped', label: `${t('containers.states.stopped')} · ${counts.value.stopped}` }] : []),
   ...(counts.value.silent ? [{ value: 'silent', label: `${t('containers.states.silent')} · ${counts.value.silent}` }] : []),
 ])
-const projectOptions = computed(() => [{ value: 'all', label: t('hosts.list.allProjects') }, ...projects.value.map((p) => ({ value: p.id, label: p.name }))])
 const groupOptions = [
   { value: 'none', label: t('hosts.list.groupNone') },
   { value: 'host', label: t('containers.list.groupHost') },
@@ -61,7 +62,6 @@ const matchesState = (c) =>
 const filtered = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   return all.value
-    .filter((c) => project.value === 'all' || c.project.id === project.value)
     .filter(matchesState)
     .filter((c) => {
       const hay = normalize(`${c.name} ${c.image} ${c.compose} ${c.service} ${c.host}`)
@@ -74,7 +74,6 @@ const groups = computed(() => groupContainers(rows.value, groupBy.value))
 
 function reset() {
   query.value = ''
-  project.value = 'all'
   state.value = 'all'
 }
 
@@ -100,7 +99,8 @@ const summary = computed(() =>
     </header>
 
     <p v-if="failed" class="is-crit" role="alert">{{ failed }}</p>
-    <div v-if="ready && !all.length" class="ctrs-page__empty"><p>{{ t('containers.list.none') }}</p></div>
+    <ScopeEmpty v-if="fleet.length && !all.length" />
+    <div v-else-if="ready && !all.length" class="ctrs-page__empty"><p>{{ t('containers.list.none') }}</p></div>
 
     <template v-if="all.length">
       <ContainerStateBar v-model="state" :rows="all" class="ctrs-states" />
@@ -108,7 +108,6 @@ const summary = computed(() =>
       <div class="ctrs-page__toolbar">
         <UiSearchInput v-model="query" :placeholder="t('containers.list.search')" class="ctrs-page__search" />
         <UiSegmented v-model="state" :options="stateOptions" size="sm" :label="t('containers.list.state')" />
-        <UiSegmented v-model="project" :options="projectOptions" size="sm" :label="t('hosts.list.project')" />
       </div>
 
       <div class="ctrs-page__viewbar">

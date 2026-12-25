@@ -5,16 +5,20 @@ import { Plus } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useServices } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import ConnectModal from '@/components/services/ConnectModal.vue'
 import ServicesPanel from '@/components/services/ServicesPanel.vue'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { isProblem } from '@/lib/services'
 import { t } from '@/i18n'
 
 // All services: applications, databases, web servers. The state filter lives in the URL (?state=problems)
 const route = useRoute()
 const router = useRouter()
-const { rows } = useServices()
+const { rows: every } = useServices()
+const { project, inScope } = useProjectScope()
+const rows = computed(() => every.value.filter((s) => inScope(s.project.id)))
 
 const STATES = ['all', 'problems', 'noMetrics']
 const state = ref(STATES.includes(route.query.state) ? route.query.state : 'all')
@@ -44,7 +48,8 @@ const adding = ref(false)
       </p>
       <p>{{ t('services.list.intro') }}</p>
     </header>
-    <ServicesPanel v-model:state="state" />
+    <ScopeEmpty v-if="every.length && !rows.length" />
+    <ServicesPanel v-else v-model:state="state" :project="project?.id" />
     <ConnectModal v-model:open="adding" />
   </div>
 </template>

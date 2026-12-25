@@ -112,7 +112,7 @@ const logServices = computed(() => {
   const sum = weights.reduce((a, b) => a + b, 0)
   return list.map((name, i) => ({ name, perSec: (s.value.linesPerSec * weights[i]) / sum, errors: Math.round(r() * 4 * 10) / 10 }))
 })
-const logsLink = computed(() => ({ path: '/logs', query: s.value?.logs?.services.length ? { name: s.value.logs.services.join(',') } : {} }))
+const logsLink = computed(() => ({ path: '/logs', query: s.value?.logs?.services.length ? { name: s.value.logs.services.join(','), ...(s.value.project && { project: s.value.project }) } : {} }))
 
 // ——— Attributes ———
 const hubLabels = computed(() => (s.value ? { source: s.value.name, project: s.value.project ?? '—', ...(s.value.kind === 'scrape' ? { job: s.value.resource.job, instance: s.value.resource.instance } : {}) } : {}))
@@ -328,7 +328,7 @@ async function drop() {
     <section v-else-if="tab === 'logs'">
       <ul class="logsvc">
         <li v-for="l in logServices" :key="l.name">
-          <RouterLink :to="{ path: '/logs', query: { name: l.name } }">
+          <RouterLink :to="{ path: '/logs', query: { name: l.name, ...(s.project && { project: s.project }) } }">
             <b>{{ l.name }}</b>
             <span class="tnum">{{ t('sources.view.logLine', { rate: rate(l.perSec), errors: num(l.errors, 1) }) }}</span>
           </RouterLink>

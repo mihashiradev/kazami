@@ -4,9 +4,14 @@ export default {
     searchHint: 'Search · Ctrl K',
     closeMenu: 'Close menu',
     main: 'Main',
-    projects: 'Projects',
+    scope: 'Project: applies to the lists on every page',
     favorites: 'Starred dashboards',
     favoritesHint: 'Star a dashboard and it will show up here',
+    manageProjects: 'Manage projects',
+  },
+  scope: {
+    empty: 'Nothing here in the {name} project yet.',
+    showAll: 'Show all projects',
   },
   topbar: {
     openMenu: 'Open menu',

@@ -29,4 +29,4 @@ You can invite people to a project with a project-level role:
 
 ## Switching projects
 
-Projects are listed in the left menu. **All projects** shows every project with its status.
+You choose a project above the left menu. The choice applies to the overview, hosts, containers, dashboards, logs and alerts; it does not affect queries in **Metrics**. **Manage projects** in the same list opens every project with its status.

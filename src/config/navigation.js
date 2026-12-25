@@ -28,8 +28,9 @@ import {
 import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
+// also — pages of the same section: the item is highlighted on them too
 export const MAIN_NAV = [
-  { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview') },
+  { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
   // The hub does not count services yet: the section exists only in the demo
@@ -42,8 +43,6 @@ export const MAIN_NAV = [
   { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') },
 ]
 
-export const ALL_PROJECTS = { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid }
-
 export const SETTINGS_NAV = {
   to: '/settings',
   label: t('nav.settings'),
@@ -54,6 +53,7 @@ export const SETTINGS_NAV = {
 
 // Sections that are not in the menu but are found by search
 export const EXTRA_PAGES = [
+  { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },
   { to: '/alerts/routing', label: t('nav.alertRoutes'), icon: Signpost, keywords: t('nav.kw.alertRoutes') },
   { to: '/audit', label: t('nav.audit'), icon: ScrollText, keywords: t('nav.kw.audit') },
   { to: '/profile', label: t('nav.profile'), icon: UserRound, keywords: t('nav.kw.profile') },

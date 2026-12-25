@@ -8,6 +8,7 @@ import { useDashboards } from './dashboards'
 import { useServices } from './services'
 import { iconOf, typeLabel } from '@/lib/services'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { hostStatus, projectById, hostsOfProject } from '@/data/fleetMock'
 import { matching } from '@/lib/search'
 import { t } from '@/i18n'
@@ -15,18 +16,18 @@ import { t } from '@/i18n'
 export function useShell() {
   const { list } = useDashboards()
   const alerting = useAlerting()
+  const { inScope } = useProjectScope()
   const sources = useSources()
   return {
     // "Alerts" counts those firing and not yet acknowledged, "Sources" those not assigned to projects
     counts: computed(() => ({
-      '/alerts': alerting.active.value.filter((a) => a.status === 'firing').length,
+      '/alerts': alerting.active.value.filter((a) => a.status === 'firing' && inScope(alerting.projectOf(a.labels))).length,
       '/sources': sources.counts.value.unknown,
     })),
-    projects: PROJECTS,
-    // Favorite dashboards come from the builder; order: recently changed first
+    // Favorite dashboards of the selected project and shared ones; recently changed first
     favorites: computed(() =>
       list.value
-        .filter((d) => d.favorite)
+        .filter((d) => d.favorite && (!d.project || inScope(d.project)))
         .sort((a, b) => b.updatedAt - a.updatedAt)
         .map((d) => ({ to: `/dashboards/${d.id}`, label: d.title, icon: DASH_ICONS[d.icon], iconColor: colorValue(d.color) })),
     ),

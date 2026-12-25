@@ -17,6 +17,7 @@ import LogSave from '@/components/logs/LogSave.vue'
 import LogSaved from '@/components/logs/LogSaved.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { useOrganizations } from '@/composables/useOrganizations'
+import { useProjectScope } from '@/composables/useProjectScope'
 import { useHotkey, isTypingTarget } from '@/composables/useHotkey'
 import { newLogCondition } from '@/lib/alerting'
 import { duration, num } from '@/lib/format'
@@ -38,6 +39,10 @@ const DIMS = ['level', 'type', 'project', 'host', 'name']
 // ——— State from the URL ———
 const listOf = (v) => (v ? String(v).split(',').filter(Boolean) : [])
 const filters = computed(() => Object.fromEntries(DIMS.map((d) => [d, new Set(listOf(route.query[d]))])))
+// The project above the menu applies until it or a host is named in the query: a link to another's host must open
+const { project: scope } = useProjectScope()
+const scoped = computed(() => !!scope.value && !filters.value.project.size && !filters.value.host.size)
+const effective = computed(() => (scoped.value ? { ...filters.value, project: new Set([scope.value.id]) } : filters.value))
 const text = computed(() => String(route.query.q ?? ''))
 // The query is a search and, after |, count steps: "level:error | count by name"
 const parts = computed(() => splitSteps(text.value))
@@ -50,7 +55,7 @@ function setQuery(patch, go = 'replace') {
 }
 
 const asked = computed(() => ({ from: Number(route.query.from) || 0, to: Number(route.query.to) || 0 }))
-const logs = useLogs({ filters: () => filters.value, text: () => parts.value.search, steps: () => parts.value.steps || null, asked: () => asked.value })
+const logs = useLogs({ filters: () => effective.value, text: () => parts.value.search, steps: () => parts.value.steps || null, asked: () => asked.value })
 // selection is the chosen window; only the part of it from the URL that falls within the current period applies
 const { selection, start, end, ready, failed, notes, hist, facets, lines, total, partial, more, counts } = logs
 watch(asked, (w) => logs.reach?.(w), { immediate: true })
@@ -139,7 +144,7 @@ const view = computed({ get: () => String(route.query.view ?? ''), set: (v) => s
 // ——— What to do with a query: save, put on a dashboard, watch, count further ———
 const choice = computed(() => ({
   query: text.value,
-  ...Object.fromEntries(DIMS.filter((d) => filters.value[d].size).map((d) => [d, [...filters.value[d]]])),
+  ...Object.fromEntries(DIMS.filter((d) => effective.value[d].size).map((d) => [d, [...effective.value[d]]])),
 }))
 const rule = ref(null)
 const ruleOpen = ref(false)
@@ -200,7 +205,7 @@ useOrganizations()
 
 function onlySource() {
   const s = selected.value.src
-  setQuery({ type: s.type, host: s.host ?? null, name: s.name, project: null })
+  setQuery({ type: s.type, host: s.host ?? null, name: s.name, project: s.host || !scope.value || s.projectId === scope.value.id ? null : s.projectId })
 }
 
 useHotkey((e) => e.key === 'Escape' && selected.value && !isTypingTarget(e), () => (selected.value = null))
@@ -219,7 +224,7 @@ const shownLabel = computed(() => {
   return n < total.value ? t('logs.page.shownLast', { n: num(n) }) : t('logs.page.shownAll')
 })
 // A new query starts the list from the top, and a timer refresh leaves it in place
-const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
+const listKey = computed(() => JSON.stringify([route.query, scope.value?.id, logs.period.value]))
 </script>
 
 <template>
@@ -286,7 +291,7 @@ const listKey = computed(() => JSON.stringify([route.query, logs.period.value]))
     </section>
 
     <div class="logs-body" :class="{ 'has-details': selected && !counting, 'is-count': counting, 'show-facets': showFacets }">
-      <LogFacets class="logs-body__facets" :facets="facets" @toggle="toggle" @clear="clearDim" />
+      <LogFacets class="logs-body__facets" :facets="scoped ? facets.filter((f) => f.key !== 'project') : facets" @toggle="toggle" @clear="clearDim" />
 
       <section v-if="counting" class="logs-body__list is-count" :class="{ 'is-busy': counts.busy.value }" :aria-busy="counts.busy.value">
         <CountResult

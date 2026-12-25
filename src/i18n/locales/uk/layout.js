@@ -4,9 +4,14 @@ export default {
     searchHint: 'Пошук · Ctrl K',
     closeMenu: 'Закрити меню',
     main: 'Основне',
-    projects: 'Проєкти',
+    scope: 'Проєкт: діє на списки всіх сторінок',
     favorites: 'Обрані дашборди',
     favoritesHint: 'Позначте дашборд зірочкою — він з’явиться тут',
+    manageProjects: 'Керування проєктами',
+  },
+  scope: {
+    empty: 'У проєкті «{name}» тут поки порожньо.',
+    showAll: 'Показати всі проєкти',
   },
   topbar: {
     openMenu: 'Відкрити меню',
