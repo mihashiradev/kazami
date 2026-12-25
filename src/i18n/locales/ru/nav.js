@@ -4,6 +4,7 @@ export default {
   hosts: 'Хосты',
   services: 'Сервисы',
   containers: 'Контейнеры',
+  allContainers: 'Все контейнеры',
   metrics: 'Метрики',
   logs: 'Логи',
   dashboards: 'Дашборды',

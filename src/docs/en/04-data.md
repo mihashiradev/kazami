@@ -5,7 +5,7 @@ description: Where to find your data, how to filter logs and how to build a dash
 
 ## Metrics
 
-**Metrics** is an explorer for every metric the hub receives. You write queries in PromQL, the Prometheus query language. The editor suggests metric and label names as you type.
+The **Metrics** tab in **Dashboards** is an explorer for every metric the hub receives. You write queries in PromQL, the Prometheus query language. The editor suggests metric and label names as you type.
 
 Don't know PromQL? Start with the metric catalog on the left: pick a metric and Kazami builds the query for you. You can change it without PromQL: the **Builder** button in the query line opens the fields Metric, Conditions, Function and Combine. The fields and the text are linked: change one and the other follows. A query that is too complex for the builder stays text.
 

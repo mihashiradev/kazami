@@ -3,6 +3,7 @@ export default {
   hosts: 'Хости',
   services: 'Сервіси',
   containers: 'Контейнери',
+  allContainers: 'Усі контейнери',
   metrics: 'Метрики',
   logs: 'Логи',
   dashboards: 'Дашборди',

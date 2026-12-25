@@ -1,8 +1,10 @@
 <script setup>
 import { ChevronLeft, Menu, Search } from 'lucide-vue-next'
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useLayout } from '@/composables/useLayout'
+import { PAGE_TABS } from '@/config/navigation'
 import { t } from '@/i18n'
 
 // crumbs is the path to the current page: [{ label, to }]
@@ -11,7 +13,10 @@ defineProps({
   crumbs: { type: Array, default: () => [] },
 })
 
+const route = useRoute()
 const router = useRouter()
+// A section of several pages: tabs instead of the title
+const tabs = computed(() => PAGE_TABS.find((set) => set.some((p) => p.to === route.path)))
 const { toggleSidebar, openPalette } = useLayout()
 
 function back() {
@@ -35,7 +40,10 @@ function back() {
           <span class="topbar__sep" aria-hidden="true">/</span>
         </template>
       </nav>
-      <slot name="title"><span class="topbar__title">{{ title }}</span></slot>
+      <nav v-if="tabs" class="topbar__tabs" :aria-label="t('layout.topbar.tabs')">
+        <RouterLink v-for="p in tabs" :key="p.to" :to="p.to" class="topbar__tab" :aria-current="p.to === route.path ? 'page' : undefined">{{ p.label }}</RouterLink>
+      </nav>
+      <slot v-else name="title"><span class="topbar__title">{{ title }}</span></slot>
     </div>
     <div class="topbar__right">
       <slot />
@@ -88,6 +96,38 @@ function back() {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.topbar__tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--surface-card-mist);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar__tab {
+  flex: none;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 26px;
+  white-space: nowrap;
+  color: var(--color-slate-gray);
+  transition: color 0.15s;
+}
+
+.topbar__tab:hover,
+.topbar__tab[aria-current] {
+  color: var(--color-ink-black);
+}
+
+.topbar__tab[aria-current] {
+  background: var(--seg-thumb);
+  box-shadow: var(--shadow-subtle);
 }
 
 .topbar__crumbs {

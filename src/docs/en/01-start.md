@@ -21,7 +21,7 @@ Kazami collects metrics, logs and container state from your servers and shows it
 
 1. **Add a host.** The server where the script has installed the hub is already in the list. For the others: go to [Hosts](hosts) → **Add host**. The wizard gives you a single `docker run` command — run it on the server, and the host shows up in the list within a minute.
 2. **Organize hosts into projects.** This way alerts and notifications reach the right people.
-3. **Set up notifications.** In **Notifications**, add a channel: Telegram, Slack, Discord, email or a webhook. See [Alerts and notifications](alerts) for details.
+3. **Set up notifications.** In **Alerts → Notifications**, add a channel: Telegram, Slack, Discord, email or a webhook. See [Alerts and notifications](alerts) for details.
 4. **Invite your team.** **Settings → Users → Invite**. Roles are described in [Settings and access](settings).
 
 > **Tip.** The fastest way to get around Kazami is search: press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Mac) or <kbd>/</kbd> and start typing a host, container or section name.

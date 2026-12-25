@@ -28,19 +28,29 @@ import {
 import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
+// Menu: where it runs (hosts), what runs (services) and what you watch it with.
 // also — pages of the same section: the item is highlighted on them too
+const CONTAINERS = { to: '/containers', label: t('nav.containers'), icon: Container, keywords: 'docker podman compose' }
+const SERVICES = { to: '/services', label: t('nav.services'), icon: Layers, keywords: t('nav.kw.services') }
+const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') }
+const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
+
 export const MAIN_NAV = [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
-  // The hub does not count services yet: the section exists only in the demo
-  ...(DEMO ? [{ to: '/services', label: t('nav.services'), icon: Layers, keywords: t('nav.kw.services') }] : []),
-  { to: '/containers', label: t('nav.containers'), icon: Container, keywords: 'docker podman compose' },
-  { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') },
+  // The hub does not count services yet: containers are there instead for now
+  DEMO ? { ...SERVICES, also: ['/containers'] } : CONTAINERS,
+  { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
-  { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards') },
-  { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts') },
-  { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') },
+  { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts'), also: ['/notifications'] },
+]
+
+// Pages of one section: switched by tabs in the top bar
+export const PAGE_TABS = [
+  ...(DEMO ? [[SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }]] : []),
+  [{ to: '/dashboards', label: t('nav.dashboards') }, METRICS],
+  [{ to: '/alerts', label: t('nav.alerts') }, NOTIFICATIONS],
 ]
 
 export const SETTINGS_NAV = {
@@ -53,6 +63,9 @@ export const SETTINGS_NAV = {
 
 // Sections that are not in the menu but are found by search
 export const EXTRA_PAGES = [
+  ...(DEMO ? [CONTAINERS] : []),
+  METRICS,
+  NOTIFICATIONS,
   { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },
   { to: '/alerts/routing', label: t('nav.alertRoutes'), icon: Signpost, keywords: t('nav.kw.alertRoutes') },
   { to: '/audit', label: t('nav.audit'), icon: ScrollText, keywords: t('nav.kw.audit') },

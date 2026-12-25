@@ -92,6 +92,7 @@ test('a host connects with the command of the wizard', async () => {
 })
 
 test('a webhook comes about a fired rule', async () => {
+  await open('/alerts')
   await open('/notifications')
   await button('New channel').click()
   const channel = page.getByRole('dialog', { name: 'Notification channel' })

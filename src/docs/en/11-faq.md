@@ -21,7 +21,7 @@ Then see what the agent itself says: `docker logs kazami-agent`. The reason is t
 
 ### Why didn't I get a notification?
 
-Check three things: the alert is actually **firing**, not **pending**; **Silence** isn't turned on for it; and the route in **Notifications** leads to the right channel. The **Test** button on the channel shows whether messages get through.
+Check three things: the alert is actually **firing**, not **pending**; **Silence** isn't turned on for it; and the route in **Alerts → Notifications** leads to the right channel. The **Test** button on the channel shows whether messages get through.
 
 ### How do I update Kazami?
 

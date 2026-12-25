@@ -14,6 +14,7 @@ export default {
     showAll: 'Show all projects',
   },
   topbar: {
+    tabs: 'Section pages',
     openMenu: 'Open menu',
     breadcrumbs: 'Breadcrumbs',
   },

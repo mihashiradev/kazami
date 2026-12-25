@@ -78,7 +78,7 @@ The hub repeats the count every 30 seconds over the chosen time, such as the las
 
 ## Notifications
 
-**Notifications** is where you decide where alerts go and who gets them.
+The **Notifications** tab in **Alerts** is where you decide where alerts go and who gets them.
 
 - **Channels** — Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhook, PagerDuty and incident.io. Each has its own language of messages. The **Test** button sends a sample message.
 - **Routes** decide which alert goes to which channel: for example, critical ones from Production go to the Telegram of the people on call, the rest to a shared Slack. An alert is checked from top to bottom and goes to the first route that fits. If none does, it takes the **Default** route.

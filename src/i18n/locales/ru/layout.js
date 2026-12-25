@@ -15,6 +15,7 @@ export default {
     showAll: 'Показать все проекты',
   },
   topbar: {
+    tabs: 'Страницы раздела',
     openMenu: 'Открыть меню',
     breadcrumbs: 'Путь',
   },

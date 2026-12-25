@@ -3,6 +3,7 @@ export default {
   hosts: 'Hosts',
   services: 'Services',
   containers: 'Containers',
+  allContainers: 'All containers',
   metrics: 'Metrics',
   logs: 'Logs',
   dashboards: 'Dashboards',

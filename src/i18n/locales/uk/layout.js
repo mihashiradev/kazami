@@ -14,6 +14,7 @@ export default {
     showAll: 'Показати всі проєкти',
   },
   topbar: {
+    tabs: 'Сторінки розділу',
     openMenu: 'Відкрити меню',
     breadcrumbs: 'Шлях',
   },
