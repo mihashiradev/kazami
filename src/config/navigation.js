@@ -35,20 +35,21 @@ const SERVICES = { to: '/services', label: t('nav.services'), icon: Layers, keyw
 const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') }
 const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
 
-export const MAIN_NAV = [
+// workloads — what the organization put in the menu: services or containers. The other list is on the neighbouring tab
+export const mainNav = (workloads) => [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
-  // The hub does not count services yet: containers are there instead for now
-  DEMO ? { ...SERVICES, also: ['/containers'] } : CONTAINERS,
+  workloads === 'services' ? { ...SERVICES, also: ['/containers'] } : { ...CONTAINERS, also: ['/services'] },
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
   { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts'), also: ['/notifications'] },
 ]
 
 // Pages of one section: switched by tabs in the top bar
-export const PAGE_TABS = [
-  ...(DEMO ? [[SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }]] : []),
+export const pageTabs = (workloads) => [
+  // The hub does not count services yet: containers have no tabs there
+  ...(DEMO ? [workloads === 'services' ? [SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }] : [CONTAINERS, SERVICES]] : []),
   [{ to: '/dashboards', label: t('nav.dashboards') }, METRICS],
   [{ to: '/alerts', label: t('nav.alerts') }, NOTIFICATIONS],
 ]
@@ -62,8 +63,8 @@ export const SETTINGS_NAV = {
 }
 
 // Sections that are not in the menu but are found by search
-export const EXTRA_PAGES = [
-  ...(DEMO ? [CONTAINERS] : []),
+export const extraPages = (workloads) => [
+  ...(DEMO ? [workloads === 'services' ? CONTAINERS : SERVICES] : []),
   METRICS,
   NOTIFICATIONS,
   { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },

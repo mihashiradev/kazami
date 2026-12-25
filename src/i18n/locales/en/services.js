@@ -18,6 +18,12 @@ export default {
     empty: 'No services match these filters.',
     none: 'No services in this project yet. They appear as soon as an agent finds containers or a program sends data.',
   },
+  hint: {
+    title: 'Every service here is a single container',
+    text: 'You can put containers in the menu and keep services on the next tab. The menu changes for the whole organization; you can switch back in Settings → General.',
+    choose: 'Show containers',
+    keep: 'Keep services',
+  },
   col: { service: 'Service', where: 'Runs on', state: 'State', main: 'Key numbers', cpu: 'CPU', memory: 'Memory' },
   hosts: '{n} host | {n} hosts',
   running: '{n} of {total}',

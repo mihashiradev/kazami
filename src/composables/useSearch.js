@@ -3,7 +3,8 @@ import { BookOpen } from 'lucide-vue-next'
 import { pages } from '@backend/pages'
 import { useSearchItems } from '@backend/shell'
 import { useAuth } from '@/composables/useAuth'
-import { EXTRA_PAGES, MAIN_NAV, SETTINGS_SECTIONS } from '@/config/navigation'
+import { useNavigation } from '@/composables/useNavigation'
+import { SETTINGS_SECTIONS } from '@/config/navigation'
 import { matching } from '@/lib/search'
 import { t } from '@/i18n'
 
@@ -13,7 +14,6 @@ const PER_GROUP = 6
 const PAGES_SHOWN = 6
 
 const pageItem = (group, subtitle) => (p) => ({ id: `page:${p.to}`, group, title: p.label, subtitle, to: p.to, icon: p.icon, keywords: p.keywords ?? '' })
-const ALL_PAGES = [...MAIN_NAV, ...EXTRA_PAGES].map(pageItem('pages', t('search.page')))
 
 function grouped(items, labels = {}) {
   let i = 0
@@ -29,8 +29,9 @@ function grouped(items, labels = {}) {
  */
 export function useSearch(query, open) {
   const auth = useAuth()
+  const { main, extra } = useNavigation()
   const { items, busy, failed } = useSearchItems(query, open)
-  const pagesNow = computed(() => ALL_PAGES.filter((p) => p.to !== '/ai' || auth.aiOn.value))
+  const pagesNow = computed(() => [...main.value, ...extra.value].filter((p) => p.to !== '/ai' || auth.aiOn.value).map(pageItem('pages', t('search.page'))))
   const settings = computed(() =>
     SETTINGS_SECTIONS.filter((s) => pages[s.page] && (!s.area || auth.allowed(s.area))).map(pageItem('settings', t('nav.settings'))),
   )

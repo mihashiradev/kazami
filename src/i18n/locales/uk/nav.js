@@ -51,7 +51,7 @@ export default {
     alerts: 'правила спрацювання',
     notifications: 'канали telegram slack discord teams mattermost matrix ntfy gotify pushover webhook',
     sources: 'невідомі не прив’язано прив’язка телеметрія otlp prometheus',
-    settings: 'конфігурація користувачі запрошення sso oidc saml rbac ролі права ші llm ключі модель api токени безпека 2fa бекапи зберігання мова',
+    settings: 'конфігурація користувачі запрошення sso oidc saml rbac ролі права ші llm ключі модель api токени безпека 2fa бекапи зберігання мова меню',
     alertRoutes: 'маршрутизація сповіщення чергові',
     audit: 'журнал дій хто змінив',
     orgs: 'організація створити видалити перемкнути workspace',

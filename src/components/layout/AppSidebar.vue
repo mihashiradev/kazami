@@ -6,11 +6,12 @@ import ProjectSwitcher from './ProjectSwitcher.vue'
 import SidebarItem from './SidebarItem.vue'
 import SidebarGroup from './SidebarGroup.vue'
 import { computed } from 'vue'
-import { MAIN_NAV, SETTINGS_NAV } from '@/config/navigation'
+import { SETTINGS_NAV } from '@/config/navigation'
 import AccountMenu from '@/components/account/AccountMenu.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { useLayout } from '@/composables/useLayout'
+import { useNavigation } from '@/composables/useNavigation'
 import { useProjectScope } from '@/composables/useProjectScope'
 import { useShell } from '@backend/shell'
 import { t } from '@/i18n'
@@ -24,9 +25,10 @@ const { current: org } = useOrganizations()
 
 const { counts, favorites } = useShell()
 const { project } = useProjectScope()
+const { main } = useNavigation()
 // With a project selected, its overview is the "Overview"
 const nav = computed(() =>
-  MAIN_NAV.filter((item) => item.to !== '/ai' || auth.aiOn.value).map((item) => ({
+  main.value.filter((item) => item.to !== '/ai' || auth.aiOn.value).map((item) => ({
     ...item,
     count: counts.value[item.to],
     ...(item.to === '/' && project.value && { to: `/projects/${project.value.id}` }),

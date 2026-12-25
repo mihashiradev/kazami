@@ -6,6 +6,7 @@ import { HUB } from '@/data/mock'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 import { useSources } from './sources'
+import { workloads } from './workloads'
 
 // The same settings sections as in hub/settings.js, on the useSettings demo data
 const st = useSettings()
@@ -44,6 +45,7 @@ export function useOrgSettings() {
       timezone: toRef(org, 'timezone'),
       weekStart: toRef(org, 'weekStart'),
       timeFormat: toRef(org, 'timeFormat'),
+      workloads,
     }),
     slug: org.slug,
     errors: ref({}),

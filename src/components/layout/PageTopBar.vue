@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiButton from '@/components/ui/UiButton.vue'
 import { useLayout } from '@/composables/useLayout'
-import { PAGE_TABS } from '@/config/navigation'
+import { useNavigation } from '@/composables/useNavigation'
 import { t } from '@/i18n'
 
 // crumbs is the path to the current page: [{ label, to }]
@@ -16,7 +16,8 @@ defineProps({
 const route = useRoute()
 const router = useRouter()
 // A section of several pages: tabs instead of the title
-const tabs = computed(() => PAGE_TABS.find((set) => set.some((p) => p.to === route.path)))
+const { tabs: sets } = useNavigation()
+const tabs = computed(() => sets.value.find((set) => set.some((p) => p.to === route.path)))
 const { toggleSidebar, openPalette } = useLayout()
 
 function back() {

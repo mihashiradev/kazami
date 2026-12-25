@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ArrowRight, Check } from 'lucide-vue-next'
 import { pages } from '@backend/pages'
 import OverviewMode from '@/components/settings/OverviewMode.vue'
+import WorkloadsMode from '@/components/settings/WorkloadsMode.vue'
 import { useOrgSettings } from '@backend/settings'
 import GeneralHub from '@/components/settings/GeneralHub.vue'
 import GeneralMail from '@/components/settings/GeneralMail.vue'
@@ -103,6 +104,8 @@ const LINKS = [
       </SettingsSection>
     </fieldset>
 
+    <!-- Demo only for now: the hub does not count services yet -->
+    <WorkloadsMode v-if="form.workloads" v-model="form.workloads" :disabled="!canEdit" />
     <OverviewMode />
     <GeneralHub />
 

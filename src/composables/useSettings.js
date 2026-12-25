@@ -43,6 +43,7 @@ function seeds() {
       timezone: 'Europe/Moscow',
       weekStart: 1,
       timeFormat: '24',
+      workloads: 'services', // what is in the menu: services | containers
       publicUrl: 'https://hub.kazami.local',
       supportEmail: 'sre@kazami.local',
     },

@@ -18,7 +18,11 @@
   transition: box-shadow 0.15s;
 }
 
-.mode:hover {
+.mode:disabled {
+  cursor: default;
+}
+
+.mode:not(:disabled):hover {
   box-shadow: inset 0 0 0 1px var(--color-smoke-gray);
 }
 

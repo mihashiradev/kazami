@@ -51,7 +51,7 @@ export default {
     alerts: 'rules firing',
     notifications: 'channels telegram slack discord teams mattermost matrix ntfy gotify pushover webhook',
     sources: 'unknown unassigned assign telemetry otlp prometheus',
-    settings: 'configuration users invites sso oidc saml rbac roles permissions ai llm keys model api tokens security 2fa backups retention language',
+    settings: 'configuration users invites sso oidc saml rbac roles permissions ai llm keys model api tokens security 2fa backups retention language menu',
     alertRoutes: 'routing notifications on-call',
     audit: 'activity log who changed',
     orgs: 'organization create delete switch workspace',
