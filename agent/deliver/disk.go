@@ -20,6 +20,10 @@ const (
 	idSize      = 26         // a ULID
 	headSize    = 9 + idSize // length, checksum, flags, id
 	suffix      = ".seg"
+
+	// Flags of a record.
+	flagReplay = 1
+	flagSource = 2 // the id of a source goes before the body
 )
 
 // Disk keeps what the hub has not taken: a queue of files for every kind of data. All queues
@@ -122,7 +126,11 @@ func readRecord(f io.ReaderAt, at int64) (*Batch, int64, error) {
 	if checksum(head[8:], body) != binary.LittleEndian.Uint32(head[4:8]) {
 		return nil, 0, errors.New("a broken record")
 	}
-	return &Batch{ID: string(head[9:]), Body: body, Replay: head[8] == 1}, headSize + int64(n), nil
+	b := &Batch{ID: string(head[9:]), Body: body, Replay: head[8]&flagReplay != 0}
+	if head[8]&flagSource != 0 && len(body) >= idSize {
+		b.Source, b.Body = string(body[:idSize]), body[idSize:]
+	}
+	return b, headSize + int64(n), nil
 }
 
 func checksum(head, body []byte) uint32 {
@@ -131,12 +139,16 @@ func checksum(head, body []byte) uint32 {
 
 // Append writes a batch to the end of a queue.
 func (d *Disk) Append(kind string, b *Batch) error {
-	if len(b.ID) != idSize || len(b.Body) > maxRecord {
+	body := b.Body
+	if b.Source != "" {
+		body = append([]byte(b.Source), b.Body...)
+	}
+	if len(b.ID) != idSize || b.Source != "" && len(b.Source) != idSize || len(body) > maxRecord {
 		return errors.New("a batch of a wrong size")
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	need := int64(headSize + len(b.Body))
+	need := int64(headSize + len(body))
 	for d.size+need > d.limit {
 		if !d.dropOldest() {
 			d.dropped++
@@ -151,13 +163,16 @@ func (d *Disk) Append(kind string, b *Batch) error {
 	}
 	last := q.list[len(q.list)-1]
 	rec := make([]byte, headSize, need)
-	binary.LittleEndian.PutUint32(rec[:4], uint32(len(b.Body))) //nolint:gosec // checked above
+	binary.LittleEndian.PutUint32(rec[:4], uint32(len(body))) //nolint:gosec // checked above
 	if b.Replay {
-		rec[8] = 1
+		rec[8] |= flagReplay
+	}
+	if b.Source != "" {
+		rec[8] |= flagSource
 	}
 	copy(rec[9:], b.ID)
-	binary.LittleEndian.PutUint32(rec[4:8], checksum(rec[8:headSize], b.Body))
-	if _, err := q.out.WriteAt(append(rec, b.Body...), last.size); err != nil {
+	binary.LittleEndian.PutUint32(rec[4:8], checksum(rec[8:headSize], body))
+	if _, err := q.out.WriteAt(append(rec, body...), last.size); err != nil {
 		_ = q.out.Truncate(last.size) // the disk is full; half a record must not stay
 		return err
 	}

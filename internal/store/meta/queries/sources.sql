@@ -74,12 +74,29 @@ SELECT * FROM scrape_targets WHERE org_id = ? AND source_id = ?;
 SELECT sqlc.embed(scrape_targets), sources.project_id, sources.paused_at, sources.rejected_at, sources.rules, sources.name, projects.store_id FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
 JOIN orgs ON orgs.id = sources.org_id AND orgs.state = 'active'
-LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id;
+LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
+WHERE scrape_targets.host_id IS NULL;
+
+-- name: ListHostTargets :many
+-- Targets that the agent of a host reads.
+SELECT sqlc.embed(scrape_targets), sources.identity, sources.name, sources.paused_at, sources.rejected_at FROM scrape_targets
+JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
+WHERE scrape_targets.org_id = ? AND scrape_targets.host_id = ? ORDER BY scrape_targets.source_id;
+
+-- name: FindHostTarget :one
+SELECT sqlc.embed(sources), projects.store_id FROM scrape_targets
+JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
+LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
+WHERE scrape_targets.org_id = ? AND scrape_targets.source_id = ? AND scrape_targets.host_id = ?;
+
+-- name: SetTargetURL :exec
+UPDATE scrape_targets SET url = ? WHERE org_id = ? AND source_id = ?;
 
 -- name: PutScrapeTarget :exec
-INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, host_id, container, labeled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (org_id, source_id) DO UPDATE SET url = excluded.url, interval_s = excluded.interval_s, timeout_s = excluded.timeout_s, auth = excluded.auth,
-    username = excluded.username, secret = excluded.secret, secret_last4 = excluded.secret_last4;
+    username = excluded.username, secret = excluded.secret, secret_last4 = excluded.secret_last4,
+    host_id = excluded.host_id, container = excluded.container, labeled = excluded.labeled;
 
 -- name: SetScrapeResult :exec
-UPDATE scrape_targets SET last_at = ?, last_ms = ?, last_samples = ?, last_error = ? WHERE org_id = ? AND source_id = ?;
+UPDATE scrape_targets SET last_at = ?, last_ms = ?, last_samples = ?, last_error = ?, last_code = ? WHERE org_id = ? AND source_id = ?;

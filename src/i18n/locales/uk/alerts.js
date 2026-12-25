@@ -102,6 +102,7 @@ export default {
     routeNowhere: 'нікуди — жоден маршрут не підійшов',
     create: 'Створити правило',
     tpl: {
+      target: 'Немає метрик програми',
       cpu: 'CPU хоста',
       disk: 'Диск',
       storage: 'Здоров’я дисків',
@@ -111,12 +112,14 @@ export default {
       hostDown: 'Хост мовчить',
     },
     tplName: {
+      target: 'Програма не віддає метрики',
       storage: 'Диск або масив несправний',
       disk: 'Закінчується місце на диску',
       restarts: 'Часті рестарти',
       logErrors: 'Багато помилок у логах',
     },
     tplSummary: {
+      target: '{job} ({instance}) не відповідає на опитування',
       storage: '{device} на {host} несправний або втратив захист від збою',
       mem: '{container} на {host}: {value} ліміту',
       restarts: '{container}: {value} рестартів за 15 хв',

@@ -304,6 +304,34 @@ func TestActions(t *testing.T) {
 	require.Equal(t, []string{"/containers/abc/restart", "/containers/abc/stop"}, w.acts)
 }
 
+// The hub names a program, the agent reads it, sends its metrics and tells how it went.
+func TestScrapes(t *testing.T) {
+	program := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = rw.Write([]byte("shop_orders 7\n"))
+	}))
+	t.Cleanup(program.Close)
+	w, conf, _ := start(t)
+	w.config.Scrapes = []*agentproto.ScrapeTarget{{Id: "01ARZ3NDEKTSV4RRFFQ69G5FAV", Name: "orders", Url: program.URL + "/metrics", IntervalS: 15, TimeoutS: 5}}
+	stop := runner(t, conf)()
+	w.eventually("nothing is read by default", func() bool { return len(w.reports) >= 2 })
+	require.NoError(t, stop())
+	w.mu.Lock()
+	require.Equal(t, agentproto.ScrapeOff, w.last().GetAgent().GetScrape())
+	require.NotContains(t, w.series, "shop_orders")
+	w.reports = nil
+	w.mu.Unlock()
+
+	conf.Scrape = true
+	stop = runner(t, conf)()
+	w.eventually("metrics of the program", func() bool { return w.series["shop_orders"] == 7 && w.series["up"] == 1 })
+	w.eventually("how it went", func() bool {
+		list := w.last().GetScrapes()
+		return len(list) == 1 && list[0].GetCode() == "" && list[0].GetSamples() == 1
+	})
+	require.NoError(t, stop())
+}
+
 // Without the permission on the machine the agent does not even ask, whatever the hub wants.
 func TestNoActionsWithoutPermission(t *testing.T) {
 	w, _, run := start(t)

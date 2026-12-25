@@ -52,6 +52,7 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_HUB_PIN` | Fingerprint of the key of a hub that has signed its certificate itself |
 | `KAZAMI_ACTIONS` | `true` lets people start, stop and restart containers of this server, see below |
 | `KAZAMI_DOCKER_SOCKET` | Where to find Docker or Podman, `/var/run/docker.sock` by default |
+| `KAZAMI_SCRAPE_ALLOW` | What else the agent may scrape, for example `10.0.5.0/24,10.0.7.3`. By default only its own server. `off` forbids scraping at all |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 

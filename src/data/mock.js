@@ -204,7 +204,7 @@ export const CONTAINERS = [
     sinceMin: 47,
   }),
   ctr('postgres', 'stg-db-01', 'db', 'postgres:17', 6, 2900),
-  ctr('node-exporter', 'stg-db-01', 'monitoring', 'prom/node-exporter:v1.8.2', 1, 21),
+  ctr('postgres-exporter', 'stg-db-01', 'monitoring', 'quay.io/prometheuscommunity/postgres-exporter:v0.17.1', 1, 21),
   ctr('caddy', 'edge-fra-1', 'edge', 'caddy:2.8', 12, 90),
   ctr('caddy', 'edge-sg-1', 'edge', 'caddy:2.8', 16, 95),
 ].filter(hasHost)

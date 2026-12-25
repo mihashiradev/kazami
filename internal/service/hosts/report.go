@@ -109,6 +109,9 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		Tags: clipAll(r.GetTags(), maxTags, maxTag), AgentVersion: clip(agent.GetVersion(), maxTag), DockerVersion: clip(facts.GetDockerVersion(), maxTag),
 		InsecureTls: agent.GetInsecureTls(), Actions: agent.GetActions(), ContainersTotal: int64(len(r.GetContainers())), FirstSeenAt: now, LastReportAt: now,
 	}
+	if on := agent.GetScrape(); on == agentproto.ScrapeOn || on == agentproto.ScrapeOff {
+		row.Scrape = on
+	}
 	if boot := facts.GetBootTimeMs(); boot > 0 {
 		row.BootAt = &boot
 	}
@@ -207,7 +210,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				}
 			}
 		}
-		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape
 		if err := q.PutHost(ctx, row); err != nil {
 			return err
 		}

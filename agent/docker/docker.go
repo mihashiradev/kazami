@@ -114,7 +114,12 @@ type Summary struct {
 	Created         int64 // seconds
 	Labels          map[string]string
 	Ports           []Port
-	NetworkSettings struct{ Networks map[string]struct{} }
+	NetworkSettings struct{ Networks map[string]Network }
+}
+
+// Network is the place of a container in a network.
+type Network struct {
+	IPAddress, GlobalIPv6Address string
 }
 
 // Port is a port of a container.
@@ -158,6 +163,7 @@ type Details struct {
 	Config     struct{ Tty bool }
 	HostConfig struct {
 		Memory        int64
+		NetworkMode   string
 		RestartPolicy struct{ Name string }
 		LogConfig     struct{ Type string }
 	}
@@ -178,6 +184,25 @@ func (c *Client) Inspect(ctx context.Context, id string) (Details, error) {
 		out.State.StoppedByUser = own.State.StoppedByUser
 	}
 	return out, nil
+}
+
+// gatewayNet is the network that Swarm makes on every machine for the way out of its overlay networks.
+const gatewayNet = "docker_gwbridge"
+
+// Gateways returns the addresses of the tasks of Swarm in the network that the machine sees itself,
+// by the id of the container. Their overlay networks are not visible from the machine.
+func (c *Client) Gateways(ctx context.Context) (map[string]string, error) {
+	var out struct {
+		Containers map[string]struct{ IPv4Address string }
+	}
+	if err := c.json(ctx, "/networks/"+gatewayNet, nil, &out); err != nil {
+		return nil, err
+	}
+	all := map[string]string{}
+	for id, one := range out.Containers {
+		all[id], _, _ = strings.Cut(one.IPv4Address, "/")
+	}
+	return all, nil
 }
 
 // Stats is one reading of the counters of a container.

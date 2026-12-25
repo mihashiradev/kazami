@@ -37,7 +37,7 @@ func (q *Queries) CountProjectHosts(ctx context.Context, arg CountProjectHostsPa
 }
 
 const findHostAlias = `-- name: FindHostAlias :one
-SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions FROM host_aliases
+SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions, hosts.scrape FROM host_aliases
 JOIN hosts ON hosts.org_id = host_aliases.org_id AND hosts.id = host_aliases.host_id
 WHERE host_aliases.org_id = ? AND host_aliases.name = ? AND hosts.removed_at IS NULL
 `
@@ -83,12 +83,13 @@ func (q *Queries) FindHostAlias(ctx context.Context, arg FindHostAliasParams) (H
 		&i.LogsContainers,
 		&i.LogsSystem,
 		&i.Actions,
+		&i.Scrape,
 	)
 	return i, err
 }
 
 const firstHostOfKey = `-- name: FirstHostOfKey :one
-SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions FROM hosts WHERE org_id = ? AND ingest_key_id = ? AND removed_at IS NULL ORDER BY first_seen_at LIMIT 1
+SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions, scrape FROM hosts WHERE org_id = ? AND ingest_key_id = ? AND removed_at IS NULL ORDER BY first_seen_at LIMIT 1
 `
 
 type FirstHostOfKeyParams struct {
@@ -132,12 +133,13 @@ func (q *Queries) FirstHostOfKey(ctx context.Context, arg FirstHostOfKeyParams) 
 		&i.LogsContainers,
 		&i.LogsSystem,
 		&i.Actions,
+		&i.Scrape,
 	)
 	return i, err
 }
 
 const getHost = `-- name: GetHost :one
-SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions, projects.store_id FROM hosts
+SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions, hosts.scrape, projects.store_id FROM hosts
 LEFT JOIN projects ON projects.org_id = hosts.org_id AND projects.id = hosts.project_id
 WHERE hosts.org_id = ? AND hosts.id = ?
 `
@@ -188,13 +190,14 @@ func (q *Queries) GetHost(ctx context.Context, arg GetHostParams) (GetHostRow, e
 		&i.Host.LogsContainers,
 		&i.Host.LogsSystem,
 		&i.Host.Actions,
+		&i.Host.Scrape,
 		&i.StoreID,
 	)
 	return i, err
 }
 
 const getHostByName = `-- name: GetHostByName :one
-SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions FROM hosts WHERE org_id = ? AND name = ? AND removed_at IS NULL
+SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions, scrape FROM hosts WHERE org_id = ? AND name = ? AND removed_at IS NULL
 `
 
 type GetHostByNameParams struct {
@@ -238,12 +241,13 @@ func (q *Queries) GetHostByName(ctx context.Context, arg GetHostByNameParams) (H
 		&i.LogsContainers,
 		&i.LogsSystem,
 		&i.Actions,
+		&i.Scrape,
 	)
 	return i, err
 }
 
 const listAllHosts = `-- name: ListAllHosts :many
-SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions, projects.store_id FROM hosts
+SELECT hosts.org_id, hosts.id, hosts.name, hosts.hostname, hosts.project_id, hosts.project_hint, hosts.ingest_key_id, hosts.os, hosts.kernel, hosts.arch, hosts.cpu_model, hosts.cpu_cores, hosts.memory_bytes, hosts.ips, hosts.tags, hosts.agent_version, hosts.docker_version, hosts.insecure_tls, hosts.problems, hosts.containers_running, hosts.containers_total, hosts.boot_at, hosts.first_seen_at, hosts.last_report_at, hosts.last_sample_at, hosts.removed_at, hosts.online, hosts.status_since, hosts.project_chosen, hosts.logs_containers, hosts.logs_system, hosts.actions, hosts.scrape, projects.store_id FROM hosts
 JOIN orgs ON orgs.id = hosts.org_id AND orgs.state = 'active'
 LEFT JOIN projects ON projects.org_id = hosts.org_id AND projects.id = hosts.project_id
 WHERE hosts.removed_at IS NULL
@@ -296,6 +300,7 @@ func (q *Queries) ListAllHosts(ctx context.Context) ([]ListAllHostsRow, error) {
 			&i.Host.LogsContainers,
 			&i.Host.LogsSystem,
 			&i.Host.Actions,
+			&i.Host.Scrape,
 			&i.StoreID,
 		); err != nil {
 			return nil, err
@@ -312,7 +317,7 @@ func (q *Queries) ListAllHosts(ctx context.Context) ([]ListAllHostsRow, error) {
 }
 
 const listHosts = `-- name: ListHosts :many
-SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions FROM hosts WHERE org_id = ? AND removed_at IS NULL ORDER BY name
+SELECT org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes, ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at, first_seen_at, last_report_at, last_sample_at, removed_at, online, status_since, project_chosen, logs_containers, logs_system, actions, scrape FROM hosts WHERE org_id = ? AND removed_at IS NULL ORDER BY name
 `
 
 func (q *Queries) ListHosts(ctx context.Context, orgID string) ([]Host, error) {
@@ -357,6 +362,7 @@ func (q *Queries) ListHosts(ctx context.Context, orgID string) ([]Host, error) {
 			&i.LogsContainers,
 			&i.LogsSystem,
 			&i.Actions,
+			&i.Scrape,
 		); err != nil {
 			return nil, err
 		}
@@ -390,8 +396,8 @@ const putHost = `-- name: PutHost :exec
 INSERT INTO hosts (
     org_id, id, name, hostname, project_id, project_hint, ingest_key_id, os, kernel, arch, cpu_model, cpu_cores, memory_bytes,
     ips, tags, agent_version, docker_version, insecure_tls, problems, containers_running, containers_total, boot_at,
-    first_seen_at, last_report_at, online, status_since, project_chosen, actions
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+    first_seen_at, last_report_at, online, status_since, project_chosen, actions, scrape
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
 ON CONFLICT (org_id, id) DO UPDATE SET
     name = excluded.name, hostname = excluded.hostname, project_id = excluded.project_id, project_hint = excluded.project_hint,
     ingest_key_id = excluded.ingest_key_id, os = excluded.os, kernel = excluded.kernel, arch = excluded.arch,
@@ -399,7 +405,7 @@ ON CONFLICT (org_id, id) DO UPDATE SET
     tags = excluded.tags, agent_version = excluded.agent_version, docker_version = excluded.docker_version,
     insecure_tls = excluded.insecure_tls, problems = excluded.problems, containers_running = excluded.containers_running,
     containers_total = excluded.containers_total, boot_at = excluded.boot_at, last_report_at = excluded.last_report_at, online = 1, status_since = excluded.status_since,
-    project_chosen = excluded.project_chosen, actions = excluded.actions, removed_at = NULL
+    project_chosen = excluded.project_chosen, actions = excluded.actions, scrape = excluded.scrape, removed_at = NULL
 `
 
 type PutHostParams struct {
@@ -430,6 +436,7 @@ type PutHostParams struct {
 	StatusSince       int64
 	ProjectChosen     bool
 	Actions           bool
+	Scrape            string
 }
 
 func (q *Queries) PutHost(ctx context.Context, arg PutHostParams) error {
@@ -461,6 +468,7 @@ func (q *Queries) PutHost(ctx context.Context, arg PutHostParams) error {
 		arg.StatusSince,
 		arg.ProjectChosen,
 		arg.Actions,
+		arg.Scrape,
 	)
 	return err
 }

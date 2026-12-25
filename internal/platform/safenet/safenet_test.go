@@ -14,21 +14,21 @@ import (
 func TestCheck(t *testing.T) {
 	strict, local := Net{}, Net{AllowLoopback: true}
 	for _, a := range []string{"127.0.0.1", "127.9.9.9", "::1", "::ffff:127.0.0.1"} {
-		require.ErrorIs(t, strict.check(netip.MustParseAddr(a)), ErrBlocked, a)
-		require.NoError(t, local.check(netip.MustParseAddr(a)), a)
+		require.ErrorIs(t, strict.Check(netip.MustParseAddr(a)), ErrBlocked, a)
+		require.NoError(t, local.Check(netip.MustParseAddr(a)), a)
 	}
 	for _, a := range []string{"169.254.169.254", "::ffff:169.254.169.254", "fe80::1", "fd00:ec2::254", "100.100.100.200", "0.0.0.0", "::", "224.0.0.1"} {
-		require.ErrorIs(t, strict.check(netip.MustParseAddr(a)), ErrBlocked, a)
-		require.ErrorIs(t, local.check(netip.MustParseAddr(a)), ErrBlocked, a)
+		require.ErrorIs(t, strict.Check(netip.MustParseAddr(a)), ErrBlocked, a)
+		require.ErrorIs(t, local.Check(netip.MustParseAddr(a)), ErrBlocked, a)
 	}
-	require.ErrorIs(t, strict.check(netip.MustParseAddr("64:ff9b::a9fe:a9fe")), ErrBlocked, "the same address behind NAT64")
-	require.NoError(t, strict.check(netip.MustParseAddr("64:ff9b::101:101")))
+	require.ErrorIs(t, strict.Check(netip.MustParseAddr("64:ff9b::a9fe:a9fe")), ErrBlocked, "the same address behind NAT64")
+	require.NoError(t, strict.Check(netip.MustParseAddr("64:ff9b::101:101")))
 	deny := Net{AllowLoopback: true, Deny: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("127.0.0.1/32")}}
 	for _, a := range []string{"10.0.0.5", "::ffff:10.0.0.5", "64:ff9b::a00:5", "127.0.0.1"} {
-		require.ErrorIs(t, deny.check(netip.MustParseAddr(a)), ErrBlocked, a)
+		require.ErrorIs(t, deny.Check(netip.MustParseAddr(a)), ErrBlocked, a)
 	}
 	for _, a := range []string{"10.0.0.5", "192.168.1.10", "172.17.0.1", "fd12::1", "1.1.1.1", "2606:4700::1111"} {
-		require.NoError(t, strict.check(netip.MustParseAddr(a)), a)
+		require.NoError(t, strict.Check(netip.MustParseAddr(a)), a)
 	}
 }
 

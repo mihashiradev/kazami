@@ -24,6 +24,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
 	"github.com/mihashiradev/kazami/internal/valid"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -57,8 +58,11 @@ type KeyRef struct {
 	Revoked bool   `json:"revoked"`
 }
 
-// Scrape tells where and how the hub reads a target.
+// Scrape tells where and how a target is read.
 type Scrape struct {
+	Host        string     `json:"host" description:"Name of the host whose agent reads the target, empty if the hub does it itself"`
+	Container   string     `json:"container" description:"Name of a container of the host, or project/service for all containers of a service"`
+	Labeled     bool       `json:"labeled" description:"Labels of the container decide what to read"`
 	URL         string     `json:"url"`
 	IntervalS   int64      `json:"intervalS" enum:"15,30,60"`
 	TimeoutS    int64      `json:"timeoutS"`
@@ -69,7 +73,8 @@ type Scrape struct {
 	LastAt      *time.Time `json:"lastAt"`
 	LastMs      int64      `json:"lastMs"`
 	LastSamples int64      `json:"lastSamples"`
-	LastError   string     `json:"lastError"`
+	LastCode    string     `json:"lastCode" enum:",gone,stopped,no_way,forbidden,dns,refused,timeout,tls,http,format,too_big,too_many,failed,host" description:"Why the last reading of an agent failed; host means that the host was removed"`
+	LastError   string     `json:"lastError" description:"Text of the last failure, or a detail of lastCode"`
 }
 
 // Source is a program that sends data, or a target that the hub reads.
@@ -128,7 +133,32 @@ func signalsOf(mask int64) []string {
 	return out
 }
 
-func (s *Service) view(r db.Source, key *KeyRef, target *db.ScrapeTarget, series int) (Source, error) {
+// target is a target with the host that reads it.
+type target struct {
+	db.ScrapeTarget
+	host *db.Host // nil for the hub itself
+}
+
+func readTarget(ctx context.Context, q *db.Queries, org, sourceID string) (*target, error) {
+	t, err := q.GetScrapeTarget(ctx, db.GetScrapeTargetParams{OrgID: org, SourceID: sourceID})
+	if meta.NotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := &target{ScrapeTarget: t}
+	if t.HostID != nil {
+		h, err := q.GetHost(ctx, db.GetHostParams{OrgID: org, ID: *t.HostID})
+		if err != nil {
+			return nil, err
+		}
+		out.host = &h.Host
+	}
+	return out, nil
+}
+
+func (s *Service) view(r db.Source, key *KeyRef, target *target, series int) (Source, error) {
 	out := Source{
 		ID: r.ID, Kind: r.Kind, Name: r.Name, Project: r.ProjectID, Key: key, Transport: r.Transport, Addr: r.Addr, Version: r.Version, Signals: signalsOf(r.Signals),
 		PausedAt: core.MillisPtr(r.PausedAt), FirstSeen: core.MillisPtr(r.FirstSeen), LastSeen: core.MillisPtr(r.LastSeen), Series: series,
@@ -142,9 +172,22 @@ func (s *Service) view(r db.Source, key *KeyRef, target *db.ScrapeTarget, series
 		out.Scrape = &Scrape{
 			URL: target.Url, IntervalS: target.IntervalS, TimeoutS: target.TimeoutS, Auth: target.Auth, Username: target.Username, HasSecret: !target.Secret.IsZero(),
 			SecretLast4: target.SecretLast4, LastAt: core.MillisPtr(target.LastAt), LastMs: target.LastMs, LastSamples: target.LastSamples, LastError: target.LastError,
+			Container: target.Container, Labeled: target.Labeled, LastCode: target.LastCode,
+		}
+		out.Addr, out.Resource = hostOf(target.Url), map[string]string{"job": r.Name}
+		if target.Container == "" { // a service may have several containers, each with its own instance
+			out.Resource["instance"] = out.Addr
+		}
+		if target.host != nil {
+			out.Scrape.Host = target.host.Name
+			if target.host.RemovedAt != nil {
+				out.Scrape.LastCode, out.Scrape.LastError = codeHost, ""
+			}
 		}
 	}
 	now := s.Now()
+	// While an agent says why it reads nothing, the reason is better than silence.
+	explained := target != nil && target.host != nil && out.Scrape.LastCode != "" && (target.LastAt == nil || now.Sub(core.Millis(*target.LastAt)) <= Stale)
 	switch {
 	case r.RejectedAt != nil:
 		out.State = StateRejected
@@ -152,9 +195,11 @@ func (s *Service) view(r db.Source, key *KeyRef, target *db.ScrapeTarget, series
 		out.State = StatePaused
 	case key != nil && key.Revoked:
 		out.State = StateRevoked
+	case explained:
+		out.State = StateError
 	case r.LastSeen == nil && r.Kind != ingest.KindScrape, r.LastSeen != nil && now.Sub(core.Millis(*r.LastSeen)) > Stale:
 		out.State = StateStale
-	case target != nil && target.LastError != "":
+	case out.Scrape != nil && (out.Scrape.LastError != "" || out.Scrape.LastCode != ""):
 		out.State = StateError
 	case r.ProjectID == nil:
 		out.State = StateUnknown
@@ -202,14 +247,12 @@ func (s *Service) Sources(ctx context.Context, m *core.Membership) ([]Source, er
 	if err != nil {
 		return nil, err
 	}
-	targets := map[string]db.ScrapeTarget{}
+	targets := map[string]*target{}
 	for _, r := range rows {
 		if r.Source.Kind == ingest.KindScrape {
-			t, err := q.GetScrapeTarget(ctx, db.GetScrapeTargetParams{OrgID: m.Org.ID, SourceID: r.Source.ID})
-			if err != nil && !meta.NotFound(err) {
+			if targets[r.Source.ID], err = readTarget(ctx, q, m.Org.ID, r.Source.ID); err != nil {
 				return nil, err
 			}
-			targets[r.Source.ID] = t
 		}
 	}
 	series, err := s.counts(ctx, q, m.Org.ID)
@@ -225,11 +268,7 @@ func (s *Service) Sources(ctx context.Context, m *core.Membership) ([]Source, er
 		if r.Source.IngestKey != nil {
 			key = &KeyRef{ID: *r.Source.IngestKey, Name: r.KeyName, Prefix: r.KeyPrefix, Revoked: r.KeyRevokedAt != nil}
 		}
-		var target *db.ScrapeTarget
-		if t, ok := targets[r.Source.ID]; ok {
-			target = &t
-		}
-		one, err := s.view(r.Source, key, target, series[r.Source.ID])
+		one, err := s.view(r.Source, key, targets[r.Source.ID], series[r.Source.ID])
 		if err != nil {
 			return nil, err
 		}
@@ -340,12 +379,17 @@ type Patch struct {
 // ScrapeInput is where and how to read a target.
 type ScrapeInput struct {
 	URL       string `json:"url"`
+	Host      string `json:"host,omitempty" description:"Name of the host whose agent reads the target; without it the hub does"`
+	Container string `json:"container,omitempty" description:"Name of a container of this host: the url then tells only the port and the path. All containers of its service are read"`
 	IntervalS int64  `json:"intervalS" enum:"15,30,60"`
 	TimeoutS  int64  `json:"timeoutS,omitempty" description:"10 seconds by default, no longer than the interval"`
 	Auth      string `json:"auth,omitempty" enum:"none,basic,bearer"`
 	Username  string `json:"username,omitempty"`
 	Secret    string `json:"secret,omitempty" description:"Password or token; without a value the saved one stays"`
 }
+
+// codeHost is LastCode of a target whose host was removed.
+const codeHost = "host"
 
 func (in *ScrapeInput) check(f apperr.Fields) {
 	u, err := url.Parse(strings.TrimSpace(in.URL))
@@ -368,6 +412,9 @@ func (in *ScrapeInput) check(f apperr.Fields) {
 	}
 	if !slices.Contains([]string{"none", "basic", "bearer"}, in.Auth) || len(in.Username) > 200 || len(in.Secret) > 2000 {
 		f.Add("scrape.auth", "err.value")
+	}
+	if in.Container != "" && in.Host == "" {
+		f.Add("scrape.container", "err.value")
 	}
 }
 
@@ -560,10 +607,13 @@ func (s *Service) UpdateSource(ctx context.Context, who *core.Identity, m *core.
 			return err
 		}
 		if in.Scrape != nil {
-			if err := s.putTarget(ctx, q, m.Org.ID, r.ID, *in.Scrape); err != nil {
+			if err := s.putTarget(ctx, q, m, r.ID, in.Scrape); err != nil {
 				return err
 			}
 			diff["scrape"] = audit.Change{To: in.Scrape.URL}
+			if in.Scrape.Host != "" {
+				diff["host"] = audit.Change{To: in.Scrape.Host}
+			}
 		}
 		if r.Kind == ingest.KindSyslog && set.Senders != r.Senders {
 			if err := s.maySend(ctx, q, who, m, r.ID, set.Senders); err != nil {
@@ -598,19 +648,80 @@ func textOf(p *string) string {
 	return *p
 }
 
+// onHost finds the host whose agent has to read a target, and the container on it.
+func (s *Service) onHost(ctx context.Context, q *db.Queries, m *core.Membership, old db.ScrapeTarget, in *ScrapeInput) (*string, error) {
+	h, err := q.GetHostByName(ctx, db.GetHostByNameParams{OrgID: m.Org.ID, Name: in.Host})
+	if meta.NotFound(err) {
+		return nil, apperr.Field("scrape.host", "err.value")
+	}
+	if err != nil {
+		return nil, err
+	}
+	// The agent can reach what nobody outside of the host can. So the caller needs the right on
+	// sources of the project of the host, not only of the source.
+	if !mayIn(m, h.ProjectID, authz.Write) {
+		return nil, apperr.Forbidden("sources:write")
+	}
+	same := textOf(old.HostID) == h.ID
+	switch {
+	case h.Scrape == agentproto.ScrapeOff && !same:
+		return nil, apperr.Field("scrape.host", "sources.err.hostOff")
+	case h.Scrape == "" && !same:
+		return nil, apperr.Field("scrape.host", "sources.err.hostOld")
+	case in.Container == "":
+		return &h.ID, nil
+	}
+	if !same || in.Container != old.Container {
+		list, err := q.ListHostContainers(ctx, db.ListHostContainersParams{OrgID: m.Org.ID, HostID: h.ID})
+		if err != nil {
+			return nil, err
+		}
+		group := ""
+		for _, c := range list {
+			own := ingest.GroupOf(c.Name, c.ComposeProject, c.ComposeService)
+			if c.RemovedAt == nil && (c.Name == in.Container || own == in.Container) {
+				group = own
+				break
+			}
+		}
+		if group == "" {
+			return nil, apperr.Field("scrape.container", "err.value")
+		}
+		in.Container = group
+	}
+	u, err := url.Parse(in.URL)
+	if err != nil {
+		return nil, apperr.Field("scrape.url", "sources.err.url")
+	}
+	u.Host = ingest.TargetHost(in.Container) + ":" + cmp.Or(u.Port(), map[string]string{"https": "443"}[u.Scheme], "80")
+	in.URL = u.String()
+	return &h.ID, nil
+}
+
 // putTarget saves where a target is read. A secret without a value keeps the saved one.
-func (s *Service) putTarget(ctx context.Context, q *db.Queries, org, sourceID string, in ScrapeInput) error {
-	set := db.PutScrapeTargetParams{OrgID: org, SourceID: sourceID, Url: in.URL, IntervalS: in.IntervalS, TimeoutS: in.TimeoutS, Auth: in.Auth, Username: in.Username}
+func (s *Service) putTarget(ctx context.Context, q *db.Queries, m *core.Membership, sourceID string, in *ScrapeInput) error {
+	org := m.Org.ID
 	old, err := q.GetScrapeTarget(ctx, db.GetScrapeTargetParams{OrgID: org, SourceID: sourceID})
 	if err != nil && !meta.NotFound(err) {
 		return err
 	}
+	set := db.PutScrapeTargetParams{OrgID: org, SourceID: sourceID, IntervalS: in.IntervalS, TimeoutS: in.TimeoutS, Auth: in.Auth, Username: in.Username}
+	switch {
+	case old.Labeled: // the labels decide what to read, people only how
+		set.HostID, set.Container, set.Labeled, in.URL = old.HostID, old.Container, true, old.Url
+	case in.Host != "":
+		if set.HostID, err = s.onHost(ctx, q, m, old, in); err != nil {
+			return err
+		}
+		set.Container = in.Container
+	}
+	set.Url = in.URL
 	switch {
 	case in.Auth == "none":
 		set.Username = ""
 	case in.Secret != "":
 		set.Secret, set.SecretLast4 = s.Core.Keys.Seal(ingest.TargetAAD(sourceID), in.Secret), crypto.Last4(in.Secret)
-	case !old.Secret.IsZero() && !sameServer(old.Url, in.URL):
+	case !old.Secret.IsZero() && (!sameServer(old.Url, in.URL) || textOf(old.HostID) != textOf(set.HostID) || old.Container != set.Container):
 		// Somebody who may change the source but does not know the secret must not be able to have
 		// it sent to a server of their own.
 		return apperr.Field("scrape.secret", "sources.err.secretAgain")
@@ -708,7 +819,7 @@ func (s *Service) dropCovered(ctx context.Context, q *db.Queries, org, keep, sen
 	return nil
 }
 
-// SourceInput is a source that the hub reads itself (scrape) or a syslog sender with a known address.
+// SourceInput is a source that the hub or an agent reads (scrape) or a syslog sender with a known address.
 type SourceInput struct {
 	Kind    string       `json:"kind" enum:"scrape,syslog"`
 	Name    string       `json:"name" maxLength:"80" description:"Scrape: the label job"`
@@ -772,7 +883,7 @@ func (s *Service) AddSource(ctx context.Context, who *core.Identity, m *core.Mem
 			return err
 		}
 		if in.Kind == ingest.KindScrape {
-			if err := s.putTarget(ctx, q, m.Org.ID, sourceID, *in.Scrape); err != nil {
+			if err := s.putTarget(ctx, q, m, sourceID, in.Scrape); err != nil {
 				return err
 			}
 		} else if err := s.dropCovered(ctx, q, m.Org.ID, sourceID, row.Senders); err != nil {
@@ -868,6 +979,9 @@ func (s *Service) Scrape(ctx context.Context, m *core.Membership, lang i18n.Lang
 	if src.Scrape == nil {
 		return ingest.ScrapeResult{}, apperr.NotFound()
 	}
+	if src.Scrape.Host != "" { // its agent comes by itself, the hub cannot call it
+		return ingest.ScrapeResult{}, apperr.Field("scrape.host", "err.value")
+	}
 	if !mayIn(m, src.Project, authz.Write) {
 		return ingest.ScrapeResult{}, apperr.Forbidden("sources:write")
 	}
@@ -909,6 +1023,9 @@ type CheckInput struct {
 func (s *Service) Check(ctx context.Context, m *core.Membership, lang i18n.Lang, in CheckInput) (ingest.ScrapeResult, error) {
 	f := apperr.Fields{}
 	in.Scrape.check(f)
+	if in.Scrape.Host != "" {
+		f.Add("scrape.host", "err.value")
+	}
 	if err := f.Err(); err != nil {
 		return ingest.ScrapeResult{}, err
 	}

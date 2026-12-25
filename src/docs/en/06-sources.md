@@ -12,17 +12,56 @@ The agent isn't the only way to send data to Kazami. Anything that sends telemet
 | Method | When to use it |
 | --- | --- |
 | **OTLP** | An OpenTelemetry Collector or SDK in your service sends metrics and logs to the hub. |
-| **Prometheus scrape** | The hub scrapes the exporter's `/metrics` itself. |
+| **Prometheus scrape** | The hub or the agent on a host scrapes `/metrics` of a program or an exporter. |
 | **remote_write** | Prometheus, VictoriaMetrics or Grafana Alloy forward metrics to Kazami. |
 | **Syslog** | Network gear and legacy systems send logs over UDP or TCP. |
 
 Click **Connect** — the wizard shows the hub address and a ready-to-use config snippet.
 
+## Scraping /metrics with the agent
+
+If a program runs on a server with the agent, choose **Scraped by → Agent on a host** in the wizard. The agent sees the containers and addresses of its server, so no port has to be opened. While the hub is away, metrics wait on the disk of the agent and arrive later.
+
+- **Container** — choose it in the list. The port of known exporters is filled in.
+- **Address** — for a program without a container, for example `http://127.0.0.1:9100/metrics`.
+
+After you connect it, the wizard waits for the first scrape, usually less than a minute. If it fails, you see why and can fix it right there. Later you change the address and the interval on the page of the source, on the **Connection** tab.
+
+If Kazami recognizes an exporter in a container, **Data sources** offers to connect it. Nothing is scraped without your consent.
+
+### Container labels
+
+You can ask for it right in Compose. The source then appears by itself in the project of the host:
+
+```yaml
+services:
+  worker:
+    image: shop/worker
+    labels:
+      kazami.scrape.port: "9100"
+      kazami.scrape.path: /metrics # may be left out
+```
+
+In Docker Swarm use `labels` of the service itself, not `deploy.labels`. Remove the label and scraping stops.
+
+### Labels of the metrics
+
+Kazami sets `host`, `job` and `instance`, and for containers also `container` and `service`. If the program sends its own label with such a name, it becomes `exported_host`, `exported_service` and so on.
+
+The metric `up` is 1 if the scrape worked and 0 if it did not. The ready rule **Program gives no metrics** watches it. In organizations created earlier, add it from the template when you create a rule.
+
+### What the agent may not do
+
+- The agent scrapes only its own server and its containers. The variable `KAZAMI_SCRAPE_ALLOW` on the server itself allows other addresses, it cannot be changed from Kazami.
+- Metadata addresses of clouds (`169.254.169.254`) are always closed, and the agent does not follow redirects.
+- An answer is at most 5 MB and 20,000 series, a host has at most 200 sources.
+- The hub gets only metrics. If the answer does not look like metrics, its text goes nowhere.
+
 ## What counts as a source
 
 - **OTLP** — every service (`service.name`). If ten services send data through one collector, you see ten sources and can assign them to different projects.
 - **remote_write** — one Prometheus or Alloy. If several share a key, add a `cluster` label to `external_labels` to tell them apart.
-- **Prometheus scrape** — one `/metrics` address.
+- **Prometheus scrape** — one `/metrics` address or one container. Several containers of a service on a host are one source.
 - **Syslog** — the address or network of the sender.
 
 ## Unknown sources

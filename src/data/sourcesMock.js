@@ -10,10 +10,10 @@ export { KINDS, METRIC_TYPES } from '@/lib/sources'
 const f = (name, type, series, help, labels = [], heavy = null) => ({ name, type, series, help, labels, heavy })
 
 // A source polled by an agent: via — on which hosts
-const byAgent = (via, version, url, families) => ({
+const byAgent = (via, version, url, families, more = {}) => ({
   kind: 'scrape', interval: 15, version, firstSeen: '2026-12-02', via,
-  scrape: { url, timeout: 10, durationMs: 34, lastError: null },
-  resource: { job: version.split(/[_ ]/)[0], instance: via.join(', ') },
+  scrape: { url, timeout: 10, durationMs: 34, lastError: null, ...more },
+  resource: { job: version.split(/[_ ]/)[0], ...(!more.container && { instance: via.join(', ') }) },
   families,
 })
 
@@ -43,6 +43,11 @@ export const SOURCE_DETAILS = {
     f('mysql_global_status_slow_queries', 'counter', 1, t('sources.help.mysqlSlow')),
     f('mysql_global_status_innodb_buffer_pool_reads', 'counter', 1, t('sources.help.mysqlPool')),
   ]),
+  // Caddy serves metrics itself: container labels asked for it to be polled
+  'caddy-edge': byAgent(['edge-fra-1'], 'caddy 2.8', 'http://caddy:2019/metrics', [
+    f('caddy_http_requests_total', 'counter', 18, t('sources.help.nginxRequests'), ['server', 'code']),
+    f('caddy_http_request_duration_seconds', 'histogram', 96, t('sources.help.nginxDuration'), ['server', 'le']),
+  ], { container: 'edge/caddy', labeled: true }),
   'otel-gateway': {
     kind: 'otlp',
     transport: 'gRPC',
@@ -193,6 +198,7 @@ export const SOURCE_DETAILS = {
 export const EXTRA_SOURCES = only([
   { id: 'syslog-office', name: 'office-gw', protocol: 'syslog', addr: '192.168.1.1', project: 'edge', signals: ['logs'], lastMin: 0, tags: ['office', 'mikrotik'] },
   { id: 'alloy-lab', name: 'alloy-lab', protocol: 'prometheus', addr: '10.1.0.40', project: 'stage', signals: ['metrics'], lastMin: 0, tags: ['alloy', 'lab'] },
+  { id: 'caddy-edge', name: 'caddy', protocol: 'prometheus', addr: 'caddy:2019', project: 'edge', signals: ['metrics'], lastMin: 0, tags: ['caddy'] },
   // Databases, caches and web servers are polled by the agent on their host
   { id: 'postgres-db-01', name: 'postgres', protocol: 'prometheus', addr: '127.0.0.1:5432', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['postgres'] },
   { id: 'redis-cache-01', name: 'redis', protocol: 'prometheus', addr: '127.0.0.1:6379', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['redis'] },

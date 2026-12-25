@@ -102,6 +102,7 @@ export default {
     routeNowhere: 'nowhere — no route matched',
     create: 'Create rule',
     tpl: {
+      target: 'No metrics from a program',
       cpu: 'Host CPU',
       disk: 'Disk',
       storage: 'Disk health',
@@ -111,12 +112,14 @@ export default {
       hostDown: 'Host silent',
     },
     tplName: {
+      target: 'Program gives no metrics',
       storage: 'Disk or array has failed',
       disk: 'Running out of disk space',
       restarts: 'Frequent restarts',
       logErrors: 'Too many log errors',
     },
     tplSummary: {
+      target: '{job} ({instance}) does not answer',
       storage: '{device} on {host} has failed or lost its protection',
       mem: '{container} on {host}: {value} of limit',
       restarts: '{container}: {value} restarts in 15 min',

@@ -13749,6 +13749,15 @@
               "string"
             ]
           },
+          "scrape": {
+            "description": "Whether the agent reads /metrics of programs: off if the owner of the machine forbade it, empty if the agent is too old",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
           "statusSince": {
             "description": "When it came online, or when it was seen last",
             "format": "date-time",
@@ -13789,6 +13798,7 @@
           "dockerVersion",
           "insecureTls",
           "actions",
+          "scrape",
           "containers",
           "problems",
           "metrics",
@@ -17911,8 +17921,16 @@
             ],
             "type": "string"
           },
+          "container": {
+            "description": "Name of a container of the host, or project/service for all containers of a service",
+            "type": "string"
+          },
           "hasSecret": {
             "type": "boolean"
+          },
+          "host": {
+            "description": "Name of the host whose agent reads the target, empty if the hub does it itself",
+            "type": "string"
           },
           "intervalS": {
             "enum": [
@@ -17923,6 +17941,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "labeled": {
+            "description": "Labels of the container decide what to read",
+            "type": "boolean"
+          },
           "lastAt": {
             "format": "date-time",
             "type": [
@@ -17930,7 +17952,29 @@
               "string"
             ]
           },
+          "lastCode": {
+            "description": "Why the last reading of an agent failed; host means that the host was removed",
+            "enum": [
+              "",
+              "gone",
+              "stopped",
+              "no_way",
+              "forbidden",
+              "dns",
+              "refused",
+              "timeout",
+              "tls",
+              "http",
+              "format",
+              "too_big",
+              "too_many",
+              "failed",
+              "host"
+            ],
+            "type": "string"
+          },
           "lastError": {
+            "description": "Text of the last failure, or a detail of lastCode",
             "type": "string"
           },
           "lastMs": {
@@ -17956,6 +18000,9 @@
           }
         },
         "required": [
+          "host",
+          "container",
+          "labeled",
           "url",
           "intervalS",
           "timeoutS",
@@ -17966,6 +18013,7 @@
           "lastAt",
           "lastMs",
           "lastSamples",
+          "lastCode",
           "lastError"
         ],
         "type": "object"
@@ -17978,6 +18026,14 @@
               "basic",
               "bearer"
             ],
+            "type": "string"
+          },
+          "container": {
+            "description": "Name of a container of this host: the url then tells only the port and the path. All containers of its service are read",
+            "type": "string"
+          },
+          "host": {
+            "description": "Name of the host whose agent reads the target; without it the hub does",
             "type": "string"
           },
           "intervalS": {

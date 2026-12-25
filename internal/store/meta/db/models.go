@@ -318,6 +318,7 @@ type Host struct {
 	LogsContainers    bool
 	LogsSystem        bool
 	Actions           bool
+	Scrape            string
 }
 
 type HostAlias struct {
@@ -576,6 +577,10 @@ type ScrapeTarget struct {
 	LastMs      int64
 	LastSamples int64
 	LastError   string
+	HostID      *string
+	Container   string
+	Labeled     bool
+	LastCode    string
 }
 
 type SecuritySetting struct {

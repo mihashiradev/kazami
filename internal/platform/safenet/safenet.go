@@ -42,7 +42,8 @@ type Net struct {
 // nat64 leads to addresses of IPv4: the last four bytes are such an address.
 var nat64 = netip.MustParsePrefix("64:ff9b::/96")
 
-func (n Net) check(addr netip.Addr) error {
+// Check refuses addresses that must not be reached.
+func (n Net) Check(addr netip.Addr) error {
 	addr = addr.Unmap()
 	if nat64.Contains(addr) {
 		b := addr.As16()
@@ -75,7 +76,7 @@ func (n Net) DialContext(ctx context.Context, network, address string) (net.Conn
 		if err != nil {
 			return err
 		}
-		return n.check(ap.Addr())
+		return n.Check(ap.Addr())
 	}}
 	return d.DialContext(ctx, network, address)
 }

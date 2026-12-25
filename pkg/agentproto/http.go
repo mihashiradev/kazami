@@ -19,6 +19,9 @@ const (
 	HeaderBatch = "X-Kazami-Batch"
 	// HeaderReplay is "1" if the hub may have this batch already.
 	HeaderReplay = "X-Kazami-Replay"
+	// HeaderSource is the id of the source if a batch holds metrics that the agent has read from
+	// another program.
+	HeaderSource = "X-Kazami-Source"
 	// HeaderBoot is in every answer to an agent. A new value means that the hub was restarted.
 	HeaderBoot = "X-Kazami-Boot"
 )
@@ -44,3 +47,36 @@ const (
 	ProblemRejected   = "rejected"
 	ProblemBufferFull = "buffer_full"
 )
+
+// Whether an agent reads targets, see AgentInfo.
+const (
+	ScrapeOn  = "on"
+	ScrapeOff = "off"
+)
+
+// Codes of ScrapeStatus.
+const (
+	// ScrapeGone means that there is no such container, ScrapeStopped that it does not run.
+	ScrapeGone    = "gone"
+	ScrapeStopped = "stopped"
+	// ScrapeNoWay means that the machine has no way to the network of the container.
+	ScrapeNoWay = "no_way"
+	// ScrapeForbidden means that the address is not one of the machine, and its owner has not allowed it.
+	ScrapeForbidden = "forbidden"
+	ScrapeDNS       = "dns"
+	ScrapeRefused   = "refused"
+	ScrapeTimeout   = "timeout"
+	ScrapeTLS       = "tls"
+	ScrapeHTTP      = "http" // the detail is the status
+	ScrapeFormat    = "format"
+	ScrapeTooBig    = "too_big"
+	ScrapeTooMany   = "too_many" // series
+	ScrapeFailed    = "failed"
+)
+
+// ServiceSeparator joins the project and the service in ScrapeTarget.container. Names of
+// containers cannot have it.
+const ServiceSeparator = "/"
+
+// ScrapePath is where metrics are if nobody tells another path.
+const ScrapePath = "/metrics"

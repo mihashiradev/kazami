@@ -106,6 +106,7 @@ func (src *source) keep() (bool, metrics.Reason) {
 	return true, ""
 }
 
+// sourceKey finds a source by what it sends, or by its id if an agent reads it.
 type sourceKey struct{ org, kind, identity string }
 
 // activity is what the hub has seen from a source since the last save.

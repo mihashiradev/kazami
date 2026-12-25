@@ -2,6 +2,7 @@ package config
 
 import (
 	"log/slog"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -25,6 +26,22 @@ func TestActionsAreOffByDefault(t *testing.T) {
 	}
 	_, err := Load(env(append(base, "ACTIONS", "please")...))
 	require.ErrorContains(t, err, "KAZAMI_ACTIONS")
+}
+
+func TestScrapeAllow(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	c, err := Load(env(base...))
+	require.NoError(t, err)
+	require.True(t, c.Scrape, "programs of the machine itself need no permission")
+	require.Empty(t, c.Allow)
+	c, err = Load(env(append(base, "SCRAPE_ALLOW", "10.0.5.7/24, 10.0.6.7,fd00::/64")...))
+	require.NoError(t, err)
+	require.Equal(t, []netip.Prefix{netip.MustParsePrefix("10.0.5.0/24"), netip.MustParsePrefix("10.0.6.7/32"), netip.MustParsePrefix("fd00::/64")}, c.Allow)
+	c, err = Load(env(append(base, "SCRAPE_ALLOW", "off")...))
+	require.NoError(t, err)
+	require.False(t, c.Scrape)
+	_, err = Load(env(append(base, "SCRAPE_ALLOW", "db.local")...))
+	require.ErrorContains(t, err, "KAZAMI_SCRAPE_ALLOW")
 }
 
 func TestLoad(t *testing.T) {

@@ -64,6 +64,22 @@ func TestDiskKeepsOrderOverRestart(t *testing.T) {
 	d.Close()
 }
 
+func TestDiskKeepsSource(t *testing.T) {
+	d, err := OpenDisk(t.TempDir(), 1<<20, "metrics")
+	require.NoError(t, err)
+	t.Cleanup(d.Close)
+	one := batch("body")
+	one.Source, one.Replay = id.New(), true
+	require.NoError(t, d.Append("metrics", one))
+	got := d.Head("metrics")
+	require.Equal(t, one.Source, got.Source)
+	require.Equal(t, "body", string(got.Body))
+	require.True(t, got.Replay)
+	bad := batch("body")
+	bad.Source = "short"
+	require.Error(t, d.Append("metrics", bad))
+}
+
 func TestDiskSurvivesTornRecord(t *testing.T) {
 	dir := t.TempDir()
 	d, err := OpenDisk(dir, 1<<20, "logs")

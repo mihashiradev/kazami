@@ -25,6 +25,8 @@ const (
 type Batch struct {
 	ID   string
 	Body []byte
+	// Source is set if the data belongs to a source and not to the machine itself.
+	Source string
 	// Replay means that the hub may have it already.
 	Replay bool
 	// saved is called once the batch cannot be lost by a crash of the agent.
@@ -88,9 +90,18 @@ func (q *Queue) Push(body []byte, saved func()) {
 	if saved == nil {
 		saved = func() {}
 	}
+	q.push(&Batch{ID: id.New(), Body: body, saved: saved})
+}
+
+// PushFrom is Push for the data of a source.
+func (q *Queue) PushFrom(source string, body []byte) {
+	q.push(&Batch{ID: id.New(), Body: body, Source: source, saved: func() {}})
+}
+
+func (q *Queue) push(b *Batch) {
 	q.mu.Lock()
-	q.memory = append(q.memory, &Batch{ID: id.New(), Body: body, saved: saved})
-	q.bytes += len(body)
+	q.memory = append(q.memory, b)
+	q.bytes += len(b.Body)
 	if q.failing || q.bytes > maxMemory {
 		q.spill()
 	}
@@ -192,6 +203,9 @@ func (q *Queue) send(ctx context.Context, b *Batch) error {
 	headers := []string{agentproto.HeaderBatch, b.ID}
 	if b.Replay {
 		headers = append(headers, agentproto.HeaderReplay, "1")
+	}
+	if b.Source != "" {
+		headers = append(headers, agentproto.HeaderSource, b.Source)
 	}
 	_, err := q.hub.Post(ctx, q.kind.Path, q.kind.Encoding, b.Body, headers...)
 	return err

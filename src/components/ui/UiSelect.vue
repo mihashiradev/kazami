@@ -2,7 +2,7 @@
 import { ChevronDown } from 'lucide-vue-next'
 
 // A dropdown on a native select: works from the keyboard and on a phone.
-// options — [{ value, label }] or strings.
+// options — [{ value, label, disabled }] or strings.
 const model = defineModel({ type: [String, Number, Boolean, null], default: null })
 defineProps({
   options: { type: Array, required: true },
@@ -16,7 +16,7 @@ const lab = (o) => (typeof o === 'object' ? o.label : o)
 <template>
   <span class="ui-select" :class="`ui-select--${size}`">
     <select v-model="model" :disabled="disabled">
-      <option v-for="o in options" :key="String(val(o))" :value="val(o)">{{ lab(o) }}</option>
+      <option v-for="o in options" :key="String(val(o))" :value="val(o)" :disabled="!!o?.disabled">{{ lab(o) }}</option>
     </select>
     <ChevronDown :size="14" aria-hidden="true" />
   </span>

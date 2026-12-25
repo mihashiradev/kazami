@@ -6,24 +6,22 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"sync"
 	"time"
 
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
-	"github.com/prometheus/prometheus/model/textparse"
 
 	"github.com/mihashiradev/kazami/internal/check"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
+	"github.com/mihashiradev/kazami/internal/promtext"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
 )
 
 const (
-	scrapeAccept  = "application/openmetrics-text;version=1.0.0;q=0.9,text/plain;version=0.0.4;q=0.5,*/*;q=0.1"
 	maxScrape     = 32 << 20 // bytes of one answer
 	maxScraped    = 100_000  // series of one answer
 	reloadTargets = 30 * time.Second
@@ -48,22 +46,6 @@ type ScrapeResult struct {
 	Error      string `json:"error"`
 }
 
-// instanceOf is the label instance of a target: its host and port.
-func instanceOf(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return raw
-	}
-	if u.Port() != "" {
-		return u.Host
-	}
-	port := "80"
-	if u.Scheme == "https" {
-		port = "443"
-	}
-	return u.Hostname() + ":" + port
-}
-
 // fetch reads a target and turns the answer into a batch.
 func (s *Service) fetch(ctx context.Context, t Target, lang i18n.Lang) (ScrapeResult, Batch) {
 	started := time.Now()
@@ -79,7 +61,7 @@ func (s *Service) fetch(ctx context.Context, t Target, lang i18n.Lang) (ScrapeRe
 	if err != nil {
 		return fail(err.Error())
 	}
-	req.Header.Set("Accept", scrapeAccept)
+	req.Header.Set("Accept", promtext.Accept)
 	req.Header.Set("User-Agent", "Kazami")
 	req.Header.Set("X-Prometheus-Scrape-Timeout-Seconds", fmt.Sprint(t.Timeout.Seconds()))
 	switch t.Auth {
@@ -132,60 +114,34 @@ func (s *Service) fetch(ctx context.Context, t Target, lang i18n.Lang) (ScrapeRe
 	return res, b
 }
 
-// parseScrape reads the text formats of Prometheus and OpenMetrics.
+// parseScrape turns an answer into a batch.
 func parseScrape(raw []byte, contentType string, now int64, t Target) (Batch, error) {
-	p, err := textparse.New(raw, contentType, nil, textparse.ParserOptions{FallbackContentType: "text/plain", IgnoreNativeHistograms: true})
-	if p == nil {
+	var b Batch
+	instance := promtext.Instance(t.URL)
+	meta, err := promtext.Read(raw, contentType, maxScraped, func(ls labels.Labels, ts *int64, v float64) {
+		at := now
+		if ts != nil {
+			at = *ts
+		}
+		b.Series = append(b.Series, Series{Labels: withTarget(ls, t.Name, instance), Points: []metrics.Point{{T: at, V: v}}})
+	})
+	if err != nil {
 		return Batch{}, err
 	}
-	var b Batch
-	instance := instanceOf(t.URL)
-	types := map[string]string{}
-	helps := map[string]string{}
-	for {
-		entry, err := p.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return b, fmt.Errorf("the answer cannot be read: %w", err)
-		}
-		switch entry {
-		case textparse.EntryType:
-			name, kind := p.Type()
-			types[string(name)] = string(kind)
-		case textparse.EntryHelp:
-			name, text := p.Help()
-			helps[string(name)] = string(text)
-		case textparse.EntrySeries:
-			if len(b.Series) >= maxScraped {
-				return b, fmt.Errorf("the target has more than %d series", maxScraped)
-			}
-			_, ts, v := p.Series()
-			var ls labels.Labels
-			p.Labels(&ls)
-			at := now
-			if ts != nil {
-				at = *ts
-			}
-			b.Series = append(b.Series, Series{Labels: withTarget(ls, t.Name, instance), Points: []metrics.Point{{T: at, V: v}}})
-		default:
-		}
-	}
-	for name, kind := range types {
-		b.Meta = append(b.Meta, Meta{Name: name, Type: kind, Help: helps[name]})
+	for _, m := range meta {
+		b.Meta = append(b.Meta, Meta{Name: m.Name, Type: m.Type, Help: m.Help})
 	}
 	return b, nil
 }
+
+var ownLabels = promtext.Exported("job", "instance")
 
 // withTarget adds the labels job and instance. Labels of a target with these names keep their
 // values under exported_job and exported_instance, as in Prometheus.
 func withTarget(ls labels.Labels, job, instance string) []labels.Label {
 	out := make([]labels.Label, 0, ls.Len()+2)
 	ls.Range(func(l labels.Label) {
-		if l.Name == "job" || l.Name == "instance" {
-			l.Name = "exported_" + l.Name
-		}
+		l.Name = ownLabels(ls, l.Name)
 		out = append(out, l)
 	})
 	return append(out, labels.Label{Name: "job", Value: job}, labels.Label{Name: "instance", Value: instance})
@@ -198,7 +154,7 @@ func scrapeSeries(t Target, at int64, res ScrapeResult) []Series {
 		up = 1
 	}
 	one := func(name string, v float64) Series {
-		return Series{Labels: []labels.Label{{Name: model.MetricNameLabel, Value: name}, {Name: "job", Value: t.Name}, {Name: "instance", Value: instanceOf(t.URL)}}, Points: []metrics.Point{{T: at, V: v}}}
+		return Series{Labels: []labels.Label{{Name: model.MetricNameLabel, Value: name}, {Name: "job", Value: t.Name}, {Name: "instance", Value: promtext.Instance(t.URL)}}, Points: []metrics.Point{{T: at, V: v}}}
 	}
 	return []Series{one("up", up), one("scrape_duration_seconds", float64(res.DurationMs)/1000), one("scrape_samples_scraped", float64(res.Samples))}
 }
@@ -234,12 +190,12 @@ func (s *Service) scrape(ctx context.Context, src *source, t Target, lang i18n.L
 	}
 	b.Series = append(b.Series, scrapeSeries(t, started.UnixMilli(), res)...)
 	k := &key{id: "scrape:" + src.id, org: src.org}
-	if _, err := s.writeSource(ctx, "scrape", k, src, b, Seen{Addr: instanceOf(t.URL)}); err != nil {
+	if _, err := s.writeSource(ctx, "scrape", k, src, b, Seen{Addr: promtext.Instance(t.URL)}); err != nil {
 		return res, err
 	}
 	at := started.UnixMilli()
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
-		return q.SetScrapeResult(ctx, db.SetScrapeResultParams{LastAt: &at, LastMs: res.DurationMs, LastSamples: int64(res.Samples), LastError: res.Error, OrgID: src.org, SourceID: src.id})
+		return q.SetScrapeResult(ctx, db.SetScrapeResultParams{LastAt: &at, LastMs: res.DurationMs, LastSamples: int64(res.Samples), LastError: clip(res.Error, 500), OrgID: src.org, SourceID: src.id})
 	})
 	return res, err
 }

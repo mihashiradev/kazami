@@ -13,11 +13,13 @@ import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import ServiceCards from '@/components/services/ServiceCards.vue'
+import ScrapeModal from '@/components/sources/ScrapeModal.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import { useAction } from '@/composables/useAction'
 import { useFamilies, useSourceServices, useSources } from '@backend/sources'
 import { num } from '@/lib/format'
-import { HEAVY_SERIES, KINDS, METRIC_TYPES, RULE_TYPES, SOURCE_STATUS, effectiveSeries, lastSeen, rate, richText, ruleMatches, seriesCount, seriesText } from '@/lib/sources'
+import { HEAVY_SERIES, KINDS, METRIC_TYPES, RULE_TYPES, SOURCE_STATUS, effectiveSeries, lastSeen, rate, richText, ruleMatches, scrapeError, seriesCount, seriesText } from '@/lib/sources'
+import { groupText, shortGroup } from '@/lib/exporters'
 import { localeTag, t } from '@/i18n'
 import { seeded } from '@/lib/random'
 
@@ -117,7 +119,16 @@ const logServices = computed(() => {
 const logsLink = computed(() => ({ path: '/logs', query: s.value?.logs?.services.length ? { name: s.value.logs.services.join(','), ...(s.value.project && { project: s.value.project }) } : {} }))
 
 // ——— Attributes ———
-const hubLabels = computed(() => (s.value ? { source: s.value.name, project: s.value.project ?? '—', ...(s.value.kind === 'scrape' ? { job: s.value.resource.job, instance: s.value.resource.instance } : {}) } : {}))
+const hubLabels = computed(() => {
+  const x = s.value
+  if (!x) return {}
+  const out = { source: x.name, project: x.project ?? '—' }
+  if (x.via) out.host = x.via.join(', ')
+  if (x.kind === 'scrape') Object.assign(out, x.resource)
+  // A service may have several containers: each series has its own
+  if (x.scrape?.container) Object.assign(out, { container: '…', service: shortGroup(x.scrape.container), instance: '…' })
+  return out
+})
 
 // ——— Filters ———
 const draftRules = ref([])
@@ -166,7 +177,7 @@ const connectSnippet = computed(() => {
   if (x.kind === 'scrape') {
     return {
       lang: 'yaml',
-      title: t('sources.view.snippetScrape'),
+      title: x.via ? t('sources.view.snippetAgent') : t('sources.view.snippetScrape'),
       code: [`- job_name: ${x.resource.job}`, `  scrape_interval: ${x.interval}s`, `  scrape_timeout: ${x.scrape.timeout}s`, `  metrics_path: ${new URL(x.scrape.url).pathname}`, '  static_configs:', `    - targets: ['${new URL(x.scrape.url).host}']`].join('\n'),
     }
   }
@@ -175,6 +186,7 @@ const connectSnippet = computed(() => {
 
 // ——— Actions ———
 const bindOpen = ref(false)
+const scrapeOpen = ref(false)
 const confirmDrop = ref(false)
 async function drop() {
   if (await run(() => (deletable.value ? src.remove(s.value.id) : src.reject(s.value.id)))) router.push('/settings/sources')
@@ -235,7 +247,8 @@ async function drop() {
     </div>
     <div v-else-if="s.status === 'error'" class="src__banner is-crit">
       <AlertTriangle :size="16" />
-      <p>{{ t('sources.view.errorBanner', { error: s.scrape?.lastError ?? '' }) }}</p>
+      <p>{{ t('sources.view.errorBanner', { error: scrapeError(s.scrape) }) }}</p>
+      <UiButton v-if="may && s.scrape && s.scrape.lastCode !== 'host' && !s.scrape.labeled" variant="ghost" size="sm" @click="scrapeOpen = true">{{ t('common.edit') }}</UiButton>
     </div>
     <div v-else-if="s.status === 'revoked'" class="src__banner">
       <AlertTriangle :size="16" />
@@ -392,6 +405,12 @@ async function drop() {
         <dt>{{ t('sources.list.colKind') }}</dt>
         <dd>{{ kind.label }} — {{ kind.hint }}</dd>
         <template v-if="s.scrape">
+          <dt>{{ t('sources.scrape.by') }}</dt>
+          <dd>{{ s.via ? t('sources.scrape.byHostNamed', { host: s.via.join(', ') }) : t('sources.scrape.byHub') }}</dd>
+          <template v-if="s.scrape.container">
+            <dt>{{ t('sources.scrape.container') }}</dt>
+            <dd>{{ groupText(s.scrape.container) }}<UiBadge v-if="s.scrape.labeled" tone="muted">{{ t('sources.scrape.labeled') }}</UiBadge></dd>
+          </template>
           <dt>{{ t('sources.view.address') }}</dt>
           <dd class="is-mono">{{ s.scrape.url }}</dd>
           <template v-if="s.scrape.params">
@@ -421,12 +440,15 @@ async function drop() {
           <dt>{{ s.kind === 'scrape' ? t('sources.view.exporter') : t('sources.view.sender') }}</dt>
           <dd>{{ s.version }}</dd>
         </template>
-        <dt>{{ s.kind === 'scrape' ? t('sources.view.targetAddr') : t('sources.view.senderAddr') }}</dt>
-        <dd class="tnum">{{ s.addr }}</dd>
+        <template v-if="!s.scrape">
+          <dt>{{ t('sources.view.senderAddr') }}</dt>
+          <dd class="tnum">{{ s.addr }}</dd>
+        </template>
       </dl>
 
       <div v-if="s.scrape" class="conn__scrape">
-        <UiButton v-if="may" variant="ghost" size="sm" :disabled="scrapeRun === 'running' || s.paused" @click="scrapeNow">
+        <UiButton v-if="may && !(s.via?.length > 1)" variant="ghost" size="sm" @click="scrapeOpen = true"><Pencil />{{ t('sources.scrape.edit') }}</UiButton>
+        <UiButton v-if="may && !s.via" variant="ghost" size="sm" :disabled="scrapeRun === 'running' || s.paused" @click="scrapeNow">
           <LoaderCircle v-if="scrapeRun === 'running'" class="spin" />{{ t('sources.view.scrapeNow') }}
         </UiButton>
         <span v-if="scrapeRun?.ok" class="is-ok tnum">200 OK · {{ t('sources.units.ms', { n: scrapeRun.durationMs }) }} · {{ seriesCount(scrapeRun.samples) }}</span>
@@ -437,6 +459,7 @@ async function drop() {
     </section>
 
     <BindSourceModal v-model:open="bindOpen" :source="s" />
+    <ScrapeModal v-if="s.scrape" v-model:open="scrapeOpen" :source="s" />
   </div>
 </template>
 

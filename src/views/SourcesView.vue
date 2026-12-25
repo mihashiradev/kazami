@@ -1,7 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Ban, KeyRound, Link2, Plus, RotateCcw, Server, Waypoints } from 'lucide-vue-next'
+import { Ban, KeyRound, Link2, Plus, RotateCcw, ScanSearch, Server, Waypoints, X } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiNothing from '@/components/ui/UiNothing.vue'
@@ -23,7 +23,9 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import TokenModal from '@/components/sources/TokenModal.vue'
 import { useIngestKeys } from '@backend/ingestKeys'
 import { useAction } from '@/composables/useAction'
-import { useSources } from '@backend/sources'
+import { useScrapeTargets, useSources } from '@backend/sources'
+import { usePreference } from '@/composables/usePreference'
+import { foundExporters } from '@/lib/exporters'
 import { normalize } from '@/lib/format'
 import { KINDS, SOURCE_STATUS, lastSeen, rate, seriesCount, seriesText, signalLabel } from '@/lib/sources'
 import { localeTag, t } from '@/i18n'
@@ -130,6 +132,17 @@ function bind(s) {
 const confirmReject = ref(null)
 const wizardOpen = ref(route.query.add === '1')
 const tokenOpen = ref(false)
+const wizardAt = ref(null)
+watch(wizardOpen, (v) => v || (wizardAt.value = null))
+
+// Known exporters in containers that nobody scrapes yet. Hidden ones are not offered again
+const targets = useScrapeTargets()
+const hiddenExporters = usePreference('sources:exporters-hidden', [])
+const exporters = computed(() => (src.canAdd.value && src.ready.value ? foundExporters(targets.containers.value, targets.hosts.value, src.sources.value).filter((c) => !hiddenExporters.value.includes(c.key)) : []))
+function connectExporter(c) {
+  wizardAt.value = { ...c, project: targets.hosts.value.find((h) => h.name === c.host)?.project }
+  wizardOpen.value = true
+}
 
 // Syslog from unknown addresses goes to the first organization of the hub
 const syslog = ref(null)
@@ -211,6 +224,16 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 
     <!-- Sources -->
     <template v-if="tab === 'sources'">
+      <div v-if="exporters.length" class="found">
+        <ScanSearch :size="16" />
+        <div>
+          <p>{{ t('sources.scrape.found', exporters.length) }}</p>
+          <button v-for="c in exporters.slice(0, 4)" :key="c.key" type="button" @click="connectExporter(c)"><Plus :size="13" />{{ c.name }} <small>{{ c.host }}</small></button>
+          <span v-if="exporters.length > 4" class="tnum">{{ t('sources.scrape.foundMore', { n: exporters.length - 4 }) }}</span>
+        </div>
+        <button type="button" class="found__x" :title="t('sources.scrape.hide')" :aria-label="t('sources.scrape.hide')" @click="hiddenExporters = [...hiddenExporters, ...exporters.map((c) => c.key)]"><X :size="15" /></button>
+      </div>
+
       <UiEmpty v-if="!src.sources.value.length && src.ready.value" :icon="Waypoints" :title="t('sources.list.noneTitle')" :text="t('sources.list.noneText')">
         <UiButton v-if="src.canAdd.value" variant="primary" @click="wizardOpen = true"><Plus />{{ t('sources.connect') }}</UiButton>
       </UiEmpty>
@@ -301,7 +324,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
     </template>
 
     <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
-    <AddSourceWizard v-model:open="wizardOpen" />
+    <AddSourceWizard v-model:open="wizardOpen" :initial-kind="wizardAt ? 'scrape' : null" :target="wizardAt" />
     <TokenModal v-model:open="tokenOpen" :api="keys" />
   </div>
 </template>
@@ -518,6 +541,67 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 .unbound__actions {
   display: flex;
   gap: 4px;
+}
+
+.found,
+.found > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.found > div {
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.found {
+  margin-bottom: 20px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  background: var(--surface-card-mist);
+}
+
+.found > svg {
+  flex: none;
+  color: var(--color-slate-gray);
+}
+
+.found p {
+  margin-right: 4px;
+}
+
+.found button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: var(--color-ink-black);
+  background: var(--color-paper-white);
+}
+
+.found button:hover {
+  background: var(--active-bg);
+}
+
+.found small,
+.found span {
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.found .found__x {
+  width: 28px;
+  flex: none;
+  padding: 0;
+  justify-content: center;
+  color: var(--color-slate-gray);
+  background: none;
 }
 
 .srcs__toolbar {

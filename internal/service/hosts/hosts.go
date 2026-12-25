@@ -72,6 +72,7 @@ type Host struct {
 	DockerVersion string     `json:"dockerVersion" description:"Empty if the agent does not see Docker"`
 	InsecureTLS   bool       `json:"insecureTls" description:"The agent does not check the certificate of the hub"`
 	Actions       bool       `json:"actions" description:"The agent was started with the permission to start and stop containers"`
+	Scrape        string     `json:"scrape" enum:",on,off" description:"Whether the agent reads /metrics of programs: off if the owner of the machine forbade it, empty if the agent is too old"`
 	Containers    Containers `json:"containers"`
 	Problems      []Problem  `json:"problems"`
 	Metrics       Metrics    `json:"metrics"`
@@ -114,7 +115,7 @@ func (s *Service) hostOf(r db.Host) (Host, error) {
 		ID: r.ID, Name: r.Name, Hostname: r.Hostname, Project: r.ProjectID, Online: r.Online, StatusSince: core.Millis(r.StatusSince),
 		LastSeenAt: core.Millis(r.LastReportAt), Logs: logsOf(r), LastMetricsAt: core.MillisPtr(r.LastSampleAt), FirstSeenAt: core.Millis(r.FirstSeenAt),
 		BootAt: core.MillisPtr(r.BootAt), OS: r.Os, Kernel: r.Kernel, Arch: r.Arch, CPUModel: r.CpuModel, CPUCores: r.CpuCores,
-		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions,
+		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions, Scrape: r.Scrape,
 		Containers: Containers{Running: r.ContainersRunning, Total: r.ContainersTotal}, IPs: []string{}, Tags: []string{}, Problems: []Problem{},
 	}
 	if r.ProjectID == nil {

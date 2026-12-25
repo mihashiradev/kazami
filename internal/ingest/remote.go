@@ -147,14 +147,17 @@ func (s *Service) RemoteWrite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var rejected map[metrics.Reason]int
+	from := r.Header.Get(agentproto.HeaderSource)
 	switch {
 	case err != nil:
+	case hostID != "" && from != "":
+		err = s.writeTarget(ctx, k, hostID, from, b)
 	case hostID != "":
 		rejected, err = s.write(ctx, "remote_write", k, b)
 	default:
 		rejected, err = s.writeRemote(ctx, r, k, b)
 	}
-	if err == nil && hostID != "" {
+	if err == nil && hostID != "" && from == "" {
 		s.sampled(ctx, k.org, hostID)
 	}
 	if err != nil {

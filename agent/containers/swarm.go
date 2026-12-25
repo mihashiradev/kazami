@@ -1,9 +1,13 @@
 package containers
 
 import (
+	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // Swarm never starts a container again: it makes a new one, which it calls a task, and keeps up to
@@ -20,6 +24,8 @@ const (
 	labelPodPart     = "io.podman.compose.service"
 	labelActions     = "kazami.actions"
 	labelLogs        = "kazami.logs"
+	labelScrapePort  = "kazami.scrape.port"
+	labelScrapePath  = "kazami.scrape.path"
 	failedTaskStays  = 10 * time.Minute // Swarm may have moved it to another machine
 	podInfraEnd      = "-infra"
 	podInfraImage    = "pause"
@@ -73,6 +79,24 @@ func (c *Container) NoLogs() bool { return c.forbids(labelLogs) }
 
 // NoActions reports whether the owner of a container forbade to start and stop it.
 func (c *Container) NoActions() bool { return c.forbids(labelActions) }
+
+// Scrape returns the port and the path of the metrics of a container if its owner asks to read them.
+func (c *Container) Scrape() (port uint32, path string) {
+	n, err := strconv.ParseUint(strings.TrimSpace(c.Labels[labelScrapePort]), 10, 16)
+	if err != nil || n == 0 {
+		return 0, ""
+	}
+	return uint32(n), cmp.Or(strings.TrimSpace(c.Labels[labelScrapePath]), agentproto.ScrapePath)
+}
+
+// Group is what a container is called as a target: "project/service" if it belongs to a service,
+// because its other containers are the same program. Otherwise it is its name.
+func (c *Container) Group() string {
+	if name := c.Service(); name != "" {
+		return c.Compose() + agentproto.ServiceSeparator + name
+	}
+	return c.Name()
+}
 
 // infra reports whether this is the container that Podman makes for the network of a pod.
 func infra(image, name string) bool {

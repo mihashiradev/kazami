@@ -3,13 +3,14 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { mayIn } from './alertList'
 import { useAuth } from './auth'
-import { hosts } from './fleet'
+import { containerList, hostList, hosts } from './fleet'
 import { INSTANCE } from './instance'
 import { useIngestKeys } from './ingestKeys'
 import { useMetrics } from './metrics'
 import { useProjects } from './projects'
 import { sourceList as list } from './sourceList'
 import { useTimeRange } from '@/composables/useTimeRange'
+import { groupOf, scrapeContainers } from '@/lib/exporters'
 import { axisLabels, sleep } from '@/lib/time'
 
 // Hub sources: who sends data, project assignment, pause, filters, scraping and syslog
@@ -59,6 +60,7 @@ function sourceOf(s) {
     rawSeries: s.series,
     pointsPerSec: last(points),
     linesPerSec: last(lines),
+    via: s.scrape?.host ? [s.scrape.host] : undefined,
     interval: s.scrape?.intervalS ?? null,
     scrape: s.scrape && { ...s.scrape, timeout: s.scrape.timeoutS, durationMs: s.scrape.lastMs },
     logs: s.signals.includes('logs') ? { services: service ? [service] : [], linesPerSec: last(lines) } : undefined,
@@ -98,6 +100,18 @@ export function useFamilies(id) {
   watch(() => time.state.now, load)
   onScopeDispose(() => round++)
   return { items, cut, failed, reload: load }
+}
+
+/** What agents can scrape: hosts with the reason why not, and their containers */
+export function useScrapeTargets() {
+  hostList.use()
+  containerList.use()
+  return {
+    hosts: computed(() => hosts.value.filter((h) => mayIn('sources', h.project, 'write')).map((h) => ({ name: h.name, project: h.project, reason: { on: '', off: 'off' }[h.scrape] ?? 'old' }))),
+    containers: computed(() => scrapeContainers(
+      containerList.items.value.filter((c) => !c.removedAt).map((c) => ({ host: c.host, group: groupOf(c.name, c.compose, c.service), image: c.image, ports: c.ports.filter((p) => p.protocol === 'tcp').map((p) => p.container) })),
+    )),
+  }
 }
 
 const patch = (id, body) => api('patch', '/orgs/{org}/sources/{id}', { params: at(id), body }).finally(list.read)
@@ -177,6 +191,20 @@ export function useSources({ rates = false } = {}) {
           : sources.value.find((s) => s.token?.id === key && Date.parse(s.createdAt) >= since - 5000)
         if (found) return found
         await sleep(2000)
+      }
+      return null
+    },
+    /** Waits until the agent reads the target: it learns about it with its next report. skip is how many replies still come from the old settings */
+    async waitScrape(id, { signal, skip = 0 }) {
+      let last = sources.value.find((s) => s.id === id)?.scrape?.lastAt
+      while (!signal?.aborted) {
+        await sleep(2000)
+        await list.read()
+        const found = sources.value.find((s) => s.id === id)
+        if (!found?.scrape) return null
+        if (found.scrape.lastAt === last) continue
+        last = found.scrape.lastAt
+        if (!found.scrape.lastCode || skip-- <= 0) return found
       }
       return null
     },

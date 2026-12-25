@@ -47,6 +47,8 @@ The agent is set up by environment variables:
   KAZAMI_INSECURE_SKIP_VERIFY  true turns off the check of the certificate, only for tests
   KAZAMI_SMART      true asks disks about their health, the agent needs more rights for it
   KAZAMI_ACTIONS    true lets people start, stop and restart containers from the hub
+  KAZAMI_SCRAPE_ALLOW  networks outside of this machine whose /metrics the hub may ask the agent
+                       to read, for example 10.0.5.0/24; off forbids to read anything at all
   KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL
 `
 

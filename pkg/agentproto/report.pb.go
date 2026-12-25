@@ -34,10 +34,12 @@ type Report struct {
 	Hostname string   `protobuf:"bytes,2,opt,name=hostname,proto3" json:"hostname,omitempty"`
 	Tags     []string `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
 	// Short name of a project. It works only if the key belongs to no project.
-	ProjectHint   string       `protobuf:"bytes,4,opt,name=project_hint,json=projectHint,proto3" json:"project_hint,omitempty"`
-	Facts         *HostFacts   `protobuf:"bytes,5,opt,name=facts,proto3" json:"facts,omitempty"`
-	Containers    []*Container `protobuf:"bytes,6,rep,name=containers,proto3" json:"containers,omitempty"`
-	Agent         *AgentInfo   `protobuf:"bytes,7,opt,name=agent,proto3" json:"agent,omitempty"`
+	ProjectHint string       `protobuf:"bytes,4,opt,name=project_hint,json=projectHint,proto3" json:"project_hint,omitempty"`
+	Facts       *HostFacts   `protobuf:"bytes,5,opt,name=facts,proto3" json:"facts,omitempty"`
+	Containers  []*Container `protobuf:"bytes,6,rep,name=containers,proto3" json:"containers,omitempty"`
+	Agent       *AgentInfo   `protobuf:"bytes,7,opt,name=agent,proto3" json:"agent,omitempty"`
+	// How the last reading of every target of AgentConfig went.
+	Scrapes       []*ScrapeStatus `protobuf:"bytes,8,rep,name=scrapes,proto3" json:"scrapes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -117,6 +119,13 @@ func (x *Report) GetContainers() []*Container {
 func (x *Report) GetAgent() *AgentInfo {
 	if x != nil {
 		return x.Agent
+	}
+	return nil
+}
+
+func (x *Report) GetScrapes() []*ScrapeStatus {
+	if x != nil {
+		return x.Scrapes
 	}
 	return nil
 }
@@ -254,7 +263,11 @@ type Container struct {
 	// A task of a Swarm service. The stack and the service are in compose_project and compose_service.
 	Swarm bool `protobuf:"varint,20,opt,name=swarm,proto3" json:"swarm,omitempty"`
 	// The owner has forbidden to start and stop it with the label kazami.actions=false.
-	Locked        bool `protobuf:"varint,21,opt,name=locked,proto3" json:"locked,omitempty"`
+	Locked bool `protobuf:"varint,21,opt,name=locked,proto3" json:"locked,omitempty"`
+	// The owner asks to read its metrics with the labels kazami.scrape.port and kazami.scrape.path.
+	// 0 if there is no such label.
+	ScrapePort    uint32 `protobuf:"varint,22,opt,name=scrape_port,json=scrapePort,proto3" json:"scrape_port,omitempty"`
+	ScrapePath    string `protobuf:"bytes,23,opt,name=scrape_path,json=scrapePath,proto3" json:"scrape_path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -436,6 +449,20 @@ func (x *Container) GetLocked() bool {
 	return false
 }
 
+func (x *Container) GetScrapePort() uint32 {
+	if x != nil {
+		return x.ScrapePort
+	}
+	return 0
+}
+
+func (x *Container) GetScrapePath() string {
+	if x != nil {
+		return x.ScrapePath
+	}
+	return ""
+}
+
 type Port struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Container     uint32                 `protobuf:"varint,1,opt,name=container,proto3" json:"container,omitempty"`
@@ -514,7 +541,9 @@ type AgentInfo struct {
 	// What does not work now.
 	Problems []*Problem `protobuf:"bytes,6,rep,name=problems,proto3" json:"problems,omitempty"`
 	// The agent was started with the permission to start and stop containers.
-	Actions       bool `protobuf:"varint,7,opt,name=actions,proto3" json:"actions,omitempty"`
+	Actions bool `protobuf:"varint,7,opt,name=actions,proto3" json:"actions,omitempty"`
+	// on or off: whether the agent reads targets for the hub. Empty if it is too old to know them.
+	Scrape        string `protobuf:"bytes,8,opt,name=scrape,proto3" json:"scrape,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -596,6 +625,13 @@ func (x *AgentInfo) GetActions() bool {
 		return x.Actions
 	}
 	return false
+}
+
+func (x *AgentInfo) GetScrape() string {
+	if x != nil {
+		return x.Scrape
+	}
+	return ""
 }
 
 type Problem struct {
@@ -719,8 +755,10 @@ type AgentConfig struct {
 	MetricsIntervalS uint32                 `protobuf:"varint,1,opt,name=metrics_interval_s,json=metricsIntervalS,proto3" json:"metrics_interval_s,omitempty"`
 	ReportIntervalS  uint32                 `protobuf:"varint,2,opt,name=report_interval_s,json=reportIntervalS,proto3" json:"report_interval_s,omitempty"`
 	Logs             *LogConfig             `protobuf:"bytes,3,opt,name=logs,proto3" json:"logs,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Always the whole list.
+	Scrapes       []*ScrapeTarget `protobuf:"bytes,4,rep,name=scrapes,proto3" json:"scrapes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentConfig) Reset() {
@@ -774,6 +812,211 @@ func (x *AgentConfig) GetLogs() *LogConfig {
 	return nil
 }
 
+func (x *AgentConfig) GetScrapes() []*ScrapeTarget {
+	if x != nil {
+		return x.Scrapes
+	}
+	return nil
+}
+
+// ScrapeTarget is a program whose metrics the agent reads: only the machine can reach it.
+type ScrapeTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`     // of the source
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"` // the label job
+	Url   string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	// Where to find the program instead of the host of the url: the name of a container, or
+	// "project/service" for all containers of a service of Compose or Swarm. Empty if the host of
+	// the url is an address.
+	Container     string `protobuf:"bytes,4,opt,name=container,proto3" json:"container,omitempty"`
+	IntervalS     uint32 `protobuf:"varint,5,opt,name=interval_s,json=intervalS,proto3" json:"interval_s,omitempty"`
+	TimeoutS      uint32 `protobuf:"varint,6,opt,name=timeout_s,json=timeoutS,proto3" json:"timeout_s,omitempty"`
+	Auth          string `protobuf:"bytes,7,opt,name=auth,proto3" json:"auth,omitempty"` // none, basic or bearer
+	Username      string `protobuf:"bytes,8,opt,name=username,proto3" json:"username,omitempty"`
+	Secret        string `protobuf:"bytes,9,opt,name=secret,proto3" json:"secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScrapeTarget) Reset() {
+	*x = ScrapeTarget{}
+	mi := &file_report_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScrapeTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScrapeTarget) ProtoMessage() {}
+
+func (x *ScrapeTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScrapeTarget.ProtoReflect.Descriptor instead.
+func (*ScrapeTarget) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ScrapeTarget) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetContainer() string {
+	if x != nil {
+		return x.Container
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetIntervalS() uint32 {
+	if x != nil {
+		return x.IntervalS
+	}
+	return 0
+}
+
+func (x *ScrapeTarget) GetTimeoutS() uint32 {
+	if x != nil {
+		return x.TimeoutS
+	}
+	return 0
+}
+
+func (x *ScrapeTarget) GetAuth() string {
+	if x != nil {
+		return x.Auth
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+type ScrapeStatus struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // of the source
+	AtMs       int64                  `protobuf:"varint,2,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	DurationMs int64                  `protobuf:"varint,3,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	Samples    uint32                 `protobuf:"varint,4,opt,name=samples,proto3" json:"samples,omitempty"`
+	// Empty after a success, otherwise one of the codes Scrape… of this package. A text of the
+	// program is never sent.
+	Code          string `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
+	Detail        string `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScrapeStatus) Reset() {
+	*x = ScrapeStatus{}
+	mi := &file_report_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScrapeStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScrapeStatus) ProtoMessage() {}
+
+func (x *ScrapeStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScrapeStatus.ProtoReflect.Descriptor instead.
+func (*ScrapeStatus) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ScrapeStatus) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ScrapeStatus) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+func (x *ScrapeStatus) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *ScrapeStatus) GetSamples() uint32 {
+	if x != nil {
+		return x.Samples
+	}
+	return 0
+}
+
+func (x *ScrapeStatus) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ScrapeStatus) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 // ActionPoll asks the hub what to do with containers. Only an agent with the permission sends it,
 // and the hub answers when there is something to do or after a while. The result of an action
 // goes in the same message, and then the hub does not wait.
@@ -786,7 +1029,7 @@ type ActionPoll struct {
 
 func (x *ActionPoll) Reset() {
 	*x = ActionPoll{}
-	mi := &file_report_proto_msgTypes[8]
+	mi := &file_report_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +1041,7 @@ func (x *ActionPoll) String() string {
 func (*ActionPoll) ProtoMessage() {}
 
 func (x *ActionPoll) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[8]
+	mi := &file_report_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +1054,7 @@ func (x *ActionPoll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionPoll.ProtoReflect.Descriptor instead.
 func (*ActionPoll) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{8}
+	return file_report_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ActionPoll) GetDone() *ActionResult {
@@ -831,7 +1074,7 @@ type ActionResult struct {
 
 func (x *ActionResult) Reset() {
 	*x = ActionResult{}
-	mi := &file_report_proto_msgTypes[9]
+	mi := &file_report_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +1086,7 @@ func (x *ActionResult) String() string {
 func (*ActionResult) ProtoMessage() {}
 
 func (x *ActionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[9]
+	mi := &file_report_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +1099,7 @@ func (x *ActionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionResult.ProtoReflect.Descriptor instead.
 func (*ActionResult) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{9}
+	return file_report_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ActionResult) GetId() string {
@@ -882,7 +1125,7 @@ type ActionOrders struct {
 
 func (x *ActionOrders) Reset() {
 	*x = ActionOrders{}
-	mi := &file_report_proto_msgTypes[10]
+	mi := &file_report_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1137,7 @@ func (x *ActionOrders) String() string {
 func (*ActionOrders) ProtoMessage() {}
 
 func (x *ActionOrders) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[10]
+	mi := &file_report_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1150,7 @@ func (x *ActionOrders) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionOrders.ProtoReflect.Descriptor instead.
 func (*ActionOrders) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{10}
+	return file_report_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ActionOrders) GetActions() []*Action {
@@ -928,7 +1171,7 @@ type Action struct {
 
 func (x *Action) Reset() {
 	*x = Action{}
-	mi := &file_report_proto_msgTypes[11]
+	mi := &file_report_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +1183,7 @@ func (x *Action) String() string {
 func (*Action) ProtoMessage() {}
 
 func (x *Action) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[11]
+	mi := &file_report_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +1196,7 @@ func (x *Action) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Action.ProtoReflect.Descriptor instead.
 func (*Action) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{11}
+	return file_report_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Action) GetId() string {
@@ -990,7 +1233,7 @@ type LogConfig struct {
 
 func (x *LogConfig) Reset() {
 	*x = LogConfig{}
-	mi := &file_report_proto_msgTypes[12]
+	mi := &file_report_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1245,7 @@ func (x *LogConfig) String() string {
 func (*LogConfig) ProtoMessage() {}
 
 func (x *LogConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_report_proto_msgTypes[12]
+	mi := &file_report_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1258,7 @@ func (x *LogConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogConfig.ProtoReflect.Descriptor instead.
 func (*LogConfig) Descriptor() ([]byte, []int) {
-	return file_report_proto_rawDescGZIP(), []int{12}
+	return file_report_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LogConfig) GetContainers() bool {
@@ -1050,7 +1293,7 @@ var File_report_proto protoreflect.FileDescriptor
 
 const file_report_proto_rawDesc = "" +
 	"\n" +
-	"\freport.proto\x12\x0fkazami.agent.v1\"\x94\x02\n" +
+	"\freport.proto\x12\x0fkazami.agent.v1\"\xcd\x02\n" +
 	"\x06Report\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x12\n" +
@@ -1060,7 +1303,8 @@ const file_report_proto_rawDesc = "" +
 	"\n" +
 	"containers\x18\x06 \x03(\v2\x1a.kazami.agent.v1.ContainerR\n" +
 	"containers\x120\n" +
-	"\x05agent\x18\a \x01(\v2\x1a.kazami.agent.v1.AgentInfoR\x05agent\"\xff\x01\n" +
+	"\x05agent\x18\a \x01(\v2\x1a.kazami.agent.v1.AgentInfoR\x05agent\x127\n" +
+	"\ascrapes\x18\b \x03(\v2\x1d.kazami.agent.v1.ScrapeStatusR\ascrapes\"\xff\x01\n" +
 	"\tHostFacts\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x16\n" +
 	"\x06kernel\x18\x02 \x01(\tR\x06kernel\x12\x12\n" +
@@ -1071,7 +1315,7 @@ const file_report_proto_rawDesc = "" +
 	"\x03ips\x18\a \x03(\tR\x03ips\x12%\n" +
 	"\x0edocker_version\x18\b \x01(\tR\rdockerVersion\x12 \n" +
 	"\fboot_time_ms\x18\t \x01(\x03R\n" +
-	"bootTimeMs\"\x8e\x05\n" +
+	"bootTimeMs\"\xd0\x05\n" +
 	"\tContainer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -1095,12 +1339,16 @@ const file_report_proto_rawDesc = "" +
 	"\astopped\x18\x12 \x01(\bR\astopped\x12\x1b\n" +
 	"\tlast_line\x18\x13 \x01(\tR\blastLine\x12\x14\n" +
 	"\x05swarm\x18\x14 \x01(\bR\x05swarm\x12\x16\n" +
-	"\x06locked\x18\x15 \x01(\bR\x06locked\"m\n" +
+	"\x06locked\x18\x15 \x01(\bR\x06locked\x12\x1f\n" +
+	"\vscrape_port\x18\x16 \x01(\rR\n" +
+	"scrapePort\x12\x1f\n" +
+	"\vscrape_path\x18\x17 \x01(\tR\n" +
+	"scrapePath\"m\n" +
 	"\x04Port\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +
 	"\ahost_ip\x18\x03 \x01(\tR\x06hostIp\x12\x1a\n" +
-	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\x88\x02\n" +
+	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xa0\x02\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
 	"\rstarted_at_ms\x18\x02 \x01(\x03R\vstartedAtMs\x12!\n" +
@@ -1108,18 +1356,39 @@ const file_report_proto_rawDesc = "" +
 	"\x0fdropped_batches\x18\x04 \x01(\x04R\x0edroppedBatches\x12!\n" +
 	"\finsecure_tls\x18\x05 \x01(\bR\vinsecureTls\x124\n" +
 	"\bproblems\x18\x06 \x03(\v2\x18.kazami.agent.v1.ProblemR\bproblems\x12\x18\n" +
-	"\aactions\x18\a \x01(\bR\aactions\"5\n" +
+	"\aactions\x18\a \x01(\bR\aactions\x12\x16\n" +
+	"\x06scrape\x18\b \x01(\tR\x06scrape\"5\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"v\n" +
 	"\x0eReportResponse\x124\n" +
 	"\x06config\x18\x01 \x01(\v2\x1c.kazami.agent.v1.AgentConfigR\x06config\x12\x12\n" +
 	"\x04host\x18\x03 \x01(\tR\x04host\x12\x1a\n" +
-	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\x97\x01\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd0\x01\n" +
 	"\vAgentConfig\x12,\n" +
 	"\x12metrics_interval_s\x18\x01 \x01(\rR\x10metricsIntervalS\x12*\n" +
 	"\x11report_interval_s\x18\x02 \x01(\rR\x0freportIntervalS\x12.\n" +
-	"\x04logs\x18\x03 \x01(\v2\x1a.kazami.agent.v1.LogConfigR\x04logs\"?\n" +
+	"\x04logs\x18\x03 \x01(\v2\x1a.kazami.agent.v1.LogConfigR\x04logs\x127\n" +
+	"\ascrapes\x18\x04 \x03(\v2\x1d.kazami.agent.v1.ScrapeTargetR\ascrapes\"\xe6\x01\n" +
+	"\fScrapeTarget\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\x12\x1c\n" +
+	"\tcontainer\x18\x04 \x01(\tR\tcontainer\x12\x1d\n" +
+	"\n" +
+	"interval_s\x18\x05 \x01(\rR\tintervalS\x12\x1b\n" +
+	"\ttimeout_s\x18\x06 \x01(\rR\btimeoutS\x12\x12\n" +
+	"\x04auth\x18\a \x01(\tR\x04auth\x12\x1a\n" +
+	"\busername\x18\b \x01(\tR\busername\x12\x16\n" +
+	"\x06secret\x18\t \x01(\tR\x06secret\"\x9a\x01\n" +
+	"\fScrapeStatus\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x13\n" +
+	"\x05at_ms\x18\x02 \x01(\x03R\x04atMs\x12\x1f\n" +
+	"\vduration_ms\x18\x03 \x01(\x03R\n" +
+	"durationMs\x12\x18\n" +
+	"\asamples\x18\x04 \x01(\rR\asamples\x12\x12\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\x12\x16\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"?\n" +
 	"\n" +
 	"ActionPoll\x121\n" +
 	"\x04done\x18\x01 \x01(\v2\x1d.kazami.agent.v1.ActionResultR\x04done\"4\n" +
@@ -1152,7 +1421,7 @@ func file_report_proto_rawDescGZIP() []byte {
 	return file_report_proto_rawDescData
 }
 
-var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_report_proto_goTypes = []any{
 	(*Report)(nil),         // 0: kazami.agent.v1.Report
 	(*HostFacts)(nil),      // 1: kazami.agent.v1.HostFacts
@@ -1162,27 +1431,31 @@ var file_report_proto_goTypes = []any{
 	(*Problem)(nil),        // 5: kazami.agent.v1.Problem
 	(*ReportResponse)(nil), // 6: kazami.agent.v1.ReportResponse
 	(*AgentConfig)(nil),    // 7: kazami.agent.v1.AgentConfig
-	(*ActionPoll)(nil),     // 8: kazami.agent.v1.ActionPoll
-	(*ActionResult)(nil),   // 9: kazami.agent.v1.ActionResult
-	(*ActionOrders)(nil),   // 10: kazami.agent.v1.ActionOrders
-	(*Action)(nil),         // 11: kazami.agent.v1.Action
-	(*LogConfig)(nil),      // 12: kazami.agent.v1.LogConfig
+	(*ScrapeTarget)(nil),   // 8: kazami.agent.v1.ScrapeTarget
+	(*ScrapeStatus)(nil),   // 9: kazami.agent.v1.ScrapeStatus
+	(*ActionPoll)(nil),     // 10: kazami.agent.v1.ActionPoll
+	(*ActionResult)(nil),   // 11: kazami.agent.v1.ActionResult
+	(*ActionOrders)(nil),   // 12: kazami.agent.v1.ActionOrders
+	(*Action)(nil),         // 13: kazami.agent.v1.Action
+	(*LogConfig)(nil),      // 14: kazami.agent.v1.LogConfig
 }
 var file_report_proto_depIdxs = []int32{
 	1,  // 0: kazami.agent.v1.Report.facts:type_name -> kazami.agent.v1.HostFacts
 	2,  // 1: kazami.agent.v1.Report.containers:type_name -> kazami.agent.v1.Container
 	4,  // 2: kazami.agent.v1.Report.agent:type_name -> kazami.agent.v1.AgentInfo
-	3,  // 3: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
-	5,  // 4: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
-	7,  // 5: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
-	12, // 6: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
-	9,  // 7: kazami.agent.v1.ActionPoll.done:type_name -> kazami.agent.v1.ActionResult
-	11, // 8: kazami.agent.v1.ActionOrders.actions:type_name -> kazami.agent.v1.Action
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	9,  // 3: kazami.agent.v1.Report.scrapes:type_name -> kazami.agent.v1.ScrapeStatus
+	3,  // 4: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
+	5,  // 5: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
+	7,  // 6: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
+	14, // 7: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
+	8,  // 8: kazami.agent.v1.AgentConfig.scrapes:type_name -> kazami.agent.v1.ScrapeTarget
+	11, // 9: kazami.agent.v1.ActionPoll.done:type_name -> kazami.agent.v1.ActionResult
+	13, // 10: kazami.agent.v1.ActionOrders.actions:type_name -> kazami.agent.v1.Action
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_report_proto_init() }
@@ -1196,7 +1469,7 @@ func file_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_report_proto_rawDesc), len(file_report_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -155,6 +155,7 @@ var starters = []struct {
 	{"memory", "container_memory_rss_bytes / container_memory_limit_bytes * 100", ">", 95, 5 * time.Minute, alerting.Warning},
 	{"restarts", "increase(container_restarts_total[15m])", ">", 2, 0, alerting.Warning},
 	{"health", "container_health_ok", "==", 0, 5 * time.Minute, alerting.Warning},
+	{"target", "up", "==", 0, 5 * time.Minute, alerting.Warning},
 }
 
 // AddStarters gives an organization the starter rules in a language. It runs in the transaction that

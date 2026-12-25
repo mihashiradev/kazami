@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -42,6 +43,10 @@ type Config struct {
 	StateDir string
 	// SMART turns on questions to disks about their health. They need privileges.
 	SMART bool
+	// Scrape lets the agent read programs of the machine for the hub, and Allow also those of these
+	// networks.
+	Scrape bool
+	Allow  []netip.Prefix
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
 }
@@ -113,10 +118,34 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.Actions, err = strconv.ParseBool(get("ACTIONS", "false")); err != nil {
 		bad("ACTIONS", "must be true or false")
 	}
+	c.Scrape = true
+	for one := range strings.SplitSeq(get("SCRAPE_ALLOW", ""), ",") {
+		switch one = strings.TrimSpace(one); strings.ToLower(one) {
+		case "":
+		case "off":
+			c.Scrape = false
+		default:
+			p, err := network(one)
+			if err != nil {
+				bad("SCRAPE_ALLOW", "must be networks or addresses like 10.0.5.0/24,10.0.6.7, or off")
+			}
+			c.Allow = append(c.Allow, p)
+		}
+	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		bad("LOG_LEVEL", "must be debug, info, warn or error")
 	}
 	return c, errors.Join(errs...)
+}
+
+// network reads a network or one address.
+func network(text string) (netip.Prefix, error) {
+	if a, err := netip.ParseAddr(text); err == nil {
+		a = a.Unmap()
+		return netip.PrefixFrom(a, a.BitLen()), nil
+	}
+	p, err := netip.ParsePrefix(text)
+	return p.Masked(), err
 }
 
 // defaultRoot is /host in a container, where the whole machine is mounted there, and / otherwise.

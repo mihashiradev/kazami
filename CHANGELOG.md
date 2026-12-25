@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Stage 13: the agent reads /metrics
+
+- The agent scrapes `/metrics` of programs on its server: a container by its inner address or an address such as `127.0.0.1:9100`. No port has to be opened, and metrics are not lost while the hub is away. Choose it in the wizard of sources or in the settings of a source.
+- The labels `kazami.scrape.port` and `kazami.scrape.path` of a container make a source by themselves. Kazami recognizes known exporters and offers to connect them.
+- The agent reads only its own server. `KAZAMI_SCRAPE_ALLOW` on the machine allows other networks, `off` forbids scraping. Metadata addresses of clouds are always closed.
+- A new ready rule and a template tell when a program gives no metrics. Organizations that exist already add it from the template.
+- The settings of a scraped source can be changed after it is made, with a password or a token.
+
 ### Stage 12: before 1.0
 
 **Read before updating**

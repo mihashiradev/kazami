@@ -28,7 +28,7 @@ When the condition is no longer met, the alert clears on its own and you get a "
 
 ## Ready-made rules
 
-Every organization starts with six rules: a host is silent, a disk is more than 90% full, a disk or an array has failed, a container is running out of memory, a container keeps restarting, a health check fails. Any of them can be changed, turned off or deleted. While there are no channels, alerts are visible only in Kazami.
+Every organization starts with seven rules: a host is silent, a disk is more than 90% full, a disk or an array has failed, a container is running out of memory, a container keeps restarting, a health check fails, a program gives no metrics. Any of them can be changed, turned off or deleted. While there are no channels, alerts are visible only in Kazami.
 
 An organization made by an earlier version may have no rule about disks. Add it yourself: choose the **Disk health** template in a new rule.
 

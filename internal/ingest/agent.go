@@ -100,7 +100,7 @@ func (s *Service) sampled(ctx context.Context, org, hostID string) {
 func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	w.Header().Set(agentproto.HeaderBoot, s.boot)
-	place, warnings, err := s.report(w, r)
+	place, targets, warnings, err := s.report(w, r)
 	switch status := refusal(err); {
 	case status != 0:
 		http.Error(w, err.Error(), status)
@@ -125,6 +125,7 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 			MetricsIntervalS: uint32(metricsInterval / time.Second),
 			ReportIntervalS:  uint32(hosts.Interval / time.Second),
 			Logs:             &agentproto.LogConfig{Containers: place.Logs.Containers, Journal: place.Logs.System, LinesPerSecond: logLinesPerSec},
+			Scrapes:          targets,
 		},
 		Warnings: warnings,
 	})
@@ -200,35 +201,36 @@ func (s *Service) question(w http.ResponseWriter, r *http.Request) (org, host st
 	return k.org, host, in, nil
 }
 
-func (s *Service) report(w http.ResponseWriter, r *http.Request) (hosts.Place, []string, error) {
+func (s *Service) report(w http.ResponseWriter, r *http.Request) (place hosts.Place, targets []*agentproto.ScrapeTarget, warnings []string, err error) {
 	ctx := r.Context()
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
 	if err != nil {
-		return hosts.Place{}, nil, err
+		return place, nil, nil, err
 	}
 	if !k.agent {
-		return hosts.Place{}, nil, ErrNotAgent
+		return place, nil, nil, ErrNotAgent
 	}
 	release, err := s.slot(ctx)
 	if err != nil {
-		return hosts.Place{}, nil, err
+		return place, nil, nil, err
 	}
 	defer release()
 	raw, err := readBody(w, r)
 	if errors.Is(err, errTooLarge) {
-		return hosts.Place{}, nil, err
+		return place, nil, nil, err
 	}
 	var in agentproto.Report
 	if len(raw) > maxReport || errors.Is(checkProto(raw, reportShape, minParts), errTooLarge) {
-		return hosts.Place{}, nil, errTooLarge
+		return place, nil, nil, errTooLarge
 	}
 	if err != nil || proto.Unmarshal(raw, &in) != nil {
-		return hosts.Place{}, nil, errUnreadable
+		return place, nil, nil, errUnreadable
 	}
-	place, warnings, err := s.hosts.Report(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, &in)
+	place, warnings, err = s.hosts.Report(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, &in)
 	if err != nil {
-		return place, nil, err
+		return place, nil, nil, err
 	}
 	s.remember(hostKey{k.org, in.GetHostId()}, place)
-	return place, warnings, nil
+	targets, more, err := s.hostTargets(ctx, k, place, &in)
+	return place, targets, append(warnings, more...), err
 }

@@ -8,6 +8,8 @@ import { useIngestKeys } from './ingestKeys'
 import { amountKey } from '@/data/amountMock'
 import { useServices } from './services'
 import { projectById } from '@/data/fleetMock'
+import { allContainers } from '@/data/containerRowsMock'
+import { groupOf, scrapeContainers } from '@/lib/exporters'
 import { effectiveSeries } from '@/lib/sources'
 import { hash, noiseAt, seeded } from '@/lib/random'
 import { sleep } from '@/lib/time'
@@ -94,8 +96,9 @@ function build(tel) {
     const now = Date.now()
     return [...baseList(), ...fromServices, ...state.added.map(localized)]
       .filter((s) => !state.rejected.includes(s.id))
-      .map((s) => {
-        const o = state.overrides[s.id] ?? {}
+      .map((base) => {
+        const o = state.overrides[base.id] ?? {}
+        const s = o.scrape ? { ...base, ...polled({ ...base, name: o.name ?? base.name }, o.scrape) } : base
         const project = 'project' in o ? o.project : s.project
         const rules = o.rules ?? []
         const series = s.families.reduce((sum, fam) => sum + effectiveSeries(fam, rules), 0)
@@ -111,7 +114,7 @@ function build(tel) {
             ? 'revoked'
             : lastMin > STALE_MIN
               ? 'stale'
-              : s.scrape?.lastError
+              : s.scrape?.lastError || s.scrape?.lastCode
                 ? 'error'
                 : !project
                   ? 'unknown'
@@ -195,6 +198,24 @@ function build(tel) {
   return { sources, rates, counts, totals, agents, tokenUsage }
 }
 
+/** Scrape settings, as the hub would return them */
+function polled(s, x) {
+  const addr = new URL(x.url).host
+  const port = addr.split(':')[1]
+  return {
+    addr, via: x.host ? [x.host] : undefined, interval: x.intervalS,
+    scrape: { url: x.url, timeout: x.timeoutS ?? 10, durationMs: 34, container: x.container ?? '', labeled: !!s.scrape?.labeled, auth: x.auth ?? 'none', username: x.username ?? '', hasSecret: x.auth && x.auth !== 'none', lastAt: x.at, lastCode: x.host && port === '9999' ? 'refused' : '', lastError: '' },
+    resource: { job: s.name, ...(!x.container && { instance: addr }) },
+  }
+}
+
+/** What agents can scrape: on one host the agent is old, on another scraping is forbidden */
+export function useScrapeTargets() {
+  const REASONS = { 'rpi-gw': 'old', 'edge-sg-1': 'off' }
+  const boxes = scrapeContainers(allContainers().map((c) => ({ host: c.host, group: groupOf(c.name, c.compose, c.service), image: c.image, ports: (c.ports ?? []).map((p) => Number(String(p).split(':').at(-1))).filter(Boolean) })))
+  return { hosts: computed(() => HOSTS.map((h) => ({ name: h.id, project: h.project, reason: REASONS[h.id] ?? '' }))), containers: computed(() => boxes) }
+}
+
 const override = (id) => (state.overrides[id] ??= {})
 
 export function useSources() {
@@ -213,6 +234,7 @@ export function useSources() {
       if (tags != null) o.tags = tags
     },
     async update(id, patch) {
+      if (patch.scrape) patch = { ...patch, scrape: { ...patch.scrape, at: new Date().toISOString() } }
       Object.assign(override(id), patch)
     },
     async setPaused(id, paused) {
@@ -305,11 +327,16 @@ export function useSources() {
         id: uid('src-'), name: body.name, protocol: scrape ? 'prometheus' : 'syslog', addr, project: body.project, signals: scrape ? ['metrics'] : ['logs'], lastMin: 0, tags: body.tags ?? [],
         kind: body.kind, transport: scrape ? 'HTTP' : 'UDP 514', interval: scrape ? body.scrape.intervalS : null, version: tpl.version, firstSeen: new Date().toISOString().slice(0, 10), token: null,
         logs: scrape ? undefined : { services: [], linesPerSec: 2 }, senders: body.senders ?? [],
-        scrape: scrape ? { url: body.scrape.url, timeout: 10, durationMs: 120, lastError: null } : undefined,
-        resource: scrape ? { job: body.name, instance: addr } : { 'host.name': body.name }, families: scrape ? tpl.families : [],
+        resource: { 'host.name': body.name }, families: scrape ? tpl.families : [],
+        ...(scrape && { ...polled(body, body.scrape), version: '' }),
       }
       state.added.push({ ...source, addedAt: Date.now() })
       return source
+    },
+    /** The agent on the host learns about the target with its next report; port 9999 does not respond in the demo */
+    async waitScrape(id) {
+      await sleep(3200)
+      return derived.sources.value.find((s) => s.id === id) ?? null
     },
     /** Waits for the first data: source is the id of a known source, otherwise a new source of the key */
     async waitFor({ kind, key, project, source: known }) {

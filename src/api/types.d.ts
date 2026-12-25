@@ -9812,6 +9812,11 @@ export interface components {
             problems: components["schemas"]["Problem"][];
             project: null | string;
             /**
+             * @description Whether the agent reads /metrics of programs: off if the owner of the machine forbade it, empty if the agent is too old
+             * @enum {string}
+             */
+            scrape: "" | "on" | "off";
+            /**
              * Format: date-time
              * @description When it came online, or when it was seen last
              */
@@ -11048,14 +11053,26 @@ export interface components {
         Scrape: {
             /** @enum {string} */
             auth: "none" | "basic" | "bearer";
+            /** @description Name of a container of the host, or project/service for all containers of a service */
+            container: string;
             hasSecret: boolean;
+            /** @description Name of the host whose agent reads the target, empty if the hub does it itself */
+            host: string;
             /**
              * Format: int64
              * @enum {integer}
              */
             intervalS: 15 | 30 | 60;
+            /** @description Labels of the container decide what to read */
+            labeled: boolean;
             /** Format: date-time */
             lastAt: null | string;
+            /**
+             * @description Why the last reading of an agent failed; host means that the host was removed
+             * @enum {string}
+             */
+            lastCode: "" | "gone" | "stopped" | "no_way" | "forbidden" | "dns" | "refused" | "timeout" | "tls" | "http" | "format" | "too_big" | "too_many" | "failed" | "host";
+            /** @description Text of the last failure, or a detail of lastCode */
             lastError: string;
             /** Format: int64 */
             lastMs: number;
@@ -11070,6 +11087,10 @@ export interface components {
         ScrapeInput: {
             /** @enum {string} */
             auth?: "none" | "basic" | "bearer";
+            /** @description Name of a container of this host: the url then tells only the port and the path. All containers of its service are read */
+            container?: string;
+            /** @description Name of the host whose agent reads the target; without it the hub does */
+            host?: string;
             /**
              * Format: int64
              * @enum {integer}

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { BellRing, Check, FileText, KeyRound, LoaderCircle, Network, Radio, Webhook, X } from 'lucide-vue-next'
+import { BellRing, Check, FileText, KeyRound, LoaderCircle, Network, Radio, TriangleAlert, Webhook, X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiStepper from '@/components/ui/UiStepper.vue'
@@ -10,20 +10,22 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import ScrapeFields from './ScrapeFields.vue'
 import { useSources } from '@backend/sources'
 import { useAction } from '@/composables/useAction'
-import { KINDS, richText, seriesCount } from '@/lib/sources'
+import { KINDS, richText, scrapeError, seriesCount } from '@/lib/sources'
 import { alloyConfig, collectorConfig, prometheusConfig } from '@/lib/ingestConfig'
+import { emptyScrape, scrapeBody, scrapeName, scrapeValid, urlValid } from '@/lib/exporters'
 import { t } from '@/i18n'
 
 // The connection wizard: method → setup with a ready config → waiting for the first data.
 const open = defineModel('open', { type: Boolean, default: false })
-const props = defineProps({ initialKind: { type: String, default: null } })
+const props = defineProps({ initialKind: { type: String, default: null }, target: { type: Object, default: null } })
 
 const router = useRouter()
 const src = useSources()
 const keys = src.keys
-const { busy, error, run } = useAction()
+const { busy, error, fields, run, clear } = useAction()
 const HUB = computed(() => src.endpoints.value)
 const PROJECTS = computed(() => src.targets.value)
 let abort = null
@@ -42,25 +44,27 @@ const scrapeCheck = ref(null) // null | 'running' | { ok, ... }
 const waiting = ref(false)
 const arrived = ref(null)
 const secret = ref('')
+const scrape = ref(emptyScrape())
+const made = ref(null) // the source is already created: an edit changes it rather than creating a second one
 let timer = null
 
 function reset() {
   abort?.abort()
-  error.value = ''
+  clear()
   keys.load().catch(() => {})
   step.value = props.initialKind ? 1 : 0
   form.value = {
     kind: props.initialKind ?? 'otlp',
-    project: PROJECTS.value[0]?.id ?? null,
+    project: (PROJECTS.value.find((p) => p.id === props.target?.project) ?? PROJECTS.value[0])?.id ?? null,
     tokenId: null,
     transport: 'grpc',
     snippet: 'collector',
     name: '',
-    url: '',
-    interval: 30,
     port: 'udp',
     senders: '',
   }
+  scrape.value = emptyScrape(props.target ?? {})
+  made.value = null
   scrapeCheck.value = null
   waiting.value = false
   arrived.value = null
@@ -162,20 +166,20 @@ watch(
 )
 
 // ——— Scraping /metrics ———
-const urlValid = computed(() => /^https?:\/\/[^\s/]+(:\d+)?(\/\S*)?$/.test(form.value?.url ?? ''))
+const byHost = computed(() => form.value?.kind === 'scrape' && scrape.value.by === 'host')
 async function runScrapeCheck() {
   scrapeCheck.value = 'running'
   const f = form.value
-  const res = await src.checkTarget({ project: f.project, name: f.name.trim() || undefined, scrape: { url: f.url.trim(), intervalS: f.interval } }).catch((e) => ({ ok: false, error: e.text ?? String(e) }))
+  const res = await src.checkTarget({ project: f.project, name: f.name.trim() || undefined, scrape: scrapeBody(scrape.value) }).catch((e) => ({ ok: false, error: e.text ?? String(e) }))
   scrapeCheck.value = { ok: res.ok, ms: res.durationMs, metrics: res.metrics, series: res.samples, error: res.error }
 }
-watch(() => form.value?.url, () => (scrapeCheck.value = null))
+watch(scrape, () => ((scrapeCheck.value = null), clear()), { deep: true })
 
 const canNext = computed(() => {
   const f = form.value
   if (!f) return false
   if (step.value === 0) return !!f.kind
-  if (f.kind === 'scrape') return scrapeCheck.value?.ok && f.project
+  if (f.kind === 'scrape') return f.project && scrapeValid(scrape.value) && (byHost.value || scrapeCheck.value?.ok)
   if (f.kind === 'syslog') return f.project && f.name.trim() && f.senders.trim()
   return f.project && f.tokenId && f.tokenId !== 'new'
 })
@@ -184,21 +188,29 @@ const canNext = computed(() => {
 async function next() {
   if (step.value === 0) return (step.value = 1)
   const f = form.value
-  error.value = ''
+  clear()
   arrived.value = null
   const since = Date.now()
   abort?.abort()
   const { signal } = (abort = new AbortController())
   if (f.kind === 'scrape' || f.kind === 'syslog') {
-    const name = f.name.trim() || f.url.replace(/^https?:\/\//, '').split(/[/:]/)[0]
+    const name = f.name.trim() || scrapeName(scrape.value)
     const body = f.kind === 'scrape'
-      ? { kind: 'scrape', name, project: f.project, scrape: { url: f.url.trim(), intervalS: f.interval } }
+      ? { kind: 'scrape', name, project: f.project, scrape: scrapeBody(scrape.value) }
       : { kind: 'syslog', name, project: f.project, senders: f.senders.split(/[\s,;]+/).filter(Boolean) }
-    const created = await run(() => src.addSource(body))
+    const again = !!made.value
+    const created = await run(async () => {
+      if (!again) return src.addSource(body)
+      await src.update(made.value.id, { name, project: f.project, scrape: body.scrape })
+      return made.value
+    })
     if (!created) return
+    made.value = created
     step.value = 2
     waiting.value = true
-    if (f.kind === 'scrape') {
+    if (byHost.value) {
+      arrived.value = await src.waitScrape(created.id, { signal, skip: again ? 1 : 0 })
+    } else if (f.kind === 'scrape') {
       await src.scrapeNow(created.id).catch(() => null)
       await src.reload()
       arrived.value = src.byId(created.id) ?? created
@@ -215,6 +227,9 @@ async function next() {
 }
 // Opens right away when you come by the ?add=1 link: by this point everything the reset needs is already declared
 watch(open, (v) => v && reset(), { immediate: true })
+
+// The agent could not read the target: show why and let the user fix it
+const refused = computed(() => (byHost.value && arrived.value ? scrapeError(arrived.value.scrape) : ''))
 
 const arrivedSeries = computed(() => (arrived.value ? (arrived.value.families?.reduce((a, x) => a + x.series, 0) || arrived.value.series || 0) : 0))
 function openSource() {
@@ -291,40 +306,21 @@ function openSource() {
           </template>
 
           <template v-else-if="form.kind === 'scrape'">
-            <div class="setup__row">
-              <label class="k-field setup__grow">
-                <span>{{ t('sources.wizard.metricsUrl') }}</span>
-                <input v-model="form.url" class="k-input is-mono" placeholder="http://10.0.2.15:9100/metrics" spellcheck="false" />
-              </label>
+            <ScrapeFields v-model:form="scrape" :fields="fields">
               <label class="k-field">
                 <span>{{ t('sources.wizard.name') }}</span>
-                <input v-model="form.name" class="k-input" :placeholder="t('sources.wizard.namePlaceholder')" />
+                <input v-model="form.name" class="k-input" :placeholder="scrapeValid(scrape) ? scrapeName(scrape) : t('sources.wizard.namePlaceholder')" />
               </label>
-            </div>
-            <div class="setup__row">
-              <div class="k-field setup__fit">
-                <span>{{ t('sources.wizard.scrapeEvery') }}</span>
-                <UiSegmented
-                  v-model="form.interval"
-                  :options="[
-                    { value: 15, label: t('sources.units.sec', { n: 15 }) },
-                    { value: 30, label: t('sources.units.sec', { n: 30 }) },
-                    { value: 60, label: t('format.min', { n: 1 }) },
-                  ]"
-                  size="sm"
-                  :label="t('sources.wizard.interval')"
-                />
-              </div>
-              <div class="setup__check">
-                <UiButton variant="ghost" size="sm" :disabled="!urlValid || scrapeCheck === 'running'" @click="runScrapeCheck">
-                  <LoaderCircle v-if="scrapeCheck === 'running'" class="spin" />
-                  {{ scrapeCheck === 'running' ? t('sources.wizard.checking') : t('sources.wizard.check') }}
-                </UiButton>
-                <span v-if="scrapeCheck?.ok" class="is-ok tnum">200 OK · {{ t('sources.units.ms', { n: scrapeCheck.ms }) }} · {{ t('sources.metricsCount', scrapeCheck.metrics) }}, {{ seriesCount(scrapeCheck.series) }}</span>
-                <span v-else-if="scrapeCheck && scrapeCheck !== 'running'" class="is-err">{{ scrapeCheck.error }}</span>
-                <span v-else-if="!urlValid && form.url" class="is-err">{{ t('sources.wizard.urlInvalid') }}</span>
-                <span v-else class="setup__muted">{{ t('sources.wizard.checkHint') }}</span>
-              </div>
+            </ScrapeFields>
+            <div v-if="!byHost" class="setup__check">
+              <UiButton variant="ghost" size="sm" :disabled="!scrapeValid(scrape) || scrapeCheck === 'running'" @click="runScrapeCheck">
+                <LoaderCircle v-if="scrapeCheck === 'running'" class="spin" />
+                {{ scrapeCheck === 'running' ? t('sources.wizard.checking') : t('sources.wizard.check') }}
+              </UiButton>
+              <span v-if="scrapeCheck?.ok" class="is-ok tnum">200 OK · {{ t('sources.units.ms', { n: scrapeCheck.ms }) }} · {{ t('sources.metricsCount', scrapeCheck.metrics) }}, {{ seriesCount(scrapeCheck.series) }}</span>
+              <span v-else-if="scrapeCheck && scrapeCheck !== 'running'" class="is-err">{{ scrapeCheck.error }}</span>
+              <span v-else-if="scrape.url && !urlValid(scrape.url)" class="is-err">{{ t('sources.wizard.urlInvalid') }}</span>
+              <span v-else class="setup__muted">{{ t('sources.wizard.checkHint') }}</span>
             </div>
           </template>
 
@@ -365,7 +361,13 @@ function openSource() {
           <template v-if="waiting">
             <span class="wait__pulse"><BellRing :size="22" /></span>
             <h3>{{ form.kind === 'scrape' ? t('sources.wizard.firstScrape') : t('sources.wizard.waiting') }}</h3>
-            <p v-if="form.kind !== 'scrape'">{{ t('sources.wizard.waitingHint') }}</p>
+            <p v-if="byHost">{{ t('sources.scrape.waitingAgent') }}</p>
+            <p v-else-if="form.kind !== 'scrape'">{{ t('sources.wizard.waitingHint') }}</p>
+          </template>
+          <template v-else-if="refused">
+            <span class="wait__bad"><TriangleAlert :size="22" /></span>
+            <h3>{{ t('sources.scrape.refused') }}</h3>
+            <p>{{ refused }}</p>
           </template>
           <template v-else-if="arrived">
             <span class="wait__ok"><Check :size="24" /></span>
@@ -382,15 +384,16 @@ function openSource() {
 
       <footer class="wiz__foot">
         <p v-if="error" class="wiz__err" role="alert">{{ error }}</p>
-        <UiButton v-if="step === 1" variant="quiet" @click="step = 0">{{ t('common.back') }}</UiButton>
+        <UiButton v-if="step === 1 && !made" variant="quiet" @click="step = 0">{{ t('common.back') }}</UiButton>
         <span class="wiz__spacer" />
         <template v-if="step < 2">
           <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
           <UiButton variant="primary" :disabled="!canNext || busy" @click="next">{{ step === 0 ? t('common.next') : form.kind === 'scrape' ? t('sources.wizard.connectBtn') : t('sources.wizard.applied') }}</UiButton>
         </template>
         <template v-else>
-          <UiButton variant="ghost" @click="open = false">{{ arrived ? t('common.done') : t('common.close') }}</UiButton>
-          <UiButton v-if="arrived" variant="primary" @click="openSource">{{ t('sources.wizard.openSource') }}</UiButton>
+          <UiButton variant="ghost" @click="open = false">{{ arrived && !refused ? t('common.done') : t('common.close') }}</UiButton>
+          <UiButton v-if="refused" variant="primary" @click="step = 1">{{ t('sources.scrape.fix') }}</UiButton>
+          <UiButton v-else-if="arrived" variant="primary" @click="openSource">{{ t('sources.wizard.openSource') }}</UiButton>
         </template>
       </footer>
     </div>
@@ -673,6 +676,7 @@ function openSource() {
 }
 
 .wait__pulse,
+.wait__bad,
 .wait__ok {
   display: grid;
   place-items: center;
@@ -685,6 +689,11 @@ function openSource() {
   color: var(--color-slate-gray);
   background: var(--surface-card-mist);
   animation: pulse 1.4s ease-in-out infinite;
+}
+
+.wait__bad {
+  color: var(--status-crit);
+  background: color-mix(in srgb, var(--status-crit) 12%, transparent);
 }
 
 .wait__ok {

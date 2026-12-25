@@ -74,6 +74,7 @@ const TEMPLATES = [
   { label: t('alerts.rule.tpl.restarts'), query: 'increase(container_restarts_total[15m])', op: '>', threshold: 2, name: t('alerts.rule.tplName.restarts'), summary: tplText('alerts.rule.tplSummary.restarts') },
   { label: t('alerts.rule.tpl.logErrors'), query: 'sum by (host, project) (rate(log_lines_total{level="error"}[5m])) * 60', op: '>', threshold: 5, name: t('alerts.rule.tplName.logErrors'), summary: tplText('alerts.rule.tplSummary.logErrors') },
   { label: t('alerts.rule.tpl.hostDown'), query: 'host_up', op: '==', threshold: 0, name: t('alerts.demo.rules.agent.name'), summary: tplText('alerts.demo.rules.agent.summary') },
+  { label: t('alerts.rule.tpl.target'), query: 'up', op: '==', threshold: 0, name: t('alerts.rule.tplName.target'), summary: tplText('alerts.rule.tplSummary.target') },
 ]
 function useTemplate(tp) {
   const d = draft.value

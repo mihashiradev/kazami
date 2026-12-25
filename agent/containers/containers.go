@@ -309,6 +309,7 @@ func (c *Container) Report() *agentproto.Container {
 	if h := c.health(); h != "none" {
 		out.Health = h
 	}
+	out.ScrapePort, out.ScrapePath = c.Scrape()
 	out.Stopped = c.Stopped()
 	if c.failed() {
 		out.LastLine = c.lastLine

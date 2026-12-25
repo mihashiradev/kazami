@@ -22,6 +22,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/docker"
 	"github.com/mihashiradev/kazami/agent/hoststat"
 	"github.com/mihashiradev/kazami/agent/logs"
+	"github.com/mihashiradev/kazami/agent/scrape"
 	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/version"
@@ -55,7 +56,8 @@ type agent struct {
 	host  *hoststat.Reader
 	boxes *containers.Tracker
 	logs  *logs.Collector
-	smart *smart.Collector // nil if it is off
+	smart *smart.Collector  // nil if it is off
+	reads *scrape.Collector // nil if it is off
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -113,6 +115,11 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if conf.SMART {
 		a.smart = smart.New(conf.HostRoot, log)
 	}
+	if conf.Scrape {
+		a.reads = scrape.New(scrape.Options{
+			Containers: a.boxes, Gateways: engine.Gateways, Allow: conf.Allow, Push: a.metricsOut.PushFrom, Changed: a.reportSoon, Log: log,
+		})
+	}
 	a.boxes.Changed = func() { a.reportSoon(); a.logs.Wake() }
 
 	log.Info("starting kazami-agent", "version", version.Version, "hub", conf.Hub.String(), "host", a.name, "id", a.id)
@@ -132,6 +139,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	sources.Go("logs", a.logs.Run)
 	if a.smart != nil {
 		sources.Go("smart", a.smart.Run)
+	}
+	if a.reads != nil {
+		sources.Go("scrape", a.reads.Run)
 	}
 	if conf.Actions {
 		log.Info("the hub may start and stop containers here")
@@ -237,6 +247,9 @@ func (a *agent) sendReport(ctx context.Context) error {
 	if conf := res.GetConfig(); conf != nil {
 		a.remote.Store(conf)
 		a.logs.Apply(conf.GetLogs())
+		if a.reads != nil {
+			a.reads.Apply(conf.GetScrapes())
+		}
 	}
 	return nil
 }
@@ -276,7 +289,12 @@ func (a *agent) state() *agentproto.Report {
 	if info.DroppedBatches = lost; lost > 0 {
 		problem(agentproto.ProblemBufferFull, fmt.Sprintf("%d batches were lost because the buffer was full", lost))
 	}
-	r := &agentproto.Report{HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	info.Scrape = agentproto.ScrapeOff
+	var reads []*agentproto.ScrapeStatus
+	if a.reads != nil {
+		info.Scrape, reads = agentproto.ScrapeOn, a.reads.Report()
+	}
+	r := &agentproto.Report{Scrapes: reads, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
 	for i := range all {
 		r.Containers = append(r.Containers, all[i].Report())
 	}

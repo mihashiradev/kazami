@@ -68,6 +68,10 @@ summary = "{{container}} on {{host}}: {{value}} restarts in 15 minutes"
 name = "Disk or array has failed"
 summary = "{{device}} on {{host}} has failed or lost its protection"
 
+[alerts.starter.target]
+name = "Program gives no metrics"
+summary = "{{job}} ({{instance}}) does not answer"
+
 [auth.err]
 disabled = "Access is disabled. Contact your organization admin."
 passwordDisabled = "Password sign-in is disabled — sign in with SSO."
@@ -444,6 +448,8 @@ portErr = "The port must be between 1 and 65535"
 testOff = "Turn mail on first"
 
 [sources.err]
+hostOff = "Reading programs is forbidden on this host: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "The agent on this host is too old for that, update it"
 secretAgain = "The server address has changed, enter the password or token again"
 sendersHub = "All organizations share the syslog port, so only owners of the first organization assign device addresses here"
 sendersWide = "Only someone who manages the sources of the whole organization can enter a network wider than /24 (/64 for IPv6)"
