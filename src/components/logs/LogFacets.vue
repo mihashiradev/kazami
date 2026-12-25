@@ -1,5 +1,5 @@
 <script setup>
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -7,18 +7,21 @@ import { t } from '@/i18n'
 // Within a group the selected values are combined (or), between groups they intersect (and).
 // A value's counter takes the other filters into account, but not its own group's filter,
 // so you see at once how many lines the choice will add.
-defineProps({
+const props = defineProps({
   facets: { type: Array, required: true }, // [{ key, label, items: [{ value, label, count, swatch?, selected }] }]
 })
 const emit = defineEmits(['toggle', 'clear'])
 
 const LIMIT = 7
 const open = reactive({})
+
+// A section without values is not shown
+const shown = computed(() => props.facets.filter((f) => f.items.length))
 </script>
 
 <template>
   <nav class="facets" :aria-label="t('logs.facets.aria')">
-    <section v-for="f in facets" :key="f.key" class="facet">
+    <section v-for="f in shown" :key="f.key" class="facet">
       <header class="facet__head">
         <h3>{{ f.label }}</h3>
         <button v-if="f.items.some((i) => i.selected)" type="button" class="facet__clear" @click="emit('clear', f.key)">

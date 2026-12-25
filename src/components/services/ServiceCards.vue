@@ -1,4 +1,5 @@
 <script setup>
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { iconOf, typeLabel } from '@/lib/services'
 
@@ -7,27 +8,19 @@ defineProps({ services: { type: Array, required: true } })
 </script>
 
 <template>
-  <ul class="scards">
-    <li v-for="s in services" :key="s.id">
-      <RouterLink :to="`/services/${s.id}`">
-        <component :is="iconOf(s)" :size="16" :stroke-width="1.6" aria-hidden="true" />
-        <span class="scards__text">
-          <strong>{{ s.name }}</strong>
-          <small class="tnum">{{ typeLabel(s) }}</small>
-        </span>
-        <UiStatusDot :status="s.dot" :label="s.label" />
-      </RouterLink>
-    </li>
-  </ul>
+  <UiCardGrid :count="services.length" :min="210" :gap="8" class="scards">
+    <RouterLink v-for="s in services" :key="s.id" :to="`/services/${s.id}`">
+      <component :is="iconOf(s)" :size="16" :stroke-width="1.6" aria-hidden="true" />
+      <span class="scards__text">
+        <strong>{{ s.name }}</strong>
+        <small class="tnum">{{ typeLabel(s) }}</small>
+      </span>
+      <UiStatusDot :status="s.dot" :label="s.label" />
+    </RouterLink>
+  </UiCardGrid>
 </template>
 
 <style scoped>
-.scards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 8px;
-}
-
 .scards a {
   display: flex;
   align-items: center;

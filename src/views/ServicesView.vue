@@ -44,14 +44,16 @@ const adding = ref(false)
   <div class="svcs">
     <header>
       <h1>{{ t('services.list.title') }}</h1>
-      <p class="tnum">
+      <p v-if="rows.length" class="tnum">
         {{ t('services.count', rows.length) }}<template v-if="problems"> · <span class="is-crit">{{ t('hosts.needAttention', problems) }}</span></template>
       </p>
       <p>{{ t('services.list.intro') }}</p>
     </header>
     <ContainersHint :services="every" />
     <ScopeEmpty v-if="every.length && !rows.length" />
-    <ServicesPanel v-else v-model:state="state" :project="project?.id" />
+    <ServicesPanel v-else v-model:state="state" :project="project?.id">
+      <template #empty><UiButton variant="primary" @click="adding = true"><Plus />{{ t('services.list.add') }}</UiButton></template>
+    </ServicesPanel>
     <ConnectModal v-model:open="adding" />
   </div>
 </template>

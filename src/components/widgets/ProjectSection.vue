@@ -1,15 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { CircleCheck, Server } from 'lucide-vue-next'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import HostTile from './HostTile.vue'
 import AlertList from './AlertList.vue'
-import { useFleetState } from '@/composables/useFleetState'
+import { hostStatus, useFleetState } from '@/composables/useFleetState'
 import { liveTint } from '@/lib/tint'
 import { t } from '@/i18n'
 
@@ -21,6 +24,10 @@ const picked = ref(null)
 const project = computed(() => fleet.projectById(picked.value) ?? projects.value[0] ?? null)
 const projectId = computed({ get: () => project.value?.id, set: (id) => (picked.value = id) })
 const hosts = computed(() => fleet.hostsOf(projectId.value))
+// A large fleet is not shown whole: hosts with problems first, the rest on the project page
+const HOSTS = 12
+const RANK = { crit: 0, off: 0, warn: 1, ok: 2 }
+const tiles = computed(() => (hosts.value.length <= HOSTS ? hosts.value : [...hosts.value].sort((a, b) => RANK[hostStatus(a)] - RANK[hostStatus(b)]).slice(0, HOSTS)))
 const alerts = computed(() => fleet.alerts.value.filter((a) => a.project === projectId.value))
 const online = computed(() => hosts.value.filter((r) => r.host.online).length)
 
@@ -43,8 +50,8 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir'
           </RouterLink>
         </Transition>
       </div>
-      <UiSegmented v-if="options.length <= 6" v-model="projectId" :options="options" :label="t('nav.page.project')" />
-      <UiSelect v-else v-model="projectId" :options="options" />
+      <UiSegmented v-if="options.length > 1 && options.length <= 6" v-model="projectId" :options="options" :label="t('nav.page.project')" />
+      <UiSelect v-else-if="options.length > 6" v-model="projectId" :options="options" />
     </header>
 
     <div class="project__grid">
@@ -56,12 +63,13 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir'
         </UiCardHeader>
         <UiAutoHeight>
           <Transition name="proj-tiles" mode="out-in" :duration="{ enter: 640, leave: 160 }">
-            <div :key="project.id" class="project__tiles">
-              <HostTile v-for="(h, i) in hosts" :key="h.id" :row="h" class="project__tile" :style="{ '--i': i }" />
-            </div>
+            <UiCardGrid :key="project.id" :count="tiles.length" :min="190" :max="2.2" :gap="8" class="project__tiles">
+              <HostTile v-for="(h, i) in tiles" :key="h.id" :row="h" class="project__tile" :style="{ '--i': i }" />
+            </UiCardGrid>
           </Transition>
-          <p v-if="!hosts.length" class="project__none">{{ t('projects.page.noHosts') }}</p>
         </UiAutoHeight>
+        <UiEmpty v-if="!hosts.length" bare compact :icon="Server" :title="t('projects.overview.emptyTitle')" />
+        <UiLinkMore v-if="hosts.length > tiles.length" :to="`/projects/${project.id}/hosts`" class="project__more">{{ t('widgets.moreHosts', hosts.length - tiles.length) }}</UiLinkMore>
       </UiCard>
 
       <UiCard variant="tint" class="project__alerts">
@@ -70,12 +78,11 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir'
             <span :key="project.id" class="tnum">{{ alerts.length }}</span>
           </Transition>
         </UiCardHeader>
-        <UiAutoHeight>
-          <Transition name="proj-slide" mode="out-in">
-            <AlertList :key="project.id" :alerts="alerts" />
-          </Transition>
-        </UiAutoHeight>
-        <UiLinkMore :to="`/projects/${project.id}/alerts`" class="project__more">{{ t('widgets.allAlerts') }}</UiLinkMore>
+        <Transition v-if="alerts.length" name="proj-slide" mode="out-in">
+          <AlertList :key="project.id" :alerts="alerts" fit />
+        </Transition>
+        <UiEmpty v-else bare compact tone="ok" :icon="CircleCheck" :text="t('widgets.alerts.empty')" />
+        <UiLinkMore v-if="alerts.length" :to="`/projects/${project.id}/alerts`" class="project__more">{{ t('widgets.allAlerts') }}</UiLinkMore>
       </UiCard>
     </div>
   </section>
@@ -118,12 +125,6 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir'
 .project__hosts,
 .project__alerts {
   gap: 14px;
-}
-
-.project__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
 }
 
 .project__more {
@@ -188,16 +189,5 @@ const sectionStyle = computed(() => ({ ...liveTint(project.value?.tint), '--dir'
   .project__grid {
     grid-template-columns: 1fr;
   }
-}
-
-@container (max-width: 420px) {
-  .project__tiles {
-    grid-template-columns: 1fr;
-  }
-}
-
-.project__none {
-  font-size: 13px;
-  color: var(--color-slate-gray);
 }
 </style>

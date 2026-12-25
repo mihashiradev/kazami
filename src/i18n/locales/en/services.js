@@ -17,7 +17,8 @@ export default {
     groupKind: 'Purpose',
     groupProject: 'Project',
     empty: 'No services match these filters.',
-    none: 'No services in this project yet. They appear as soon as an agent finds containers or a program sends data.',
+    noneTitle: 'No services yet',
+    none: 'They appear as soon as an agent finds containers or a program sends data.',
   },
   hint: {
     title: 'Every service here is a single container',

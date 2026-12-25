@@ -1,7 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { BellOff, CheckCircle2, Plus } from 'lucide-vue-next'
+import { BellOff, CircleCheck, History, Plus } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
+import UiAddTile from '@/components/ui/UiAddTile.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import ActiveAlertList from '@/components/alerts/ActiveAlertList.vue'
@@ -118,12 +121,11 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
       <header class="ptab__section-head">
         <h2>{{ t('projects.alerts.now') }}</h2>
         <UiSegmented v-if="own.length" v-model="filter" :options="filterOptions" size="sm" :label="t('projects.containers.state')" />
+        <UiButton v-if="al.canRule(project.id)" variant="ghost" size="sm" @click="editRule(null)"><Plus />{{ t('projects.alerts.newRule') }}</UiButton>
       </header>
       <ActiveAlertList v-if="shown.length" :alerts="shown" @open="openDetails" @silence="silenceAlert" />
-      <div v-else class="palerts__calm">
-        <CheckCircle2 :size="20" />
-        <p>{{ own.length ? t('projects.alerts.noneInState') : t('projects.alerts.noneFiring') }}</p>
-      </div>
+      <UiNothing v-else-if="own.length" :text="t('projects.alerts.noneInState')" @reset="filter = 'all'" />
+      <UiEmpty v-else compact :icon="CircleCheck" tone="ok" :title="t('alerts.view.calmTitle')" :text="t('projects.alerts.noneFiring')" />
     </section>
 
     <p v-if="error" class="palerts__err" role="alert">{{ error }}</p>
@@ -162,9 +164,6 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
       <section class="ptab__section">
         <header class="ptab__section-head">
           <h2>{{ t('projects.alerts.silences') }}</h2>
-          <UiButton v-if="al.canAct(project.id)" variant="ghost" size="sm" @click="newSilence([{ label: 'project', op: '=', value: project.id }])">
-            <BellOff />{{ t('projects.alerts.silenceProject') }}
-          </UiButton>
         </header>
         <ul v-if="silences.length" class="ptab__list">
           <li v-for="s in silences" :key="s.id" class="sil">
@@ -182,7 +181,14 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
             <UiButton v-if="al.canAct(project.id)" variant="quiet" size="sm" @click="run(() => al.expireSilence(s.src))">{{ t('projects.alerts.expire') }}</UiButton>
           </li>
         </ul>
-        <p v-else class="palerts__muted">{{ t('projects.alerts.noSilences') }}</p>
+        <UiAddTile
+          v-if="al.canAct(project.id)"
+          class="palerts__fill"
+          :title="t('projects.alerts.silenceProject')"
+          :text="t('projects.alerts.noSilences')"
+          @add="newSilence([{ label: 'project', op: '=', value: project.id }])"
+        />
+        <UiEmpty v-else-if="!silences.length" compact class="palerts__fill" :icon="BellOff" :title="t('alerts.view.silencesEmptyTitle')" />
       </section>
     </div>
 
@@ -204,10 +210,8 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
           <AlertLabels :labels="e.labels ?? {}" :limit="3" class="hist__labels" />
         </li>
       </ul>
-      <p v-else class="palerts__muted">{{ t('projects.alerts.noHistory') }}</p>
+      <UiEmpty v-else compact :icon="History" :title="t('alerts.history.emptyTitle')" :text="t('projects.alerts.noHistory')" />
     </section>
-
-    <UiButton v-if="al.canRule(project.id)" variant="ghost" class="palerts__add" @click="editRule(null)"><Plus />{{ t('projects.alerts.newRule') }}</UiButton>
   </div>
 
   <AlertDetails v-model:open="detailsOpen" :alert="details" @silence="silenceAlert" @edit-rule="editRule" />
@@ -225,39 +229,23 @@ const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString(
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 24px;
-  align-items: start;
 }
 
-.palerts__calm {
+/* Columns of equal height: the last row stretches the short one */
+.palerts__grid .ptab__list:last-child {
+  flex: 1;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 20px;
-  border-radius: 16px;
-  font-size: 14px;
-  color: var(--color-slate-gray);
-  background: var(--surface-card-mist);
+  flex-direction: column;
 }
 
-.palerts__calm svg {
-  flex: none;
-  color: var(--status-ok);
+.palerts__grid .ptab__list:last-child > :last-child,
+.palerts__fill {
+  flex: 1 0 auto;
 }
 
 .palerts__err {
   font-size: 12.5px;
   color: var(--status-crit);
-}
-
-.palerts__muted {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--color-slate-gray);
-}
-
-.palerts__add {
-  align-self: flex-start;
-  margin-top: 8px;
 }
 
 code {

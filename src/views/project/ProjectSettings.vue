@@ -13,6 +13,7 @@ import { RETENTION, ROLES, TINTS, roleLabel } from '@/lib/projectOptions'
 import { avatarColor, initials } from '@/lib/people'
 import { bytesText, num } from '@/lib/format'
 import { t } from '@/i18n'
+import { vColumns } from '@/lib/columns'
 import { liveTint } from '@/lib/tint'
 
 // Project settings: passport, team and roles, data retention, danger zone.
@@ -130,7 +131,7 @@ async function remove() {
 </script>
 
 <template>
-  <div class="ptab pset">
+  <div v-columns="1080" class="ptab pset">
     <!-- General -->
     <section class="pset__card pset__general-card">
       <header class="pset__head">
@@ -329,30 +330,19 @@ async function remove() {
 <style scoped src="./tab.css"></style>
 <style scoped>
 .pset {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'general' 'team' 'storage' 'links' 'danger';
-  align-items: start;
+  container-type: normal; /* width is measured on the project page: the grid container lost cards during measurement */
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.pset > * {
-  align-self: start;
-}
-
-.pset__general-card { grid-area: general; }
-.pset__team { grid-area: team; }
-.pset__storage { grid-area: storage; }
-.pset__links { grid-area: links; }
-.pset__danger { grid-area: danger; }
-
-/* Wide screen: the team is a separate column on the right */
-@container (min-width: 1080px) {
-  .pset {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    grid-template-areas: 'general team' 'storage team' 'links team' 'danger team';
-    grid-template-rows: auto auto auto 1fr;
-  }
+/* Wide screen: two columns of equal height (lib/columns.js) */
+.pset.is-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1px;
+  align-items: start;
+  gap: 0 12px;
 }
 
 .pset__card {
@@ -390,7 +380,6 @@ async function remove() {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
 }
 
 .pset__preview {

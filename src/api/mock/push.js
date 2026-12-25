@@ -1,11 +1,12 @@
 import { computed, ref } from 'vue'
+import { amountKey, byAmount } from '@/data/amountMock'
 import { sleep } from '@/lib/time'
 
 // Push in the demo: there is no hub, so the device list is kept in the browser and messages go nowhere
-const KEY = 'kazami:push:v1'
+const KEY = amountKey('kazami:push:v1')
 const DAY = 86400000
 
-const read = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? [{ id: 'phone', device: 'Safari · iPhone', createdAt: Date.now() - 20 * DAY, lastAt: Date.now() - DAY, lastError: '' }]
+const read = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? byAmount([{ id: 'phone', device: 'Safari · iPhone', createdAt: Date.now() - 20 * DAY, lastAt: Date.now() - DAY, lastError: '' }], { min: [], empty: [] })
 
 export function usePush() {
   const devices = ref(read())

@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { niceCeil } from '@/lib/chart'
+import { niceCeil, peakOf } from '@/lib/chart'
 import { LEVEL_COLOR, fmt, hasThresholds, levelOf, reduce } from '@/lib/dashboards/widgets'
 
 // Gauge: a 240° arc, filled up to the value, threshold zones along the edge.
@@ -26,7 +26,7 @@ const arc = (from, to, r = R) => {
 const items = computed(() => {
   const o = props.options
   const all = props.data.series.slice(0, 4)
-  const peak = Math.max(0, ...all.flatMap((s) => s.values.filter((v) => v != null)))
+  const peak = peakOf(all.map((s) => s.values))
   const min = o.min != null && o.min !== '' ? Number(o.min) : 0
   const max = o.max != null && o.max !== '' ? Number(o.max) : props.data.format.suffix === '%' && peak <= 100 ? 100 : niceCeil(peak * 1.2 || 1)
   const pos = (v) => Math.min(1, Math.max(0, (v - min) / (max - min || 1)))

@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+import { useSources } from '@backend/sources'
 import FleetSummary from '@/components/widgets/FleetSummary.vue'
 import RecentEvents from '@/components/widgets/RecentEvents.vue'
 import HostMetricsWidget from '@/components/widgets/HostMetricsWidget.vue'
@@ -9,13 +11,16 @@ import SourcesCard from '@/components/widgets/SourcesCard.vue'
 import ProjectSection from '@/components/widgets/ProjectSection.vue'
 
 // Classic Overview: a fixed set of cards
+const src = useSources()
+// Not everyone has sources: we do not keep an empty card
+const hasSources = computed(() => src.sources.value.length > 0)
 </script>
 
 <template>
   <div class="classic">
     <div class="grid grid--intro">
       <FleetSummary />
-      <RecentEvents />
+      <RecentEvents quiet />
     </div>
 
     <div class="grid grid--main">
@@ -23,10 +28,10 @@ import ProjectSection from '@/components/widgets/ProjectSection.vue'
       <AlertsCard />
     </div>
 
-    <div class="grid grid--three">
+    <div class="grid" :class="hasSources ? 'grid--three' : 'grid--two'">
       <ContainersCard />
       <ChannelsCard />
-      <SourcesCard />
+      <SourcesCard v-if="hasSources" />
     </div>
 
     <ProjectSection class="classic__section" />
@@ -47,8 +52,11 @@ import ProjectSection from '@/components/widgets/ProjectSection.vue'
 .grid--intro {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 24px;
-  align-items: center;
   margin-bottom: 32px;
+}
+
+.grid--intro:not(:has(> .events)) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .grid--main {
@@ -59,8 +67,8 @@ import ProjectSection from '@/components/widgets/ProjectSection.vue'
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.grid--three > * {
-  min-height: 230px;
+.grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @container (min-width: 1500px) {
@@ -94,11 +102,9 @@ import ProjectSection from '@/components/widgets/ProjectSection.vue'
 }
 
 @container (max-width: 600px) {
+  .grid--two,
   .grid--three {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .grid--three > * {
-    min-height: 0;
   }
   .classic__section {
     margin-top: 36px;

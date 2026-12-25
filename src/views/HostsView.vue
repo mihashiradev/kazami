@@ -7,6 +7,9 @@ import { hasAlerts, useFleet } from '@backend/fleet'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiAddTile from '@/components/ui/UiAddTile.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import HostsEmpty from '@/components/hosts/HostsEmpty.vue'
@@ -123,17 +126,15 @@ const summary = computed(() => t('hosts.list.summary', { count: t('hosts.count',
       </div>
 
       <template v-if="filtered.length">
-        <TransitionGroup v-if="view === 'cards'" tag="div" name="host-grid" class="hosts-page__grid">
+        <UiCardGrid v-if="view === 'cards'" :count="cards.length">
           <HostCard v-for="r in cards" :key="r.id" :row="r" />
-        </TransitionGroup>
+          <template v-if="canAdd" #tail><UiAddTile :title="t('hosts.list.add')" :text="t('hosts.list.addHint')" @add="wizardOpen = true" /></template>
+        </UiCardGrid>
         <HostsTable v-else-if="view === 'table'" v-model:sort="sort" :groups="groups" :alerts="hasAlerts" />
         <FleetMap v-else :groups="groups" :metric="mapMetric" />
       </template>
 
-      <div v-else class="hosts-page__empty">
-        <p>{{ t('hosts.list.empty') }}</p>
-        <UiButton variant="ghost" @click="reset">{{ t('hosts.list.resetFilters') }}</UiButton>
-      </div>
+      <UiNothing v-else :text="t('hosts.list.empty')" @reset="reset" />
     </template>
   </div>
 
@@ -195,41 +196,6 @@ const summary = computed(() => t('hosts.list.summary', { count: t('hosts.count',
 .hosts-page__search {
   flex: 1 1 240px;
   max-width: 340px;
-}
-
-.hosts-page__grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-}
-
-.host-grid-move {
-  transition: transform 0.4s var(--ease-out);
-}
-
-.host-grid-enter-active {
-  transition: opacity 0.3s ease, transform 0.35s var(--ease-out);
-}
-
-.host-grid-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
-}
-
-.host-grid-enter-from,
-.host-grid-leave-to {
-  opacity: 0;
-  transform: scale(0.97);
-}
-
-.hosts-page__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 48px 0;
-  font-size: 14px;
-  color: var(--color-slate-gray);
 }
 
 @container (max-width: 560px) {

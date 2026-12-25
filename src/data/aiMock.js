@@ -3,6 +3,7 @@
 // so they match what is seen on the host pages and in the logs.
 // On the hub a model answers instead of this file (api/hub/ai.js): steps are calls of its tools
 // (metrics, logs, audit log), blocks are the structured answer.
+import { byAmount } from '@/data/amountMock'
 import { ALERTS, HOSTS, SOURCES } from '@/data/mock'
 import { containerBy, containerSeries } from '@/lib/containers'
 import { hostById } from '@/data/fleetMock'
@@ -24,7 +25,8 @@ const PENDING = ALERTS.filter((a) => a.state === 'pending')
 //   text    — { text }
 //   next    — { items: [{ label, prompt } | { label, to }] }
 
-export const SUGGESTIONS = [t('ai.suggest.attention'), t('ai.suggest.restarts'), t('ai.suggest.disk')]
+// Questions about a specific host and container are asked only while they are in the set
+export const SUGGESTIONS = byAmount([t('ai.suggest.attention'), t('ai.suggest.restarts'), t('ai.suggest.disk')], Object.fromEntries(['min', 'empty'].map((a) => [a, [t('ai.suggest.attention'), t('ai.suggest.containers'), t('ai.suggest.disks')]])))
 
 const pct = (v, d = 1) => `${num(v, d)} %`
 const signed = (v, d = 0, unit = '') => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), d)}${unit}`
@@ -386,7 +388,8 @@ const MATCHERS = [
 
 /** Answer to a question: a fitting scenario or an honest "I can't do that yet" */
 export function answerFor(text, tel) {
-  const m = MATCHERS.find((x) => x.test.test(text))
+  // The scenarios are about the full fleet: without its hosts there is nothing to talk about
+  const m = hostById('worker-01') && MATCHERS.find((x) => x.test.test(text))
   return m ? m.build(tel) : fallbackScenario(tel, text)
 }
 

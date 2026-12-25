@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp } from 'lucide-vue-next'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
+import { useElementSize } from '@/composables/useElementSize'
+import { peakOf } from '@/lib/chart'
 import { formatValue, labelString } from '@/lib/promql/format'
 import { mean, num } from '@/lib/format'
 import { t } from '@/i18n'
@@ -47,7 +49,7 @@ const common = computed(() => {
 // Percentages up to 100: the scale is exactly up to 100 %, not a "nice" 200
 const percentMax = computed(() => {
   if (common.value?.suffix !== '%') return null
-  const peak = Math.max(0, ...shown.value.flatMap((r) => r.values.filter((v) => v != null)))
+  const peak = peakOf(shown.value.map((r) => r.values))
   return peak <= 100 ? 100 : null
 })
 const chartSeries = computed(() =>
@@ -88,6 +90,12 @@ const stepLabel = computed(() => {
   return s < 60 ? t('metrics.result.sec', { n: Math.round(s) }) : s < 3600 ? t('format.min', { n: Math.round(s / 60) }) : t('format.h', { n: num(s / 3600, 1) })
 })
 const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.has(r.id)).length - MAX_SERIES))
+
+// The chart takes all the space given: next to a long list of metrics it is taller
+const X_AXIS = 26
+const plot = ref(null)
+const { height: room } = useElementSize(plot)
+const height = computed(() => Math.max(260, Math.floor(room.value) - X_AXIS))
 </script>
 
 <template>
@@ -109,16 +117,17 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
     </header>
 
     <template v-if="view === 'chart'">
-      <TimeChart
-        v-if="shown.length"
-        :series="chartSeries"
-        :labels="axis"
-        :unit="common?.suffix === '%' ? '%' : ''"
-        :decimals="common?.decimals ?? 2"
-        :colors="shown.map((r) => r.color)"
-        :max="percentMax"
-        :height="260"
-      />
+      <div v-if="shown.length" ref="plot" class="mres__plot">
+        <TimeChart
+          :series="chartSeries"
+          :labels="axis"
+          :unit="common?.suffix === '%' ? '%' : ''"
+          :decimals="common?.decimals ?? 2"
+          :colors="shown.map((r) => r.color)"
+          :max="percentMax"
+          :height="height"
+        />
+      </div>
       <p v-else class="mres__empty">{{ t('metrics.result.allHidden') }}</p>
       <p v-if="overflow" class="mres__note">
         {{ t('metrics.result.overflow', { max: MAX_SERIES, n: overflow }) }}
@@ -197,6 +206,16 @@ const overflow = computed(() => Math.max(0, colored.value.filter((r) => !hidden.
   padding: 16px 18px 12px;
   border-radius: var(--radius-card);
   background: var(--surface-card-mist);
+}
+
+.mres__plot {
+  position: relative;
+  flex: 1 0 286px;
+}
+
+.mres__plot > * {
+  position: absolute;
+  inset: 0;
 }
 
 .mres__head {

@@ -18,6 +18,7 @@ import {
   Waypoints,
 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import { DOCS, docBySlug, searchDocs } from '@/lib/docs'
@@ -194,13 +195,13 @@ watch(() => route.fullPath, () => (tocOpen.value = false))
     <section v-if="!page" class="home">
       <h1>{{ t('docs.title') }}</h1>
       <p class="home__lead">{{ t('docs.lead') }}</p>
-      <div class="home__grid">
+      <UiCardGrid :count="DOCS.length" :min="250" :gap="10" lead>
         <RouterLink v-for="d in DOCS" :key="d.slug" :to="`/help/${d.slug}`" class="home__card">
           <component :is="iconOf(d.slug)" :size="20" class="home__icon" />
           <b>{{ d.title }}</b>
           <small>{{ d.description }}</small>
         </RouterLink>
-      </div>
+      </UiCardGrid>
     </section>
 
     <!-- Article -->
@@ -376,12 +377,6 @@ watch(() => route.fullPath, () => (tocOpen.value = false))
   font-size: 16px;
   line-height: 1.55;
   color: var(--color-slate-gray);
-}
-
-.home__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 10px;
 }
 
 .home__card {

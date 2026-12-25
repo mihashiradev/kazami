@@ -6,6 +6,7 @@
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { evaluate } from '@/lib/promql/evaluate'
 import { formatValue, labelString, unitFormat, unitOf } from '@/lib/promql/format'
+import { peakOf } from '@/lib/chart'
 import { choiceLink } from '@/lib/logCount'
 import { t } from '@/i18n'
 
@@ -132,7 +133,7 @@ export function evaluateRule(rule, store) {
   const mine = (x) => !rule.project || x.labels.project === rule.project
   const series = (r) => (r.kind === 'scalar' ? [{ labels: {}, values: r.values }] : r.series.filter(mine))
   out.query = series(queryRes)
-  const maxAbs = Math.max(0, ...out.query.flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
+  const maxAbs = peakOf(out.query.map((s) => s.values), Math.abs)
   out.unit = unitOf(queryAst)
 
   const times = store.times

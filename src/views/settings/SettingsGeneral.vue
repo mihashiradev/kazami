@@ -15,6 +15,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import { useLoad } from '@/composables/useAction'
 import { useAuth } from '@/composables/useAuth'
 import { ENV, INSTANCE } from '@/data/instance'
+import { vColumns } from '@/lib/columns'
 import { LOCALES, locale, t } from '@/i18n'
 import { tzOptions } from '@/lib/timezones'
 
@@ -44,7 +45,7 @@ const LINKS = [
 
 <template>
   <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
-  <div v-else-if="ready" class="spage">
+  <div v-else-if="ready" v-columns="1240" class="spage">
     <p v-if="topError" class="spage__err is-full" role="alert">{{ topError }}</p>
     <SettingsSection :title="t('settings.general.orgTitle')" :description="t('settings.general.orgDescription')">
       <div>

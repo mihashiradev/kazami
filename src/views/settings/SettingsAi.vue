@@ -6,12 +6,14 @@ import SettingRow from '@/components/settings/SettingRow.vue'
 import SecretInput from '@/components/settings/SecretInput.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useAiSettings } from '@backend/ai'
 import { useAction, useLoad } from '@/composables/useAction'
 import { PROVIDERS, QUALITY, keyError, providerById } from '@/data/llm'
 import { agoText, num } from '@/lib/format'
+import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 
 // Kazami AI: LLM provider keys, model choice, which data goes to the model, limits.
@@ -79,7 +81,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
 
 <template>
   <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
-  <div v-else-if="ready" class="spage">
+  <div v-else-if="ready" v-columns="1240" class="spage">
     <!-- Quality warning: the main thing to know before choosing a model -->
     <aside class="ai-warn is-full" role="note">
       <TriangleAlert :size="20" class="ai-warn__icon" />
@@ -172,7 +174,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
         <p v-if="!anyConnected" class="spage__muted">{{ t('settings.ai.connectFirst') }}</p>
         <p v-if="noLocal" class="spage__err">{{ t('settings.ai.localEmpty') }}</p>
 
-        <div class="models" role="radiogroup" :aria-label="t('settings.ai.mainModel')">
+        <UiCardGrid :count="models.length" :min="260" :max="2" :gap="8" role="radiogroup" :aria-label="t('settings.ai.mainModel')">
           <button
             v-for="m in models"
             :key="`${m.provider}/${m.id}`"
@@ -192,7 +194,7 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
             </span>
             <UiBadge :tone="QUALITY[m.quality].tone">{{ QUALITY[m.quality].label }}</UiBadge>
           </button>
-        </div>
+        </UiCardGrid>
         <p v-if="picking.error" class="spage__err" role="alert">{{ picking.error }}</p>
 
         <div v-if="current?.quality" class="verdict" :class="`is-${current.quality}`">
@@ -422,12 +424,6 @@ const spent = computed(() => Math.min(1, info.usage.monthUsd / Math.max(1, form.
 }
 
 /* ——— Models ——— */
-.models {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
-}
-
 .model {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

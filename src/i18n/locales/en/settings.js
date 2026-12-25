@@ -436,6 +436,7 @@ export default {
     keyNote: 'Backups are encrypted with {env}. Keep a copy of the key away from the hub: a backup cannot be opened without it.',
     noStorage: 'Set up the backup storage first',
     hubOwnersOnly: 'Backups of the whole hub are managed by the owners of the organization that was created first.',
+    historyTitle: 'Recent backups',
     historyEmpty: 'There have been no backups yet.',
     progress: 'Backup in progress: {n} of {of} projects, {sent} sent',
     sentHint: 'Size of the data and how much had to be sent: what is in the storage already is not sent again',

@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { KeyRound, Link2, Plus, Trash2 } from 'lucide-vue-next'
+import { KeyRound, Link2, Plus, Trash2, Waypoints } from 'lucide-vue-next'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
@@ -89,7 +90,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <template v-if="totals.points"> · {{ rate(totals.points) }} {{ t('projects.sources.pointsPerSec') }}</template>
           <template v-if="totals.lines"> · {{ rate(totals.lines) }} {{ t('projects.sources.linesPerSec') }}</template>
         </p>
-        <UiLinkMore v-if="src.canEdit({ project: project.id })" to="/settings/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
+        <UiLinkMore v-if="own.length && src.canEdit({ project: project.id })" to="/settings/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
       </header>
 
       <template v-if="own.length">
@@ -121,9 +122,9 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <li v-if="!list.length" class="psrc__none">{{ t('projects.sources.noMatch') }}</li>
         </ul>
       </template>
-      <p v-else class="psrc__muted">
-        {{ t('projects.sources.empty') }}
-      </p>
+      <UiEmpty v-else :icon="Waypoints" :title="t('sources.list.noneTitle')" :text="t('projects.sources.empty')">
+        <UiButton v-if="src.canEdit({ project: project.id })" as="RouterLink" to="/settings/sources?add=1" variant="primary"><Plus />{{ t('projects.sources.connect') }}</UiButton>
+      </UiEmpty>
     </section>
 
     <p v-if="error" class="psrc__err" role="alert">{{ error }}</p>
@@ -173,7 +174,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           </span>
         </li>
       </ul>
-      <p v-else class="psrc__muted">{{ t('projects.sources.noKeys') }}</p>
+      <UiEmpty v-else compact :icon="KeyRound" :title="t('sources.tokens.emptyTitle')" :text="t('projects.sources.noKeys')" />
     </section>
   </div>
 
@@ -192,7 +193,6 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   margin-top: 0;
 }
 
-.psrc__muted,
 .psrc__none {
   font-size: 13.5px;
   line-height: 1.5;

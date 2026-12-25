@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { systemRoles } from '@/lib/rbac'
 import { providerById } from '@/data/llm'
 import { seeded } from '@/lib/random'
+import { amountKey, byAmount, only } from '@/data/amountMock'
 import { emptyStorage, validate as validateStorage } from '@/data/s3'
 import { relocalize, t, te } from '@/i18n'
 import { demoName, relocalizeNames } from '@/lib/people'
@@ -47,7 +48,7 @@ function seeds() {
       publicUrl: 'https://hub.kazami.local',
       supportEmail: 'sre@kazami.local',
     },
-    users: [
+    users: only([
       user(demoName('danil'), 'danil@kazami.local', 'owner', { lastMin: 0, createdAt: now - 410 * DAY, auth: 'password' }),
       user(demoName('anna'), 'anna@kazami.local', 'admin', { lastMin: 12 }),
       user(demoName('igor'), 'igor@kazami.local', 'editor', { lastMin: 95 }),
@@ -56,10 +57,10 @@ function seeds() {
       user(demoName('ksenia'), 'ksenia@kazami.local', 'viewer', { lastMin: 60 * 24 * 6 }),
       user(demoName('timur'), 'timur@kazami.local', 'editor', { status: 'disabled', lastMin: 60 * 24 * 48, disabledAt: now - 40 * DAY }),
       user('pavel', 'pavel@contractor.io', 'viewer', { status: 'invited', auth: 'password', mfa: false, lastMin: null, invitedAt: now - 2 * DAY, invitedBy: demoName('igor') }),
-    ],
+    ], { partial: ['danil@kazami.local', 'anna@kazami.local', 'pavel@contractor.io'], min: ['danil@kazami.local'], empty: ['danil@kazami.local'] }),
     roles: [
       ...systemRoles(),
-      {
+      ...byAmount([{
         id: 'oncall',
         name: t('settings.demo.oncallName'),
         system: false,
@@ -77,10 +78,10 @@ function seeds() {
           users: 'none',
           org: 'none',
         },
-      },
+      }], { min: [], empty: [] }),
     ],
     sso: {
-      enabled: true,
+      enabled: byAmount(true, { partial: false, min: false, empty: false }),
       protocol: 'oidc',
       provider: 'keycloak',
       oidc: {
@@ -106,7 +107,7 @@ function seeds() {
       lastTest: { ok: true, at: now - 3 * DAY, by: demoName('anna') },
     },
     ai: {
-      enabled: true,
+      enabled: byAmount(true, { min: false, empty: false }),
       providers: {
         anthropic: { key: { last4: 'Xk2Q', addedAt: now - 60 * DAY, by: demoName('danil') }, status: 'ok', checkedAt: now - 2 * 3600000 },
         openai: { key: null, status: null },
@@ -119,11 +120,11 @@ function seeds() {
       limits: { monthlyUsd: 50, perUserDaily: 50 },
       usage: { monthUsd: 21.4, requests: 340, topUser: demoName('anna') },
     },
-    apiTokens: [
+    apiTokens: only([
       { id: 'at1', name: 'Terraform', scope: 'write', prefix: 'kz_api_4fQm', createdBy: demoName('anna'), createdAt: now - 120 * DAY, expiresAt: null, lastUsedMin: 35 },
       { id: 'at2', name: t('settings.demo.tokenGrafana'), scope: 'read', prefix: 'kz_api_Zp7c', createdBy: demoName('danil'), createdAt: now - 70 * DAY, expiresAt: now + 295 * DAY, lastUsedMin: 1 },
       { id: 'at3', name: t('settings.demo.tokenCi'), scope: 'write', prefix: 'kz_api_b2Lr', createdBy: demoName('igor'), createdAt: now - 20 * DAY, expiresAt: now + 10 * DAY, lastUsedMin: 60 * 5 },
-    ],
+    ], { partial: ['at2'], min: [], empty: [] }),
     security: {
       passwordLogin: true,
       passwordMin: 12,
@@ -135,7 +136,7 @@ function seeds() {
     },
     // Mail server: invites, password reset, email notifications. The password is on the hub, only its tail is here
     mail: {
-      enabled: true,
+      enabled: byAmount(true, { min: false, empty: false }),
       host: 'smtp.kazami.local',
       port: 587,
       security: 'starttls',
@@ -148,12 +149,12 @@ function seeds() {
       retention: { metrics: 30, logs: 14 },
       downsample: { enabled: true, afterDays: 7, step: '5m' },
       backups: {
-        enabled: true,
+        enabled: byAmount(true, { min: false, empty: false }),
         schedule: 'daily',
         time: '03:00',
         storage: storageSeed(),
         keep: 14,
-        history: Array.from({ length: 5 }, (_, i) => ({
+        history: Array.from({ length: byAmount(5, { partial: 1, min: 0, empty: 0 }) }, (_, i) => ({
           id: `b${i}`,
           at: new Date(new Date(now - (i + 1) * DAY).setHours(3, 0, 0, 0)).getTime(),
           sizeGb: +(11.2 + i * -0.3 + (i === 2 ? 0.1 : 0)).toFixed(1),
@@ -168,7 +169,7 @@ function seeds() {
 }
 
 // ——— Storage ———
-const KEY = 'kazami:settings:v1'
+const KEY = amountKey('kazami:settings:v1')
 function load() {
   try {
     const raw = window.localStorage.getItem(KEY)

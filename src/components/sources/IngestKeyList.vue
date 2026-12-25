@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { KeyRound, Trash2, TriangleAlert } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import { useAction } from '@/composables/useAction'
 import { num, agoText } from '@/lib/format'
@@ -67,7 +68,7 @@ const rejectedText = ({ points, reason, at }) =>
         </span>
       </li>
     </ul>
-    <p v-else class="keys__empty">{{ t('sources.tokens.empty') }}</p>
+    <UiEmpty v-else compact :icon="KeyRound" :title="t('sources.tokens.emptyTitle')" :text="t('sources.tokens.empty')" />
   </div>
 </template>
 
@@ -83,15 +84,6 @@ const rejectedText = ({ points, reason, at }) =>
   margin-bottom: 12px;
   font-size: 13px;
   color: var(--status-crit);
-}
-
-.keys__empty {
-  padding: 32px 16px;
-  border-radius: 16px;
-  font-size: 13px;
-  text-align: center;
-  color: var(--color-slate-gray);
-  background: var(--surface-card-mist);
 }
 
 code {

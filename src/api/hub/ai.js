@@ -5,6 +5,7 @@ import { savedAt, useAutosave } from './autosave'
 import { useAuth } from './auth'
 import { containerList, hostList } from './fleet'
 import { modelView } from '@/data/llm'
+import { peakOf } from '@/lib/chart'
 import { unitFormat } from '@/lib/promql/format'
 import { axisLabels, sleep, stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -23,7 +24,7 @@ const linkOf = (l) => (l ? { path: l.path, query: l.query ?? {} } : null)
 export function chartOf(c) {
   const from = Date.parse(c.from)
   const times = c.series[0].values.map((_, i) => from + i * c.stepMs)
-  const top = Math.max(0, ...c.series.flatMap((s) => s.values.map((v) => Math.abs(v ?? 0))))
+  const top = peakOf(c.series.map((s) => s.values), Math.abs)
   const f = unitFormat(c.unit, Math.max(top, Math.abs(c.threshold ?? 0)))
   return {
     title: c.title,

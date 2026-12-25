@@ -1,5 +1,6 @@
 import { computed, reactive, ref, toRef, watch } from 'vue'
 import { SUGGESTIONS, answerFor, mentionOptions } from '@/data/aiMock'
+import { hostById } from '@/data/fleetMock'
 import { useSettings } from '@/composables/useSettings'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { MODELS, modelBy, modelView } from '@/data/llm'
@@ -59,6 +60,7 @@ let seeded = false
 function seed(tel) {
   if (seeded) return
   seeded = true
+  if (!hostById('worker-01')) return
   for (const [i, q] of [SUGGESTIONS[2], SUGGESTIONS[0]].entries()) {
     const at = Date.now() - (i + 1) * 3 * HOUR
     const a = answerTo(q, tel)

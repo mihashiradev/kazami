@@ -1,13 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BellOff, Copy, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-vue-next'
+import { BellOff, CircleCheck, Copy, History, Pencil, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
-import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import AlertLabels from '@/components/alerts/AlertLabels.vue'
 import AlertDetails from '@/components/alerts/AlertDetails.vue'
 import ActiveAlertList from '@/components/alerts/ActiveAlertList.vue'
@@ -179,10 +180,13 @@ const historyKind = ref('all')
 const HISTORY_TEXT = Object.fromEntries(
   ['fired', 'resolved', 'acked', 'unacked', 'silenced', 'unsilenced', 'test'].map((k) => [k, t(`alerts.history.event.${k}`)]),
 )
-const STATUS_OPTIONS = [
-  { value: 'all', label: t('common.all') },
-  ...['firing', 'pending', 'acked', 'silenced'].map((v) => ({ value: v, label: t(`alerts.view.stat.${v}`) })),
-]
+// Empty states are not shown, but the selected one stays when its last alert is gone
+const statusOptions = computed(() => [
+  { value: 'all', label: `${t('common.all')} · ${active.value.length}` },
+  ...['firing', 'pending', 'acked', 'silenced']
+    .filter((v) => counts.value[v] || status.value === v)
+    .map((v) => ({ value: v, label: `${t(`alerts.view.stat.${v}`)} · ${counts.value[v]}` })),
+])
 const SEVERITY_OPTIONS = [
   { value: 'all', label: t('alerts.severity.any') },
   { value: 'critical', label: t('alerts.severity.critical') },
@@ -206,6 +210,14 @@ const historyDays = computed(() => {
   }
   return days
 })
+
+function resetActive() {
+  query.value = ''
+  status.value = 'all'
+  severity.value = 'all'
+}
+// Nothing to search, so no search line
+const searchable = computed(() => ({ active: active.value.length, rules: ownRules.value.length, history: past.items.value.length })[tab.value] > 0)
 
 watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value = null)))
 </script>
@@ -231,44 +243,29 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
         </template>
         <template v-else-if="counts.firing">{{ t('alerts.view.firing', counts.firing) }}</template>
         <template v-else>{{ t('alerts.view.calm') }}</template>
-        · {{ t('alerts.view.tail', { acked: counts.acked, silenced: counts.silenced }) }}
+        <template v-if="counts.acked || counts.silenced"> · {{ t('alerts.view.tail', { acked: counts.acked, silenced: counts.silenced }) }}</template>
       </p>
     </header>
 
-    <div class="alerts__stats">
-      <button type="button" class="astat is-crit" :class="{ 'is-on': tab === 'active' && status === 'firing' }" @click="(tab = 'active'), (status = status === 'firing' ? 'all' : 'firing')">
-        <span>{{ t('alerts.view.stat.firing') }}</span><b class="tnum">{{ counts.firing }}</b>
-      </button>
-      <button type="button" class="astat is-warn" :class="{ 'is-on': tab === 'active' && status === 'pending' }" @click="(tab = 'active'), (status = status === 'pending' ? 'all' : 'pending')">
-        <span>{{ t('alerts.view.stat.pending') }}</span><b class="tnum">{{ counts.pending }}</b>
-      </button>
-      <button type="button" class="astat" :class="{ 'is-on': tab === 'active' && status === 'acked' }" @click="(tab = 'active'), (status = status === 'acked' ? 'all' : 'acked')">
-        <span>{{ t('alerts.view.stat.acked') }}</span><b class="tnum">{{ counts.acked }}</b>
-      </button>
-      <button type="button" class="astat" :class="{ 'is-on': tab === 'silences' }" @click="tab = 'silences'">
-        <span>{{ t('alerts.view.stat.silenced') }}</span><b class="tnum">{{ activeSilences.length }}</b>
-      </button>
-    </div>
-
     <div class="alerts__toolbar">
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('alerts.view.tabs.label')" class="alerts__tabs" />
-      <UiSearchInput v-if="tab !== 'silences'" v-model="query" :placeholder="tab === 'rules' ? t('alerts.view.searchRules') : t('alerts.view.searchAlerts')" class="alerts__search" />
+      <UiSearchInput v-if="searchable" v-model="query" :placeholder="tab === 'rules' ? t('alerts.view.searchRules') : t('alerts.view.searchAlerts')" class="alerts__search" />
     </div>
 
     <p v-if="error || al.failed.value" class="alerts__err" role="alert">{{ error || al.failed.value }}</p>
 
     <!-- Active -->
     <section v-if="tab === 'active'">
-      <div class="alerts__filters">
-        <UiSegmented v-model="status" :options="STATUS_OPTIONS" size="sm" :label="t('alerts.view.stateLabel')" />
+      <div v-if="active.length" class="alerts__filters">
+        <UiSegmented v-model="status" :options="statusOptions" size="sm" :label="t('alerts.view.stateLabel')" />
         <UiSegmented v-model="severity" :options="SEVERITY_OPTIONS" size="sm" :label="t('alerts.severity.label')" />
       </div>
 
       <ActiveAlertList v-if="shown.length" :alerts="shown" @open="openDetails" @silence="silenceAlert" />
-      <div v-else-if="al.ready.value" class="alerts__empty">
-        <UiStatusDot status="ok" />
-        <p>{{ active.length ? t('alerts.view.emptyFiltered') : t('alerts.view.emptyAll') }}</p>
-      </div>
+      <UiNothing v-else-if="active.length" :text="t('alerts.view.emptyFiltered')" @reset="resetActive" />
+      <UiEmpty v-else-if="al.ready.value" :icon="CircleCheck" tone="ok" :title="t('alerts.view.calmTitle')" :text="t('alerts.view.emptyAll')">
+        <UiButton v-if="mayRule" variant="ghost" @click="tab = 'rules'">{{ t('alerts.view.showRules') }}</UiButton>
+      </UiEmpty>
     </section>
 
     <!-- Rules -->
@@ -306,12 +303,15 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
           </div>
         </li>
       </ul>
-      <p v-if="!rules.length && al.ready.value" class="alerts__muted">{{ t('alerts.view.noRules') }}</p>
+      <UiNothing v-if="!rules.length && ownRules.length" :text="t('alerts.view.noRules')" @reset="query = ''" />
+      <UiEmpty v-else-if="!rules.length && al.ready.value" :icon="SlidersHorizontal" :title="t('alerts.view.rulesEmptyTitle')" :text="t('alerts.view.rulesEmptyText')">
+        <UiButton v-if="mayRule" variant="primary" @click="editRule()"><Plus />{{ t('alerts.view.newRule') }}</UiButton>
+      </UiEmpty>
     </section>
 
     <!-- Silences -->
     <section v-else-if="tab === 'silences'">
-      <p class="alerts__hint">{{ t('alerts.view.silenceHint') }}</p>
+      <p v-if="silences.length" class="alerts__hint">{{ t('alerts.view.silenceHint') }}</p>
       <ul class="slist">
         <li v-for="s in silences" :key="s.id" class="srow" :class="`is-${s.state}`">
           <BellOff :size="16" class="srow__icon" />
@@ -340,12 +340,15 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
           </div>
         </li>
       </ul>
-      <UiButton v-if="al.canSilence.value" variant="ghost" class="alerts__add" @click="newSilence()"><Plus />{{ t('alerts.view.newSilence') }}</UiButton>
+      <UiButton v-if="silences.length && al.canSilence.value" variant="ghost" class="alerts__add" @click="newSilence()"><Plus />{{ t('alerts.view.newSilence') }}</UiButton>
+      <UiEmpty v-else-if="!silences.length && al.ready.value" :icon="BellOff" :title="t('alerts.view.silencesEmptyTitle')" :text="t('alerts.view.silenceHint')">
+        <UiButton v-if="al.canSilence.value" variant="primary" @click="newSilence()"><Plus />{{ t('alerts.view.newSilence') }}</UiButton>
+      </UiEmpty>
     </section>
 
     <!-- History -->
     <section v-else>
-      <div class="alerts__filters">
+      <div v-if="past.items.value.length || historyKind !== 'all'" class="alerts__filters">
         <UiSegmented v-model="historyKind" :options="HISTORY_OPTIONS" size="sm" :label="t('alerts.history.label')" />
       </div>
       <div v-for="d in historyDays" :key="d.day" class="hday">
@@ -363,7 +366,8 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
         </ul>
       </div>
       <p v-if="past.failed.value" class="alerts__err" role="alert">{{ past.failed.value }}</p>
-      <p v-else-if="!historyDays.length && past.ready.value" class="alerts__muted">{{ t('alerts.history.empty') }}</p>
+      <UiNothing v-else-if="!historyDays.length && past.ready.value && (past.items.value.length || historyKind !== 'all')" :text="t('alerts.history.empty')" @reset="((query = ''), (historyKind = 'all'))" />
+      <UiEmpty v-else-if="!historyDays.length && past.ready.value" :icon="History" :title="t('alerts.history.emptyTitle')" :text="t('alerts.history.emptyText')" />
       <UiButton v-if="past.next.value" variant="ghost" class="alerts__add" :disabled="past.busy.value" @click="past.more()">{{ t('alerts.history.more') }}</UiButton>
     </section>
   </div>
@@ -391,59 +395,13 @@ watch(tab, () => ((query.value = ''), (error.value = ''), (confirmDelete.value =
   color: var(--color-slate-gray);
 }
 
-.alerts__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 20px 0;
-}
-
-.astat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  text-align: left;
-  background: var(--surface-card-mist);
-  transition: box-shadow 0.15s, background 0.15s;
-}
-
-.astat:hover {
-  background: var(--active-bg);
-}
-
-.astat.is-on {
-  box-shadow: inset 0 0 0 1.5px var(--color-ink-black);
-}
-
-.astat span {
-  font-size: 12.5px;
-  color: var(--color-slate-gray);
-}
-
-.astat b {
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
-}
-
-.astat.is-crit b {
-  color: var(--status-crit);
-}
-
-.astat.is-warn b {
-  color: var(--status-warn);
-}
-
 .alerts__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin: 20px 0 14px;
 }
 
 .alerts__tabs {

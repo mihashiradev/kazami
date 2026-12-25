@@ -5,6 +5,7 @@ import { useTelemetry } from '@/composables/useTelemetry'
 import { HOSTS, HUB, PROJECTS, SOURCES } from '@/data/mock'
 import { EXTRA_SOURCES, KINDS, SEED_TOKENS, SOURCE_DETAILS } from '@/data/sourcesMock'
 import { useIngestKeys } from './ingestKeys'
+import { amountKey } from '@/data/amountMock'
 import { useServices } from './services'
 import { projectById } from '@/data/fleetMock'
 import { effectiveSeries } from '@/lib/sources'
@@ -19,7 +20,7 @@ export const STALE_MIN = 10
 const ME = demoName('danil')
 
 // ——— Storage ———
-const KEY = 'kazami:sources:v1'
+const KEY = amountKey('kazami:sources:v1')
 function seeds() {
   return {
     overrides: {}, // id → { project, name, tags, paused, rules: [] }

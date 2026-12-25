@@ -13,6 +13,7 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiTagsInput from '@/components/ui/UiTagsInput.vue'
 import { useAction, useLoad } from '@/composables/useAction'
 import { SSO_PROVIDERS } from '@/lib/ssoProviders'
+import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 import { stamp } from '@/lib/time'
 
@@ -58,7 +59,7 @@ const enforceRisk = computed(() => form.enforce && !lastTest.value?.ok)
 
 <template>
   <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
-  <div v-else-if="ready" class="spage">
+  <div v-else-if="ready" v-columns="1240" class="spage">
     <p v-if="!canEdit" class="spage__muted is-full">{{ t('settings.sso.adminOnly') }}</p>
     <p v-if="topError" class="spage__err is-full" role="alert">{{ topError }}</p>
     <SettingsSection :title="t('settings.sso.title')" :description="t('settings.sso.description')">

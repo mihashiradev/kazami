@@ -24,5 +24,6 @@ export default {
   yes: 'Yes',
   no: 'No',
   none: 'None',
+  nothingFound: 'Nothing found',
   undo: 'Undo',
 }

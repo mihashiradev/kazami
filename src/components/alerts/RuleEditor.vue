@@ -17,6 +17,7 @@ import RuleLogPreview from './RuleLogPreview.vue'
 import { useAlerting, useLogRulePreview, useRouting, useRulePreview } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { FOR_OPTIONS, OPS, SEVERITIES, TPL_VARS, forLabel, newLogCondition, renderTemplate, ruleExpr, thresholdUnit, tplText } from '@/lib/alerting'
+import { peakOf } from '@/lib/chart'
 import { singleProblem } from '@/lib/logCount'
 import { legendNames, unitFormat } from '@/lib/promql/format'
 import { clock } from '@/lib/time'
@@ -90,7 +91,7 @@ const badCount = computed(() => isCount.value && !!singleProblem(draft.value.que
 const { result, busy: looking } = useRulePreview(() => (open.value && !isLog.value && !badCount.value ? draft.value : null))
 const { result: found, busy: searching } = useLogRulePreview(() => (open.value && isLog.value ? draft.value : null))
 const format = computed(() => {
-  const top = Math.max(0, ...(result.value?.series ?? []).flatMap((s) => s.values.filter((v) => v != null).map(Math.abs)))
+  const top = peakOf((result.value?.series ?? []).map((s) => s.values), Math.abs)
   return { ...unitFormat(result.value?.unit ?? 'none', top), top }
 })
 const chart = computed(() => {

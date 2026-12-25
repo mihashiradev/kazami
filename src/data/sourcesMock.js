@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { only } from '@/data/amountMock'
 export { KINDS, METRIC_TYPES } from '@/lib/sources'
 
 // Details about telemetry sources: what they send, with which resource
@@ -189,7 +190,7 @@ export const SOURCE_DETAILS = {
 }
 
 // Sources that are not in the base list in mock.js
-export const EXTRA_SOURCES = [
+export const EXTRA_SOURCES = only([
   { id: 'syslog-office', name: 'office-gw', protocol: 'syslog', addr: '192.168.1.1', project: 'edge', signals: ['logs'], lastMin: 0, tags: ['office', 'mikrotik'] },
   { id: 'alloy-lab', name: 'alloy-lab', protocol: 'prometheus', addr: '10.1.0.40', project: 'stage', signals: ['metrics'], lastMin: 0, tags: ['alloy', 'lab'] },
   // Databases, caches and web servers are polled by the agent on their host
@@ -197,14 +198,14 @@ export const EXTRA_SOURCES = [
   { id: 'redis-cache-01', name: 'redis', protocol: 'prometheus', addr: '127.0.0.1:6379', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['redis'] },
   { id: 'nginx-prod', name: 'nginx', protocol: 'prometheus', addr: '127.0.0.1:8080/stub_status', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['nginx'] },
   { id: 'mysql-web-02', name: 'wordpress-db', protocol: 'prometheus', addr: '127.0.0.1:3306', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['mysql'] },
-]
+], { partial: ['postgres-db-01'], min: [], empty: [] })
 
 // Ingest keys. A source that comes with a project key is assigned to it at once;
 // with the shared key it goes to "Unknown".
-export const SEED_TOKENS = [
+export const SEED_TOKENS = only([
   { id: 'tk-prod', name: t('sources.mock.tokenProd'), project: 'prod', prefix: 'kz_ing_7Hq2', createdAt: '2026-08-14', lastUsedMin: 0 },
   { id: 'tk-stage', name: t('sources.mock.tokenStage'), project: 'stage', prefix: 'kz_ing_Lm4x', createdAt: '2026-09-21', lastUsedMin: 0 },
   { id: 'tk-edge', name: 'Edge — Vector', project: 'edge', prefix: 'kz_ing_q9Rf', createdAt: '2026-10-05', lastUsedMin: 26 },
   { id: 'tk-shared', name: t('sources.mock.tokenShared'), project: null, prefix: 'kz_ing_Zc81', createdAt: '2026-06-30', lastUsedMin: 1 },
   { id: 'tk-old', name: t('sources.mock.tokenOld'), project: 'prod', prefix: 'kz_ing_b3Pw', createdAt: '2026-03-11', lastUsedMin: 60 * 24 * 41 },
-]
+], { partial: ['tk-prod', 'tk-shared'], min: ['tk-prod'], empty: [] })

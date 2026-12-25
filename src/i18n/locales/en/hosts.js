@@ -73,6 +73,7 @@ export default {
   list: {
     title: 'Hosts',
     add: 'Add host',
+    addHint: 'One command on the server, and it is here within a minute',
     summary: '{count} · {online} online',
     offline: '{n} offline',
     viewCards: 'Cards',

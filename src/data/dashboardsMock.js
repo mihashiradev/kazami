@@ -2,6 +2,8 @@
 import { presetById } from '@/lib/dashboards/widgets'
 import { uid } from '@/lib/dashboards/look'
 import { t } from '@/i18n'
+import { only } from '@/data/amountMock'
+import { HOSTS } from './mock'
 
 // ——— Widget templates for starter dashboards ———
 const q = (expr, legend = '') => ({ expr, legend })
@@ -12,7 +14,7 @@ const THR_PCT = { warn: 80, crit: 90, mode: 'above' }
 
 export function seeds() {
   const now = Date.now()
-  return [
+  return only([
     {
       id: 'postgres',
       title: 'Postgres · db-01',
@@ -84,7 +86,7 @@ export function seeds() {
       favorite: false,
       createdAt: now - 12 * 86400000,
       updatedAt: now - 2 * 86400000,
-      variables: [{ name: 'host', label: t('dashboards.varSource.host'), source: 'host', default: 'worker-01' }],
+      variables: [{ name: 'host', label: t('dashboards.varSource.host'), source: 'host', default: HOSTS.some((h) => h.id === 'worker-01') ? 'worker-01' : HOSTS[0]?.id }],
       widgets: [
         W('gauge', 'CPU', 3, 3, promql(q('host_cpu_usage_percent{host=~"$host"}')), { thresholds: { warn: 75, crit: 90, mode: 'above' } }),
         W('gauge', t('dashboards.seed.memory'), 3, 3, promql(q('host_memory_usage_percent{host=~"$host"}')), { thresholds: THR_PCT }),
@@ -127,7 +129,7 @@ export function seeds() {
         W('logs', t('dashboards.seed.otlp.serviceErrors'), 6, 3, { mode: 'logs' }, { host: '', type: 'service', levels: ['error'], text: '', limit: 50 }),
       ],
     },
-  ]
+  ], { partial: ['postgres'], min: ['host'], empty: [] })
 }
 
 // ——— Ready metrics ———

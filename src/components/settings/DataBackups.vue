@@ -84,7 +84,9 @@ const titleOf = (h) => {
       </div>
 
       <p v-if="info.configured" class="data__key"><KeyRound :size="15" />{{ t('settings.data.keyNote', { env: ENV.key }) }}</p>
+    </SettingsSection>
 
+    <SettingsSection v-if="info.configured" class="is-full" :title="t('settings.data.historyTitle')">
       <ul v-if="store.history.value.length" class="spage__list">
         <li v-for="h in store.history.value" :key="h.id" class="bk">
           <LoaderCircle v-if="h.state === 'running'" :size="16" class="bk__icon is-spin" />
@@ -98,7 +100,7 @@ const titleOf = (h) => {
           <span v-if="h.state === 'ok'" class="bk__size tnum" :title="t('settings.data.sentHint')">{{ bytesText(h.bytes) }}<small>+{{ bytesText(h.uploaded) }}</small></span>
         </li>
       </ul>
-      <p v-else-if="info.configured" class="spage__muted">{{ t('settings.data.historyEmpty') }}</p>
+      <p v-else class="spage__muted">{{ t('settings.data.historyEmpty') }}</p>
     </SettingsSection>
 
     <BackupStorage id="backup-storage" :store="store" />

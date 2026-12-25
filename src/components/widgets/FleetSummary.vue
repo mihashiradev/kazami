@@ -47,6 +47,9 @@ const items = computed(() => [
 
 .summary__item {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: 14px 16px;
   border-radius: 14px;
   transition: background 0.15s;

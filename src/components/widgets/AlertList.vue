@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import UiFitList from '@/components/ui/UiFitList.vue'
 import AlertRow from './AlertRow.vue'
 import { t } from '@/i18n'
 
@@ -7,13 +8,17 @@ import { t } from '@/i18n'
 const props = defineProps({
   alerts: { type: Array, required: true },
   limit: { type: Number, default: 0 },
+  fit: { type: Boolean, default: false }, // as many rows as fit next to the neighbour
   empty: { type: String, default: () => t('widgets.alerts.empty') },
 })
 const items = computed(() => (props.limit ? props.alerts.slice(0, props.limit) : props.alerts))
 </script>
 
 <template>
-  <TransitionGroup v-if="items.length" tag="ul" name="alert-list" class="alert-list">
+  <UiFitList v-if="fit && alerts.length" :items="alerts" :row="57" :min="3" :max="8" class="alert-list">
+    <template #default="{ item }"><AlertRow :alert="item" /></template>
+  </UiFitList>
+  <TransitionGroup v-else-if="items.length" tag="ul" name="alert-list" class="alert-list">
     <li v-for="a in items" :key="a.id">
       <AlertRow :alert="a" />
     </li>

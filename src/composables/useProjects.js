@@ -1,5 +1,6 @@
 import { computed, reactive, watch } from 'vue'
 import { HOSTS, PROJECTS } from '@/data/mock'
+import { amountKey, byAmount } from '@/data/amountMock'
 import { LOCALES, t } from '@/i18n'
 import { slugify as slug } from '@/lib/slug'
 
@@ -42,8 +43,9 @@ function relocalize(meta) {
 
 function seeds() {
   const now = Date.now()
+  const alone = { prod: { description: '', createdAt: now - DAY, retentionDays: 30, members: [person(P('danil'), 'danil@kazami.local', 'owner', { lastMin: 0 })] } }
   return {
-    meta: {
+    meta: byAmount(undefined, { min: alone, empty: alone }) ?? {
       prod: {
         description: t('projects.demo.prodDescription'),
         createdAt: now - 410 * DAY,
@@ -83,7 +85,7 @@ function seeds() {
 }
 
 // ——— Storage ———
-const KEY = 'kazami:projects:v1'
+const KEY = amountKey('kazami:projects:v1')
 function load() {
   try {
     const raw = window.localStorage.getItem(KEY)

@@ -6,6 +6,7 @@ import RetentionPicker from '@/components/settings/RetentionPicker.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
 import { useLoad } from '@/composables/useAction'
+import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 
 // Data: how long to keep metrics and logs, downsampling of old metrics and hub backups
@@ -20,7 +21,7 @@ const SIGNALS = [
 
 <template>
   <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
-  <div v-else-if="ready" class="spage">
+  <div v-else-if="ready" v-columns="1240" class="spage">
     <SettingsSection :title="t('settings.data.retentionTitle')" :description="t('settings.data.retentionDescription')">
       <div>
         <SettingRow v-for="s in SIGNALS" :key="s.key" :label="s.label" :hint="store.hints.value[s.key]">

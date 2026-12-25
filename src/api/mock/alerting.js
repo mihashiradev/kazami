@@ -7,7 +7,8 @@ import { logMatrix } from '@/lib/logStore'
 import { wordPattern } from '@/lib/logwatch'
 import { linesOf, runCountRule, runLogRule } from './logRules'
 import { channelType } from '@/lib/channels'
-import { HOSTS, PROJECTS } from '@/data/mock'
+import { HOSTS, PROJECTS, SOURCES } from '@/data/mock'
+import { amountKey, byAmount, only } from '@/data/amountMock'
 import { projectOfLabels } from '@/lib/projects'
 import { labelString } from '@/lib/promql/format'
 import { hash } from '@/lib/random'
@@ -27,7 +28,7 @@ const m = (label, value, op = '=') => ({ label, op, value })
 function seeds() {
   const now = Date.now()
   return {
-    rules: [
+    rules: only([
       {
         id: 'r-logs', kind: 'log', name: t('alerts.demo.rules.logs.name'), query: '', op: '>=', threshold: 3, for: 0, severity: 'critical', summary: '', labels: [], enabled: true, createdAt: now - 5 * 86400000,
         log: { ...newLogCondition(), words: ['payment provider timeout', 'connection re*', 'dependency * unreachable'], level: ['error'], windowMs: 900_000 },
@@ -45,35 +46,35 @@ function seeds() {
       { id: 'r-mem', name: t('alerts.demo.rules.mem.name'), query: 'container_memory_rss_bytes / container_memory_limit_bytes * 100', op: '>', threshold: 95, for: 120000, severity: 'warning', summary: tplText('alerts.demo.rules.mem.summary'), labels: [], enabled: true, createdAt: now - 15 * 86400000 },
       { id: 'r-cpu', name: t('alerts.demo.rules.cpu.name'), query: 'host_cpu_usage_percent', op: '>', threshold: 90, for: 600000, severity: 'warning', summary: 'CPU {{host}} — {{value}}', labels: [], enabled: true, createdAt: now - 60 * 86400000 },
       { id: 'r-temp', name: t('alerts.demo.rules.temp.name'), query: 'host_temperature_celsius', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '{{host}}: {{value}}', labels: [], enabled: false, createdAt: now - 60 * 86400000 },
-    ],
-    silences: [
+    ], { partial: ['r-disk', 'r-agent', 'r-health'], min: ['r-agent'], empty: [] }),
+    silences: only([
       { id: 's-office', matchers: [m('host', 'rpi-gw')], startsAt: now - 30 * 60000, endsAt: now + 2 * 3600000, comment: t('alerts.demo.silences.office'), author: ME, createdAt: now - 30 * 60000 },
       { id: 's-old', matchers: [m('alertname', t('alerts.demo.rules.cpu.name')), m('host', 'worker-01')], startsAt: now - 2 * 86400000, endsAt: now - 86400000, comment: t('alerts.demo.silences.reindex'), author: ANNA, createdAt: now - 2 * 86400000 },
-    ],
-    channels: [
+    ], { partial: [], min: [], empty: [] }),
+    channels: only([
       { id: 'telegram', type: 'telegram', name: t('notifications.demo.channels.telegram'), config: { token: '7012345678:AAH…', chat: '#on-call' }, enabled: true, createdAt: now - 90 * 86400000 },
       { id: 'slack', type: 'slack', name: t('notifications.demo.channels.slack'), config: { url: 'https://hooks.slack.com/services/T0/B0/xyz', channel: '#infra-alerts' }, enabled: true, createdAt: now - 90 * 86400000 },
       { id: 'discord', type: 'discord', name: t('notifications.demo.channels.discord'), config: { url: 'https://discord.com/api/webhooks/1/abc', channel: '#ops' }, enabled: true, createdAt: now - 30 * 86400000, failing: t('notifications.demo.discordFailing') },
       { id: 'webhook', type: 'incidentio', name: 'incident.io', config: { source: '01HXYZ7K', token: 'inc_…' }, enabled: true, createdAt: now - 45 * 86400000 },
       { id: 'email', type: 'email', name: t('notifications.demo.channels.email'), config: { to: 'sre@kazami.local' }, enabled: false, createdAt: now - 45 * 86400000 },
-    ],
-    routes: [
+    ], { partial: ['telegram', 'slack'], min: ['telegram'], empty: [] }),
+    routes: only([
       { id: 'rt-crit', name: t('notifications.demo.routes.crit'), matchers: [m('severity', 'critical')], channels: ['webhook'], continue: true, groupBy: ['alertname'], wait: 30000, repeat: 3600000, enabled: true },
       { id: 'rt-prod-crit', name: t('notifications.demo.routes.prodCrit'), matchers: [m('severity', 'critical'), m('project', 'prod')], channels: ['telegram'], continue: true, groupBy: ['alertname', 'host'], wait: 10000, repeat: 1800000, enabled: true },
       { id: 'rt-prod', name: t('notifications.demo.routes.prod'), matchers: [m('project', 'prod')], channels: ['slack'], continue: false, groupBy: ['alertname', 'host'], wait: 30000, repeat: 14400000, enabled: true },
       { id: 'rt-stage', name: t('notifications.demo.routes.stage'), matchers: [m('project', 'stage')], channels: ['discord'], continue: false, groupBy: ['alertname'], wait: 60000, repeat: 43200000, enabled: true },
-    ],
-    defaultRoute: { id: 'default', name: t('notifications.demo.routes.default'), matchers: [], channels: ['slack'], continue: false, groupBy: ['alertname'], wait: 30000, repeat: 14400000 },
+    ], { partial: ['rt-prod'], min: [], empty: [] }),
+    defaultRoute: { id: 'default', name: t('notifications.demo.routes.default'), matchers: [], channels: byAmount(['slack'], { min: ['telegram'], empty: [] }), continue: false, groupBy: ['alertname'], wait: 30000, repeat: 14400000 },
     acks: {},
     // manual events: acknowledgements, silences, channel tests
-    events: [
+    events: only([
       { id: 'e-seed-discord', ts: now - 6 * 60000, type: 'test', channelId: 'discord', labels: { alertname: t('notifications.demo.testAlert'), severity: 'info' }, result: { status: 'error', error: t('notifications.demo.discordFailing') }, by: ANNA },
-    ],
+    ], { partial: [], min: [], empty: [] }),
   }
 }
 
 // ——— Storage ———
-const KEY = 'kazami:alerting:v3'
+const KEY = amountKey('kazami:alerting:v3')
 
 // Demo strings are saved in localStorage in the language used at the first
 // run. After a language change we translate them: a string that exactly matches a demo text
@@ -160,7 +161,7 @@ function pastEvents(windowStart) {
   const hour = Math.floor(Date.now() / 3600000) * 3600000
   return PAST.flatMap(([ago, mins, ruleId, labels], i) => {
     const rule = state.rules.find((r) => r.id === ruleId)
-    if (!rule) return []
+    if (!rule || (labels.host ? !HOSTS.some((h) => h.id === labels.host) : !SOURCES.length)) return []
     const ts = hour - ago * 3600000 + ((i * 7) % 50) * 60000
     if (ts + mins * 60000 >= windowStart) return []
     const full = { ...labels, alertname: rule.name, severity: rule.severity }

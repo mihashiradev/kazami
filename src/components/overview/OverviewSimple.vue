@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { CircleCheck, Eye, OctagonAlert, TriangleAlert } from 'lucide-vue-next'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
@@ -135,7 +136,7 @@ const projects = computed(() =>
             </RouterLink>
           </li>
         </ul>
-        <p v-else class="calm"><CircleCheck :size="16" />{{ t('overview.simple.issues.calm') }}</p>
+        <UiEmpty v-else bare compact tone="ok" :icon="CircleCheck" :text="t('overview.simple.issues.calm')" />
         <p v-if="pending.length" class="watching">
           <Eye :size="14" class="watching__icon" />{{ t('overview.simple.issues.pending') }} <template v-for="(a, k) in pending.slice(0, 3)" :key="a.id">{{ k ? ', ' : '' }}{{ a.where ? t('overview.simple.issues.pendingItem', { alert: a.name, host: a.where }) : a.name }}</template><template v-if="pending.length > 3"> {{ t('overview.simple.res.andMore', { n: pending.length - 3 }) }}</template>
         </p>

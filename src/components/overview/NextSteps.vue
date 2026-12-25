@@ -4,6 +4,7 @@ import { ArrowUpRight, BellRing, Check, DatabaseBackup, KeyRound, Mail, Server, 
 import { useNextSteps } from '@backend/nextSteps'
 import { orgPref } from '@backend/prefs'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import { usePreference } from '@/composables/usePreference'
 import { t } from '@/i18n'
 
@@ -37,18 +38,16 @@ onMounted(() => canEdit.value && !hidden.value && load())
       <span class="next__count tnum">{{ t('overview.next.count', { n: doneCount, total: steps.length }) }}</span>
       <UiButton variant="quiet" size="sm" class="next__hide" @click="hidden = true"><X />{{ t('overview.next.hide') }}</UiButton>
     </header>
-    <ul class="next__list">
-      <li v-for="s in steps" :key="s.id">
-        <RouterLink :to="s.to" class="next__item" :class="{ 'is-done': s.done }">
-          <span class="next__icon"><Check v-if="s.done" :size="15" :stroke-width="2.6" /><component :is="s.icon" v-else :size="15" /></span>
-          <span class="next__text">
-            <b>{{ t(`overview.next.${s.id}.title`) }}</b>
-            <small>{{ s.done ? t('overview.next.done') : t(`overview.next.${s.id}.text`) }}</small>
-          </span>
-          <ArrowUpRight :size="14" class="next__go" aria-hidden="true" />
-        </RouterLink>
-      </li>
-    </ul>
+    <UiCardGrid :count="steps.length" :gap="8">
+      <RouterLink v-for="s in steps" :key="s.id" :to="s.to" class="next__item" :class="{ 'is-done': s.done }">
+        <span class="next__icon"><Check v-if="s.done" :size="15" :stroke-width="2.6" /><component :is="s.icon" v-else :size="15" /></span>
+        <span class="next__text">
+          <b>{{ t(`overview.next.${s.id}.title`) }}</b>
+          <small>{{ s.done ? t('overview.next.done') : t(`overview.next.${s.id}.text`) }}</small>
+        </span>
+        <ArrowUpRight :size="14" class="next__go" aria-hidden="true" />
+      </RouterLink>
+    </UiCardGrid>
   </section>
 </template>
 
@@ -80,12 +79,6 @@ onMounted(() => canEdit.value && !hidden.value && load())
 
 .next__hide {
   margin-left: auto;
-}
-
-.next__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 8px;
 }
 
 .next__item {

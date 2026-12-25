@@ -3,12 +3,14 @@ export default {
   noData: 'no data',
   agentSilent: 'agent silent for {n} min',
   allAlerts: 'All alerts',
+  moreHosts: '{n} more host | {n} more hosts',
   alerts: {
     critical: 'Critical',
     warning: 'Warnings',
     pending: 'Pending',
     active: 'active | active',
     empty: 'No active alerts',
+    recovered: 'Recently recovered',
     state: {
       firing: 'firing',
       pending: 'pending',

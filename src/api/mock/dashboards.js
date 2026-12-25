@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { allContainers } from '@/data/containerRowsMock'
 import { presetExpr, seeds, widgetQueries } from '@/data/dashboardsMock'
+import { amountKey } from '@/data/amountMock'
 import { metricStore } from '@/data/metricsMock'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { answersOf, choiceOf } from '@/lib/dashboards/counts'
@@ -17,7 +18,7 @@ import { t } from '@/i18n'
 import { countChoice, countedProject } from './logCounts'
 
 // The same dashboards as in hub/dashboards.js, on demo data: stored in this browser's localStorage
-const KEY = 'kazami:dashboards:v1'
+const KEY = amountKey('kazami:dashboards:v1')
 
 function load() {
   try {

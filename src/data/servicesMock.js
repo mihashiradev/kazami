@@ -4,6 +4,7 @@ import { noiseAt } from '@/lib/random'
 import { bytesMb, lastValue, num } from '@/lib/format'
 import { rate } from '@/lib/sources'
 import { t } from '@/i18n'
+import { only } from '@/data/amountMock'
 
 // ——— What program it is ———
 const BY_IMAGE = [
@@ -34,12 +35,12 @@ const otlp = (name, version, count, load) => ({
   id: `prod-shop-${name}`, name, stack: 'shop', project: 'prod', kind: 'app', type: null, origin: 'otlp', source: 'otel-gateway', versions: [version],
   instances: Array.from({ length: count }, (_, i) => ({ name: `${name}-${i + 1}`, version })), load,
 })
-export const EXTRA_SERVICES = [
+export const EXTRA_SERVICES = only([
   otlp('checkout', '2.14.3', 3, { rps: 186, p95: 212, err: 0.4, cpu: 38, mem: 1180 }),
   otlp('payments', '4.1.0', 2, { rps: 41, p95: 1340, err: 6.2, cpu: 21, mem: 760, partial: true }),
   otlp('auth', '1.27.1', 2, { rps: 320, p95: 38, err: 0.1, cpu: 12, mem: 410 }),
   { id: 'prod-host-wordpress-db', name: 'wordpress-db', stack: '', project: 'prod', kind: 'data', type: 'mysql', origin: 'program', host: 'web-02', versions: ['8.4'], load: { cpu: 7, mem: 2600 } },
-]
+], { partial: ['prod-shop-checkout'], min: [], empty: [] })
 
 // ——— Usual load by type ———
 const LOAD = {

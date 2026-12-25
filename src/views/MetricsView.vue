@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BookOpen, Copy, Eye, EyeOff, Link2, Play, Plus, SlidersHorizontal, Tag, X } from 'lucide-vue-next'
+import { BookOpen, ChartLine, Copy, Eye, EyeOff, Link2, Play, Plus, SlidersHorizontal, Tag, X } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiKbd from '@/components/ui/UiKbd.vue'
 import TimeRangeControls from '@/components/widgets/TimeRangeControls.vue'
 import PromqlEditor from '@/components/metrics/PromqlEditor.vue'
@@ -172,7 +173,7 @@ const { project } = useProjectScope()
           <UiButton size="sm" variant="ghost" @click="shareLink">
             <Link2 />{{ copied === 'link' ? t('metrics.linkCopied') : t('metrics.link') }}
           </UiButton>
-          <UiButton size="sm" :variant="browserOpen ? 'ghost' : 'quiet'" @click="browserOpen = !browserOpen">
+          <UiButton v-if="!nothing" size="sm" :variant="browserOpen ? 'ghost' : 'quiet'" @click="browserOpen = !browserOpen">
             <BookOpen />{{ t('metrics.title') }}
           </UiButton>
         </div>
@@ -242,16 +243,12 @@ const { project } = useProjectScope()
       </div>
 
       <MetricsResult v-if="rows.length" :rows="rows" :times="grid.times" :step-ms="grid.stepMs" :class="{ 'is-busy': busy }" />
-      <div v-else class="mempty">
-        <p v-if="nothing">
-          {{ t('metrics.nothing') }}
-          <RouterLink v-if="canConnect" to="/settings/sources">{{ t('metrics.connect') }}</RouterLink>
-        </p>
-        <p v-else>{{ t('metrics.empty') }}</p>
-      </div>
+      <UiEmpty v-else class="mempty" :icon="ChartLine" :text="t(nothing ? 'metrics.nothing' : 'metrics.empty')">
+        <UiButton v-if="nothing && canConnect" as="RouterLink" to="/settings/sources" variant="ghost">{{ t('metrics.connect') }}</UiButton>
+      </UiEmpty>
     </div>
 
-    <MetricBrowser v-if="browserOpen" class="mpage__browser" @use="useExpr" />
+    <MetricBrowser v-if="browserOpen && !nothing" class="mpage__browser" @use="useExpr" />
   </div>
 </template>
 
@@ -274,6 +271,7 @@ const { project } = useProjectScope()
   display: flex;
   flex-direction: column;
   gap: 14px;
+  align-self: stretch;
   min-width: 0;
 }
 
@@ -460,19 +458,9 @@ const { project } = useProjectScope()
   transition: opacity 0.2s 0.4s;
 }
 
-.mempty a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.mempty {
-  display: grid;
-  place-items: center;
-  min-height: 240px;
-  border-radius: var(--radius-card);
-  font-size: 13px;
-  color: var(--color-slate-gray);
-  background: var(--surface-card-mist);
+.mempty,
+.mpage__main > .mres {
+  flex: 1;
 }
 
 /* The container is the page itself, so only rules for nested blocks make it narrow */
@@ -485,7 +473,6 @@ const { project } = useProjectScope()
     position: static;
     flex-basis: 100%;
     max-height: 420px;
-    order: -1;
   }
 
   .mqueries__hint {

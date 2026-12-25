@@ -4,12 +4,14 @@ export default {
   noData: 'нет данных',
   agentSilent: 'агент молчит {n} мин',
   allAlerts: 'Все алерты',
+  moreHosts: 'Ещё {n} хост | Ещё {n} хоста | Ещё {n} хостов',
   alerts: {
     critical: 'Критичные',
     warning: 'Предупреждения',
     pending: 'Ожидают',
     active: 'активный | активных | активных',
     empty: 'Активных алертов нет',
+    recovered: 'Недавно закончились',
     state: {
       firing: 'горит',
       pending: 'ожидает',

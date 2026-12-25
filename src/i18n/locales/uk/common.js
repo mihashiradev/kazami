@@ -24,5 +24,6 @@ export default {
   yes: 'Так',
   no: 'Ні',
   none: 'Немає',
+  nothingFound: 'Нічого не знайшлося',
   undo: 'Скасувати',
 }

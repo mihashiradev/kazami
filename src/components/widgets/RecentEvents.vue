@@ -6,6 +6,8 @@ import { agoText } from '@/lib/format'
 import { t } from '@/i18n'
 
 const SHOWN = 5
+// quiet — there were no events and there is no block: on the Overview the summary takes its place
+defineProps({ quiet: { type: Boolean, default: false } })
 const ICONS = { fired: BellRing, resolved: CircleCheck, acked: UserCheck, unacked: UserCheck }
 const { items, ready } = useAlertHistory(() => ({}))
 const events = computed(() =>
@@ -23,7 +25,7 @@ const events = computed(() =>
 </script>
 
 <template>
-  <section class="events" :aria-label="t('widgets.events.title')">
+  <section v-if="!quiet || !ready || events.length" class="events" :aria-label="t('widgets.events.title')">
     <h3 class="events__title">{{ t('widgets.events.title') }}</h3>
     <ul>
       <li v-for="e in events" :key="e.id">

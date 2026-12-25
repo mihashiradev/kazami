@@ -1,11 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Boxes } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useFleetContainers } from '@backend/fleet'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
-import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
@@ -100,7 +102,7 @@ const summary = computed(() =>
 
     <p v-if="failed" class="is-crit" role="alert">{{ failed }}</p>
     <ScopeEmpty v-if="fleet.length && !all.length" />
-    <div v-else-if="ready && !all.length" class="ctrs-page__empty"><p>{{ t('containers.list.none') }}</p></div>
+    <UiEmpty v-else-if="ready && !all.length" :icon="Boxes" :title="t('containers.list.noneTitle')" :text="t('containers.list.none')" />
 
     <template v-if="all.length">
       <ContainerStateBar v-model="state" :rows="all" class="ctrs-states" />
@@ -120,10 +122,7 @@ const summary = computed(() =>
 
       <FleetContainersTable v-if="rows.length" v-model:sort="sort" :groups="groups" :hide-host="groupBy === 'host'" />
 
-      <div v-else class="ctrs-page__empty">
-        <p>{{ t('containers.list.empty') }}</p>
-        <UiButton variant="ghost" @click="reset">{{ t('hosts.list.resetFilters') }}</UiButton>
-      </div>
+      <UiNothing v-else :text="t('containers.list.empty')" @reset="reset" />
     </template>
   </div>
 </template>
@@ -189,16 +188,6 @@ const summary = computed(() =>
 .ctrs-page__search {
   flex: 1 1 240px;
   max-width: 340px;
-}
-
-.ctrs-page__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 48px 0;
-  font-size: 14px;
-  color: var(--color-slate-gray);
 }
 
 @container (max-width: 560px) {

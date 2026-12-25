@@ -20,6 +20,8 @@ import { t } from '@/i18n'
 // hides problem nodes, so there is no average here.
 
 const fleet = useFleetState()
+// Nothing to choose from: the chart takes the whole card
+const many = computed(() => fleet.rows.value.length > 1)
 
 // ——— Parameter ———
 const metricOptions = HOST_METRICS.map((m) => ({ value: m.key, label: m.label }))
@@ -121,7 +123,7 @@ const tipLabels = computed(() => data.value.times.map((ms) => stamp(ms)))
       <UiLinkMore to="/hosts" class="hw__all">{{ t('widgets.hostMetrics.allHosts') }}</UiLinkMore>
     </header>
 
-    <div v-if="row" class="hw">
+    <div v-if="row" class="hw" :class="{ 'is-single': !many }">
       <section ref="main" class="hw__detail" aria-live="polite">
         <div class="hw__head">
           <Transition name="hw-swap" mode="out-in">
@@ -169,7 +171,7 @@ const tipLabels = computed(() => data.value.times.map((ms) => stamp(ms)))
         />
       </section>
 
-      <aside class="hw__side" :aria-label="t('widgets.hostMetrics.pickHost')">
+      <aside v-if="many" class="hw__side" :aria-label="t('widgets.hostMetrics.pickHost')">
         <div class="hw__filter" role="group" :aria-label="t('widgets.hostMetrics.projectFilter')">
           <button
             v-for="f in filterOptions"
@@ -244,6 +246,10 @@ const tipLabels = computed(() => data.value.times.map((ms) => stamp(ms)))
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(256px, 34%, 360px);
   gap: 28px;
+}
+
+.hw.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ——— Selected host ——— */

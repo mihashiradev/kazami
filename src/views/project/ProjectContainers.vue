@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { Boxes } from 'lucide-vue-next'
 import { useFleetContainers } from '@backend/fleet'
-import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
@@ -74,16 +76,11 @@ function reset() {
       </div>
 
       <FleetContainersTable v-if="rows.length" v-model:sort="sort" :groups="groups" :hide-host="groupBy === 'host'" />
-      <div v-else class="ptab__empty">
-        <p>{{ t('projects.containers.noMatch') }}</p>
-        <UiButton variant="ghost" @click="reset">{{ t('projects.tab.resetFilters') }}</UiButton>
-      </div>
+      <UiNothing v-else :text="t('projects.containers.noMatch')" @reset="reset" />
     </template>
 
     <p v-else-if="failed" role="alert">{{ failed }}</p>
-    <div v-else-if="ready" class="ptab__empty">
-      <p>{{ t('projects.containers.empty') }}</p>
-    </div>
+    <UiEmpty v-else-if="ready" :icon="Boxes" :title="t('containers.list.noneTitle')" :text="all.length || !summary?.hosts ? t('containers.list.none') : t('projects.containers.empty')" />
   </div>
 </template>
 

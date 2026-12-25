@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { hasAlerts, useFleet } from '@backend/fleet'
-import UiButton from '@/components/ui/UiButton.vue'
+import UiAddTile from '@/components/ui/UiAddTile.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import HostCard from '@/components/hosts/HostCard.vue'
 import HostsTable from '@/components/hosts/HostsTable.vue'
 import FleetMap from '@/components/hosts/FleetMap.vue'
+import HostsEmpty from '@/components/hosts/HostsEmpty.vue'
 import AddHostWizard from '@/components/hosts/AddHostWizard.vue'
 import { usePreference } from '@/composables/usePreference'
 import { groupRows, sortRows } from '@/lib/hostRows'
@@ -83,53 +86,21 @@ function reset() {
       </div>
 
       <template v-if="filtered.length">
-        <TransitionGroup v-if="view === 'cards'" tag="div" name="host-grid" class="phosts__grid">
+        <UiCardGrid v-if="view === 'cards'" :count="cards.length">
           <HostCard v-for="r in cards" :key="r.id" :row="r" />
-        </TransitionGroup>
+          <template v-if="canAddTo(project.id)" #tail><UiAddTile :title="t('hosts.list.add')" :text="t('hosts.list.addHint')" @add="wizardOpen = true" /></template>
+        </UiCardGrid>
         <HostsTable v-else-if="view === 'table'" v-model:sort="sort" :groups="groups" :alerts="hasAlerts" />
         <FleetMap v-else :groups="groups" :metric="mapMetric" />
       </template>
-      <div v-else class="ptab__empty">
-        <p>{{ t('projects.hosts.noMatch') }}</p>
-        <UiButton variant="ghost" @click="reset">{{ t('projects.tab.resetFilters') }}</UiButton>
-      </div>
+      <UiNothing v-else :text="t('projects.hosts.noMatch')" @reset="reset" />
     </template>
 
     <p v-else-if="failed" role="alert">{{ failed }}</p>
-    <div v-else-if="ready" class="ptab__empty">
-      <p>{{ t('projects.hosts.empty', { name: project.name }) }}</p>
-      <UiButton v-if="canAddTo(project.id)" variant="primary" @click="wizardOpen = true">{{ t('projects.page.addHost') }}</UiButton>
-    </div>
+    <HostsEmpty v-else-if="ready" :title="t('projects.overview.emptyTitle')" :can-add="canAddTo(project.id)" @add="wizardOpen = true" />
 
     <AddHostWizard v-model:open="wizardOpen" :project="project.id" />
   </div>
 </template>
 
 <style scoped src="./tab.css"></style>
-<style scoped>
-.phosts__grid {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-}
-
-.host-grid-move {
-  transition: transform 0.35s var(--ease-out);
-}
-
-.host-grid-enter-active {
-  transition: opacity 0.25s ease, transform 0.3s var(--ease-out);
-}
-
-.host-grid-leave-active {
-  position: absolute;
-  transition: opacity 0.15s ease;
-}
-
-.host-grid-enter-from,
-.host-grid-leave-to {
-  opacity: 0;
-  transform: scale(0.98);
-}
-</style>

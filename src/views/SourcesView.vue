@@ -1,8 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Ban, KeyRound, Link2, Plus, RotateCcw, Server } from 'lucide-vue-next'
+import { Ban, KeyRound, Link2, Plus, RotateCcw, Server, Waypoints } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -110,6 +112,12 @@ const list = computed(() => {
     .sort((a, b) => RANK[a.status] - RANK[b.status] || b.series + b.linesPerSec * 100 - (a.series + a.linesPerSec * 100))
 })
 
+function reset() {
+  query.value = ''
+  kind.value = 'all'
+  state.value = 'all'
+}
+
 const mainRate = (s) => (s.pointsPerSec ? { v: s.pointsPerSec, unit: t('sources.units.points'), key: 'points' } : { v: s.linesPerSec, unit: t('sources.units.lines'), key: 'lines' })
 
 // ——— Actions ———
@@ -142,7 +150,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
       <UiButton v-else-if="tab !== 'tokens' && src.canAdd.value" variant="primary" size="sm" @click="wizardOpen = true"><Plus />{{ t('sources.connect') }}</UiButton>
     </header>
 
-    <div class="srcs__stats">
+    <div v-if="src.sources.value.length" class="srcs__stats">
       <div class="sstat">
         <span>{{ t('sources.signal.metricsTitle') }}</span>
         <b class="tnum">{{ rate(src.totals.value.points) }} <small>{{ t('sources.units.points') }}</small></b>
@@ -197,13 +205,17 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 
     <p v-if="error || src.failed.value" class="srcs__err" role="alert">{{ error || src.failed.value }}</p>
 
-    <div class="srcs__toolbar">
+    <div class="srcs__toolbar" :class="{ 'is-lone': !src.sources.value.length }">
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('sources.section')" />
     </div>
 
     <!-- Sources -->
     <template v-if="tab === 'sources'">
-      <section class="ingest">
+      <UiEmpty v-if="!src.sources.value.length && src.ready.value" :icon="Waypoints" :title="t('sources.list.noneTitle')" :text="t('sources.list.noneText')">
+        <UiButton v-if="src.canAdd.value" variant="primary" @click="wizardOpen = true"><Plus />{{ t('sources.connect') }}</UiButton>
+      </UiEmpty>
+
+      <section v-if="src.sources.value.length" class="ingest">
         <header>
           <h2>{{ t('sources.list.ingestTitle') }}</h2>
           <UiSegmented
@@ -222,13 +234,13 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
         </ul>
       </section>
 
-      <div class="srcs__filters">
+      <div v-if="src.sources.value.length" class="srcs__filters">
         <UiSegmented v-model="state" :options="states" size="sm" :label="t('sources.list.state')" />
         <UiSelect v-model="kind" :options="kindOptions" size="sm" />
         <UiSearchInput v-model="query" :placeholder="t('sources.list.searchPlaceholder')" class="srcs__search" />
       </div>
 
-      <div class="stable" role="table">
+      <div v-if="list.length" class="stable" role="table">
         <div class="stable__head" role="row">
           <span>{{ t('sources.list.colSource') }}</span>
           <span>{{ t('sources.list.colKind') }}</span>
@@ -264,8 +276,8 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             <small>{{ lastSeen(s) }}</small>
           </span>
         </RouterLink>
-        <p v-if="!list.length && src.ready.value" class="srcs__empty">{{ t('sources.list.empty') }}</p>
       </div>
+      <UiNothing v-else-if="src.sources.value.length && src.ready.value" :text="t('sources.list.empty')" @reset="reset" />
 
       <p v-if="src.rejectedCount.value" class="srcs__rejected">
         {{ t('sources.list.rejected', src.rejectedCount.value) }}
@@ -339,6 +351,10 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px 16px;
+}
+
+.srcs__toolbar.is-lone {
+  margin-top: 18px;
 }
 
 .srcs__head > div {
@@ -680,12 +696,6 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-
-.srcs__empty {
-  padding: 24px 16px;
-  font-size: 13px;
-  color: var(--color-slate-gray);
 }
 
 .srcs__rejected {

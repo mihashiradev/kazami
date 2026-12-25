@@ -44,11 +44,4 @@ defineProps({ title: { type: String, default: '' } })
 .acard :deep(.acard__more:hover) {
   color: var(--color-ink-black);
 }
-
-@container (min-width: 700px) and (max-width: 1080px) {
-  .acard {
-    margin-bottom: 12px;
-    break-inside: avoid;
-  }
-}
 </style>

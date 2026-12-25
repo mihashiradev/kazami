@@ -1,12 +1,14 @@
 import { computed, ref, watch } from 'vue'
 import { tr, useSettings } from '@/composables/useSettings'
 import { AUDIT_GROUPS } from '@/lib/audit'
+import { demoName } from '@/lib/people'
+import { byAmount } from '@/data/amountMock'
 
 // Audit log on demo data: what was done in this browser, and the history before that
 const st = useSettings()
 const PAGE = 30
 const HOUR = 3_600_000
-const [danil, anna, igor, maria, oleg] = st.state.users.map((u) => u.name)
+const [danil, anna, igor, maria, oleg] = ['danil', 'anna', 'igor', 'maria', 'oleg'].map(demoName)
 const SEED = [
   [2, anna, 'updateRule', 'HostHighCpu', { threshold: [85, 90], forMs: [300000, 600000] }],
   [3, danil, 'storageTested', 'aws'],
@@ -29,7 +31,7 @@ const SEED = [
   [140, anna, 'removeIngestKey', 'old-prometheus'],
   [168, danil, 'createToken', 'Grafana'],
 ]
-const seeded = SEED.map(([h, by, action, target = '', diff, params], i) => ({
+const seeded = byAmount(SEED, { partial: SEED.slice(0, 6), min: SEED.slice(1, 2), empty: [] }).map(([h, by, action, target = '', diff, params], i) => ({
   id: `seed${i}`, at: Date.now() - h * HOUR, by, action: `settings.audit.${action}`, target, params, ip: `10.0.4.${20 + (i % 5)}`,
   changes: Object.entries(diff ?? {}).map(([field, [from, to]]) => ({ field, from, to })),
 }))

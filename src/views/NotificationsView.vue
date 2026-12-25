@@ -1,9 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, CornerDownRight, Pencil, Plus, Send, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, BellRing, CornerDownRight, Pencil, Plus, Send, Trash2 } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiAddTile from '@/components/ui/UiAddTile.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
@@ -107,6 +111,8 @@ const logDays = computed(() => {
   }
   return days
 })
+// Filters are needed when there is something to choose from
+const logUsed = computed(() => log.items.value.length > 0 || logChannel.value !== 'all' || logStatus.value !== 'all')
 const logChannelOptions = computed(() => [{ value: 'all', label: t('notifications.view.allChannels') }, ...al.state.channels.map((c) => ({ value: c.id, label: c.name }))])
 const simRoutes = computed(() =>
   simResult.value.routes.map((id) => (id === 'default' ? t('notifications.view.simDefault') : t('notifications.view.simNum', { n: al.state.routes.findIndex((r) => r.id === id) + 1 }))).join(' → '),
@@ -158,7 +164,7 @@ const stats = computed(() => {
     <p v-else-if="tab !== 'log' && lonely.length" class="notif__muted notif__note">{{ t('notifications.view.unused', { list: lonely.map((c) => c.name).join(', ') }) }}</p>
 
     <!-- Channels -->
-    <section v-if="tab === 'channels'" class="cgrid">
+    <UiCardGrid v-if="tab === 'channels' && al.state.channels.length" :count="al.state.channels.length" :min="300">
       <article v-for="c in al.state.channels" :key="c.id" class="ccard" :class="{ 'is-off': !c.enabled }">
         <header class="ccard__head" @click="al.canNotify.value && editChannel(c)">
           <i :style="{ background: channelType(c.type).color }"><component :is="channelType(c.type).icon" :size="18" /></i>
@@ -204,16 +210,15 @@ const stats = computed(() => {
         </footer>
       </article>
 
-      <button v-if="al.canNotify.value" type="button" class="ccard ccard--add" @click="editChannel()">
-        <Plus :size="20" />
-        <span>{{ t('notifications.view.addChannel') }}</span>
-        <small>{{ t('notifications.view.addChannelTypes') }}</small>
-      </button>
-    </section>
+      <template v-if="al.canNotify.value" #tail><UiAddTile :title="t('notifications.view.addChannel')" :text="t('notifications.view.addChannelTypes')" @add="editChannel()" /></template>
+    </UiCardGrid>
+    <UiEmpty v-else-if="tab === 'channels'" :icon="BellRing" :title="t('notifications.view.channelsEmptyTitle')" :text="t('notifications.view.channelsEmptyText')">
+      <UiButton v-if="al.canNotify.value" variant="primary" @click="editChannel()"><Plus />{{ t('notifications.view.addChannel') }}</UiButton>
+    </UiEmpty>
 
     <!-- Routes -->
     <section v-else-if="tab === 'routes'" class="routes">
-      <div>
+      <div class="routes__main">
         <ol class="rtlist">
           <li v-for="(r, i) in al.state.routes" :key="r.id" class="rt" :class="{ 'is-hit': simHit(r), 'is-off': r.enabled === false }">
             <span class="rt__num tnum">{{ i + 1 }}</span>
@@ -253,7 +258,7 @@ const stats = computed(() => {
             </div>
           </li>
         </ol>
-        <UiButton v-if="al.canNotify.value" variant="ghost" class="routes__add" @click="editRoute()"><Plus />{{ t('notifications.route.add') }}</UiButton>
+        <UiAddTile v-if="al.canNotify.value" class="routes__tile" :title="t('notifications.route.add')" :text="t('notifications.view.routeHint')" @add="editRoute()" />
       </div>
 
       <aside class="sim">
@@ -275,7 +280,7 @@ const stats = computed(() => {
 
     <!-- Log -->
     <section v-else>
-      <div class="log__filters">
+      <div v-if="logUsed" class="log__filters">
         <UiSelect v-model="logChannel" :options="logChannelOptions" size="sm" />
         <UiSegmented
           v-model="logStatus"
@@ -310,7 +315,8 @@ const stats = computed(() => {
         </ul>
       </div>
       <p v-if="log.failed.value" class="notif__err" role="alert">{{ log.failed.value }}</p>
-      <p v-else-if="!logDays.length && log.ready.value" class="notif__muted">{{ t('notifications.view.logEmpty') }}</p>
+      <UiNothing v-else-if="logUsed && !logDays.length && log.ready.value" :text="t('notifications.view.logEmpty')" @reset="((logChannel = 'all'), (logStatus = 'all'))" />
+      <UiEmpty v-else-if="!logDays.length && log.ready.value" :icon="Send" :title="t('notifications.view.logNoneTitle')" :text="t('notifications.view.logNoneText')" />
       <UiButton v-if="log.next.value" variant="ghost" class="routes__add" :disabled="log.busy.value" @click="log.more()">{{ t('alerts.history.more') }}</UiButton>
     </section>
   </div>
@@ -384,12 +390,6 @@ const stats = computed(() => {
 }
 
 /* ——— Channels ——— */
-.cgrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
-}
-
 .ccard {
   display: flex;
   flex-direction: column;
@@ -478,37 +478,24 @@ const stats = computed(() => {
   font-size: 12.5px;
 }
 
-.ccard--add {
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 200px;
-  color: var(--color-slate-gray);
-  border: 1.5px dashed var(--border-hairline);
-  box-shadow: none;
-  transition: background 0.15s, color 0.15s;
-}
-
-.ccard--add:hover {
-  color: var(--color-ink-black);
-  background: var(--hover-bg);
-}
-
-.ccard--add span {
-  font-size: 14px;
-}
-
-.ccard--add small {
-  font-size: 12px;
-  color: var(--color-ash-gray);
-}
-
 /* ——— Routes ——— */
 .routes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 20px;
-  align-items: start;
+  gap: 12px;
+}
+
+.routes__main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The list is shorter than the test on the right: a tile reaches down to its bottom */
+.routes__tile {
+  flex: 1 0 auto;
+  min-height: 92px;
 }
 
 .rtlist {
@@ -605,6 +592,7 @@ const stats = computed(() => {
 .sim {
   position: sticky;
   top: 72px;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 12px;

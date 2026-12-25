@@ -51,6 +51,7 @@ export default {
     empty: 'No lines match these filters.',
     resetFilters: 'Reset filters',
     subtitleHub: 'Containers, host journals and OTLP services',
+    noneTitle: 'No logs yet',
     none: 'There are no logs for this period. They appear as soon as an agent or a program sends the first lines.',
     diskFull: 'The hub has less than 1 GB of free disk space, so new logs are not stored. Agents keep their lines and send them when there is space.',
     placeholderHub: "timeout host:api-01 -healthcheck status:>=500 {'|'} count by name",

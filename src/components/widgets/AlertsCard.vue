@@ -1,11 +1,15 @@
 <script setup>
 import { computed } from 'vue'
+import { CircleCheck } from 'lucide-vue-next'
+import { useAlertHistory } from '@backend/alerting'
 import UiCard from '@/components/ui/UiCard.vue'
 import UiCardHeader from '@/components/ui/UiCardHeader.vue'
 import UiLinkMore from '@/components/ui/UiLinkMore.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiFitList from '@/components/ui/UiFitList.vue'
 import AlertList from './AlertList.vue'
 import { useFleetState } from '@/composables/useFleetState'
-import { timeAgo } from '@/lib/format'
+import { agoText, timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
 const { alerts, firing, pending } = useFleetState()
@@ -17,15 +21,24 @@ const breakdown = computed(() =>
   ].filter((s) => s.n),
 )
 const last = computed(() => (firing.value.length ? Math.min(...firing.value.map((a) => a.sinceMin)) : null))
+
+// Below a short list, what ended recently. The first row is a heading
+const past = useAlertHistory(() => ({}))
+const over = computed(() => {
+  const list = past.items.value.filter((e) => e.type === 'resolved')
+  return list.length ? [{ id: 'head' }, ...list] : []
+})
 </script>
 
 <template>
-  <UiCard variant="peach" class="alerts-card" :aria-label="t('nav.alerts')">
+  <UiCard :variant="alerts.length ? 'peach' : 'mist'" class="alerts-card" :aria-label="t('nav.alerts')">
     <UiCardHeader :title="t('nav.alerts')">
       <UiLinkMore to="/alerts">{{ t('common.all') }}</UiLinkMore>
     </UiCardHeader>
 
-    <div class="ac__summary">
+    <UiEmpty v-if="!alerts.length" bare compact tone="ok" :icon="CircleCheck" :title="t('alerts.view.calmTitle')" :text="t('widgets.alerts.empty')" />
+
+    <div v-if="alerts.length" class="ac__summary">
       <div class="ac__num tnum">
         {{ firing.length }}<span>{{ t('widgets.alerts.active', firing.length) }}</span>
       </div>
@@ -41,7 +54,7 @@ const last = computed(() => (firing.value.length ? Math.min(...firing.value.map(
         :style="{ flexGrow: s.n, animationDelay: `${i * 80}ms` }"
       />
     </div>
-    <ul class="ac__legend">
+    <ul v-if="alerts.length" class="ac__legend">
       <li v-for="s in breakdown" :key="s.key">
         <span class="ac__swatch" :class="`is-${s.key}`" />
         {{ s.label }}
@@ -49,7 +62,17 @@ const last = computed(() => (firing.value.length ? Math.min(...firing.value.map(
       </li>
     </ul>
 
-    <AlertList :alerts="alerts" :limit="4" class="ac__list" />
+    <AlertList v-if="alerts.length" :alerts="alerts" :limit="4" class="ac__list" />
+
+    <UiFitList v-if="over.length" :items="over" :row="30" :min="0" :least="2" :max="6" class="ac__over">
+      <template #default="{ item: e }">
+        <b v-if="e.id === 'head'">{{ t('widgets.alerts.recovered') }}</b>
+        <RouterLink v-else :to="{ path: '/alerts', query: { tab: 'history' } }">
+          <span>{{ e.title ?? e.labels?.alertname }}<template v-if="e.labels?.host"> · {{ e.labels.host }}</template></span>
+          <time class="tnum">{{ agoText(e.ts) }}</time>
+        </RouterLink>
+      </template>
+    </UiFitList>
   </UiCard>
 </template>
 
@@ -140,5 +163,35 @@ const last = computed(() => (firing.value.length ? Math.min(...firing.value.map(
 
 .ac__list {
   margin-top: 2px;
+}
+
+.ac__over {
+  font-size: 12.5px;
+  color: var(--t-mid, var(--color-slate-gray));
+}
+
+.ac__over b {
+  font-weight: 500;
+  color: var(--t-ink, var(--color-ink-black));
+}
+
+.ac__over a {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ac__over a:hover {
+  color: var(--t-ink, var(--color-ink-black));
+}
+
+.ac__over span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac__over time {
+  flex: none;
 }
 </style>

@@ -1,5 +1,7 @@
 <script setup>
+import { FolderOpen } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import { useProjectScope } from '@/composables/useProjectScope'
 import { t } from '@/i18n'
 
@@ -8,20 +10,7 @@ const { project, pick } = useProjectScope()
 </script>
 
 <template>
-  <div class="scope-empty">
-    <p>{{ t('layout.scope.empty', { name: project?.name }) }}</p>
+  <UiEmpty :icon="FolderOpen" :title="t('layout.scope.empty', { name: project?.name })">
     <UiButton variant="ghost" @click="pick(null)">{{ t('layout.scope.showAll') }}</UiButton>
-  </div>
+  </UiEmpty>
 </template>
-
-<style scoped>
-.scope-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 48px 0;
-  font-size: 14px;
-  color: var(--color-slate-gray);
-}
-</style>

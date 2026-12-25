@@ -11,6 +11,7 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiTagsInput from '@/components/ui/UiTagsInput.vue'
 import { useSecurity } from '@backend/settings'
 import { isNetwork } from '@/lib/network'
+import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 import { stamp } from '@/lib/time'
 
@@ -39,7 +40,7 @@ const badIps = computed(() => sec.ipAllowlist.filter((ip) => !isNetwork(ip)))
 
 <template>
   <p v-if="failed" class="spage__err" role="alert">{{ failed }}</p>
-  <div v-else-if="ready" class="spage">
+  <div v-else-if="ready" v-columns="1240" class="spage">
     <p v-if="topError" class="sec__warn is-full" role="alert"><TriangleAlert :size="15" />{{ topError }}</p>
     <SettingsSection :title="t('settings.security.loginTitle')">
       <div>

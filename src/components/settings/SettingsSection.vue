@@ -73,6 +73,17 @@ defineProps({
   background: var(--color-paper-white);
 }
 
+/* The card is taller than its rows (a long one is next to it): the rows share its height */
+.ssec > :deep(:has(> .srow)) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.ssec > :deep(* > .srow) {
+  flex: 1 0 auto;
+}
+
 @media (max-width: 639.98px) {
   .ssec {
     padding: 18px;

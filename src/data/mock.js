@@ -2,23 +2,24 @@ import { reactive } from 'vue'
 import { seeded } from '@/lib/random'
 import { HOST_METRICS } from '@/lib/metrics'
 import { t } from '@/i18n'
+import { byAmount, only } from '@/data/amountMock'
 
 // Demo data. The shape of the objects repeats what the hub's REST API will return,
 // so connecting a backend changes only this layer.
 
-export const ORGS = [
-  { id: 'kazami', name: 'Kazami', hosts: 13, tint: 'ink' },
+export const ORGS = only([
+  { id: 'kazami', name: 'Kazami', hosts: byAmount(13, { partial: 4, min: 1, empty: 0, many: 145 }), tint: 'ink' },
   { id: 'acme', name: 'Acme Retail', hosts: 42, tint: 'blue' },
   { id: 'northwind', name: 'Northwind Labs', hosts: 7, tint: 'green' },
   { id: 'orbita', name: t('mock.org.orbita'), hosts: 3, tint: 'orange' },
-]
+], { min: ['kazami'], empty: ['kazami'] })
 
 // Reactive: projects can be created and renamed (see useProjects)
-export const PROJECTS = reactive([
+export const PROJECTS = reactive(only([
   { id: 'prod', name: 'Production', letter: 'P', tint: 'green' },
   { id: 'stage', name: 'Staging', letter: 'S', tint: 'blue' },
   { id: 'edge', name: 'Edge', letter: 'E', tint: 'orange' },
-])
+], { min: ['prod'], empty: ['prod'] }))
 
 // How much the value fluctuates around its usual level
 const NOISE = { cpu: 0.42, mem: 0.08, disk: 0.01, net: 0.4, load: 0.4, temp: 0.06 }
@@ -45,7 +46,7 @@ const host = (id, project, os, arch, cores, ram, containers, base, extra = {}) =
   ...extra,
 })
 
-export const HOSTS = [
+export const HOSTS = only([
   host('web-01', 'prod', 'Ubuntu 24.04', 'amd64', 8, 32, [9, 9], { cpu: 34, mem: 58, disk: 41, net: 180, load: 1.9, temp: 54 }),
   host('web-02', 'prod', 'Ubuntu 24.04', 'amd64', 8, 32, [9, 9], { cpu: 29, mem: 55, disk: 40, net: 165, load: 1.6, temp: 52 }),
   host('api-01', 'prod', 'Debian 12', 'amd64', 16, 64, [12, 12], { cpu: 47, mem: 66, disk: 38, net: 240, load: 3.1, temp: 58 }),
@@ -59,7 +60,7 @@ export const HOSTS = [
   host('edge-sg-1', 'edge', 'Debian 12', 'arm64', 4, 8, [6, 6], { cpu: 41, mem: 47, disk: 33, net: 260, load: 1.7, temp: 63 }),
   host('edge-waw-1', 'edge', 'Debian 12', 'arm64', 4, 8, [6, 6], { cpu: 19, mem: 36, disk: 27, net: 205, load: 0.8, temp: 50 }),
   host('rpi-gw', 'edge', 'Raspberry Pi OS', 'armv7', 4, 2, [0, 3], { cpu: 15, mem: 60, disk: 44, net: 8, load: 0.7, temp: 56 }, { online: false, silentMin: 14 }),
-]
+], { partial: ['web-01', 'db-01', 'cache-01', 'stg-app-01'], min: ['cache-01'], empty: [] })
 
 // Host passport: address, tags, uptime and agent version
 const HOST_INFO = {
@@ -86,7 +87,7 @@ function demoFleetSize() {
   try {
     const param = new URLSearchParams(window.location.search).get('fleet')
     if (param != null) window.sessionStorage.setItem('kazami:fleet', param)
-    return Math.min(1000, Math.max(0, Number(window.sessionStorage.getItem('kazami:fleet')) || 0))
+    return Math.min(1000, Math.max(0, Number(window.sessionStorage.getItem('kazami:fleet')) || byAmount(0, { many: 220 })))
   } catch {
     return 0
   }
@@ -172,6 +173,8 @@ const ctr = (name, hostId, compose, image, cpu, memMb, extra = {}) => ({
   ...extra,
 })
 
+const hasHost = (x) => HOSTS.some((h) => h.id === x.host)
+
 export const CONTAINERS = [
   ctr('shop-web', 'web-01', 'shop', 'shop/web:2.14', 18, 640),
   ctr('shop-web', 'web-02', 'shop', 'shop/web:2.14', 16, 610),
@@ -204,14 +207,14 @@ export const CONTAINERS = [
   ctr('node-exporter', 'stg-db-01', 'monitoring', 'prom/node-exporter:v1.8.2', 1, 21),
   ctr('caddy', 'edge-fra-1', 'edge', 'caddy:2.8', 12, 90),
   ctr('caddy', 'edge-sg-1', 'edge', 'caddy:2.8', 16, 95),
-]
+].filter(hasHost)
 
 export const ALERTS = [
   { id: 1, name: t('mock.alert.diskFull'), host: 'db-01', project: 'prod', severity: 'critical', state: 'firing', sinceMin: 42, value: '91%' },
   { id: 2, name: t('mock.alert.restartLoop'), host: 'worker-01', project: 'prod', severity: 'warning', state: 'firing', sinceMin: 18, value: t('mock.alert.restarts', { name: 'queue-consumer', n: 7 }, 7) },
   { id: 3, name: t('mock.alert.agentSilent'), host: 'rpi-gw', project: 'edge', severity: 'critical', state: 'firing', sinceMin: 14, value: t('mock.alert.noHeartbeat') },
   { id: 4, name: t('mock.alert.healthFailed'), host: 'stg-app-01', project: 'stage', severity: 'warning', state: 'pending', sinceMin: 3, value: 'billing-api' },
-]
+].filter(hasHost)
 
 // Alerts of the generated hosts in the demo fleet: a silent agent and a full disk
 for (const h of HOSTS.slice(13)) {
@@ -249,7 +252,7 @@ const source = (id, name, protocol, addr, project, signals, lastMin, tags = []) 
 // Signals are identifiers; signalLabel from lib/sources gives the label in the current language
 const SIG = { metrics: 'metrics', logs: 'logs' }
 
-export const SOURCES = [
+export const SOURCES = only([
   source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs], 0, ['shop', 'collector']),
   source('prom-federate', 'prom-federate', 'prometheus', '10.0.1.31:9090', 'prod', [SIG.metrics], 1, ['federation']),
   source('blackbox', 'blackbox-exporter', 'prometheus', '10.0.1.32:9115', 'prod', [SIG.metrics], 1, ['uptime', 'http']),
@@ -260,7 +263,7 @@ export const SOURCES = [
     'team:payments',
   ]),
   source('node-exporter-192-168-1-40', 'node-exporter', 'prometheus', '192.168.1.40:9100', null, [SIG.metrics], 5),
-]
+], { partial: ['otel-gateway', 'node-exporter-192-168-1-40'], min: [], empty: [] })
 
 export const UNKNOWN_SOURCES = SOURCES.filter((src) => !src.project)
 

@@ -20,6 +20,7 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useAuth } from '@/composables/useAuth'
 import { pages } from '@backend/pages'
 import { tzLabel, tzOptions } from '@/lib/timezones'
+import { vColumns } from '@/lib/columns'
 import { LOCALES, locale, localeTag, t } from '@/i18n'
 
 // Profile: personal data and avatar, role and projects, preferences,
@@ -193,7 +194,7 @@ const sessionNote = (s) =>
       </div>
     </header>
 
-    <div class="spage">
+    <div v-columns="1240" class="spage">
       <SettingsSection :title="t('profile.personal.title')">
         <div>
           <SettingRow :label="t('profile.personal.name')" :hint="t('profile.personal.nameHint')" wide>

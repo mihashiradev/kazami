@@ -33,6 +33,7 @@ const meters = [
 .tile {
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
@@ -78,6 +79,14 @@ const meters = [
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+@container (min-width: 400px) {
+  .tile__meters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
 }
 
 .tile.is-off .tile__name,

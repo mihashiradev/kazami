@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, Download } from 'lucide-vue-next'
+import { ArrowRight, Download, History } from 'lucide-vue-next'
 import { useAudit } from '@backend/audit'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { AUDIT_GROUPS } from '@/lib/audit'
 import { clock, dayShort, stamp } from '@/lib/time'
@@ -65,9 +67,9 @@ const text = (v) => {
       <p>{{ t('audit.lead') }}</p>
     </header>
 
-    <p v-if="!log.canRead.value" class="audit__muted">{{ t('audit.noAccess') }}</p>
+    <UiEmpty v-if="!log.canRead.value" class="audit__alone" :icon="History" :text="t('audit.noAccess')" />
     <template v-else>
-      <div class="audit__filters">
+      <div v-if="days.length || filtered || !log.ready.value" class="audit__filters">
         <UiSelect v-model="who" :options="whoOptions" size="sm" :aria-label="t('audit.who')" />
         <UiSelect v-model="group" :options="groupOptions" size="sm" :aria-label="t('audit.about')" />
         <UiSelect v-model="period" :options="periodOptions" size="sm" :aria-label="t('audit.period')" />
@@ -100,7 +102,8 @@ const text = (v) => {
       </section>
 
       <p v-if="log.failed.value" class="audit__err" role="alert">{{ log.failed.value }}</p>
-      <p v-else-if="!days.length && log.ready.value" class="audit__muted">{{ filtered ? t('audit.notFound') : t('settings.security.auditEmpty') }}</p>
+      <UiNothing v-else-if="!days.length && log.ready.value && filtered" :text="t('audit.notFound')" @reset="router.replace({ query: {} })" />
+      <UiEmpty v-else-if="!days.length && log.ready.value" class="audit__alone" :icon="History" :text="t('settings.security.auditEmpty')" />
       <UiButton v-if="log.next.value" variant="ghost" class="audit__next" :disabled="log.busy.value" @click="log.more()">{{ t('audit.more') }}</UiButton>
     </template>
   </div>
@@ -109,7 +112,6 @@ const text = (v) => {
 <style scoped>
 .audit {
   container-type: inline-size;
-  max-width: 1080px;
   padding: 32px clamp(28px, 3vw, 56px) 80px;
 }
 
@@ -118,8 +120,7 @@ const text = (v) => {
   font-weight: 500;
 }
 
-.audit__head p,
-.audit__muted {
+.audit__head p {
   margin-top: 4px;
   font-size: 14px;
   color: var(--color-slate-gray);
@@ -137,12 +138,25 @@ const text = (v) => {
   margin: 24px 0 18px;
 }
 
+.audit__alone {
+  margin-top: 24px;
+}
+
+.audit__day {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 4px 12px;
+}
+
 .audit__day + .audit__day {
-  margin-top: 22px;
+  margin-top: 12px;
 }
 
 .audit__day h2 {
-  margin-bottom: 4px;
+  position: sticky;
+  top: 72px;
+  align-self: start;
+  padding-top: 14px;
   font-size: 12px;
   font-weight: 500;
   color: var(--color-slate-gray);
@@ -150,8 +164,10 @@ const text = (v) => {
 
 .audit__day ul {
   margin: 0;
-  padding: 0;
+  padding: 4px 20px;
+  border-radius: var(--radius-card);
   list-style: none;
+  background: var(--surface-card-mist);
 }
 
 .audit__next {
@@ -219,7 +235,7 @@ const text = (v) => {
   margin: 8px 0 4px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--surface-card-mist);
+  background: var(--color-paper-white);
 }
 
 .rec__diff dt {
@@ -237,6 +253,21 @@ const text = (v) => {
 
 .rec__diff s {
   color: var(--color-slate-gray);
+}
+
+@container (max-width: 760px) {
+  .audit__day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit__day h2 {
+    position: static;
+    padding-top: 0;
+  }
+
+  .audit__day ul {
+    padding: 4px 16px;
+  }
 }
 
 @container (max-width: 560px) {

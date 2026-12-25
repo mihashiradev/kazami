@@ -25,5 +25,6 @@ export default {
   yes: 'Да',
   no: 'Нет',
   none: 'Нет',
+  nothingFound: 'Ничего не нашлось',
   undo: 'Отменить',
 }

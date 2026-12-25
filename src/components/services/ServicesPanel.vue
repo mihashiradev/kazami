@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { Layers } from 'lucide-vue-next'
 import { useServices } from '@backend/services'
-import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import ConnectModal from './ConnectModal.vue'
@@ -62,23 +64,23 @@ function connect(s) {
 
 <template>
   <div class="svp">
-    <div class="svp__bar">
-      <UiSearchInput v-model="query" :placeholder="t('services.list.search')" class="svp__search" />
-      <UiSegmented v-model="state" :options="stateOptions" size="sm" :label="t('services.list.state')" />
-    </div>
-    <div class="svp__bar">
-      <span class="svp__label">{{ t('containers.list.groupBy') }}</span>
-      <UiSegmented :model-value="by" :options="groupOptions" size="sm" :label="t('hosts.list.grouping')" @update:model-value="groupBy = $event" />
-      <span class="svp__found tnum">
-        {{ found.length === all.length ? t('hosts.list.shownAll') : t('hosts.list.found', { n: found.length, total: all.length }) }}
-      </span>
-    </div>
+    <UiEmpty v-if="!all.length" :icon="Layers" :title="t('services.list.noneTitle')" :text="t('services.list.none')"><slot name="empty" /></UiEmpty>
+    <template v-else>
+      <div class="svp__bar">
+        <UiSearchInput v-model="query" :placeholder="t('services.list.search')" class="svp__search" />
+        <UiSegmented v-model="state" :options="stateOptions" size="sm" :label="t('services.list.state')" />
+      </div>
+      <div class="svp__bar">
+        <span class="svp__label">{{ t('containers.list.groupBy') }}</span>
+        <UiSegmented :model-value="by" :options="groupOptions" size="sm" :label="t('hosts.list.grouping')" @update:model-value="groupBy = $event" />
+        <span class="svp__found tnum">
+          {{ found.length === all.length ? t('hosts.list.shownAll') : t('hosts.list.found', { n: found.length, total: all.length }) }}
+        </span>
+      </div>
 
-    <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all'" :hide-project="!!project || by === 'project'" @connect="connect" />
-    <div v-else class="svp__empty">
-      <p>{{ all.length ? t('services.list.empty') : t('services.list.none') }}</p>
-      <UiButton v-if="all.length" variant="ghost" @click="reset">{{ t('hosts.list.resetFilters') }}</UiButton>
-    </div>
+      <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all'" :hide-project="!!project || by === 'project'" @connect="connect" />
+      <UiNothing v-else :text="t('services.list.empty')" @reset="reset" />
+    </template>
 
     <ConnectModal v-model:open="open" :service="connecting" />
   </div>
@@ -107,16 +109,6 @@ function connect(s) {
   margin-left: auto;
   font-size: 12px;
   color: var(--color-ash-gray);
-}
-
-.svp__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 48px 0;
-  font-size: 14px;
-  color: var(--color-slate-gray);
 }
 
 @media (max-width: 639.98px) {

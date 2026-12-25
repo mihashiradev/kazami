@@ -3,12 +3,14 @@ export default {
   noData: 'немає даних',
   agentSilent: 'агент мовчить {n} хв',
   allAlerts: 'Усі алерти',
+  moreHosts: 'Ще {n} хост | Ще {n} хости | Ще {n} хостів',
   alerts: {
     critical: 'Критичні',
     warning: 'Попередження',
     pending: 'Очікують',
     active: 'активний | активні | активних',
     empty: 'Активних алертів немає',
+    recovered: 'Нещодавно закінчилися',
     state: {
       firing: 'горить',
       pending: 'очікує',

@@ -73,6 +73,7 @@ export default {
   list: {
     title: 'Хосты',
     add: 'Добавить хост',
+    addHint: 'Одна команда на сервере — и через минуту он здесь',
     summary: '{count} · {online} в сети',
     offline: '{n} без связи',
     viewCards: 'Карточки',

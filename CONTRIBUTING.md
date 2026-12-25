@@ -21,7 +21,7 @@ You need Go 1.27+ and Node 22+, and Docker for the integration tests.
 | Command | What it does |
 | --- | --- |
 | `make` | Builds the interface, the hub and the agent into `bin/` |
-| `npm run dev` | The interface on made-up data, without a hub |
+| `npm run dev` | The interface on made-up data, without a hub. Add `?data=partial`, `min`, `empty` or `many` to the address to see a page with less or more data, `?data=full` to go back |
 | `node tools/dev-hub.mjs http://localhost:5174` | A hub on this machine with its data in `data/dev` |
 | `npm run dev:hub -- --port 5174` | The interface with live reload for that hub |
 

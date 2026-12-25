@@ -1,16 +1,17 @@
 import { ref, computed, watch } from 'vue'
 import { useSettings } from '@/composables/useSettings'
+import { amountKey, byAmount } from '@/data/amountMock'
 import { ORGS } from '@/data/mock'
 import { slugify } from '@/lib/slug'
 import { ORG_TINTS } from '@/lib/orgs'
 import { relocalize } from '@/i18n'
 
-const STORAGE_KEY = 'kazami.orgs.v1'
+const STORAGE_KEY = amountKey('kazami.orgs.v1')
 const DAY = 86400000
 
 // My role and team size in the demo organizations; in those I created I am the owner and alone
 const SEED_META = {
-  kazami: { role: 'owner', members: 8, createdAt: Date.now() - 410 * DAY },
+  kazami: { role: 'owner', members: byAmount(8, { partial: 3, min: 1, empty: 1 }), createdAt: Date.now() - 410 * DAY },
   acme: { role: 'admin', members: 26, createdAt: Date.now() - 260 * DAY },
   northwind: { role: 'editor', members: 5, createdAt: Date.now() - 120 * DAY },
   orbita: { role: 'owner', members: 2, createdAt: Date.now() - 30 * DAY },

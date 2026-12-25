@@ -58,11 +58,13 @@ const facts = computed(() => {
   return [
     {
       key: 'hosts',
+      to: 'hosts',
       text: s.hosts ? t('projects.page.hostsOnline', { online: s.online, total: s.hosts }, s.hosts) : t('projects.page.noHosts'),
       tone: s.offline ? 'crit' : '',
     },
     {
       key: 'ctr',
+      to: 'containers',
       text: s.problemContainers
         ? t('projects.page.containersFailed', s.problemContainers)
         : s.containers
@@ -72,9 +74,11 @@ const facts = computed(() => {
     },
     ...(s.firing == null ? [] : [{
       key: 'alerts',
+      to: 'alerts',
       text: s.firing ? t('projects.page.alertsFiring', s.firing) : t('projects.page.noAlerts'),
       tone: s.critical ? 'crit' : s.firing ? 'warn' : '',
     }]),
+    ...(s.staleSources ? [{ key: 'src', to: 'sources', text: `${t('projects.stat.sources')}: ${t('projects.overview.sourcesStale', { n: s.staleSources })}`, tone: 'warn' }] : []),
   ]
 })
 
@@ -116,7 +120,9 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
       </div>
 
       <ul v-if="facts.length" class="proj-head__facts">
-        <li v-for="f in facts" :key="f.key" :class="f.tone && `is-${f.tone}`">{{ f.text }}</li>
+        <li v-for="f in facts" :key="f.key">
+          <RouterLink :to="`/projects/${project.id}/${f.to}`" :class="f.tone && `is-${f.tone}`">{{ f.text }}</RouterLink>
+        </li>
       </ul>
     </header>
 
@@ -126,7 +132,7 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
 
     <RouterView v-slot="{ Component, route: r }">
       <Transition :name="dir > 0 ? 'proj-fwd' : 'proj-back'" mode="out-in">
-        <component :is="Component" :key="r.meta.tab" :project="project" :summary="summary" />
+        <component :is="Component" :key="r.meta.tab" :project="project" :summary="summary" @add-host="wizardOpen = true" />
       </Transition>
     </RouterView>
   </div>
@@ -230,19 +236,25 @@ const crumbs = [{ label: t('projects.list.title'), to: '/projects' }]
   gap: 6px;
 }
 
-.proj-head__facts li {
+.proj-head__facts a {
+  display: block;
   padding: 4px 11px;
   border-radius: 9999px;
   font-size: 12.5px;
   color: var(--t-ink);
   background: rgb(var(--lift) / 0.55);
+  transition: background 0.15s;
 }
 
-.proj-head__facts li.is-warn {
+.proj-head__facts a:hover {
+  background: rgb(var(--lift) / 0.9);
+}
+
+.proj-head__facts a.is-warn {
   color: var(--warn-text);
 }
 
-.proj-head__facts li.is-crit {
+.proj-head__facts a.is-crit {
   color: var(--crit-text);
 }
 

@@ -60,20 +60,15 @@
   text-align: right;
 }
 
-/* Wide screen: sections in two columns, tables and matrices at full width */
-@container (min-width: 1240px) {
-  .spage {
-    display: block;
-    columns: 2;
-    column-gap: 12px;
-  }
+/* Wide screen: v-columns lays the cards out in two columns of equal height (lib/columns.js) */
+.spage.is-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1px;
+  align-items: start;
+  gap: 0 12px;
+}
 
-  .spage > * {
-    break-inside: avoid;
-    margin-bottom: 12px;
-  }
-
-  .spage > .is-full {
-    column-span: all;
-  }
+.spage > .plain {
+  display: grid;
 }

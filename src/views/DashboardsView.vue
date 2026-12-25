@@ -4,6 +4,10 @@ import { useRouter } from 'vue-router'
 import { LayoutDashboard, Plus, Star } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiAddTile from '@/components/ui/UiAddTile.vue'
+import UiCardGrid from '@/components/ui/UiCardGrid.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
@@ -49,6 +53,11 @@ const kinds = (d) => [...new Set(d.types)].slice(0, 6).map((type) => typeInfo(ty
 const ago = (ms) => timeAgo(Math.round((Date.now() - ms) / 60000))
 
 const notice = ref('')
+function reset() {
+  query.value = ''
+  scope.value = 'all'
+  tag.value = null
+}
 const star = (d) => setFavorite(d.id, !d.favorite).then(() => (notice.value = ''), (e) => (notice.value = e.text ?? String(e)))
 
 async function save(fields) {
@@ -68,12 +77,12 @@ async function save(fields) {
   <div class="dlist">
     <header class="dlist__head">
       <h1>{{ t('dashboards.title') }}</h1>
-      <p class="tnum">
+      <p v-if="list.length" class="tnum">
         {{ t('dashboards.list.count', list.length) }} · {{ t('dashboards.list.favCount', { n: favCount }) }}
       </p>
     </header>
 
-    <div class="dlist__toolbar">
+    <div v-if="list.length" class="dlist__toolbar">
       <UiSearchInput v-model="query" :placeholder="t('dashboards.list.searchPh')" class="dlist__search" />
       <UiSegmented
         v-model="scope"
@@ -93,7 +102,7 @@ async function save(fields) {
 
     <p v-if="failed || notice" class="dlist__error" role="alert">{{ failed || notice }}</p>
 
-    <div v-if="shown.length" class="dlist__grid">
+    <UiCardGrid v-if="shown.length" :count="shown.length" :min="280">
       <RouterLink v-for="d in shown" :key="d.id" :to="`/dashboards/${d.id}`" class="dcard">
         <header class="dcard__head">
           <span class="dcard__badge" :style="{ background: colorValue(d.color) }">
@@ -123,12 +132,12 @@ async function save(fields) {
           <span class="tnum">{{ t('dashboards.list.widgets', d.types.length) }} · {{ ago(d.updatedAt) }}</span>
         </footer>
       </RouterLink>
-    </div>
-
-    <div v-else-if="ready" class="dlist__empty">
-      <p>{{ list.length ? t('dashboards.list.nothing') : t('dashboards.list.none') }}</p>
+      <template v-if="canCreate" #tail><UiAddTile :title="t('dashboards.newTitle')" :text="t('dashboards.list.noneText')" @add="formOpen = true" /></template>
+    </UiCardGrid>
+    <UiNothing v-else-if="list.length" :text="t('dashboards.list.nothing')" @reset="reset" />
+    <UiEmpty v-else-if="ready" :icon="LayoutDashboard" :title="t('dashboards.list.none')" :text="t('dashboards.list.noneText')">
       <UiButton v-if="canCreate" variant="primary" @click="formOpen = true"><Plus />{{ t('dashboards.form.create') }}</UiButton>
-    </div>
+    </UiEmpty>
   </div>
 
   <DashboardForm v-model:open="formOpen" :all-tags="allTags" :scopes="scopes" :save="save" />
@@ -193,12 +202,6 @@ async function save(fields) {
 .dlist__tags button.is-on {
   color: var(--color-paper-white);
   background: var(--color-ink-black);
-}
-
-.dlist__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
 }
 
 .dcard {
@@ -320,16 +323,6 @@ async function save(fields) {
   display: flex;
   gap: 6px;
   color: var(--color-ash-gray);
-}
-
-.dlist__empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 48px 0;
-  font-size: 14px;
-  color: var(--color-slate-gray);
 }
 
 @media (max-width: 1023.98px) {

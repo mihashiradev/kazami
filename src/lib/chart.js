@@ -1,3 +1,10 @@
+/** The largest value of the series, at least zero. With a loop: Math.max arguments cannot take the points of thousands of hosts */
+export function peakOf(rows, of = (v) => v) {
+  let top = 0
+  for (const row of rows) for (const v of row) if (v != null && of(v) > top) top = of(v)
+  return top
+}
+
 /** Splits points into continuous runs (null — a gap in the data). */
 export function runs(points) {
   const out = []

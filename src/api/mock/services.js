@@ -46,7 +46,7 @@ function build() {
   const finish = (s) => {
     const source = connected[s.id] ?? s.source ?? null
     const metrics = source ? 'on' : s.type ? 'off' : 'none'
-    const wave = waveOf(s.hosts.length ? s.hosts : ['api-01'])
+    const wave = waveOf(s.hosts.length ? s.hosts : hosts.value.slice(0, 1).map((h) => h.id))
     const typed = metrics === 'on' ? typedMetrics(s, wave) : { main: [], charts: [] }
     const here = ALERTS.filter((a) => s.hosts.includes(a.host))
     // An alert about another container on the same host does not concern the service

@@ -1,11 +1,13 @@
 <script setup>
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { SlidersHorizontal, TriangleAlert, X } from 'lucide-vue-next'
+import { ScrollText, SlidersHorizontal, TriangleAlert, X } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useLogs } from '@backend/logs'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
+import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import LogHistogram from '@/components/logs/LogHistogram.vue'
 import LogFacets from '@/components/logs/LogFacets.vue'
@@ -168,6 +170,8 @@ const chips = computed(() => {
   return out
 })
 const hasFilters = computed(() => chips.value.length || parts.value.search || selection.value)
+// No lines at all, and filters are not to blame: one card instead of empty panels
+const bare = computed(() => ready.value && !failed.value && !lines.value.length && !hasFilters.value && !counting.value)
 
 function resetAll() {
   draft.value = ''
@@ -273,7 +277,9 @@ const listKey = computed(() => JSON.stringify([route.query, scope.value?.id, log
     <p v-if="failed || counts.failed.value" class="logs-fail" role="alert">{{ counts.failed.value || failed }}</p>
     <p v-for="n in counting ? (counts.answer.value?.warnings ?? []) : notes" :key="n" class="logs-note"><TriangleAlert :size="14" />{{ n }}</p>
 
-    <section class="logs-hist">
+    <UiEmpty v-if="bare" :icon="ScrollText" :title="t('logs.page.noneTitle')" :text="t('logs.page.none')" />
+
+    <section v-if="!bare" class="logs-hist">
       <header class="logs-hist__head">
         <strong class="tnum">{{ countLabel }}</strong>
         <span class="tnum">{{ windowLabel }}</span>
@@ -290,7 +296,7 @@ const listKey = computed(() => JSON.stringify([route.query, scope.value?.id, log
       />
     </section>
 
-    <div class="logs-body" :class="{ 'has-details': selected && !counting, 'is-count': counting, 'show-facets': showFacets }">
+    <div v-if="!bare" class="logs-body" :class="{ 'has-details': selected && !counting, 'is-count': counting, 'show-facets': showFacets }">
       <LogFacets class="logs-body__facets" :facets="scoped ? facets.filter((f) => f.key !== 'project') : facets" @toggle="toggle" @clear="clearDim" />
 
       <section v-if="counting" class="logs-body__list is-count" :class="{ 'is-busy': counts.busy.value }" :aria-busy="counts.busy.value">
@@ -325,10 +331,7 @@ const listKey = computed(() => JSON.stringify([route.query, scope.value?.id, log
           @select="selected = $event"
           @end="more?.()"
         />
-        <div v-else-if="ready && !failed" class="logs-empty">
-          <p>{{ t(hasFilters ? 'logs.page.empty' : 'logs.page.none') }}</p>
-          <UiButton v-if="hasFilters" variant="ghost" @click="resetAll">{{ t('logs.page.resetFilters') }}</UiButton>
-        </div>
+        <UiNothing v-else-if="ready && !failed" class="logs-nothing" :text="t('logs.page.empty')" @reset="resetAll" />
       </section>
 
       <LogDetails
@@ -576,6 +579,10 @@ const listKey = computed(() => JSON.stringify([route.query, scope.value?.id, log
   padding: 32px 16px;
   font-size: 13px;
   color: var(--color-slate-gray);
+}
+
+.logs-nothing {
+  flex: 1;
 }
 
 .logs-body__details {

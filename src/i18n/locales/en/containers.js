@@ -63,7 +63,8 @@ export default {
     state: 'State',
     groupBy: 'Group by',
     empty: 'No containers match these filters.',
-    none: 'No containers yet. They appear as soon as an agent finds Docker on its host.',
+    noneTitle: 'No containers yet',
+    none: 'They appear as soon as an agent finds Docker on its host.',
   },
   table: {
     problems: '{n} issue | {n} issues',

@@ -1,9 +1,10 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Check, LoaderCircle, PenLine, Server, Sun, Sunrise, Moon } from 'lucide-vue-next'
+import { Check, LoaderCircle, PenLine, Plus, Server, Sun, Sunrise, Moon, TriangleAlert } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import { Controls } from '@backend/controls'
 import { prefsFailed } from '@backend/prefs'
 import { useFleetState } from '@/composables/useFleetState'
@@ -76,22 +77,12 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
 
     <NextSteps v-if="ready && !waiting" :key="auth.org.value?.id" :hosts="rows.length" />
 
-    <div v-if="!ready && failed" class="ov-empty" role="alert">
-      <h2>{{ t('overview.failed') }}</h2>
-      <p>{{ failed }}</p>
-    </div>
+    <UiEmpty v-if="!ready && failed" role="alert" :icon="TriangleAlert" :title="t('overview.failed')" :text="failed" />
     <div v-else-if="!ready" class="ov-wait" aria-busy="true" />
-    <div v-else-if="waiting && mode !== 'custom'" class="ov-empty" aria-live="polite">
-      <LoaderCircle :size="28" class="ov-spin" />
-      <h2>{{ t('overview.waiting.title') }}</h2>
-      <p>{{ t('overview.waiting.text') }}</p>
-    </div>
-    <div v-else-if="!rows.length && mode !== 'custom'" class="ov-empty">
-      <Server :size="28" />
-      <h2>{{ t('overview.empty.title') }}</h2>
-      <p>{{ t('overview.empty.text') }}</p>
-      <UiButton v-if="canAdd" as="RouterLink" to="/hosts" variant="primary">{{ t('overview.empty.open') }}</UiButton>
-    </div>
+    <UiEmpty v-else-if="waiting && mode !== 'custom'" aria-live="polite" spin :icon="LoaderCircle" :title="t('overview.waiting.title')" :text="t('overview.waiting.text')" />
+    <UiEmpty v-else-if="!rows.length && mode !== 'custom'" :icon="Server" :title="t('overview.empty.title')" :text="t('overview.empty.text')">
+      <UiButton v-if="canAdd" as="RouterLink" to="/hosts?add=1" variant="primary"><Plus />{{ t('hosts.list.add') }}</UiButton>
+    </UiEmpty>
     <Transition v-else name="mode" mode="out-in">
       <OverviewClassic v-if="mode === 'classic'" key="classic" />
       <OverviewSimple v-else-if="mode === 'simple'" key="simple" />
@@ -183,37 +174,5 @@ watch(mode, (m) => m !== 'custom' && (editing.value = false))
 
 .ov-wait {
   min-height: 60vh;
-}
-
-.ov-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 72px 20px;
-  text-align: center;
-  color: var(--color-slate-gray);
-}
-
-.ov-spin {
-  animation: ov-spin 1.1s linear infinite;
-}
-
-@keyframes ov-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.ov-empty h2 {
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--color-ink-black);
-}
-
-.ov-empty p {
-  max-width: 460px;
-  margin-bottom: 8px;
-  font-size: 14px;
 }
 </style>

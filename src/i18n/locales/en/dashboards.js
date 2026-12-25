@@ -14,8 +14,9 @@ export default {
     allTags: 'all tags',
     noDescription: 'No description',
     widgets: '{n} widget | {n} widgets',
-    nothing: 'Nothing found.',
-    none: 'No dashboards yet.',
+    nothing: 'No dashboards match these filters.',
+    none: 'No dashboards yet',
+    noneText: 'Put the charts, numbers, logs and alerts you watch on one screen',
   },
 
   view: {

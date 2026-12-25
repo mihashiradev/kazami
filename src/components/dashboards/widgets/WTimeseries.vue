@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import TimeChart from '@/components/charts/TimeChart.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { useElementSize } from '@/composables/useElementSize'
-import { niceCeil } from '@/lib/chart'
+import { niceCeil, peakOf } from '@/lib/chart'
 import { fmt, reduce } from '@/lib/dashboards/widgets'
 import { axisLabels } from '@/lib/time'
 import { t } from '@/i18n'
@@ -40,7 +40,7 @@ const thr = computed(() => {
 const percentMax = computed(() => {
   if (props.options.max != null && props.options.max !== '') return Number(props.options.max)
   if (props.data.format.suffix !== '%') return null
-  const peak = Math.max(0, ...series.value.flatMap((s) => s.values.filter((v) => v != null)))
+  const peak = peakOf(series.value.map((s) => s.values))
   return style.value !== 'stacked' && peak <= 100 ? 100 : null
 })
 
