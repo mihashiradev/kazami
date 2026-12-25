@@ -1,6 +1,5 @@
 // Telemetry sources: list, card, connect wizard, assignment, ingest keys
 export default {
-  title: 'Джерела',
   connect: 'Підключити джерело',
   section: 'Розділ',
   since: 'з {date}',
@@ -133,7 +132,6 @@ export default {
   },
 
   view: {
-    fallbackTitle: 'Джерело',
     notFound: 'Джерело не знайдено',
     notFoundText: 'Можливо, від нього відмовилися або його видалено.',
     allSources: 'Усі джерела',

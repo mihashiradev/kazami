@@ -52,7 +52,7 @@ const rejectedText = ({ points, reason, at }) =>
         </span>
         <span class="key__users">
           <template v-if="k.sources">
-            <RouterLink v-for="s in k.sources" :key="s.id" :to="`/sources/${s.id}`" class="k-chip">{{ s.name }}</RouterLink>
+            <RouterLink v-for="s in k.sources" :key="s.id" :to="`/settings/sources/${s.id}`" class="k-chip">{{ s.name }}</RouterLink>
             <small v-if="!k.sources.length">{{ t('sources.tokens.unused') }}</small>
           </template>
         </span>

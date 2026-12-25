@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Ban, KeyRound, Link2, Plus, RotateCcw, Server } from 'lucide-vue-next'
-import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -21,7 +20,6 @@ import IngestKeyList from '@/components/sources/IngestKeyList.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import TokenModal from '@/components/sources/TokenModal.vue'
 import { useIngestKeys } from '@backend/ingestKeys'
-import { Controls } from '@backend/controls'
 import { useAction } from '@/composables/useAction'
 import { useSources } from '@backend/sources'
 import { normalize } from '@/lib/format'
@@ -134,22 +132,14 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 </script>
 
 <template>
-  <PageTopBar :title="t('sources.title')" :crumbs="[{ label: t('common.settings'), to: '/settings' }]">
-    <component :is="Controls" class="hide-sm" />
-    <UiButton v-if="tab === 'tokens' && (keys.everywhere.value || keys.projects.value.length)" variant="primary" size="sm" @click="tokenOpen = true">
-      <KeyRound />
-      <span class="hide-sm">{{ t('sources.tokens.new') }}</span>
-    </UiButton>
-    <UiButton v-else-if="tab !== 'tokens' && src.canAdd.value" variant="primary" size="sm" @click="wizardOpen = true">
-      <Plus />
-      <span class="hide-sm">{{ t('sources.connect') }}</span>
-    </UiButton>
-  </PageTopBar>
-
   <div class="srcs">
     <header class="srcs__head">
-      <h1>{{ t('sources.title') }}</h1>
-      <p>{{ t('sources.list.intro') }}</p>
+      <div>
+        <h2>{{ t('settings.nav.sources') }}</h2>
+        <p>{{ t('sources.list.intro') }}</p>
+      </div>
+      <UiButton v-if="tab === 'tokens' && (keys.everywhere.value || keys.projects.value.length)" variant="primary" size="sm" @click="tokenOpen = true"><KeyRound />{{ t('sources.tokens.new') }}</UiButton>
+      <UiButton v-else-if="tab !== 'tokens' && src.canAdd.value" variant="primary" size="sm" @click="wizardOpen = true"><Plus />{{ t('sources.connect') }}</UiButton>
     </header>
 
     <div class="srcs__stats">
@@ -185,7 +175,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
       </header>
       <ul>
         <li v-for="s in unbound" :key="s.id">
-          <RouterLink :to="`/sources/${s.id}`" class="unbound__name">
+          <RouterLink :to="`/settings/sources/${s.id}`" class="unbound__name">
             <b>{{ s.name }}</b>
             <span class="tnum">{{ s.addr }}</span>
           </RouterLink>
@@ -247,7 +237,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <span class="is-num">{{ t('sources.list.colRate') }}</span>
           <span>{{ t('sources.list.colData') }}</span>
         </div>
-        <RouterLink v-for="s in list" :key="s.id" :to="`/sources/${s.id}`" class="srow" :class="`is-${s.status}`" role="row">
+        <RouterLink v-for="s in list" :key="s.id" :to="`/settings/sources/${s.id}`" class="srow" :class="`is-${s.status}`" role="row">
           <span class="srow__name">
             <UiStatusDot :status="SOURCE_STATUS[s.status].dot" />
             <span>
@@ -297,11 +287,11 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
         <IngestExamples />
       </section>
     </template>
-  </div>
 
-  <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
-  <AddSourceWizard v-model:open="wizardOpen" />
-  <TokenModal v-model:open="tokenOpen" :api="keys" />
+    <BindSourceModal v-model:open="bindOpen" :source="bindSource" />
+    <AddSourceWizard v-model:open="wizardOpen" />
+    <TokenModal v-model:open="tokenOpen" :api="keys" />
+  </div>
 </template>
 
 <style scoped>
@@ -341,18 +331,31 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
 
 .srcs {
   container-type: inline-size;
-  padding: 32px clamp(28px, 3vw, 56px) 80px;
 }
 
-.srcs__head h1 {
-  font-size: 24px;
+.srcs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.srcs__head > div {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.srcs__head h2 {
+  font-size: 16px;
   font-weight: 500;
-  letter-spacing: -0.4px;
 }
 
 .srcs__head p {
-  margin-top: 4px;
+  max-width: 680px;
+  margin-top: 3px;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--color-slate-gray);
 }
 
@@ -395,6 +398,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   font-size: 12.5px;
   font-weight: 400;
   letter-spacing: 0;
+  white-space: nowrap;
   color: var(--color-slate-gray);
 }
 
@@ -724,13 +728,16 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
   }
 }
 
+/* The summary card is narrower than the label with the chart */
+@container (max-width: 900px) {
+  .sstat__spark {
+    display: none;
+  }
+}
+
 @container (max-width: 640px) {
   .srcs__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sstat__spark {
-    display: none;
   }
 
   .stable__head {

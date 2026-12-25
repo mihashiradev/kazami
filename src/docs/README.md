@@ -45,7 +45,7 @@ The text of the article…
 | Code, commands, names of metrics | `` `docker ps` `` or a block ```` ``` ```` |
 | Keys | `<kbd>Ctrl</kbd> <kbd>K</kbd>` |
 | A link to another article | `[Alerts](alerts)` or `[a section](hosts#adding-a-host)` |
-| A link to a page of the application | `[Sources](/sources)` |
+| A link to a page of the application | `[Sources](/settings/sources)` |
 | A screenshot | `![Caption](file-name.jpg)`, a file from `public/docs/img/<language>/` |
 | A tip (blue callout) | `> **Tip.** Text…` |
 | A warning (orange) | `> **Important.** Text…` (every language has its own word) |

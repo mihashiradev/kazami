@@ -70,7 +70,7 @@ const nav = computed(() =>
 
     <div class="sidebar__bottom">
       <!-- The number is the sources that have no project chosen yet -->
-      <SidebarItem v-if="canSettings" v-bind="SETTINGS_NAV" :count="auth.allowed('sources') ? counts['/sources'] : 0" />
+      <SidebarItem v-if="canSettings" v-bind="SETTINGS_NAV" :count="auth.allowed('sources') ? counts['/settings/sources'] : 0" />
       <div class="sidebar__account">
         <AccountMenu />
       </div>

@@ -18,7 +18,7 @@ const items = computed(() => [
   { label: t('nav.containers'), value: containers.value.running, of: containers.value.total, note: t('widgets.summary.stopped', { n: stopped.value }), tone: stopped.value ? 'warn' : 'muted', to: '/containers' },
   // Sources are set up once: the tile appears only when some source has no project chosen
   ...(src.counts.value.unknown
-    ? [{ label: t('nav.sources'), value: src.counts.value.all, note: t('widgets.summary.unassigned', { n: src.counts.value.unknown }), tone: 'warn', to: '/sources' }]
+    ? [{ label: t('nav.sources'), value: src.counts.value.all, note: t('widgets.summary.unassigned', { n: src.counts.value.unknown }), tone: 'warn', to: '/settings/sources' }]
     : []),
   { label: t('widgets.summary.hub'), value: hub.value.healthy ? t('widgets.summary.hubOk') : t('widgets.summary.hubDown'), note: hub.value.note, to: hub.value.healthy ? '/settings' : '/alerts', hub: true },
 ])

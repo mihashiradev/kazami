@@ -219,7 +219,7 @@ watch(open, (v) => v && reset(), { immediate: true })
 const arrivedSeries = computed(() => (arrived.value ? (arrived.value.families?.reduce((a, x) => a + x.series, 0) || arrived.value.series || 0) : 0))
 function openSource() {
   open.value = false
-  router.push(`/sources/${arrived.value.id}`)
+  router.push(`/settings/sources/${arrived.value.id}`)
 }
 </script>
 

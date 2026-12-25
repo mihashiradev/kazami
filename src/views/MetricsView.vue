@@ -245,7 +245,7 @@ const { project } = useProjectScope()
       <div v-else class="mempty">
         <p v-if="nothing">
           {{ t('metrics.nothing') }}
-          <RouterLink v-if="canConnect" to="/sources">{{ t('metrics.connect') }}</RouterLink>
+          <RouterLink v-if="canConnect" to="/settings/sources">{{ t('metrics.connect') }}</RouterLink>
         </p>
         <p v-else>{{ t('metrics.empty') }}</p>
       </div>

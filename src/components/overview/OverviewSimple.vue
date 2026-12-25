@@ -55,7 +55,7 @@ const issues = computed(() => {
     out.push({ id: `n${c.id}`, level: 'warn', title: t('overview.simple.issues.channelFailing', { name: c.name }), detail: al.channelStatus.value[c.id].last.error, to: { path: '/notifications', query: { channel: c.id } } })
   }
   const unknown = src.counts.value.unknown
-  if (unknown) out.push({ id: 'src', level: 'warn', title: t('overview.simple.issues.unknownSources', unknown), detail: t('overview.simple.issues.unknownSourcesDetail'), to: '/sources' })
+  if (unknown) out.push({ id: 'src', level: 'warn', title: t('overview.simple.issues.unknownSources', unknown), detail: t('overview.simple.issues.unknownSourcesDetail'), to: '/settings/sources' })
   const rank = { crit: 0, warn: 1 }
   return out.sort((a, b) => rank[a.level] - rank[b.level] || (a.since ?? 1e9) - (b.since ?? 1e9))
 })

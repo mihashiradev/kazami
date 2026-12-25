@@ -22,7 +22,7 @@ export function useShell() {
   const src = useSources()
   const { inScope } = useProjectScope()
   return {
-    counts: computed(() => ({ '/alerts': firing.value.filter((a) => inScope(a.labels.project)).length, '/sources': src.counts.value.unknown })),
+    counts: computed(() => ({ '/alerts': firing.value.filter((a) => inScope(a.labels.project)).length, '/settings/sources': src.counts.value.unknown })),
     // Favorite dashboards of the selected project and shared ones; recently changed first
     favorites: computed(() =>
       dashboardList.items.value
@@ -40,7 +40,7 @@ const KINDS = {
   container: (i) => ({ group: 'containers', icon: Container, to: `/hosts/${encodeURIComponent(i.host)}/containers/${encodeURIComponent(i.id)}`, subtitle: `${i.host} · ${i.detail}` }),
   alert: (i) => ({ group: 'alerts', icon: Bell, to: { path: '/alerts', query: { alert: i.id } }, title: builtIn(i.detail, 'name') ?? i.title, subtitle: withProject(i, i.host) }),
   project: (i) => ({ group: 'projects', badge: { letter: projects.value.find((p) => p.id === i.id)?.letter ?? i.title[0], tint: i.color }, to: `/projects/${i.id}`, subtitle: i.detail }),
-  source: (i) => ({ group: 'sources', icon: Waypoints, to: `/sources/${i.id}`, subtitle: i.project ? withProject(i, i.detail) : t('search.sourceUnassigned', { addr: i.detail }) }),
+  source: (i) => ({ group: 'sources', icon: Waypoints, to: `/settings/sources/${i.id}`, subtitle: i.project ? withProject(i, i.detail) : t('search.sourceUnassigned', { addr: i.detail }) }),
   user: (i) => ({ group: 'users', icon: UserRound, to: '/settings/users', title: i.title || i.detail, subtitle: i.detail }),
 }
 const withProject = (i, text) => [projects.value.find((p) => p.id === i.project)?.name, text].filter(Boolean).join(' · ')

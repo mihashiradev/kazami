@@ -212,7 +212,7 @@ function buildSources() {
         host: null,
         via: s.name,
         project: s.project,
-        link: `/sources/${s.id}`,
+        link: `/settings/sources/${s.id}`,
         kind: 'service',
         stopMin: null,
         incident: name === 'payments' ? { kind: 'service', sinceMin: 25, errorBoost: true } : null,

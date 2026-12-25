@@ -150,7 +150,7 @@ const attention = computed(() => {
       title: t('projects.overview.sourceTitle', { name: s.name }),
       text: s.status === 'error' ? t('projects.overview.sourceError') : t('projects.overview.sourceStale'),
       meta: lastSeen(s),
-      to: `/sources/${s.id}`,
+      to: `/settings/sources/${s.id}`,
       rank: 2,
     })
   }

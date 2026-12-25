@@ -50,7 +50,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
       <ul>
         <li v-if="service.origin !== 'otlp'" class="sl__plain"><Bot :size="14" /><b>{{ t('services.page.agent') }}</b><small>{{ t('services.page.agentNote') }}</small></li>
         <li v-if="source">
-          <RouterLink :to="`/sources/${source.id}`">
+          <RouterLink :to="`/settings/sources/${source.id}`">
             <UiStatusDot :status="SOURCE_STATUS[source.status].dot" /><b>{{ source.name }}</b>
             <small>{{ service.origin === 'otlp' ? t('services.page.otlpNote') : t('services.page.typedNote', { type: typeLabel(service) }) }}</small>
           </RouterLink>

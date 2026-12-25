@@ -110,7 +110,7 @@ export function useProjectUsage(id) {
       const u = await api('get', '/orgs/{org}/projects/{id}/usage', { params: { org: org(), id: project } }).catch(() => null)
       if (project !== id()) return
       if (u) hostsIn[project] = u.hosts
-      usage.value = u && { series: u.series, bytes: u.metricsBytes + u.logsBytes, logsDays: u.logsRetentionDays, days: u.retentionDays, hosts: u.hosts, keys: u.keys, keysTo: '/sources' }
+      usage.value = u && { series: u.series, bytes: u.metricsBytes + u.logsBytes, logsDays: u.logsRetentionDays, days: u.retentionDays, hosts: u.hosts, keys: u.keys, keysTo: '/settings/sources' }
     },
     { immediate: true },
   )

@@ -89,14 +89,14 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
           <template v-if="totals.points"> · {{ rate(totals.points) }} {{ t('projects.sources.pointsPerSec') }}</template>
           <template v-if="totals.lines"> · {{ rate(totals.lines) }} {{ t('projects.sources.linesPerSec') }}</template>
         </p>
-        <UiLinkMore v-if="src.canEdit({ project: project.id })" to="/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
+        <UiLinkMore v-if="src.canEdit({ project: project.id })" to="/settings/sources?add=1">{{ t('projects.sources.connect') }}</UiLinkMore>
       </header>
 
       <template v-if="own.length">
         <UiSearchInput v-if="own.length > 4" v-model="query" :placeholder="t('projects.sources.searchPlaceholder')" class="ptab__search" />
         <ul class="ptab__list">
           <li v-for="s in list" :key="s.id">
-            <RouterLink :to="`/sources/${s.id}`" class="srcrow" :class="`is-${s.status}`">
+            <RouterLink :to="`/settings/sources/${s.id}`" class="srcrow" :class="`is-${s.status}`">
               <span class="srcrow__name">
                 <UiStatusDot :status="SOURCE_STATUS[s.status].dot" />
                 <span>
@@ -135,7 +135,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
       </header>
       <ul class="ptab__list">
         <li v-for="s in unbound" :key="s.id" class="unb">
-          <RouterLink :to="`/sources/${s.id}`" class="unb__name">
+          <RouterLink :to="`/settings/sources/${s.id}`" class="unb__name">
             <b>{{ s.name }}</b>
             <small class="tnum">{{ s.addr }} · {{ seriesCount(s.series) }}</small>
           </RouterLink>
@@ -160,7 +160,7 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             <small class="tnum"><code>{{ tk.prefix }}…</code> · {{ t('projects.sources.keyCreated', { date: date(tk.createdAt) }) }} · {{ usedText(tk) }}</small>
           </div>
           <span class="tok__users">
-            <RouterLink v-for="s in usage(tk.id)" :key="s.id" :to="`/sources/${s.id}`" class="k-chip">{{ s.name }}</RouterLink>
+            <RouterLink v-for="s in usage(tk.id)" :key="s.id" :to="`/settings/sources/${s.id}`" class="k-chip">{{ s.name }}</RouterLink>
           </span>
           <span class="tok__actions">
             <template v-if="!tk.revoked">

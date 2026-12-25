@@ -48,7 +48,7 @@ const shown = computed(() => list.value.slice(0, LIMIT))
 const hidden = computed(() => list.value.length - shown.value.length)
 
 const title = computed(() => (mode.value === 'unknown' ? t('widgets.sources.unknownTitle') : t('nav.sources')))
-const moreLink = computed(() => (mode.value === 'unknown' ? '/sources?state=unknown' : '/sources'))
+const moreLink = computed(() => (mode.value === 'unknown' ? '/settings/sources?state=unknown' : '/settings/sources'))
 const moreText = computed(() =>
   hidden.value > 0 ? t('widgets.sources.more', { n: hidden.value }) : mode.value === 'unknown' ? t('widgets.sources.allUnknown') : t('widgets.sources.allSources'),
 )
@@ -105,7 +105,7 @@ const moreText = computed(() =>
               <UiButton
                 v-if="!s.project"
                 :as="RouterLink"
-                :to="`/sources/${s.id}`"
+                :to="`/settings/sources/${s.id}`"
                 variant="ghost"
                 size="sm"
                 class="sources__bind"

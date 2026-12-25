@@ -50,9 +50,10 @@ export const router = createRouter({
     { path: '/alerts/routing', redirect: { path: '/notifications', query: { tab: 'routes' } } },
     { path: '/notifications', component: view('notifications'), meta: { title: t('nav.notifications') } },
     { path: '/notifications/:id', redirect: (to) => ({ path: '/notifications', query: { channel: to.params.id } }) },
-    { path: '/sources', component: view('sources'), meta: { title: t('nav.sources') } },
-    { path: '/sources/:id', component: view('source'), meta: { title: t('nav.page.source') } },
-    { path: '/unknown-sources', redirect: { path: '/sources', query: { state: 'unknown' } } },
+    // Old source addresses: bookmarks and links saved on a personal "Overview"
+    { path: '/sources', redirect: '/settings/sources' },
+    { path: '/sources/:id', redirect: (to) => `/settings/sources/${encodeURIComponent(to.params.id)}` },
+    { path: '/unknown-sources', redirect: { path: '/settings/sources', query: { state: 'unknown' } } },
     { path: '/projects', component: view('projects'), meta: { title: t('nav.page.projects') } },
     {
       // Inner project sections are nested routes, the header and tabs are shared
@@ -85,6 +86,9 @@ export const router = createRouter({
         { path: 'ai', component: view('settingsAi'), meta: { title: t('nav.page.aiSettings'), section: 'ai' } },
         { path: 'api', component: view('settingsApi'), meta: { title: t('nav.page.api'), section: 'api' } },
         { path: 'security', component: view('settingsSecurity'), meta: { title: t('nav.page.security'), section: 'security' } },
+        { path: 'sources', component: view('sources'), meta: { title: t('settings.nav.sources'), section: 'sources', controls: true } },
+        // id as a component prop: the leaving page must not lose its source while it fades out
+        { path: 'sources/:id', component: view('source'), props: true, meta: { title: t('nav.page.source'), section: 'sources', controls: true } },
         { path: 'data', component: view('settingsData'), meta: { title: t('nav.page.data'), section: 'data' } },
       ],
     },

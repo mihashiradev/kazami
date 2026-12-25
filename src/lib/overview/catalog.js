@@ -56,6 +56,7 @@ export const links = () => [
   { value: '/dashboards', label: t('overview.catalog.links.dashboards') },
   { value: '/alerts', label: t('overview.catalog.links.alerts') },
   { value: '/notifications', label: t('overview.catalog.links.notifications') },
+  // Saved in people's layouts: the address stays the old one, the router leads from it to the settings
   { value: '/sources', label: t('overview.catalog.links.sources') },
   ...(pages.ai ? [{ value: '/ai', label: 'Kazami AI' }] : []),
   { value: '/settings', label: t('overview.catalog.links.settings') },

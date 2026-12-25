@@ -38,7 +38,7 @@ const topError = computed(() => (errors.value.name || errors.value.contactEmail 
 const LINKS = [
   { to: '/notifications', page: 'notifications', label: t('settings.general.linkNotifications') },
   { to: '/projects', page: 'projects', label: t('settings.general.linkProjects') },
-  { to: '/sources?tab=tokens', page: 'sources', label: t('settings.general.linkTokens') },
+  { to: '/settings/sources?tab=tokens', page: 'sources', label: t('settings.general.linkTokens') },
 ].filter((l) => pages[l.page])
 </script>
 

@@ -1,8 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AlertTriangle, Ban, FileText, Link2, LoaderCircle, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
-import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -15,7 +14,6 @@ import TimeChart from '@/components/charts/TimeChart.vue'
 import KindBadge from '@/components/sources/KindBadge.vue'
 import ServiceCards from '@/components/services/ServiceCards.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
-import { Controls } from '@backend/controls'
 import { useAction } from '@/composables/useAction'
 import { useFamilies, useSourceServices, useSources } from '@backend/sources'
 import { num } from '@/lib/format'
@@ -24,19 +22,20 @@ import { localeTag, t } from '@/i18n'
 import { seeded } from '@/lib/random'
 
 // Source card: what it sends and how much, attributes, series filters
-// and how it is connected.
+// and how it is connected. Lives inside settings: the header and sections are theirs.
+const props = defineProps({ id: { type: String, required: true } })
 const route = useRoute()
 const router = useRouter()
 const src = useSources({ rates: true })
-const fam = useFamilies(() => route.params.id)
-const services = useSourceServices(() => route.params.id)
+const fam = useFamilies(() => props.id)
+const services = useSourceServices(() => props.id)
 const { busy, error, run } = useAction()
 let seq = 0
 const uid = (p) => `${p}${Date.now().toString(36)}${(++seq).toString(36)}`
 
 // Source metrics arrive separately: the hub counts them from active series
 const s = computed(() => {
-  const found = src.byId(route.params.id)
+  const found = src.byId(props.id)
   if (!found) return null
   const families = fam.items.value
   const raw = families.reduce((a, f) => a + f.series, 0)
@@ -46,7 +45,10 @@ const may = computed(() => !!s.value && src.canEdit(s.value))
 // A source the hub discovered itself will reappear after deletion: one can only stop accepting its data
 const deletable = computed(() => !!s.value && (s.value.addedAt || s.value.kind === 'scrape' || s.value.kind === 'syslog'))
 const HUB = computed(() => src.endpoints.value)
-const crumbs = [{ label: t('common.settings'), to: '/settings' }, { label: t('sources.title'), to: '/sources' }]
+// The source name goes to the settings header
+const page = inject('settingsPage')
+watch(() => s.value?.name ?? '', (name) => (page.value = name), { immediate: true })
+onUnmounted(() => (page.value = ''))
 const status = computed(() => (s.value ? SOURCE_STATUS[s.value.status] : null))
 const project = computed(() => (s.value?.project ? (src.projectById(s.value.project) ?? { name: s.value.project, letter: '?', tint: 'ink' }) : null))
 const kind = computed(() => (s.value ? KINDS[s.value.kind] : null))
@@ -175,26 +177,22 @@ const connectSnippet = computed(() => {
 const bindOpen = ref(false)
 const confirmDrop = ref(false)
 async function drop() {
-  if (await run(() => (deletable.value ? src.remove(s.value.id) : src.reject(s.value.id)))) router.push('/sources')
+  if (await run(() => (deletable.value ? src.remove(s.value.id) : src.reject(s.value.id)))) router.push('/settings/sources')
 }
 </script>
 
 <template>
-  <PageTopBar :title="s?.name ?? t('sources.view.fallbackTitle')" :crumbs="crumbs">
-    <component :is="Controls" class="hide-sm" />
-  </PageTopBar>
-
   <div v-if="!s" class="src src--missing">
-    <h1>{{ t('sources.view.notFound') }}</h1>
+    <h2>{{ t('sources.view.notFound') }}</h2>
     <p>{{ t('sources.view.notFoundText') }}</p>
-    <UiButton variant="ghost" as="RouterLink" to="/sources">{{ t('sources.view.allSources') }}</UiButton>
+    <UiButton variant="ghost" as="RouterLink" to="/settings/sources">{{ t('sources.view.allSources') }}</UiButton>
   </div>
 
   <div v-else class="src">
     <header class="src__head">
       <div class="src__title">
         <UiStatusDot :status="status.dot" />
-        <h1>{{ s.name }}</h1>
+        <h2>{{ s.name }}</h2>
         <KindBadge :kind="s.kind" :transport="s.transport" />
         <UiBadge v-if="s.status !== 'ok'" :tone="status.tone">{{ status.label }}</UiBadge>
       </div>
@@ -242,7 +240,7 @@ async function drop() {
     <div v-else-if="s.status === 'revoked'" class="src__banner">
       <AlertTriangle :size="16" />
       <p>{{ t('sources.view.revokedBanner', { name: s.token.name }) }}</p>
-      <UiButton variant="ghost" size="sm" as="RouterLink" to="/sources?tab=tokens">{{ t('sources.view.tokensLink') }}</UiButton>
+      <UiButton variant="ghost" size="sm" as="RouterLink" to="/settings/sources?tab=tokens">{{ t('sources.view.tokensLink') }}</UiButton>
     </div>
 
     <div class="src__stats">
@@ -437,9 +435,9 @@ async function drop() {
 
       <UiCodeBlock v-if="connectSnippet" :code="connectSnippet.code" :lang="connectSnippet.lang" :title="connectSnippet.title" />
     </section>
-  </div>
 
-  <BindSourceModal v-if="s" v-model:open="bindOpen" :source="s" />
+    <BindSourceModal v-model:open="bindOpen" :source="s" />
+  </div>
 </template>
 
 <style scoped>
@@ -461,7 +459,6 @@ async function drop() {
 
 .src {
   container-type: inline-size;
-  padding: 32px clamp(28px, 3vw, 56px) 80px;
 }
 
 .src--missing {
@@ -482,7 +479,8 @@ async function drop() {
   gap: 10px;
 }
 
-.src__title h1 {
+.src__title h2,
+.src--missing h2 {
   font-size: 24px;
   font-weight: 500;
   letter-spacing: -0.4px;

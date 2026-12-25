@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch, watchEffect } from 'vue'
+import { computed, provide, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Check, LockKeyhole } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
+import { Controls } from '@backend/controls'
 import { savedAt, useSettingsNotes } from '@backend/settings'
 import { useAuth } from '@/composables/useAuth'
 import { SETTINGS_SECTIONS } from '@/config/navigation'
@@ -13,19 +14,20 @@ import { t } from '@/i18n'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuth()
-// A section is visible to those with access to its area; one's own organizations to everyone
-const canSee = computed(() => current.value.key === 'orgs' || auth.allowed(current.value.area))
+// A section is visible to those with access to its area; one's own organizations to everyone.
+// Sources also open for those with a right only in their project: they will not see others' sources in the list
+const canSee = computed(() => ['orgs', 'sources'].includes(current.value.key) || auth.allowed(current.value.area))
 
 // Counters and marks next to the sections
 const notes = useSettingsNotes()
-const sections = computed(() => SETTINGS_SECTIONS.filter((s) => !s.area || auth.allowed(s.area)).map((s) => ({ ...s, ...notes.value[s.key] })))
+const sections = computed(() => SETTINGS_SECTIONS.filter((s) => !s.area || auth.allowed(s.area) || (s === current.value && canSee.value)).map((s) => ({ ...s, ...notes.value[s.key] })))
 const current = computed(() => SETTINGS_SECTIONS.find((s) => s.key === route.meta.section) ?? SETTINGS_SECTIONS[0])
 
 // The role has no access to general settings: open the first section it can see
 watchEffect(() => {
   if (current.value.key !== 'general' || canSee.value) return
   if (auth.allowed('users')) router.replace('/settings/users')
-  else if (auth.allowed('sources')) router.replace('/sources')
+  else if (auth.allowed('sources')) router.replace('/settings/sources')
 })
 
 // "Saved", briefly after each change
@@ -36,14 +38,35 @@ watch(savedAt, () => {
   clearTimeout(timer)
   timer = setTimeout(() => (flash.value = false), 1600)
 })
-const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: t('common.settings'), to: '/settings' }]))
+
+// A page inside a section (a source) names itself, the section itself then moves into the path
+const pageName = ref('')
+provide('settingsPage', pageName)
+const inner = computed(() => (route.params.id ? pageName.value || route.meta.title : ''))
+const title = computed(() => inner.value || (current.value.key === 'general' ? t('common.settings') : current.value.label))
+const crumbs = computed(() => [
+  ...(current.value.key === 'general' ? [] : [{ label: t('common.settings'), to: '/settings' }]),
+  ...(inner.value ? [{ label: current.value.label, to: current.value.to }] : []),
+])
+
+// On a narrow screen the sections are a strip: the open one must be visible in it
+const nav = useTemplateRef('nav')
+watch(
+  [nav, () => current.value.key],
+  () => {
+    const item = nav.value?.querySelector('.is-active')
+    if (item) nav.value.scrollLeft = item.offsetLeft - (nav.value.clientWidth - item.offsetWidth) / 2
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
-  <PageTopBar :title="current.key === 'general' ? t('common.settings') : current.label" :crumbs="crumbs">
+  <PageTopBar :title="title" :crumbs="crumbs">
     <Transition name="fade">
       <span v-if="flash" class="settings__saved"><Check :size="14" />{{ t('settings.saved') }}</span>
     </Transition>
+    <component :is="Controls" v-if="route.meta.controls && canSee" class="hide-sm" />
   </PageTopBar>
 
   <div class="settings">
@@ -53,7 +76,7 @@ const crumbs = computed(() => (current.value.key === 'general' ? [] : [{ label: 
     </header>
 
     <div class="settings__body">
-      <nav class="snav" :aria-label="t('settings.nav.aria')">
+      <nav ref="nav" class="snav" :aria-label="t('settings.nav.aria')">
         <RouterLink
           v-for="s in sections"
           :key="s.key"

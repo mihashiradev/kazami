@@ -102,7 +102,7 @@ const mcp = computed(() => MCP_CLIENTS.find((c) => c.id === client.value))
     <SettingsSection :title="t('settings.nav.api')" class="is-full">
       <template #description>
         <i18n-t keypath="settings.api.description">
-          <template #link><RouterLink to="/sources?tab=tokens" class="api__link">{{ t('settings.api.sourcesLink') }}</RouterLink></template>
+          <template #link><RouterLink to="/settings/sources?tab=tokens" class="api__link">{{ t('settings.api.sourcesLink') }}</RouterLink></template>
         </i18n-t>
       </template>
       <template #actions>

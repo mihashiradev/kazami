@@ -22,7 +22,7 @@ export function useShell() {
     // "Alerts" counts those firing and not yet acknowledged, "Sources" those not assigned to projects
     counts: computed(() => ({
       '/alerts': alerting.active.value.filter((a) => a.status === 'firing' && inScope(alerting.projectOf(a.labels))).length,
-      '/sources': sources.counts.value.unknown,
+      '/settings/sources': sources.counts.value.unknown,
     })),
     // Favorite dashboards of the selected project and shared ones; recently changed first
     favorites: computed(() =>
@@ -87,7 +87,7 @@ function buildIndex() {
     subtitle: src.project
       ? `${projectById(src.project).name} · ${src.addr}`
       : t('search.sourceUnassigned', { addr: src.addr }),
-    to: `/sources/${src.id}`,
+    to: `/settings/sources/${src.id}`,
     icon: Waypoints,
     status: src.project ? 'ok' : 'warn',
     keywords: [src.protocol, ...src.tags, src.project ? '' : t('search.unknownKw')].join(' '),

@@ -1,6 +1,5 @@
 // Telemetry sources: list, detail page, connect wizard, project binding, ingest keys
 export default {
-  title: 'Sources',
   connect: 'Connect source',
   section: 'Section',
   since: 'since {date}',
@@ -133,7 +132,6 @@ export default {
   },
 
   view: {
-    fallbackTitle: 'Source',
     notFound: 'Source not found',
     notFoundText: 'It may have been rejected or deleted.',
     allSources: 'All sources',
