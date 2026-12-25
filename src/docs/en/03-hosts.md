@@ -119,11 +119,15 @@ The agent doesn't wake a card that has fallen asleep: its usage is zero.
 
 Open a host from the list to see all of its metrics: CPU, memory, disk, network, Load avg and temperature. If the server has them, also graphics cards, fans and the battery. Pick the chart period at the top of the page (1h, 6h, 24h, 7d); data refreshes automatically.
 
-![Host page: charts and containers](host.jpg)
+![Host page: charts and events](host.jpg)
 
 Drag across any chart to select a time range — it's highlighted on every chart, and the **Logs for this window** button opens the host's logs for exactly that period.
 
 The **Zoom in** button shows only that range.
+
+The charts sit one under another on a shared time axis: hover over any of them to see what the rest were doing at that moment. The dotted line is the same time yesterday, or a week ago for ranges longer than a day. If the host went silent, that time is highlighted in red on every chart.
+
+To the right of the charts are the host's events, the containers that load it the most, the state of its disks and details about the server.
 
 ### Disks and arrays
 
@@ -169,7 +173,7 @@ A failed container tells why it failed: the exit code, a lack of memory and the 
 
 A removed container leaves the lists at once. One that failed and was removed stays for another day, so that you don't miss it.
 
-Click a container to see its details, charts, logs and **Events**: starts, failures and restarts over 30 days.
+Click a container to see its details, charts, logs and **Events**: starts, failures and restarts over 30 days. If a container is failing right now, the time since the failure began is highlighted on every chart.
 
 ### Control of containers
 

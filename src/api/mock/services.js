@@ -3,11 +3,12 @@ import { useTelemetry } from '@/composables/useTelemetry'
 import { ALERTS } from '@/data/mock'
 import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
-import { eventsOf, finePoints, frequentLines, incidentOf, lanesOf, statesOf } from '@/data/serviceDetailMock'
+import { incidentOf, pagePoints } from '@/data/laneMock'
+import { eventsOf, frequentLines, lanesOf, statesOf } from '@/data/serviceDetailMock'
 import { CONNECTED, EXTRA_SERVICES, classify, rulesOf, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
 import { SERVICE_STATE, TYPES, sortServices, typeLabel } from '@/lib/services'
-import { sleep, stamp } from '@/lib/time'
+import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
 import { addServiceSource, useSources } from './sources'
@@ -171,8 +172,7 @@ export function useServicePage(id) {
   const s = computed(() => rows.value.find((x) => x.id === id()) ?? null)
 
   const of = (get, empty = []) => computed(() => (s.value ? get(s.value) : empty))
-  const points = computed(() => finePoints(tel))
-  const timeAt = (i) => points.value.start + i * points.value.stepMs
+  const points = pagePoints(tel)
 
   const rules = computed(() => (s.value ? rulesOf(s.value).map((r) => ({ ...r, on: switched[`${s.value.id}/${r.key}`] ?? r.on })) : []))
 
@@ -185,21 +185,14 @@ export function useServicePage(id) {
     source: computed(() => (s.value?.source ? src.byId(s.value.source) : null)),
     /** Lanes on a shared axis: type indicators, resources, logs */
     lanes: of((x) => lanesOf(x, tel, TYPES[x.type] ? t('services.page.typed', { type: typeLabel(x) }) : t('services.page.requests'))),
-    states: of((x) => statesOf(x, tel)),
-    incident: of(incidentOf, null),
+    states: of((x) => statesOf(x, points)),
+    incident: of((x) => incidentOf(x.containers), null),
     events: of(eventsOf),
     frequent: of((x) => frequentLines(x, tel)),
     /** Who else is in the same stack */
     neighbours: of((x) => (x.stack ? sortServices(rows.value.filter((y) => y.id !== x.id && y.stack === x.stack && y.project.id === x.project.id && (x.swarm || !x.hosts.length || !y.hosts.length || y.hosts.some((h) => x.hosts.includes(h))))).slice(0, 6) : [])),
     rules,
     setRule: (key, on) => (switched[`${s.value.id}/${key}`] = on),
-    points: {
-      tips: computed(() => Array.from({ length: points.value.n }, (_, i) => stamp(timeAt(i)))),
-      timeAt,
-      period: computed(() => tel.state.period),
-      zoom: null,
-      logs: true,
-      live: computed(() => tel.state.autoRefresh),
-    },
+    points,
   }
 }

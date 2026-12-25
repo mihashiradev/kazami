@@ -16,10 +16,11 @@ import SelectionBar from '@/components/charts/SelectionBar.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
 import ConnectModal from '@/components/services/ConnectModal.vue'
+import PageSplit from '@/components/aside/PageSplit.vue'
+import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import ServiceAside from '@/components/services/ServiceAside.vue'
 import ServiceErrors from '@/components/services/ServiceErrors.vue'
 import ServiceLinks from '@/components/services/ServiceLinks.vue'
-import ServiceTimeline from '@/components/services/ServiceTimeline.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
@@ -119,19 +120,19 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
         <UiButton variant="primary" @click="connecting = true"><Plug />{{ t('services.offer.action') }}</UiButton>
       </section>
 
-      <div class="svc__layout">
-        <div class="svc__main">
-          <ServiceTimeline v-if="lanes.length || states.length" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'" />
-          <ServiceErrors :lines="frequent" :query="logQuery" />
-        </div>
-        <ServiceAside :service="s" :events="events" :neighbours="neighbours">
-          <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
-          <p v-if="twins || s.joined" class="svc__same">
-            {{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}
-            <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
-          </p>
-        </ServiceAside>
-      </div>
+      <PageSplit>
+        <TimelinePanel v-if="lanes.length || states.length" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'" />
+        <ServiceErrors :lines="frequent" :query="logQuery" />
+        <template #side>
+          <ServiceAside :service="s" :events="events" :neighbours="neighbours">
+            <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
+            <p v-if="twins || s.joined" class="svc__same">
+              {{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}
+              <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
+            </p>
+          </ServiceAside>
+        </template>
+      </PageSplit>
       <SelectionBar :points="points" :query="logQuery" />
     </template>
 
@@ -286,26 +287,6 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
 
 .svc__tabs {
   margin-bottom: 20px;
-}
-
-/* Charts and details side by side; on a narrow screen the details move down */
-.svc__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 22cqi, 400px);
-  gap: 12px;
-  align-items: start;
-}
-
-.svc__main {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-@container (max-width: 1080px) {
-  .svc__layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .svc h2 {

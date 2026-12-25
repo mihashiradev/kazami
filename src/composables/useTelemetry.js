@@ -43,7 +43,8 @@ export function hostSeries(p) {
         if (m.key === 'disk') v = base - (p.points - 1 - i) * 0.02 * (p.step / 15) + (rnd() - 0.5) * 0.2
         values.push(+clamp(v, m).toFixed(3))
       }
-      if (!host.online) values.fill(null, p.points - 3)
+      // Went silent as many minutes ago as the host list says
+      if (!host.online) values.fill(null, p.points - Math.ceil(host.silentMin / p.step))
       series[host.id][m.key] = values
     }
   }

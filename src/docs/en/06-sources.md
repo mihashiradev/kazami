@@ -5,7 +5,7 @@ description: How to connect OpenTelemetry, Prometheus and syslog without an agen
 
 The agent isn't the only way to send data to Kazami. Anything that sends telemetry on its own is a **source**. You find them in **Settings → Data sources**.
 
-![Sources](sources.jpg)
+![Data sources in the settings](sources.jpg)
 
 ## Connection methods
 

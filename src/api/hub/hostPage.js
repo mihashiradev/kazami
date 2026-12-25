@@ -3,14 +3,15 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { alertList, firing } from './alertList'
-import { usePresetCharts } from './charts'
+import { useLogBars, usePresetCharts } from './charts'
 import { NO_PROJECT, containerRowOf, hostRowOf, may } from './fleet'
 import { onChange } from './live'
 import { useProjects } from './projects'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { valueText } from '@/lib/alerting'
-import { bytesMb, lastValue } from '@/lib/format'
-import { axisLabels, stamp } from '@/lib/time'
+import { isProblem } from '@/lib/containerRows'
+import { bytesMb } from '@/lib/format'
+import { stamp } from '@/lib/time'
 import { t } from '@/i18n'
 
 // Host and container pages: info, charts from presets and events
@@ -22,7 +23,6 @@ const time = useTimeRange()
 function usePoints(data) {
   const times = computed(() => data.value.times)
   return {
-    axis: computed(() => axisLabels(times.value)),
     tips: computed(() => times.value.map((ms) => stamp(ms))),
     timeAt: (i) => times.value[i],
     period: computed(() => time.range.value.id),
@@ -75,10 +75,18 @@ function seriesOf(rows = {}, { scale = 1, order, name = (k) => k } = {}) {
   return keys.map((k) => ({ name: name(k), values: scaled(rows[k], scale) }))
 }
 
+/** The previous time as one line: the sum of series or one of them; undefined — there was no data then */
+function prevOf(rows = {}, { scale = 1, key = '' } = {}) {
+  const lists = key ? [rows[key]].filter(Boolean) : Object.values(rows)
+  if (!lists.some((l) => l.some((v) => v != null))) return undefined
+  return scaled(lists[0].map((_, i) => (lists.every((l) => l[i] == null) ? null : lists.reduce((n, l) => n + (l[i] ?? 0), 0))), scale)
+}
+
+const HOST_COMPARE = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds']
 const HOST_PRESETS = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds', 'host_swap', 'host_disk', 'host_disk_io', 'host_traffic', 'host_tcp', 'host_temp', 'host_disk_temp', 'host_fans', 'host_battery', 'host_procs', 'host_gpu', 'host_gpu_mem', 'host_gpu_temp', 'host_gpu_power']
 
 /** Sections of the host page; charts without data are not shown (no sensors — no temperature) */
-function hostSections(host, p) {
+function hostSections(host, { byId: p, before }) {
   const limit = (v) => ({ value: v, label: t('hosts.detail.threshold', { v: `${v} %` }) })
   const names = (map) => (k) => map[k] ?? k
   const swap = seriesOf(p.host_swap, { scale: GB, name: () => t('hosts.detail.used') })
@@ -87,15 +95,15 @@ function hostSections(host, p) {
       id: 'cpu',
       title: t('hosts.detail.cpu'),
       charts: [
-        { id: 'cpu-usage', title: t('hosts.detail.cpuUsage'), unit: '%', decimals: 1, stacked: true, max: 100, threshold: limit(90), series: seriesOf(p.host_cpu_modes, { order: ['user', 'system', 'iowait', 'steal', 'softirq', 'nice', 'irq'] }) },
-        { id: 'cpu-load', title: 'Load average', unit: '', decimals: 2, threshold: { value: host.cores, label: t('hosts.detail.cores', host.cores) }, series: seriesOf(p.host_load_avg, { order: ['1', '5', '15'], name: (n) => t('format.min', { n }) }) },
+        { id: 'cpu-usage', title: t('hosts.detail.cpuUsage'), unit: '%', decimals: 1, stacked: true, max: 100, threshold: limit(90), prev: prevOf(before.host_cpu_modes), series: seriesOf(p.host_cpu_modes, { order: ['user', 'system', 'iowait', 'steal', 'softirq', 'nice', 'irq'] }) },
+        { id: 'cpu-load', title: 'Load average', unit: '', decimals: 2, threshold: { value: host.cores, label: t('hosts.detail.cores', host.cores) }, prev: prevOf(before.host_load_avg, { key: '1' }), series: seriesOf(p.host_load_avg, { order: ['1', '5', '15'], name: (n) => t('format.min', { n }) }) },
       ],
     },
     {
       id: 'mem',
       title: t('hosts.chart.memory'),
       charts: [
-        { id: 'mem-usage', title: t('hosts.detail.ram'), unit: t('hosts.unit.gb'), decimals: 1, stacked: true, max: host.ramGb, series: seriesOf(p.host_mem_kinds, { scale: GB, order: ['apps', 'cache', 'buffers'], name: names({ apps: t('hosts.detail.memApps'), cache: t('hosts.detail.memCache'), buffers: t('hosts.detail.memBuffers') }) }) },
+        { id: 'mem-usage', title: t('hosts.detail.ram'), unit: t('hosts.unit.gb'), decimals: 1, stacked: true, max: host.ramGb, prev: prevOf(before.host_mem_kinds, { scale: GB, key: 'apps' }), series: seriesOf(p.host_mem_kinds, { scale: GB, order: ['apps', 'cache', 'buffers'], name: names({ apps: t('hosts.detail.memApps'), cache: t('hosts.detail.memCache'), buffers: t('hosts.detail.memBuffers') }) }) },
         { id: 'mem-swap', title: 'Swap', unit: t('hosts.unit.gb'), decimals: 2, series: swap.filter((s) => s.values.some(Boolean)) },
       ],
     },
@@ -152,7 +160,8 @@ export function useHostPage(id) {
     return { host, boxes: boxes.items, storage: storage.items }
   })
   const row = computed(() => page.data.value && hostRowOf(page.data.value.host))
-  const { data, failed } = usePresetCharts(() => (row.value ? { host: row.value.id } : null), HOST_PRESETS)
+  const { data, failed } = usePresetCharts(() => (row.value ? { host: row.value.id } : null), HOST_PRESETS, HOST_COMPARE)
+  const logs = useLogBars(() => (row.value ? { host: [row.value.id] } : null))
   const change = async (project) => {
     await api('patch', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: row.value.id }, body: { project } })
     await page.load()
@@ -164,7 +173,9 @@ export function useHostPage(id) {
     renamed: computed(() => (row.value && row.value.id !== id() ? row.value.id : null)),
     row,
     points: usePoints(data),
-    sections: computed(() => hostSections(row.value.host, data.value.byId)),
+    sections: computed(() => hostSections(row.value.host, data.value)),
+    /** Log lines of the host and its containers per bar; null — no logs */
+    logs,
     /** Disks, arrays and pools: empty if the agent does not know about them */
     storage: computed(() => page.data.value?.storage ?? []),
     containers: computed(() => page.data.value.boxes.map((c) => containerRowOf(c, row.value.status))),
@@ -192,10 +203,11 @@ export function useHostPage(id) {
 }
 
 const TONES = { die: 'crit', oom: 'crit', restart: 'warn', start: 'ok', create: 'ok' }
-function eventOf(e) {
+function eventOf(e, i) {
   const bad = e.kind === 'health' && e.detail === 'unhealthy'
   const key = e.kind === 'health' ? (bad ? 'unhealthy' : 'healthy') : e.kind
   return {
+    id: `${e.at}-${i}`,
     at: Date.parse(e.at),
     tone: e.kind === 'health' ? (bad ? 'warn' : 'ok') : (TONES[e.kind] ?? 'off'),
     text: e.kind === 'restart' ? t('containers.event.restart', e.times) : t(`containers.event.${key}`, { code: e.exitCode }),
@@ -203,21 +215,40 @@ function eventOf(e) {
   }
 }
 
+const CALM = 30 * 60_000 // longer without crashes means it is already another failure
+/** A failure still going on: { at, tone }. The start is the first crash in a series or the first failed check */
+function incidentOf(c, events) {
+  if (!isProblem(c)) return null
+  const tone = c.stateKey === 'unhealthy' ? 'warn' : 'crit'
+  const mine = events
+    .filter((e) => (tone === 'warn' ? e.kind === 'health' : ['die', 'oom', 'restart'].includes(e.kind)))
+    .map((e) => ({ at: Date.parse(e.at), good: e.kind === 'health' && e.detail !== 'unhealthy' }))
+    .sort((a, b) => b.at - a.at)
+  let at = null
+  for (const e of mine) {
+    if (e.good || (tone === 'crit' && at != null && at - e.at > CALM)) break
+    at = e.at
+  }
+  // A failing check without an event has no known start: startedAt is the launch, not the failure
+  return at == null && tone === 'warn' ? null : { at: at ?? Date.now() - c.sinceMin * 60_000, tone }
+}
+
 const CONTAINER_PRESETS = ['ctr_cpu', 'ctr_mem', 'ctr_traffic', 'ctr_disk_io']
-function containerCharts(c, p) {
+function containerCharts(c, { byId: p, before }) {
   const ways = { in: t('containers.chart.rx'), out: t('containers.chart.tx'), read: t('hosts.chart.read'), write: t('hosts.chart.write') }
   const name = (k) => ways[k]
   const cap = c.memLimitMb
   return [
-    { id: 'ctr-cpu', title: 'CPU', unit: '%', decimals: 1, series: seriesOf(p.ctr_cpu, { name: () => t('containers.chart.usage') }) },
+    { id: 'ctr-cpu', title: 'CPU', unit: '%', decimals: 1, prev: prevOf(before.ctr_cpu), series: seriesOf(p.ctr_cpu, { name: () => t('containers.chart.usage') }) },
     {
       id: 'ctr-mem', title: t('hosts.chart.memory'), unit: t('hosts.unit.mb'), decimals: 0,
       threshold: cap ? { value: cap, label: t('containers.chart.limit', { v: bytesMb(cap) }) } : null,
+      prev: prevOf(before.ctr_mem, { scale: MB }),
       series: seriesOf(p.ctr_mem, { scale: MB, name: () => 'RSS' }),
     },
     { id: 'ctr-net', title: t('hosts.chart.network'), unit: t('hosts.unit.kbps'), decimals: 1, series: seriesOf(p.ctr_traffic, { scale: 1024, order: ['in', 'out'], name }) },
     { id: 'ctr-io', title: t('hosts.chart.disk'), unit: t('hosts.unit.mbps'), decimals: 2, series: seriesOf(p.ctr_disk_io, { scale: MB, order: ['read', 'write'], name }) },
-  ].filter((x) => x.series.some((s) => lastValue(s.values) != null))
+  ].filter((x) => x.series.some((s) => s.values.some((v) => v != null)))
 }
 
 export function useContainerPage(hostId, name) {
@@ -232,7 +263,8 @@ export function useContainerPage(hostId, name) {
   })
   const host = computed(() => page.data.value && hostRowOf(page.data.value.host).host)
   const c = computed(() => page.data.value && containerRowOf(page.data.value.box))
-  const { data, failed } = usePresetCharts(() => (c.value ? { host: c.value.host, container: c.value.name } : null), CONTAINER_PRESETS)
+  const { data, failed } = usePresetCharts(() => (c.value ? { host: c.value.host, container: c.value.name } : null), CONTAINER_PRESETS, ['ctr_cpu', 'ctr_mem'])
+  const logs = useLogBars(() => (c.value ? { type: ['container'], host: [c.value.host], name: [c.value.name] } : null))
   return {
     state: page.state,
     failed: computed(() => page.failed.value || failed.value),
@@ -240,7 +272,10 @@ export function useContainerPage(hostId, name) {
     host,
     c,
     points: usePoints(data),
-    charts: computed(() => containerCharts(c.value, data.value.byId)),
+    charts: computed(() => containerCharts(c.value, data.value)),
+    logs,
+    /** A failure still going on: { at, tone } */
+    incident: computed(() => incidentOf(c.value, page.data.value.events)),
     events: computed(() => page.data.value.events.map(eventOf)),
     /** Start, stop or restart; the response comes when the agent has finished */
     act: (action) => api('post', '/orgs/{org}/hosts/{id}/containers/{name}/actions', { params: { org: org(), id: c.value.host, name: c.value.name }, body: { action } }),

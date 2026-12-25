@@ -12,4 +12,18 @@ export default {
     zoom: 'Zoom in',
     hintZoom: 'Drag across a chart to zoom into a time range',
   },
+  timeline: {
+    aria: 'Metrics over time',
+    logs: 'Logs',
+    lines: 'lines',
+    errors: 'error | errors',
+    warnings: '{n} warning | {n} warnings',
+    otherLines: 'other',
+    yesterday: '{v} yesterday',
+    weekAgo: '{v} a week ago',
+    yesterdayLegend: 'same time yesterday',
+    weekAgoLegend: 'same time a week ago',
+    ofMax: 'of {n}',
+    more: '{n} more',
+  },
 }

@@ -55,7 +55,7 @@ export const weekday = (ms) => {
 /** Axis labels: time up to a day and a half, then the day */
 export const axisLabels = (times) => times.map(times.at(-1) - times[0] > 36 * 3_600_000 ? dayShort : clock)
 
-const TICKS = [5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 10080].map((m) => m * 60_000)
+const TICKS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 10080].map((m) => m * 60_000)
 /** Round axis ticks: 14:00, 15:00… No more than max; day ticks are labeled with the day */
 export function roundTimes(from, to, max) {
   const step = TICKS.find((x) => (to - from) / x <= max) ?? TICKS.at(-1)

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Clock, Cpu, MemoryStick, Network, Server, TriangleAlert } from 'lucide-vue-next'
+import { Server, TriangleAlert } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useHostPage } from '@backend/hostPage'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
@@ -11,17 +11,22 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import ChartPanel from '@/components/charts/ChartPanel.vue'
-import GaugeTile from '@/components/hosts/GaugeTile.vue'
+import EventsCard from '@/components/aside/EventsCard.vue'
+import FactsCard from '@/components/aside/FactsCard.vue'
+import LinksCard from '@/components/aside/LinksCard.vue'
+import PageSplit from '@/components/aside/PageSplit.vue'
+import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
 import HostManage from '@/components/hosts/HostManage.vue'
-import ServiceCards from '@/components/services/ServiceCards.vue'
-import StorageTable from '@/components/hosts/StorageTable.vue'
+import StorageCard from '@/components/hosts/StorageCard.vue'
+import TopContainers from '@/components/hosts/TopContainers.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
-import { level, uptimeText } from '@/lib/hostRows'
-import { num, timeAgo } from '@/lib/format'
+import { hostEvents, uptimeText } from '@/lib/hostRows'
+import { hostGroups, logsLane, presence, stateParts } from '@/lib/lanes'
+import { typeLabel } from '@/lib/services'
+import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
 const route = useRoute()
@@ -29,13 +34,11 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, row, points, sections, storage, containers, services, alerts, manage } = useHostPage(() => route.params.id)
+const { state, failed, renamed, row, points, sections, logs, storage, containers, services, alerts, manage } = useHostPage(() => route.params.id)
 const host = computed(() => row.value?.host)
 const project = computed(() => row.value?.project)
 // A link with the old host name opens it under the new one
 watch(renamed, (name) => name && router.replace({ params: { ...route.params, id: name } }))
-
-const lvl = (key, value) => level(key, value, host.value).slice(3) || 'ok'
 
 const status = computed(() => {
   const h = host.value
@@ -45,29 +48,36 @@ const status = computed(() => {
   return { tone: 'ok', label: t('hosts.host.healthy') }
 })
 
-const hasSensor = computed(() => sections.value.some((s) => s.charts.some((c) => c.id === 'temp')))
-const gauges = computed(() => {
+const groups = computed(() => [...hostGroups(sections.value, host.value), ...(logs.value ? [{ key: 'logs', lanes: [logsLane(logs.value)] }] : [])])
+// The connection follows whether data was coming in: past interruptions are visible too
+const incident = computed(() => (host.value.online ? null : { at: Date.now() - host.value.silentMin * 60_000, tone: 'crit' }))
+const states = computed(() => (sections.value.length ? [{ id: host.value.id, name: host.value.id, label: status.value.label, parts: stateParts(presence(sections.value.flatMap((s) => s.charts)), points, incident.value) }] : []))
+
+const events = computed(() => hostEvents(host.value, alerts.value, containers.value))
+const facts = computed(() => {
   const h = host.value
-  const v = (k) => row.value[k]
-  const share = (x) => (x == null ? 0 : x / 100)
-  const temp = v('temp')
-  const memGb = v('mem') == null ? null : (h.ramGb * v('mem')) / 100
+  const f = (key, value, extra) => ({ key: t(`hosts.host.facts.${key}`), value, ...extra })
   return [
-    { key: 'cpu', label: 'CPU', value: num(v('cpu'), 1), unit: '%', ratio: share(v('cpu')), sub: `${h.cores} vCPU`, level: lvl('cpu', v('cpu')) },
-    { key: 'mem', label: t('hosts.chart.memory'), value: num(v('mem'), 1), unit: '%', ratio: share(v('mem')), sub: t('hosts.host.memSub', { used: num(memGb, 1), total: h.ramGb }), level: lvl('mem', v('mem')) },
-    { key: 'disk', label: t('hosts.host.diskLabel'), value: num(v('disk'), 1), unit: '%', ratio: share(v('disk')), sub: t('hosts.host.diskSub'), level: lvl('disk', v('disk')) },
-    { key: 'load', label: t('hosts.host.loadLabel'), value: num(v('load'), 2), unit: '', ratio: (v('load') ?? 0) / (h.cores || 1), sub: t('hosts.host.loadSub', h.cores), level: lvl('load', v('load')) },
-    { key: 'net', label: t('hosts.chart.network'), value: num(v('net'), v('net') < 10 ? 1 : 0), unit: t('hosts.unit.mbit'), ratio: null, sub: t('hosts.host.netSub'), level: 'ok' },
-    // There may be no sensor, on a virtual machine for example
-    ...(temp == null && !hasSensor.value ? [] : [{ key: 'temp', label: t('hosts.host.temp'), value: num(temp), unit: '°C', ratio: share(temp), sub: 'CPU package', level: temp >= 80 ? 'crit' : temp >= 70 ? 'warn' : 'ok' }]),
+    f('cpu', [`${h.cores} vCPU`, h.cpu].filter(Boolean).join(' · ')),
+    f('ram', t('hosts.unit.gbN', { n: h.ramGb })),
+    { key: 'IP', value: h.ip, mono: true, copy: h.ip !== '—' },
+    ...(h.kernel ? [f('kernel', h.kernel, { mono: true })] : []),
+    ...(h.docker ? [{ key: 'Docker', value: h.docker, mono: true }] : []),
+    f('uptime', uptimeText(h)),
+    f('agent', h.agent, { mono: true }),
+    ...(h.actions ? [f('control', t('hosts.host.facts.controlOn'))] : []),
   ]
 })
+const near = computed(() =>
+  (services?.value ?? []).map((x) => ({
+    id: x.id, to: `/services/${x.id}`, dot: x.dot, name: x.name,
+    note: x.total > 1 ? t('services.host.containersHere', { n: x.containers.filter((c) => c.host === host.value.id).length || 1, total: x.total }) : typeLabel(x),
+  })),
+)
 
 // ─── Section navigation: a click scrolls, scrolling highlights ───
 const NAV = computed(() => [
   ...sections.value.map((s) => ({ value: s.id, label: s.title })),
-  ...(storage.value.length ? [{ value: 'storage', label: t('hosts.storage.title') }] : []),
-  ...(services?.value.length ? [{ value: 'services', label: t('services.host.nav', { n: services.value.length }) }] : []),
   { value: 'containers', label: t('hosts.host.navContainers', { n: containers.value.length }) },
 ])
 const active = ref('cpu')
@@ -94,7 +104,7 @@ function spy(e) {
   if (locked || frame) return
   frame = requestAnimationFrame(() => {
     frame = 0
-    const els = [...document.querySelectorAll('.host-sec')]
+    const els = [...document.querySelectorAll('.host-page [data-sec]')]
     if (!els.length) return
     const scroller = e?.target instanceof Element ? e.target : document.scrollingElement
     // Scrolling inside nested blocks (the navigation itself, for example) does not count
@@ -102,7 +112,7 @@ function spy(e) {
     const atEnd = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 8
     const passed = els.filter((el) => el.getBoundingClientRect().top <= 140)
     const el = atEnd ? els.at(-1) : passed.at(-1) ?? els[0]
-    active.value = el.id.replace('sec-', '')
+    active.value = el.dataset.sec
   })
 }
 
@@ -150,15 +160,8 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
           {{ project.name }}
         </li>
         <li><Server :size="14" />{{ host.os }} · {{ host.arch }}</li>
-        <li><Cpu :size="14" />{{ host.cores }} vCPU</li>
-        <li><MemoryStick :size="14" />{{ t('hosts.unit.gbN', { n: host.ramGb }) }}</li>
-        <li><Network :size="14" /><span class="tnum">{{ host.ip }}</span></li>
-        <li><Clock :size="14" />{{ t('hosts.host.uptime', { v: uptimeText(host) }) }}</li>
-        <li class="host-head__agent">{{ t('hosts.host.agent', { v: host.agent }) }}<template v-if="host.actions"> · {{ t('hosts.host.actions') }}</template></li>
+        <li v-if="host.tags?.length" class="host-head__tags"><UiTag v-for="tag in host.tags" :key="tag" :tag="tag" /></li>
       </ul>
-      <div v-if="host.tags?.length" class="host-head__tags">
-        <UiTag v-for="tag in host.tags" :key="tag" :tag="tag" />
-      </div>
     </header>
 
     <div v-if="!host.online" class="host-banner">
@@ -174,35 +177,25 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
       </li>
     </ul>
 
-    <section class="host-gauges" :aria-label="t('hosts.host.gaugesAria')">
-      <GaugeTile v-for="g in gauges" :key="g.key" v-bind="g" />
-    </section>
-
     <nav class="host-nav" :aria-label="t('hosts.host.sections')">
       <UiSegmented :model-value="active" :options="NAV" size="sm" :label="t('hosts.host.sections')" @update:model-value="goTo" />
     </nav>
 
-    <section v-for="s in sections" :id="`sec-${s.id}`" :key="s.id" class="host-sec">
-      <h2>{{ s.title }}</h2>
-      <div class="host-sec__grid">
-        <ChartPanel v-for="c in s.charts" :key="c.id" :chart="c" :labels="points.axis.value" :tip-labels="points.tips.value" />
-      </div>
-    </section>
+    <PageSplit>
+      <TimelinePanel v-if="sections.length" :groups="groups" :states="states" :state-title="t('hosts.host.link')" :incident="incident" :points="points" />
+      <p v-else-if="state === 'ready'" class="host-page__none">{{ t('hosts.host.noCharts') }}</p>
+      <template #side>
+        <EventsCard :events="events" :empty="t('hosts.host.event.noEvents')" />
+        <TopContainers v-if="containers.some((c) => c.cpuNow != null)" :containers="containers" />
+        <StorageCard v-if="storage.length" :items="storage" />
+        <LinksCard v-if="near.length" :title="t('services.host.title')" :items="near" />
+        <FactsCard :facts="facts" />
+      </template>
+    </PageSplit>
 
     <SelectionBar v-if="sections.length" :points="points" :query="{ host: host.id }" />
-    <p v-else-if="state === 'ready'" class="host-page__none">{{ t('hosts.host.noCharts') }}</p>
 
-    <section v-if="storage.length" id="sec-storage" class="host-sec">
-      <h2>{{ t('hosts.storage.title') }}</h2>
-      <StorageTable :items="storage" />
-    </section>
-
-    <section v-if="services?.length" id="sec-services" class="host-sec">
-      <h2>{{ t('services.host.title') }} <span class="tnum">{{ t('services.host.count', { n: services.length }) }}</span></h2>
-      <ServiceCards :services="services" :host="host.id" />
-    </section>
-
-    <section id="sec-containers" class="host-sec">
+    <section id="sec-containers" class="host-sec" data-sec="containers">
       <h2>
         {{ t('hosts.host.containers') }}
         <span class="tnum">{{ t('hosts.host.containersRunning', { running: host.containers.running, total: host.containers.total }) }}</span>
@@ -245,7 +238,9 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 }
 
 .host-page__none {
-  padding: 24px 0;
+  padding: 18px 16px;
+  border-radius: var(--radius-card);
+  background: var(--surface-card-mist);
   font-size: 13.5px;
   color: var(--color-slate-gray);
 }
@@ -315,10 +310,6 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   color: var(--color-ash-gray);
 }
 
-.host-head__agent {
-  color: var(--color-ash-gray);
-}
-
 .host-head__tags {
   display: flex;
   flex-wrap: wrap;
@@ -355,13 +346,6 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   gap: 10px;
 }
 
-.host-gauges {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
 /* The navigation sticks under the top bar */
 .host-nav {
   position: sticky;
@@ -374,7 +358,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 
 .host-sec {
   scroll-margin-top: 120px;
-  padding-top: 22px;
+  padding-top: 26px;
 }
 
 .host-sec h2 {
@@ -390,30 +374,6 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   font-size: 13px;
   font-weight: 400;
   color: var(--color-ash-gray);
-}
-
-.host-sec__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@container (max-width: 1180px) {
-  .host-gauges {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 760px) {
-  .host-sec__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container (max-width: 520px) {
-  .host-gauges {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1023.98px) {

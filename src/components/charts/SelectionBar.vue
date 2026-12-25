@@ -70,7 +70,7 @@ const link = computed(() =>
 <style scoped>
 .sel-bar {
   position: sticky;
-  bottom: 18px;
+  bottom: 44px; /* above the time axis of the chart panel */
   z-index: 20;
   display: flex;
   align-items: center;

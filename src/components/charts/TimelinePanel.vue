@@ -4,14 +4,16 @@ import LaneChart from '@/components/charts/LaneChart.vue'
 import { useCrosshair } from '@/composables/useCrosshair'
 import { useElementSize } from '@/composables/useElementSize'
 import { bytesMb, num } from '@/lib/format'
+import { headAt, indexOf, lookBack } from '@/lib/lanes'
 import { roundTimes } from '@/lib/time'
 import { t } from '@/i18n'
 
-// A service over time: state, readings and logs one under another on one axis.
+// A service, container or host over time: state, readings and logs one under another on one axis.
 // The cursor is shared: you see what happened to everything else at the moment of the failure
 const props = defineProps({
-  groups: { type: Array, required: true }, // [{ key, title, note, legend, lanes }]
-  states: { type: Array, default: () => [] },
+  groups: { type: Array, required: true }, // [{ key, title, note?, legend?, lanes }], lanes come from lib/lanes
+  states: { type: Array, default: () => [] }, // [{ id, name, to?, label, parts }]
+  stateTitle: { type: String, default: () => t('services.list.state') },
   incident: { type: Object, default: null }, // { at, tone }
   points: { type: Object, required: true },
 })
@@ -30,67 +32,80 @@ const ticks = computed(() => roundTimes(start.value, end.value, Math.max(2, Math
 const cursor = computed(() => (hover.value == null || hover.value >= count.value ? null : { x: (hover.value / (count.value - 1)) * width.value, text: props.points.tips.value[hover.value] }))
 const zone = computed(() => (props.incident ? { x: Math.max(0, Math.min(1, share(props.incident.at))), tone: props.incident.tone } : null))
 const compared = computed(() => props.groups.some((g) => g.lanes.some((l) => l.prev)))
-const week = computed(() => props.points.period.value === '7d')
+const week = computed(() => lookBack(end.value - start.value) > 86_400_000)
 
-const index = computed(() => (hover.value == null || hover.value >= count.value ? count.value - 1 : hover.value))
+/** The point under the cursor, or the last one without it. The agent may not have sent the freshest points yet */
+function index(lane) {
+  if (hover.value != null && hover.value < count.value) return indexOf(lane, hover.value, count.value)
+  const last = lane.series[0].values.length - 1
+  for (let i = last; i >= Math.max(0, last - 2); i--) if (lane.series.some((s) => s.values[i] != null)) return i
+  return last
+}
 const show = (lane, v) => (v == null ? '—' : lane.bytes ? bytesMb(v) : num(v, lane.decimals))
-const sum = (lane, i) => (lane.stacked ? lane.series.reduce((n, s) => (s.values[i] == null ? n : (n ?? 0) + s.values[i]), null) : lane.series[0].values[i])
 const swatch = (lane, k) => lane.colors?.[k] ?? `var(--series-${(k % 5) + 1})`
 
-/** The number on the left: under the cursor, or the last one without it. For logs without a cursor, the total for the period */
-function head(lane) {
-  const i = index.value
-  if (lane.total && hover.value == null) return { value: num(lane.total.value), unit: lane.total.label, level: lane.total.level }
-  const value = sum(lane, i)
-  return { value: show(lane, value), unit: lane.bytes || value == null ? '' : lane.total ? t('services.page.linesUnit') : lane.unit, level: hover.value == null ? lane.level : 'ok' }
+/** The number on the left. For logs without a cursor, the total for the period */
+function headOf(lane) {
+  const i = index(lane)
+  if (lane.total && hover.value == null) return { value: num(lane.total.value), unit: lane.total.label, level: lane.total.level, sub: lane.sub }
+  const { value, name } = headAt(lane, i)
+  const past = lane.prev && t(week.value ? 'charts.timeline.weekAgo' : 'charts.timeline.yesterday', { v: show(lane, lane.prev[i]) })
+  return {
+    value: show(lane, value),
+    unit: lane.bytes || value == null ? '' : lane.unit,
+    level: lane.levelOf?.(value) ?? (hover.value == null ? lane.level : 'ok') ?? 'ok',
+    sub: [lane.head === 'max' && lane.series.length > 1 && name, lane.subOf?.(value), !lane.total && lane.sub, past].filter(Boolean).join(' · '),
+  }
 }
-const past = (lane) => (lane.prev ? t(week.value ? 'services.page.weekAgo' : 'services.page.yesterday', { v: show(lane, lane.prev[index.value]) }) : '')
-const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
+
+const NAMES = 5 // names in the label; the rest are in the tooltip under the cursor
+const rows = computed(() => props.groups.map((g) => ({ ...g, lanes: g.lanes.map((lane) => ({ lane, head: lane.kind === 'mirror' ? null : headOf(lane), at: index(lane), names: lane.series.length > 1 && !g.legend?.length ? lane.series.slice(0, NAMES) : [] })) })))
 </script>
 
 <template>
-  <section class="tl" :aria-label="t('services.page.timeline')">
+  <section class="tl" :aria-label="t('charts.timeline.aria')">
     <div v-if="states.length" class="tl__states">
       <div v-for="(s, k) in states.slice(0, MAX)" :key="s.id" class="tl__row">
         <span class="tl__state">
-          <template v-if="states.length === 1">{{ t('services.list.state') }}</template>
+          <template v-if="states.length === 1">{{ stateTitle }}</template>
           <RouterLink v-else :to="s.to">{{ s.name }}</RouterLink>
         </span>
         <div class="tl__strip" role="img" :aria-label="`${s.name}: ${s.label}`">
           <i v-for="p in s.parts" :key="p.from" :class="`is-${p.tone}`" :style="{ flexGrow: p.to - p.from }" />
         </div>
-        <button v-if="k === MAX - 1 && states.length > MAX" type="button" class="tl__more" @click="$emit('containers')">{{ t('services.page.more', { n: states.length - MAX }) }}</button>
+        <button v-if="k === MAX - 1 && states.length > MAX" type="button" class="tl__more" @click="$emit('containers')">{{ t('charts.timeline.more', { n: states.length - MAX }) }}</button>
       </div>
     </div>
 
-    <div v-for="(g, n) in groups" :key="g.key" class="tl__group">
+    <section v-for="(g, n) in rows" :id="g.title ? `sec-${g.key}` : null" :key="g.key" class="tl__group" :data-sec="g.title ? g.key : null">
       <header v-if="g.title" class="tl__head">
         <h2>{{ g.title }}</h2>
         <span v-if="g.note">{{ g.note }}</span>
-        <ul v-if="g.legend.length" class="tl__legend">
+        <ul v-if="g.legend?.length" class="tl__legend">
           <li v-for="(name, k) in g.legend" :key="name"><i :style="{ background: `var(--series-${(k % 5) + 1})` }" />{{ name }}</li>
         </ul>
-        <span v-if="n === 0 && compared" class="tl__prev"><i />{{ week ? t('services.page.weekAgoLegend') : t('services.page.yesterdayLegend') }}</span>
+        <span v-if="n === 0 && compared" class="tl__prev"><i />{{ t(week ? 'charts.timeline.weekAgoLegend' : 'charts.timeline.yesterdayLegend') }}</span>
       </header>
 
-      <div v-for="lane in g.lanes" :key="lane.id" class="tl__row tl__lane">
+      <div v-for="{ lane, head, at, names } in g.lanes" :key="lane.id" class="tl__row tl__lane">
         <div class="tl__info">
           <h3>{{ lane.title }}</h3>
-          <p v-if="lane.kind === 'mirror'" class="tl__pair tnum">
-            <span v-for="(s, k) in lane.series" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}<b>{{ show(lane, s.values[index]) }}</b></span>
+          <p v-if="!head" class="tl__pair tnum">
+            <span v-for="(s, k) in lane.series" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}<b>{{ show(lane, s.values[at]) }}</b></span>
             <small>{{ lane.unit }}</small>
           </p>
           <template v-else>
-            <p class="tl__value tnum" :class="`is-${head(lane).level}`">{{ head(lane).value }}<small>{{ head(lane).unit }}</small></p>
-            <p v-if="under(lane)" class="tl__sub tnum">{{ under(lane) }}</p>
-            <ul v-if="lane.series.length > 1 && !g.legend.length" class="tl__legend">
-              <li v-for="(s, k) in lane.series" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}</li>
+            <p class="tl__value tnum" :class="`is-${head.level}`">{{ head.value }}<small>{{ head.unit }}</small></p>
+            <p v-if="head.sub" class="tl__sub tnum" :title="head.sub">{{ head.sub }}</p>
+            <ul v-if="names.length" class="tl__legend">
+              <li v-for="(s, k) in names" :key="s.name"><i :style="{ background: swatch(lane, k) }" />{{ s.name }}</li>
+              <li v-if="lane.series.length > names.length">{{ t('charts.timeline.more', { n: lane.series.length - names.length }) }}</li>
             </ul>
           </template>
         </div>
-        <LaneChart :lane="lane" :incident="zone" :height="lane.kind !== 'mirror' && lane.series.length > 1 && !g.legend.length ? 104 : 92" />
+        <LaneChart :lane="lane" :count="count" :incident="zone" :height="names.length ? 98 : 84" />
       </div>
-    </div>
+    </section>
 
     <div class="tl__row tl__axis" aria-hidden="true">
       <span />
@@ -105,6 +120,7 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
 <style scoped>
 .tl {
   --scale: 58px;
+  --gap: 16px; /* air between lanes */
   container-type: inline-size;
   min-width: 0;
   padding: 16px 8px 6px 20px;
@@ -121,7 +137,7 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
 .tl__states {
   display: grid;
   gap: 7px;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
 }
 
 .tl__states .tl__row {
@@ -176,13 +192,17 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
 }
 
 /* ——— Group ——— */
+.tl__group {
+  scroll-margin-top: 120px;
+}
+
 .tl__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 14px;
   margin-right: 12px;
-  padding: 10px 0 8px;
+  padding: 4px 0 12px;
   font-size: 12px;
   color: var(--color-slate-gray);
 }
@@ -193,8 +213,13 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
   color: var(--color-ink-black);
 }
 
-.tl__group + .tl__group .tl__head {
-  padding-top: 18px;
+.tl__group + .tl__group {
+  margin-top: 34px;
+}
+
+/* Without a heading this continues the previous group */
+.tl__group + .tl__group:not([data-sec]) {
+  margin-top: var(--gap);
 }
 
 .tl__prev {
@@ -233,8 +258,8 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
 }
 
 /* ——— Lane ——— */
-.tl__lane {
-  border-top: 1px solid var(--line);
+.tl__lane + .tl__lane {
+  margin-top: var(--gap);
 }
 
 .tl__info {
@@ -242,7 +267,7 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  padding: 6px 14px 6px 0;
+  padding-right: 16px;
 }
 
 .tl__info h3 {
@@ -317,8 +342,8 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
   position: sticky;
   bottom: 0;
   z-index: 2;
+  margin-top: 6px;
   padding-bottom: 6px;
-  border-top: 1px solid var(--line);
   background: var(--surface-card-mist);
 }
 
@@ -352,6 +377,10 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
 
 /* Narrow: the label is above the chart, not to the left */
 @container (max-width: 680px) {
+  .tl__group {
+    --gap: 24px;
+  }
+
   .tl__row,
   .tl__states .tl__row {
     grid-template-columns: minmax(0, 1fr);
@@ -366,7 +395,7 @@ const under = (lane) => [lane.sub, past(lane)].filter(Boolean).join(' · ')
   }
 
   .tl__info {
-    padding: 12px 12px 2px 0;
+    padding: 0 12px 8px 0;
   }
 
   .tl__pair small {

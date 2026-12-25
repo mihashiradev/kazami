@@ -29,7 +29,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         <li v-for="h in hosts.slice(0, MAX)" :key="h.id">
           <RouterLink :to="`/hosts/${h.id}`"><UiStatusDot :status="h.status" /><b>{{ h.id }}</b><small class="tnum">{{ host(h) }}</small></RouterLink>
         </li>
-        <li v-if="hosts.length > MAX"><button type="button" @click="$emit('containers')">{{ t('services.page.more', { n: hosts.length - MAX }) }}</button></li>
+        <li v-if="hosts.length > MAX"><button type="button" @click="$emit('containers')">{{ t('charts.timeline.more', { n: hosts.length - MAX }) }}</button></li>
       </ul>
       <p v-else>{{ t('services.page.noHosts') }}</p>
     </div>
@@ -40,7 +40,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         <li v-for="c in containers.slice(0, MAX)" :key="c.id">
           <RouterLink :to="`/hosts/${c.host}/containers/${c.name}`"><UiStatusDot :status="c.state.dot" /><b>{{ c.name }}</b><small>{{ c.host }} · {{ c.state.label }}</small></RouterLink>
         </li>
-        <li v-if="containers.length > MAX"><button type="button" @click="$emit('containers')">{{ t('services.page.more', { n: containers.length - MAX }) }}</button></li>
+        <li v-if="containers.length > MAX"><button type="button" @click="$emit('containers')">{{ t('charts.timeline.more', { n: containers.length - MAX }) }}</button></li>
       </ul>
       <p v-else>{{ service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
     </div>

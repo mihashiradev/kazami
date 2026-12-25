@@ -7,16 +7,17 @@ import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiCopyButton from '@/components/ui/UiCopyButton.vue'
-import ChartPanel from '@/components/charts/ChartPanel.vue'
-import GaugeTile from '@/components/hosts/GaugeTile.vue'
+import EventsCard from '@/components/aside/EventsCard.vue'
+import FactsCard from '@/components/aside/FactsCard.vue'
+import PageSplit from '@/components/aside/PageSplit.vue'
+import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
 import ContainerActions from '@/components/containers/ContainerActions.vue'
-import ContainerEvents from '@/components/containers/ContainerEvents.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
-import { bytesMb, duration, lastValue, num } from '@/lib/format'
+import { bytesMb, duration, num } from '@/lib/format'
+import { containerLanes, logsLane, presence, stateParts } from '@/lib/lanes'
 import { t } from '@/i18n'
 
 const route = useRoute()
@@ -24,28 +25,22 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state: page, failed, renamed, host, c, points, charts, events, act } = useContainerPage(
+const { state: page, failed, renamed, host, c, points, charts, logs, incident, events, act } = useContainerPage(
   () => route.params.id,
   () => route.params.name,
 )
 watch(renamed, (id) => id && router.replace({ params: { ...route.params, id } }))
 const state = computed(() => c.value.state)
-const alive = computed(() => ['running', 'restarting'].includes(c.value.status))
 
-const gauges = computed(() => {
-  const ctr = c.value
-  const mem = ctr.memNow
-  const net = charts.value.find((x) => x.id === 'ctr-net')?.series
-  const speed = (i) => num(net?.[i] ? lastValue(net[i].values) : null)
-  const memRatio = ctr.memRatio
-  const lv = (r, w, k) => (r == null ? 'ok' : r >= k ? 'crit' : r >= w ? 'warn' : 'ok')
-  return [
-    { key: 'cpu', label: 'CPU', value: num(ctr.cpuNow, 1), unit: '%', ratio: (ctr.cpuNow ?? 0) / 100, sub: t('containers.page.cpuSub', { n: host.value.cores }), level: lv((ctr.cpuNow ?? 0) / 100, 0.6, 0.85) },
-    { key: 'mem', label: t('hosts.chart.memory'), value: bytesMb(mem), unit: '', ratio: memRatio ?? 0, sub: t('containers.chart.limit', { v: bytesMb(ctr.memLimitMb) }), level: lv(memRatio, 0.8, 0.95) },
-    { key: 'net', label: t('hosts.chart.network'), value: alive.value && net ? `${speed(0)} / ${speed(1)}` : '—', unit: t('hosts.unit.kbps'), ratio: null, sub: t('containers.page.netSub'), level: 'ok' },
-    { key: 'restarts', label: t('containers.page.restarts'), value: String(ctr.restarts), unit: '', ratio: null, sub: t('containers.page.restartsHour'), level: ctr.restarts > 2 ? 'crit' : 'ok' },
-  ]
-})
+const groups = computed(() =>
+  [
+    { key: 'resources', title: t('services.page.resources'), lanes: containerLanes(charts.value, c.value, host.value.cores) },
+    { key: 'logs', lanes: logs.value ? [logsLane(logs.value)] : [] },
+  ].filter((g) => g.lanes.length),
+)
+// The bar follows whether data was coming in: the container could have stopped before the current failure too
+const states = computed(() => (charts.value.length ? [{ id: c.value.id, name: c.value.name, label: state.value.label, parts: stateParts(presence(charts.value), points, incident.value) }] : []))
+const sinceMin = computed(() => (incident.value ? Math.max(0, Math.round((Date.now() - incident.value.at) / 60_000)) : null))
 
 // Stack and service. In Swarm a container name is a slot in a service, so we say who manages it
 const origin = computed(() => [c.value.compose, c.value.service].filter(Boolean).join(' / '))
@@ -63,13 +58,16 @@ const details = computed(() => {
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
     { key: ctr.swarm ? 'Swarm' : 'Compose', value: origin.value || '—' },
     ...(ctr.serviceId ? [{ key: t('services.open'), value: ctr.service, to: `/services/${ctr.serviceId}` }] : []),
+    // The hub knows the limit while the container is running; without a limit the response has all of the host memory
+    ...(ctr.memLimitMb ? [{ key: t('services.page.memLimit'), value: ctr.memLimitMb < host.value.ramGb * 1024 * 0.95 ? bytesMb(ctr.memLimitMb) : t('services.page.noLimit') }] : []),
+    ...(ctr.restarts ? [{ key: t('containers.page.restarts'), value: t('containers.page.restartsN', { n: num(ctr.restarts) }) }] : []),
     { key: t('containers.page.network'), value: ctr.network, mono: true },
     { key: t('containers.page.ports'), value: ctr.ports.length ? ctr.ports.join(', ') : t('containers.page.notPublished'), mono: !!ctr.ports.length },
     { key: 'Restart policy', value: ctr.swarm ? 'Swarm' : ctr.restartPolicy, mono: !ctr.swarm },
     { key: 'Healthcheck', value: ctr.health === 'unhealthy' ? t('containers.page.failing') : ctr.status === 'running' && ctr.health === 'healthy' ? t('containers.page.passing') : '—' },
     {
       key: { running: t('containers.page.started'), restarting: t('containers.page.failingSince') }[ctr.status] ?? t('containers.page.stoppedAt'),
-      value: ctr.startedMin == null ? '—' : t('containers.ago', { v: duration(ctr.startedMin) }),
+      value: ctr.startedMin == null ? '—' : t('containers.ago', { v: duration((ctr.status === 'restarting' && sinceMin.value) || ctr.startedMin) }),
     },
     ...control.value,
   ]
@@ -115,37 +113,19 @@ const crumbs = computed(() => [
     <p v-if="c.removed" class="ctr-removed">{{ t('containers.page.removed') }}</p>
     <div v-if="c.reason && c.status !== 'stopped' && c.status !== 'unknown'" class="ctr-issue" :class="`is-${state.tone}`">
       <strong>{{ c.status === 'restarting' ? t('containers.page.issueRestarting') : c.status === 'exited' ? t('containers.page.issueExited') : t('containers.page.issueUnhealthy') }}</strong>
-      <span>{{ c.reason }} · {{ t('containers.ago', { v: duration(c.sinceMin) }) }}</span>
+      <span>{{ c.reason }}<template v-if="sinceMin != null"> · {{ t('containers.ago', { v: duration(sinceMin) }) }}</template></span>
     </div>
 
-    <section class="ctr-gauges" :aria-label="t('hosts.host.gaugesAria')">
-      <GaugeTile v-for="g in gauges" :key="g.key" v-bind="g" />
-    </section>
-
-    <div class="ctr-layout">
-      <div class="ctr-charts">
-        <ChartPanel v-for="ch in charts" :key="ch.id" :chart="ch" :labels="points.axis.value" :tip-labels="points.tips.value" :height="150" />
-        <p v-if="page === 'ready' && !charts.length" class="ctr-nocharts">{{ t('containers.page.noCharts') }}</p>
-      </div>
-
-      <aside class="ctr-details" :aria-label="t('containers.page.detailsAria')">
-        <h2>{{ t('containers.page.details') }}</h2>
-        <dl>
-          <div v-for="d in details" :key="d.key" class="ctr-details__row">
-            <dt>{{ d.key }}</dt>
-            <dd :class="{ mono: d.mono }">
-              <RouterLink v-if="d.to" :to="d.to" class="ctr-head__link">{{ d.value }}</RouterLink>
-              <span v-else>{{ d.value }}</span>
-              <UiCopyButton v-if="d.copy" :text="d.value" compact class="ctr-details__copy" :label="t('hosts.copyField', { name: d.key })" />
-            </dd>
-          </div>
-        </dl>
-      </aside>
-    </div>
+    <PageSplit>
+      <TimelinePanel v-if="charts.length" :groups="groups" :states="states" :incident="incident" :points="points" />
+      <p v-else-if="page === 'ready'" class="ctr-nocharts">{{ t('containers.page.noCharts') }}</p>
+      <template #side>
+        <EventsCard :events="events" :empty="t('containers.page.noEvents')" />
+        <FactsCard :facts="details" />
+      </template>
+    </PageSplit>
 
     <SelectionBar v-if="charts.length" :points="points" :query="{ host: host.id, name: c.name }" />
-
-    <ContainerEvents v-if="events" :events="events" />
 
     <section v-if="points.logs" class="ctr-logs">
       <h2>
@@ -271,15 +251,7 @@ const crumbs = computed(() => [
   background: rgb(212 137 42 / 0.1);
 }
 
-.ctr-gauges {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
 .ctr-nocharts {
-  grid-column: 1 / -1;
   padding: 18px 16px;
   font-size: 13px;
   color: var(--color-slate-gray);
@@ -287,125 +259,14 @@ const crumbs = computed(() => [
   border-radius: var(--radius-card);
 }
 
-.ctr-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 12px;
-  align-items: start;
-}
-
-.ctr-charts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.ctr-details {
-  padding: 16px 18px 10px;
-  border-radius: var(--radius-card);
-  background: var(--surface-card-mist);
-}
-
-.ctr-details h2,
-.ctr-logs h2 {
-  margin-bottom: 10px;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.ctr-details__row {
-  display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-  min-height: 36px;
-  padding-block: 6px;
-  font-size: 13px;
-}
-
-.ctr-details__row + .ctr-details__row {
-  border-top: 1px solid var(--line);
-}
-
-.ctr-details__row dt {
-  color: var(--color-slate-gray);
-}
-
-.ctr-details__row dd {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.ctr-details__row dd span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.ctr-details__copy {
-  flex: none;
-  margin-left: auto;
-  color: var(--color-ash-gray);
-  background: transparent;
-  box-shadow: none;
-}
-
-.ctr-details__copy:hover {
-  color: var(--color-ink-black);
-  background: rgb(var(--tone) / 0.05);
-}
-
-.ctr-details__copy.is-done {
-  color: var(--status-ok);
-}
-
 .ctr-logs {
   margin-top: 28px;
 }
 
-@container (min-width: 1700px) {
-  .ctr-charts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 1080px) {
-  .ctr-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ctr-details dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 32px;
-  }
-
-  .ctr-details__row:nth-child(2) {
-    border-top: 0;
-  }
-}
-
-@container (max-width: 640px) {
-  .ctr-details dl {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ctr-details__row:nth-child(2) {
-    border-top: 1px solid var(--line);
-  }
-}
-
-@container (max-width: 760px) {
-  .ctr-gauges {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container (max-width: 640px) {
-  .ctr-charts {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.ctr-logs h2 {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 @media (max-width: 1023.98px) {

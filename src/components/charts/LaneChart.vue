@@ -4,21 +4,25 @@ import { useElementSize } from '@/composables/useElementSize'
 import { usePlotPointer } from '@/composables/usePlotPointer'
 import { runs } from '@/lib/chart'
 import { bytesMb, num } from '@/lib/format'
+import { indexOf } from '@/lib/lanes'
 
-// Lane: a chart without its own frame and time axis: the page draws them, one for all lanes.
+// Lane: a chart on its own soft backing but without a time axis: the panel draws it, one for all lanes.
 // A line, stacked areas, bars (kind: bars) or a pair of series on both sides of zero (kind: mirror).
 const props = defineProps({
   lane: { type: Object, required: true }, // { series, kind, stacked, prev, threshold, min, max, unit, decimals, bytes, colors }
   // A failure that is still going on: { x: fraction of the width, tone }
   incident: { type: Object, default: null },
-  height: { type: Number, default: 92 },
+  // Time points in the panel. Bars may have their own, sparser grid
+  count: { type: Number, required: true },
+  height: { type: Number, default: 84 },
 })
 
-const PAD = { top: 12, bottom: 8 }
+const PAD = { top: 11, bottom: 0 }
 const uid = useId()
 const plot = ref(null)
 const { width } = useElementSize(plot)
-const count = computed(() => props.lane.series[0]?.values.length ?? 0)
+const count = computed(() => props.count)
+const size = computed(() => props.lane.series[0]?.values.length ?? 0)
 const { hover, selection, on } = usePlotPointer({ plot, count, width })
 const inside = ref(false) // the tooltip is needed only on the lane under the mouse
 
@@ -29,7 +33,7 @@ const color = (k) => props.lane.colors?.[k] ?? `var(--series-${(k % 5) + 1})`
 // Top of each series: for stacked ones, the sum with the previous
 const tops = computed(() => {
   if (!props.lane.stacked) return props.lane.series.map((s) => s.values)
-  const acc = Array(count.value).fill(0)
+  const acc = Array(size.value).fill(0)
   return props.lane.series.map((s) => s.values.map((v, i) => (v == null ? null : (acc[i] += v))))
 })
 
@@ -51,11 +55,14 @@ const high = computed(() => {
 const mid = computed(() => (mirror.value ? props.height / 2 : props.height - PAD.bottom))
 const span = computed(() => mid.value - PAD.top)
 const xAt = (i) => (count.value > 1 ? (i / (count.value - 1)) * width.value : 0)
+const own = computed(() => size.value !== count.value) // bars on their own grid
+const barAt = (i) => (own.value ? ((i + 0.5) / size.value) * width.value : xAt(i))
 const yAt = (v, dir = 1) => mid.value - (Math.max(0, v - low.value) / (high.value - low.value)) * span.value * dir
 
 // ——— Shapes ———
 const r = (v) => Math.round(v * 10) / 10
-const path = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r(x)},${r(y)}`).join('')
+// A lone point between gaps is visible too
+const path = (pts) => (pts.length === 1 ? `M${r(pts[0][0] - 1)},${r(pts[0][1])}h2` : pts.map(([x, y], i) => `${i ? 'L' : 'M'}${r(x)},${r(y)}`).join(''))
 const dots = (values, dir) => values.map((v, i) => (v == null ? null : [xAt(i), yAt(v, dir)]))
 const line = (values, dir) => runs(dots(values, dir)).map(path).join('')
 
@@ -64,6 +71,7 @@ const layers = computed(() =>
     const dir = mirror.value && k ? -1 : 1
     const under = props.lane.stacked && k ? tops.value[k - 1] : null
     const area = runs(values.map((v, i) => (v == null ? null : [xAt(i), yAt(v, dir), under ? yAt(under[i] ?? 0) : mid.value])))
+      .filter((run) => run.length > 1)
       .map((run) => `${path(run)}${[...run].reverse().map(([x, , y]) => `L${r(x)},${r(y)}`).join('')}Z`)
       .join('')
     return { color: color(k), line: line(values, dir), area }
@@ -72,7 +80,7 @@ const layers = computed(() =>
 
 const columns = computed(() => {
   if (!bars.value) return []
-  const w = Math.max(1, (width.value / count.value) * 0.62)
+  const w = Math.max(1, (width.value / size.value) * 0.62)
   return props.lane.series.map((s, k) => ({
     color: color(k),
     d: s.values
@@ -80,7 +88,7 @@ const columns = computed(() => {
         if (!v) return ''
         const top = yAt(tops.value[k][i])
         const h = Math.max(1, yAt(tops.value[k][i] - v) - top)
-        const x = Math.min(width.value - w, Math.max(0, xAt(i) - w / 2))
+        const x = Math.min(width.value - w, Math.max(0, barAt(i) - w / 2))
         return `M${r(x)},${r(top)}h${r(w)}v${r(h)}h${r(-w)}Z`
       })
       .join(''),
@@ -98,7 +106,7 @@ const text = (v) => (props.lane.bytes ? bytesMb(v) : num(v, v < 10 && !Number.is
 const scale = computed(() => [
   // Next to the limit label the top of the scale is not needed
   ...(limitY.value != null && limitY.value < PAD.top + 14 ? [{ y: limitY.value, text: text(props.lane.threshold.value), limit: true }] : [{ y: PAD.top, text: text(high.value) }]),
-  mirror.value ? { y: props.height - PAD.top, text: text(high.value) } : { y: mid.value, text: text(low.value) },
+  { y: props.height - PAD.top + 3, text: text(mirror.value ? high.value : low.value) },
 ])
 
 const at = computed(() => (hover.value != null && hover.value < count.value ? hover.value : null))
@@ -107,10 +115,10 @@ const band = computed(() => {
   return s && s.b < count.value ? { x: xAt(s.a), w: Math.max(2, xAt(s.b) - xAt(s.a)) } : null
 })
 const tip = computed(() => {
-  const i = at.value
+  const i = at.value == null ? null : indexOf(props.lane, at.value, count.value)
   if (i == null || !inside.value || mirror.value || props.lane.series.length < 2) return null
   const rows = props.lane.series.map((s, k) => ({ name: s.name, color: color(k), value: s.values[i] == null ? '—' : props.lane.bytes ? bytesMb(s.values[i]) : num(s.values[i], props.lane.decimals) }))
-  return { x: xAt(i), left: xAt(i) > width.value / 2, rows }
+  return { x: xAt(at.value), left: xAt(at.value) > width.value / 2, rows }
 })
 </script>
 
@@ -119,7 +127,7 @@ const tip = computed(() => {
     <div ref="plot" class="lane__plot" :class="{ 'is-selectable': selection }" v-on="on" @pointerenter="inside = true" @pointerout="inside = false" @pointerover="inside = true">
       <svg v-if="width" :width="width" :height="height" aria-hidden="true">
         <rect v-if="incident" :x="incident.x * width" y="0" :width="(1 - incident.x) * width" :height="height" class="lane__incident" :class="`is-${incident.tone}`" />
-        <line x1="0" :x2="width" :y1="Math.round(mid) + 0.5" :y2="Math.round(mid) + 0.5" class="lane__base" />
+        <line v-if="mirror" x1="0" :x2="width" :y1="Math.round(mid) + 0.5" :y2="Math.round(mid) + 0.5" class="lane__base" />
 
         <template v-if="bars"><path v-for="(c, k) in columns" :key="k" :d="c.d" :style="{ fill: c.color }" /></template>
         <template v-else>
@@ -137,15 +145,13 @@ const tip = computed(() => {
         </template>
 
         <rect v-if="band" :x="band.x" y="0" :width="band.w" :height="height" class="lane__band" />
-        <template v-if="at != null">
-          <line :x1="xAt(at)" :x2="xAt(at)" y1="0" :y2="height" class="lane__cross" />
-          <template v-if="!bars">
-            <template v-for="(values, k) in tops" :key="k">
-              <circle v-if="values[at] != null" :cx="xAt(at)" :cy="yAt(values[at], mirror && k ? -1 : 1)" r="3" class="lane__dot" :style="{ color: color(k) }" />
-            </template>
+        <template v-if="at != null && !bars">
+          <template v-for="(values, k) in tops" :key="k">
+            <circle v-if="values[at] != null" :cx="xAt(at)" :cy="yAt(values[at], mirror && k ? -1 : 1)" r="3" class="lane__dot" :style="{ color: color(k) }" />
           </template>
         </template>
       </svg>
+      <i v-if="at != null" class="lane__cross" :style="{ left: `${xAt(at)}px` }" />
 
       <ul v-if="tip" class="lane__tip" :class="{ 'is-left': tip.left }" :style="{ left: `${tip.x}px` }">
         <li v-for="row in tip.rows" :key="row.name"><i :style="{ background: row.color }" /><span>{{ row.name }}</span><b class="tnum">{{ row.value }}</b></li>
@@ -179,7 +185,8 @@ const tip = computed(() => {
 .lane__plot svg {
   position: absolute;
   inset: 0;
-  overflow: visible;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-paper-white) 62%, transparent);
 }
 
 .lane__base {
@@ -236,9 +243,15 @@ const tip = computed(() => {
   fill-opacity: 0.08;
 }
 
+/* The cursor runs through the gaps too: lanes are separate, but the moment is one */
 .lane__cross {
-  stroke: var(--color-ink-black);
-  stroke-opacity: 0.35;
+  position: absolute;
+  top: calc(var(--gap, 0px) / -2);
+  bottom: calc(var(--gap, 0px) / -2);
+  width: 1px;
+  background: var(--color-ink-black);
+  opacity: 0.35;
+  pointer-events: none;
 }
 
 .lane__dot {

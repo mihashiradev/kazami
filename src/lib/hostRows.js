@@ -1,6 +1,8 @@
 // Host rows for cards, table and map: threshold levels, sorting and grouping.
 // The rows themselves are prepared by the data source (@backend/fleet).
+import { isProblem } from '@/lib/containerRows'
 import { duration, mean } from '@/lib/format'
+import { t } from '@/i18n'
 
 /** Threshold level of a metric: '' | 'is-warn' | 'is-crit'. For load it depends on the number of cores. */
 export function level(key, value, host) {
@@ -66,4 +68,28 @@ export function groupSummary(rows) {
     total: rows.reduce((n, r) => n + r.host.containers.total, 0),
     alerts: rows.reduce((n, r) => n + r.alerts, 0),
   }
+}
+
+const ALERT_TONE = { critical: 'crit' }
+const RECENT = 7 * 1440 // minutes: older container starts are news to nobody
+const MOST = 14
+
+/**
+ * What has happened to the host, newest first: { id, at, tone, text, detail, to }.
+ * Built from what is already on the page: alerts, container failures and starts, server boot.
+ */
+export function hostEvents(host, alerts, containers) {
+  const at = (min) => Date.now() - min * 60_000
+  const link = (c) => `/hosts/${c.host}/containers/${c.name}`
+  const boot = uptimeMin(host)
+  return [
+    ...(host.online ? [] : [{ id: 'silent', at: at(host.silentMin), tone: 'crit', text: t('hosts.host.event.silent') }]),
+    ...alerts.map((a) => ({ id: `a${a.id}`, at: at(a.sinceMin), tone: ALERT_TONE[a.severity] ?? 'warn', text: a.name, detail: String(a.value ?? ''), to: '/alerts' })),
+    // The container list does not tell when a check stopped passing
+    ...containers.filter(isProblem).map((c) => ({ id: c.id, at: c.stateKey === 'unhealthy' ? null : at(c.sinceMin), tone: c.state.dot, text: `${c.name}: ${c.state.label}`, detail: c.reason, to: link(c) })),
+    ...containers.filter((c) => c.stateKey === 'ok' && c.startedMin != null && c.startedMin < RECENT).map((c) => ({ id: c.id, at: at(c.startedMin), tone: 'ok', text: t('hosts.host.event.started', { name: c.name }), detail: c.image, to: link(c) })),
+    ...(host.online && boot != null ? [{ id: 'boot', at: at(boot), tone: 'ok', text: t('hosts.host.event.booted') }] : []),
+  ]
+    .sort((a, b) => (b.at ?? Infinity) - (a.at ?? Infinity))
+    .slice(0, MOST)
 }
