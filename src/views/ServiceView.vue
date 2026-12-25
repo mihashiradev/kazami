@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plug, ScrollText } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
-import { useServicePage } from '@backend/services'
+import { join, split, useServicePage } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -33,37 +33,40 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, s, hosts, source, resources, rules, setRule, points } = useServicePage(() => route.params.id)
+const { state, s, twins, hosts, source, resources, rules, setRule, points } = useServicePage(() => route.params.id)
 const crumbs = [{ label: t('services.list.title'), to: '/services' }]
 
 const tabs = computed(() => [
   { value: 'summary', label: t('services.page.tabSummary') },
-  { value: 'copies', label: t('services.page.tabCopies', { n: s.value.total }) },
+  // A single container is visible anyway, in "Made of"
+  ...(s.value.total > 1 ? [{ value: 'containers', label: t(s.value.origin === 'otlp' ? 'services.page.tabInstances' : 'services.page.tabContainers', { n: s.value.total }) }] : []),
   { value: 'logs', label: t('services.page.tabLogs') },
   { value: 'rules', label: t('services.page.tabRules', { n: rules.value.length }) },
 ])
 const tab = computed({
-  get: () => (['copies', 'logs', 'rules'].includes(route.query.tab) ? route.query.tab : 'summary'),
+  get: () => (tabs.value.some((x) => x.value === route.query.tab) ? route.query.tab : 'summary'),
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'summary' ? undefined : v } }),
 })
 
 const gauges = computed(() => {
   const x = s.value
+  const many = x.total > 1
+  const sum = many ? t(x.origin === 'otlp' ? 'services.page.sumInstances' : 'services.page.sumContainers') : ''
   return [
     ...x.main.map(({ key, label, value, unit, sub, ratio = null, level = 'ok' }) => ({ key, label, value, unit, sub, ratio, level })),
-    { key: 'cpu', label: 'CPU', value: num(x.cpu, 1), unit: '%', sub: x.total > 1 ? t('services.page.cpuSub') : '' },
-    { key: 'ram', label: t('hosts.chart.memory'), value: bytesMb(x.mem), sub: x.total > 1 ? t('services.page.cpuSub') : '' },
-    ...(x.restarts == null || x.main.length > 3 ? [] : [{ key: 'restarts', label: t('services.page.restarts'), value: String(x.restarts), sub: t('services.page.restartsSub'), level: x.restarts > 2 ? 'crit' : 'ok' }]),
+    { key: 'cpu', label: 'CPU', value: num(x.cpu, 1), unit: '%', sub: sum },
+    { key: 'ram', label: t('hosts.chart.memory'), value: bytesMb(x.mem), sub: sum },
+    ...(x.restarts == null || x.main.length > 3 ? [] : [{ key: 'restarts', label: t('services.page.restarts'), value: String(x.restarts), sub: t(many ? 'services.page.restartsAll' : 'services.page.restartsOne'), level: x.restarts > 2 ? 'crit' : 'ok' }]),
   ]
 })
 
 const sort = ref({ key: 'attention', dir: 'desc' })
-const copyGroups = computed(() => [{ key: 'all', label: null, rows: sortContainers(s.value.copies, sort.value) }])
+const containerGroups = computed(() => [{ key: 'all', label: null, rows: sortContainers(s.value.containers, sort.value) }])
 
-// Logs are of one replica: open the one in trouble first
+// Logs are of one container: open the one in trouble first
 const picked = ref('')
-const copy = computed(() => s.value.copies.find((c) => c.id === picked.value) ?? sortContainers(s.value.copies, { key: 'attention', dir: 'desc' })[0])
-const copyOptions = computed(() => s.value.copies.map((c) => ({ value: c.id, label: `${c.host} · ${c.name}` })))
+const container = computed(() => s.value.containers.find((c) => c.id === picked.value) ?? sortContainers(s.value.containers, { key: 'attention', dir: 'desc' })[0])
+const containerOptions = computed(() => s.value.containers.map((c) => ({ value: c.id, label: `${c.host} · ${c.name}` })))
 watch(() => route.params.id, () => (picked.value = ''))
 
 const connecting = ref(false)
@@ -89,7 +92,7 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
         <UiStatusDot :status="s.dot" />
         <h1>{{ s.name }}</h1>
         <UiBadge :tone="s.tone">{{ s.label }}</UiBadge>
-        <span v-if="s.total > 1" class="svc__copies tnum">{{ t('services.copiesOf', { n: s.running, total: s.total }) }}</span>
+        <span v-if="s.total > 1" class="svc__count tnum">{{ s.origin === 'otlp' ? t('services.instancesN', s.total) : t('services.containersOf', { n: s.running, total: s.total }) }}</span>
       </div>
       <ul class="svc__facts">
         <li><UiLetterBadge :letter="s.project.letter" :tint="s.project.tint" size="xs" />{{ s.project.name }}</li>
@@ -111,7 +114,11 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
       <GaugeTile v-for="g in gauges" :key="g.key" v-bind="g" />
     </section>
 
-    <ServiceLinks :service="s" :hosts="hosts" :source="source" @copies="tab = 'copies'" />
+    <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
+    <p v-if="twins || s.joined" class="svc__same">
+      <span>{{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}</span>
+      <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
+    </p>
 
     <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" class="svc__tabs" />
 
@@ -139,10 +146,10 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
       <SelectionBar :points="points" :query="logQuery" />
     </template>
 
-    <section v-else-if="tab === 'copies'">
-      <FleetContainersTable v-if="s.copies.length" v-model:sort="sort" :groups="copyGroups" />
+    <section v-else-if="tab === 'containers'">
+      <FleetContainersTable v-if="s.containers.length" v-model:sort="sort" :groups="containerGroups" />
       <template v-else>
-        <p class="svc__note">{{ s.origin === 'otlp' ? t('services.page.instances') : t('services.page.program', { host: s.hosts[0] }) }}</p>
+        <p class="svc__note">{{ t('services.page.instances') }}</p>
         <ul v-if="s.instances" class="svc__rows">
           <li v-for="i in s.instances" :key="i.name"><b>{{ i.name }}</b><span class="tnum">{{ i.version }}</span></li>
         </ul>
@@ -150,9 +157,9 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
     </section>
 
     <section v-else-if="tab === 'logs'">
-      <template v-if="copy">
-        <label v-if="s.copies.length > 1" class="svc__pick"><span>{{ t('services.page.logsOf') }}</span><UiSelect :model-value="copy.id" :options="copyOptions" size="sm" @update:model-value="picked = $event" /></label>
-        <LogViewer :key="copy.id" :container="copy" :live="points.live.value" />
+      <template v-if="container">
+        <label v-if="s.containers.length > 1" class="svc__pick"><span>{{ t('services.page.logsOf') }}</span><UiSelect :model-value="container.id" :options="containerOptions" size="sm" @update:model-value="picked = $event" /></label>
+        <LogViewer :key="container.id" :container="container" :live="points.live.value" />
       </template>
       <template v-else>
         <p class="svc__note">{{ t('services.page.logsElsewhere') }}</p>
@@ -223,8 +230,20 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
   overflow-wrap: anywhere;
 }
 
-.svc__copies {
+.svc__count {
   font-size: 13px;
+  color: var(--color-slate-gray);
+}
+
+.svc__same {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: -14px 0 26px;
+  padding: 0 18px;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--color-slate-gray);
 }
 

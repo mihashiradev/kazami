@@ -23,28 +23,28 @@ export function classify(name, stack, repo) {
 
 // ——— Who already has metrics connected ———
 export const CONNECTED = {
-  'prod-db-postgres': 'postgres-db-01',
-  'prod-cache-redis': 'redis-cache-01',
+  'prod-db-postgres-db-01': 'postgres-db-01',
+  'prod-cache-redis-cache-01': 'redis-cache-01',
   'prod-proxy-nginx': 'nginx-prod',
   'prod-host-wordpress-db': 'mysql-web-02',
 }
 
 // ——— Services without Docker containers ———
-const otlp = (name, version, pods, load) => ({
+const otlp = (name, version, count, load) => ({
   id: `prod-shop-${name}`, name, stack: 'shop', project: 'prod', kind: 'app', type: null, origin: 'otlp', source: 'otel-gateway', versions: [version],
-  instances: pods.map((p) => ({ name: `${name}-${p}`, version })), load,
+  instances: Array.from({ length: count }, (_, i) => ({ name: `${name}-${i + 1}`, version })), load,
 })
 export const EXTRA_SERVICES = [
-  otlp('checkout', '2.14.3', ['6d9f7c-x2k4m', '6d9f7c-p8wqz', '6d9f7c-t5njd'], { rps: 186, p95: 212, err: 0.4, cpu: 38, mem: 1180 }),
-  otlp('payments', '4.1.0', ['7b44d8-c9rvl', '7b44d8-m3hxs'], { rps: 41, p95: 1340, err: 6.2, cpu: 21, mem: 760, partial: true }),
-  otlp('auth', '1.27.1', ['5c6b9f-z7dkq', '5c6b9f-r4gtn'], { rps: 320, p95: 38, err: 0.1, cpu: 12, mem: 410 }),
+  otlp('checkout', '2.14.3', 3, { rps: 186, p95: 212, err: 0.4, cpu: 38, mem: 1180 }),
+  otlp('payments', '4.1.0', 2, { rps: 41, p95: 1340, err: 6.2, cpu: 21, mem: 760, partial: true }),
+  otlp('auth', '1.27.1', 2, { rps: 320, p95: 38, err: 0.1, cpu: 12, mem: 410 }),
   { id: 'prod-host-wordpress-db', name: 'wordpress-db', stack: '', project: 'prod', kind: 'data', type: 'mysql', origin: 'program', host: 'web-02', versions: ['8.4'], load: { cpu: 7, mem: 2600 } },
 ]
 
 // ——— Usual load by type ———
 const LOAD = {
-  'prod-db-postgres': { conn: 142, max: 200, tps: 1840, hit: 99.2, size: 412, slow: 2, rows: 96 },
-  'prod-cache-redis': { ops: 12400, mem: 9800, max: 12288, hit: 97.1, clients: 318, evicted: 0, keys: 4.2 },
+  'prod-db-postgres-db-01': { conn: 142, max: 200, tps: 1840, hit: 99.2, size: 412, slow: 2, rows: 96 },
+  'prod-cache-redis-cache-01': { ops: 12400, mem: 9800, max: 12288, hit: 97.1, clients: 318, evicted: 0, keys: 4.2 },
   'prod-proxy-nginx': { rps: 940, active: 612, err: 0.3, p50: 24, p95: 180, out: 210 },
   'prod-host-wordpress-db': { conn: 23, max: 151, qps: 310, hit: 98.4, slow: 0.4 },
 }
@@ -181,6 +181,6 @@ const RULES = {
 }
 export function rulesOf(s) {
   const own = s.metrics === 'on' ? (RULES[s.type] ?? [['errors', 'critical', true], ['latency', 'warning', false]]) : []
-  const list = [...(s.origin === 'container' ? [['copies', 'critical', true], ['restarts', 'warning', true]] : []), ...own]
+  const list = [...(s.origin === 'container' ? [[s.total > 1 ? 'containers' : 'container', 'critical', true], ['restarts', 'warning', true]] : []), ...own]
   return list.map(([key, severity, on]) => ({ key, severity, on, name: t(`services.rule.${key}`) }))
 }

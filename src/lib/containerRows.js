@@ -71,7 +71,7 @@ const serviceName = (r) => r.service && [r.compose, r.service].filter(Boolean).j
 
 /**
  * Groups. by: none | host | compose | service | image.
- * A service is all its copies on all hosts: you see at once how many of them are running.
+ * A service is all its containers: you see at once how many of them are running.
  * Groups with problems are higher, within the same urgency by name.
  * For an image, count different tags: the same program in different versions on different
  * hosts is a common cause of "it works here but not there".
@@ -90,13 +90,17 @@ export function groupContainers(rows, by) {
     if (!map.has(k)) map.set(k, [])
     map.get(k).push(r)
   }
+  const names = [...map.values()].map((list) => serviceName(list[0]))
   return [...map.entries()]
     .map(([key, list]) => {
       const problems = list.filter(isProblem).length
       const tags = [...new Set(list.map((r) => r.tag))]
+      const name = serviceName(list[0])
+      // The same service on another host is a separate group, told apart by the host
+      const twin = by === 'service' && name && names.filter((x) => x === name).length > 1 && new Set(list.map((r) => r.host)).size === 1
       return {
         key: `${by}:${key}`,
-        label: (by === 'service' ? serviceName(list[0]) : key) || t('containers.noCompose'),
+        label: (by === 'service' ? (twin ? `${name} · ${list[0].host}` : name) : key) || t('containers.noCompose'),
         by,
         host: by === 'host' ? { id: list[0].host, status: list[0].hostStatus } : null,
         serviceId: by === 'service' ? list[0].serviceId : null,

@@ -3,13 +3,13 @@ import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { iconOf, typeLabel } from '@/lib/services'
 import { t } from '@/i18n'
 
-// Services as tiles: on the host and source pages. host: count replicas on this host
+// Services as tiles: on the host and source pages. host: count containers on this host
 const props = defineProps({
   services: { type: Array, required: true },
   host: { type: String, default: '' },
 })
-const here = (s) => s.copies.filter((c) => c.host === props.host).length || 1
-const note = (s) => (props.host && s.total > 1 ? t('services.host.copiesHere', { n: here(s), total: s.total }) : typeLabel(s))
+const here = (s) => s.containers.filter((c) => c.host === props.host).length || 1
+const note = (s) => (props.host && s.total > 1 ? t('services.host.containersHere', { n: here(s), total: s.total }) : typeLabel(s))
 </script>
 
 <template>

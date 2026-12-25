@@ -1,4 +1,4 @@
-// Services: one program in all its copies. Types, groups and row order
+// Services: one program and all its containers. Types, groups and row order
 import { AppWindow, Database, Globe, Wrench, Zap } from 'lucide-vue-next'
 import { t } from '@/i18n'
 
@@ -31,7 +31,7 @@ export const SERVICE_STATE = {
 }
 const RANK = { down: 0, partial: 1, ok: 2, silent: 3, stopped: 4 }
 /** A single container without charts of its own type: the service adds nothing to the container list */
-export const isSingleContainer = (s) => s.origin === 'container' && s.copies.length === 1 && s.metrics !== 'on'
+export const isSingleContainer = (s) => s.origin === 'container' && s.containers.length === 1 && s.metrics !== 'on'
 export const isProblem = (s) => s.stateKey === 'down' || s.stateKey === 'partial'
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }) || a.project.name.localeCompare(b.project.name)

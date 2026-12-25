@@ -14,10 +14,10 @@ const props = defineProps({
   hosts: { type: Array, required: true },
   source: { type: Object, default: null },
 })
-defineEmits(['copies'])
+defineEmits(['containers'])
 
 const MAX = 4
-const copies = computed(() => props.service.copies)
+const containers = computed(() => props.service.containers)
 const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.cpu)} % · ${t('hosts.chart.disk')} ${num(h.disk)} %`)
 </script>
 
@@ -29,20 +29,20 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         <li v-for="h in hosts.slice(0, MAX)" :key="h.id">
           <RouterLink :to="`/hosts/${h.id}`"><UiStatusDot :status="h.status" /><b>{{ h.id }}</b><small class="tnum">{{ host(h) }}</small></RouterLink>
         </li>
-        <li v-if="hosts.length > MAX"><button type="button" @click="$emit('copies')">{{ t('services.page.more', { n: hosts.length - MAX }) }}</button></li>
+        <li v-if="hosts.length > MAX"><button type="button" @click="$emit('containers')">{{ t('services.page.more', { n: hosts.length - MAX }) }}</button></li>
       </ul>
       <p v-else>{{ t('services.page.noHosts') }}</p>
     </div>
 
     <div>
       <h3><Container :size="14" />{{ t('services.page.linkContainers') }}</h3>
-      <ul v-if="copies.length">
-        <li v-for="c in copies.slice(0, MAX)" :key="c.id">
+      <ul v-if="containers.length">
+        <li v-for="c in containers.slice(0, MAX)" :key="c.id">
           <RouterLink :to="`/hosts/${c.host}/containers/${c.name}`"><UiStatusDot :status="c.state.dot" /><b>{{ c.name }}</b><small>{{ c.host }} · {{ c.state.label }}</small></RouterLink>
         </li>
-        <li v-if="copies.length > MAX"><button type="button" @click="$emit('copies')">{{ t('services.page.more', { n: copies.length - MAX }) }}</button></li>
+        <li v-if="containers.length > MAX"><button type="button" @click="$emit('containers')">{{ t('services.page.more', { n: containers.length - MAX }) }}</button></li>
       </ul>
-      <p v-else>{{ service.origin === 'otlp' ? t('services.page.inCluster') : t('services.page.noContainers') }}</p>
+      <p v-else>{{ service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
     </div>
 
     <div>

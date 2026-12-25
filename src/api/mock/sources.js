@@ -328,7 +328,7 @@ export function useSources() {
   }
 }
 
-const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', remote_write: 'k3s-home', syslog: 'syslog-office' }
+const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', remote_write: 'alloy-lab', syslog: 'syslog-office' }
 
 /** Services the source reports on */
 export function useSourceServices(id) {

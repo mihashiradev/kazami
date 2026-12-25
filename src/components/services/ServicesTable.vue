@@ -53,7 +53,7 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
             <component :is="iconOf(s)" class="st-icon" :size="16" :stroke-width="1.6" aria-hidden="true" />
             <span class="st-title">
               <strong>{{ s.name }}</strong>
-              <small>{{ under(s) }}</small>
+              <small>{{ under(s) }}<span v-if="s.hosts.length" class="st-host"> · {{ where(s) }}</span></small>
             </span>
           </span>
           <span class="st-where col-where" role="cell" :title="s.hosts.join(', ')">
@@ -62,7 +62,7 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
           </span>
           <span class="st-state" role="cell">
             <UiBadge :tone="s.tone">{{ s.label }}</UiBadge>
-            <small v-if="s.total > 1" class="tnum">{{ t('services.running', { n: s.running, total: s.total }) }}</small>
+            <small v-if="s.total > 1" class="tnum">{{ s.origin === 'otlp' ? t('services.instancesN', s.total) : t('services.running', { n: s.running, total: s.total }) }}</small>
           </span>
           <span class="st-main col-main" role="cell">
             <template v-if="s.main.length">
@@ -266,10 +266,19 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
   color: var(--color-ink-black);
 }
 
+.st-host {
+  display: none;
+}
+
 @container (max-width: 940px) {
   .st-row {
     grid-template-columns: minmax(0, 1.2fr) 112px minmax(0, 1fr) 60px 72px 16px;
     gap: 12px;
+  }
+
+  /* There is no host column, and it is the only thing that tells identical services apart */
+  .st-host {
+    display: inline;
   }
 
   .col-where {

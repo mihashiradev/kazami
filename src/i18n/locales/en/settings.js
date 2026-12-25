@@ -52,7 +52,7 @@ export default {
     timeFormat: 'Time format',
     workloadsTitle: 'Services and containers',
     workloadsDescription: 'What the left menu shows for the whole organization. The other list stays on the next tab',
-    workloads_services: 'One program is one row, even with several copies. Handy when you have databases, copies or several servers',
+    workloads_services: 'One program is one row, even with several containers. Handy when you have databases or programs of several containers',
     workloads_containers: 'Every container is its own row. Handy when each program runs in one container',
     overviewTitle: 'Overview',
     overviewDescription: 'What the home page looks like. Everyone has their own view, the same on all devices',

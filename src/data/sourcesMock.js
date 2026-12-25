@@ -51,18 +51,14 @@ export const SOURCE_DETAILS = {
     token: 'tk-prod',
     logs: { services: ['checkout', 'payments', 'auth'], linesPerSec: 48 },
     resource: {
-      'k8s.cluster.name': 'prod-cluster',
       'service.namespace': 'shop',
       'deployment.environment': 'production',
-      'host.name': 'otel-gateway-7d9f8',
+      'host.name': 'otel-gateway',
       'telemetry.sdk.language': 'go',
     },
     families: [
       f('http_server_request_duration_seconds', 'histogram', 1840, t('sources.help.httpDuration'), ['service', 'method', 'route', 'status_code', 'le']),
       f('rpc_server_duration_milliseconds', 'histogram', 1320, t('sources.help.grpcDuration'), ['service', 'rpc_method', 'rpc_grpc_status_code', 'le']),
-      f('k8s_pod_cpu_utilization_ratio', 'gauge', 412, t('sources.help.podCpu'), ['namespace', 'pod']),
-      f('k8s_pod_memory_working_set_bytes', 'gauge', 412, t('sources.help.podMemory'), ['namespace', 'pod']),
-      f('k8s_container_restarts', 'counter', 410, t('sources.help.containerRestarts'), ['namespace', 'pod', 'container']),
       f('http_server_active_requests', 'gauge', 96, t('sources.help.activeRequests'), ['service', 'method']),
       f('db_client_connections_usage', 'gauge', 64, t('sources.help.dbPool'), ['service', 'pool_name', 'state']),
       f('process_runtime_go_goroutines', 'gauge', 38, t('sources.help.goroutines'), ['service']),
@@ -73,15 +69,14 @@ export const SOURCE_DETAILS = {
     interval: 30,
     version: 'Prometheus 2.53.1',
     firstSeen: '2026-07-02',
-    scrape: { url: 'http://10.0.1.31:9090/federate', timeout: 10, durationMs: 840, lastError: null, params: 'match[]={job=~"kubernetes-.*"}' },
+    scrape: { url: 'http://10.0.1.31:9090/federate', timeout: 10, durationMs: 840, lastError: null, params: 'match[]={job=~"cadvisor|node"}' },
     resource: { job: 'federate', instance: '10.0.1.31:9090' },
     families: [
-      f('container_cpu_usage_seconds_total', 'counter', 1260, t('sources.help.containerCpuCadvisor'), ['namespace', 'pod', 'container', 'cpu']),
-      f('container_memory_working_set_bytes', 'gauge', 630, t('sources.help.containerMemoryCadvisor'), ['namespace', 'pod', 'container']),
-      f('kube_pod_status_phase', 'gauge', 1050, t('sources.help.podPhase'), ['namespace', 'pod', 'phase']),
-      f('kube_deployment_status_replicas_available', 'gauge', 84, t('sources.help.replicasAvailable'), ['namespace', 'deployment']),
-      f('apiserver_request_total', 'counter', 940, t('sources.help.apiserverRequests'), ['verb', 'resource', 'code']),
-      f('etcd_disk_wal_fsync_duration_seconds', 'histogram', 42, t('sources.help.etcdFsync'), ['instance', 'le']),
+      f('container_cpu_usage_seconds_total', 'counter', 1260, t('sources.help.containerCpuCadvisor'), ['name', 'image', 'cpu']),
+      f('container_memory_working_set_bytes', 'gauge', 630, t('sources.help.containerMemoryCadvisor'), ['name', 'image']),
+      f('node_cpu_seconds_total', 'counter', 512, t('sources.help.nodeCpu'), ['instance', 'cpu', 'mode']),
+      f('node_filesystem_avail_bytes', 'gauge', 72, t('sources.help.fsAvail'), ['instance', 'device', 'mountpoint']),
+      f('node_load1', 'gauge', 8, t('sources.help.load1'), ['instance']),
     ],
   },
   blackbox: {
@@ -177,18 +172,17 @@ export const SOURCE_DETAILS = {
     resource: { hostname: 'office-gw', facility: 'daemon', appname: 'routeros' },
     families: [],
   },
-  'k3s-home': {
+  'alloy-lab': {
     kind: 'remote_write',
     transport: 'HTTP',
     interval: 30,
     version: 'Grafana Alloy 1.3.0',
     firstSeen: '2026-10-28',
     token: 'tk-stage',
-    resource: { cluster: 'k3s-lab', job: 'integrations/kubernetes' },
+    resource: { job: 'integrations/cadvisor', instance: 'lab-01' },
     families: [
-      f('kube_pod_status_phase', 'gauge', 210, t('sources.help.podPhase'), ['namespace', 'pod', 'phase']),
-      f('container_cpu_usage_seconds_total', 'counter', 340, t('sources.help.containerCpu'), ['namespace', 'pod', 'container']),
-      f('container_memory_working_set_bytes', 'gauge', 170, t('sources.help.containerMemory'), ['namespace', 'pod', 'container']),
+      f('container_cpu_usage_seconds_total', 'counter', 340, t('sources.help.containerCpu'), ['name', 'image']),
+      f('container_memory_working_set_bytes', 'gauge', 170, t('sources.help.containerMemory'), ['name', 'image']),
       f('node_filesystem_avail_bytes', 'gauge', 12, t('sources.help.fsAvail'), ['instance', 'mountpoint']),
     ],
   },
@@ -197,7 +191,7 @@ export const SOURCE_DETAILS = {
 // Sources that are not in the base list in mock.js
 export const EXTRA_SOURCES = [
   { id: 'syslog-office', name: 'office-gw', protocol: 'syslog', addr: '192.168.1.1', project: 'edge', signals: ['logs'], lastMin: 0, tags: ['office', 'mikrotik'] },
-  { id: 'k3s-home', name: 'k3s-lab', protocol: 'prometheus', addr: '10.1.0.40', project: 'stage', signals: ['metrics'], lastMin: 0, tags: ['k3s', 'lab'] },
+  { id: 'alloy-lab', name: 'alloy-lab', protocol: 'prometheus', addr: '10.1.0.40', project: 'stage', signals: ['metrics'], lastMin: 0, tags: ['alloy', 'lab'] },
   // Databases, caches and web servers are polled by the agent on their host
   { id: 'postgres-db-01', name: 'postgres', protocol: 'prometheus', addr: '127.0.0.1:5432', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['postgres'] },
   { id: 'redis-cache-01', name: 'redis', protocol: 'prometheus', addr: '127.0.0.1:6379', project: 'prod', signals: ['metrics'], lastMin: 0, tags: ['redis'] },

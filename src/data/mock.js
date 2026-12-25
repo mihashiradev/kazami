@@ -94,13 +94,13 @@ function demoFleetSize() {
 
 const DEMO_ROLES = [
   // [prefix, project, OS, cores, RAM, containers, base cpu/mem/disk, tags]
-  ['k8s-node', 'prod', 'Ubuntu 24.04', 16, 64, 14, [46, 68, 52], ['k8s', 'eu-central']],
+  ['app', 'prod', 'Ubuntu 24.04', 16, 64, 14, [46, 68, 52], ['docker', 'eu-central']],
   ['web', 'prod', 'Ubuntu 24.04', 8, 32, 9, [31, 56, 40], ['nginx', 'eu-central']],
   ['api', 'prod', 'Debian 12', 16, 64, 12, [44, 64, 38], ['api', 'eu-central']],
   ['worker', 'prod', 'Ubuntu 24.04', 16, 32, 13, [55, 61, 55], ['jobs']],
   ['db', 'prod', 'Debian 12', 16, 128, 3, [36, 72, 58], ['postgres', 'ssd']],
   ['stg-app', 'stage', 'Ubuntu 24.04', 4, 16, 11, [20, 46, 36], ['staging']],
-  ['stg-k8s', 'stage', 'Ubuntu 24.04', 8, 32, 14, [28, 52, 44], ['staging', 'k8s']],
+  ['stg-ci', 'stage', 'Ubuntu 24.04', 8, 32, 14, [28, 52, 44], ['staging', 'ci']],
   ['edge', 'edge', 'Debian 12', 4, 8, 6, [26, 40, 30], ['edge']],
 ]
 const DEMO_CITIES = ['fra', 'ams', 'waw', 'sg', 'nyc', 'lon', 'tky', 'sto', 'mad', 'par']
@@ -250,7 +250,7 @@ const source = (id, name, protocol, addr, project, signals, lastMin, tags = []) 
 const SIG = { metrics: 'metrics', logs: 'logs' }
 
 export const SOURCES = [
-  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs], 0, ['k8s', 'prod-cluster']),
+  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs], 0, ['shop', 'collector']),
   source('prom-federate', 'prom-federate', 'prometheus', '10.0.1.31:9090', 'prod', [SIG.metrics], 1, ['federation']),
   source('blackbox', 'blackbox-exporter', 'prometheus', '10.0.1.32:9115', 'prod', [SIG.metrics], 1, ['uptime', 'http']),
   source('otel-stage', 'otel-stage', 'otlp', '10.1.0.12', 'stage', [SIG.metrics], 2, ['staging']),

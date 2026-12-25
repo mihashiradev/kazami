@@ -1,6 +1,7 @@
 import { computed, reactive, shallowReactive } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { ALERTS } from '@/data/mock'
+import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { CONNECTED, EXTRA_SERVICES, classify, rulesOf, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
@@ -18,10 +19,10 @@ const connected = shallowReactive({ ...CONNECTED })
 const added = reactive([])
 const switched = reactive({}) // "service/rule" → enabled
 
-/** State by replicas: a silent host is the host's trouble, not the service's; a program failing healthcheck is still alive */
-function stateOf(copies) {
-  const live = copies.filter((c) => c.stateKey !== 'silent' && c.stateKey !== 'stopped')
-  if (!live.length) return copies.some((c) => c.stateKey === 'silent') ? 'silent' : 'stopped'
+/** State by containers: a silent host is the host's trouble, not the service's; a program failing healthcheck is still alive */
+function stateOf(list) {
+  const live = list.filter((c) => c.stateKey !== 'silent' && c.stateKey !== 'stopped')
+  if (!live.length) return list.some((c) => c.stateKey === 'silent') ? 'silent' : 'stopped'
   const bad = live.filter(isProblem).length
   return !bad ? 'ok' : bad === live.length && !live.some((c) => c.stateKey === 'unhealthy') ? 'down' : 'partial'
 }
@@ -65,25 +66,28 @@ function build() {
   const fromContainers = computed(() => {
     const map = new Map()
     for (const c of containers.value) map.set(c.serviceId, [...(map.get(c.serviceId) ?? []), c])
-    return [...map].map(([id, copies]) => {
-      const c = copies[0]
+    return [...map].map(([id, list]) => {
+      const c = list[0]
       return finish({
         id,
+        key: serviceKey(c),
+        swarm: c.swarm,
+        joined: !c.swarm && joined.has(serviceKey(c)),
         name: c.service,
         stack: c.compose,
         project: c.project,
         origin: 'container',
         ...classify(c.service, c.compose, splitImage(c.image).repo),
-        copies,
-        running: copies.filter((x) => x.stateKey === 'ok').length,
-        total: copies.filter((x) => x.stateKey !== 'stopped').length || copies.length,
-        hosts: [...new Set(copies.map((x) => x.host))],
-        versions: [...new Set(copies.map((x) => x.tag))],
-        stateKey: stateOf(copies),
-        reason: copies.find(isProblem)?.reason ?? '',
-        cpu: sum(copies, 'cpuNow'),
-        mem: sum(copies, 'memNow'),
-        restarts: copies.reduce((n, x) => n + x.restarts, 0),
+        containers: list,
+        running: list.filter((x) => x.stateKey === 'ok').length,
+        total: list.filter((x) => x.stateKey !== 'stopped').length || list.length,
+        hosts: [...new Set(list.map((x) => x.host))],
+        versions: [...new Set(list.map((x) => x.tag))],
+        stateKey: stateOf(list),
+        reason: list.find(isProblem)?.reason ?? '',
+        cpu: sum(list, 'cpuNow'),
+        mem: sum(list, 'memNow'),
+        restarts: list.reduce((n, x) => n + x.restarts, 0),
       })
     })
   })
@@ -95,7 +99,7 @@ function build() {
       return finish({
         ...s,
         project: projectById(s.project),
-        copies: [],
+        containers: [],
         running: n,
         total: n,
         hosts: s.host ? [s.host] : [],
@@ -145,20 +149,35 @@ export function addProgram({ name, type, host, address }) {
   return s.id
 }
 
+/** The same services on different hosts are one program. Returns the id of the shared service */
+export function join(s) {
+  const from = cache.rows.value.find((x) => x.key === s.key && x.source)?.source
+  if (from) connected[s.key] = from
+  joined.add(s.key)
+  return s.key
+}
+
+/** Back to one service per host. Returns the id of the first of them */
+export function split(s) {
+  if (s.source) for (const host of s.hosts) connected[`${s.key}-${host}`] = s.source
+  joined.delete(s.key)
+  return `${s.key}-${s.hosts[0]}`
+}
+
 export function useServicePage(id) {
   const tel = useTelemetry()
   const { rows, hosts } = useServices()
   const src = useSources()
   const s = computed(() => rows.value.find((x) => x.id === id()) ?? null)
 
-  // Resources: a line per replica, the extra replicas as a single sum
+  // Resources: a line per container, the extra ones as a single sum
   const TOP = 4
   const resources = computed(() => {
     const x = s.value
     if (!x) return []
     const pick = (i) => {
-      const per = x.copies
-        .map((c) => ({ name: x.hosts.length > 1 || x.copies.length === 1 ? c.host : c.name, chart: containerSeries(c, c.hostObj, tel.state.series[c.host], tel.period.value)[i] }))
+      const per = x.containers
+        .map((c) => ({ name: x.hosts.length > 1 || x.containers.length === 1 ? c.host : c.name, chart: containerSeries(c, c.hostObj, tel.state.series[c.host], tel.period.value)[i] }))
         .filter((p) => p.chart.series[0].values.some((v) => v != null))
       const top = per.slice(0, TOP).map((p) => ({ name: p.name, values: p.chart.series[0].values }))
       const others = per.slice(TOP)
@@ -167,11 +186,11 @@ export function useServicePage(id) {
     }
     const flat = (base, d) => x.wave.map((w) => (w == null ? null : +(base * (1 + (w - 1) * d)).toFixed(1)))
     const own = (base, d) => [{ name: x.name, values: flat(base, d) }]
-    const list = x.copies.length ? [pick(0), pick(1)] : [own(x.cpu, 1), own(x.mem, 0.1)]
+    const list = x.containers.length ? [pick(0), pick(1)] : [own(x.cpu, 1), own(x.mem, 0.1)]
     return [
       { id: `${x.id}-cpu`, title: 'CPU', unit: '%', decimals: 1, series: list[0] },
       { id: `${x.id}-mem`, title: t('hosts.chart.memory'), unit: t('hosts.unit.mb'), decimals: 0, series: list[1] },
-      ...(x.copies.length ? [{ id: `${x.id}-net`, title: t('services.m.received'), unit: t('hosts.unit.kbps'), decimals: 0, series: pick(2) }] : []),
+      ...(x.containers.length ? [{ id: `${x.id}-net`, title: t('services.m.received'), unit: t('hosts.unit.kbps'), decimals: 0, series: pick(2) }] : []),
     ].filter((c) => c.series.length)
   })
 
@@ -180,6 +199,8 @@ export function useServicePage(id) {
   return {
     state: computed(() => (s.value ? 'ready' : 'missing')),
     s,
+    /** On how many more hosts there is the same service */
+    twins: computed(() => (s.value?.key ? rows.value.filter((x) => x.key === s.value.key && x.id !== s.value.id).length : 0)),
     hosts: computed(() => hosts.value.filter((h) => s.value?.hosts.includes(h.id))),
     source: computed(() => (s.value?.source ? src.byId(s.value.source) : null)),
     resources,
