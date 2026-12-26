@@ -133,7 +133,7 @@ For an agent that works already, add these variables to the command that starts 
 | `KAZAMI_WATCH_WEBHOOK` | An address for a `POST` with JSON, in the same form as the hub sends. It can be used instead of Telegram or together with it |
 | `KAZAMI_WATCH_CHANNELS` | Channels of the hub in one word, the wizard makes it |
 | `KAZAMI_WATCH_AFTER` | How long the hub has to be silent, `3m` by default |
-| `KAZAMI_WATCH_LANG` | Language of the messages: `en`, `ru` or `uk` |
+| `KAZAMI_WATCH_LANG` | Language of the messages, for example `de`; `en` by default |
 
 Check that messages arrive:
 

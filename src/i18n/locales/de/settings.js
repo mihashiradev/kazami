@@ -626,6 +626,7 @@ export default {
     createChannel: 'hat einen Benachrichtigungskanal hinzugefügt',
     updateChannel: 'hat einen Benachrichtigungskanal geändert',
     removeChannel: 'hat einen Benachrichtigungskanal gelöscht',
+    giveChannel: 'hat einem Agenten einen Benachrichtigungskanal mit seinem Secret übergeben',
     createRoute: 'hat eine Benachrichtigungsroute hinzugefügt',
     updateRoute: 'hat eine Benachrichtigungsroute geändert',
     removeRoute: 'hat eine Benachrichtigungsroute gelöscht',

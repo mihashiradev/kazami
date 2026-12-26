@@ -113,6 +113,38 @@ Dans ntfy, Gotify et Pushover, les alertes critiques ont une priorité élevée.
 
 Le hub envoie un `POST` avec du JSON pour chaque alerte. Si un secret est défini, l’en-tête `X-Kazami-Signature` contient `t=<heure>,v1=<signature>` : un HMAC-SHA256 de la chaîne `<heure>.<corps>`. Pour les alertes sur les logs, `alert.line` contient la ligne elle-même, son heure et sa source.
 
+### Si le hub lui-même tombe en panne
+
+C’est le hub qui envoie toutes les alertes, il ne peut donc pas signaler sa propre panne. Un agent sur un autre serveur s’en charge ; un ou deux suffisent.
+
+Cela se règle dans l’assistant **Hôtes → Ajouter un hôte** : activez **Si le hub tombe en panne** et cochez des canaux déjà configurés, ou saisissez une autre adresse. Les clés des canaux passent dans la commande : seule une personne autorisée à modifier les canaux peut donc les remettre, et le journal d’audit en garde la trace. L’e-mail ne fonctionne pas ici : un agent n’a pas de serveur de messagerie. Si vous modifiez un canal plus tard, recréez la commande.
+
+Si l’agent fonctionne déjà, ajoutez ces variables à la commande qui le démarre.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=fr \
+```
+
+| Variable | Rôle |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Le token d’un bot et le chat, les mêmes que dans un canal Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Une adresse pour un `POST` avec du JSON, sous la même forme que celui du hub. À la place de Telegram ou en plus |
+| `KAZAMI_WATCH_CHANNELS` | Des canaux du hub en un seul mot, préparé par l’assistant |
+| `KAZAMI_WATCH_AFTER` | Durée pendant laquelle le hub doit rester silencieux, `3m` par défaut |
+| `KAZAMI_WATCH_LANG` | Langue des messages, par exemple `fr` ; `en` par défaut |
+
+Vérifiez que les messages arrivent :
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+L’agent interroge le hub toutes les 20 secondes et écrit une fois quand il ne répond plus et une fois quand il revient. Deux agents envoient deux messages, mais si l’un perd sa propre connexion, l’autre voit toujours le hub. Ce que vous réglez à la main sur le serveur y reste, le hub ne le connaît pas.
+
+> **Important.** Un agent installé sur le même serveur que le hub tombe en panne avec lui. Cela ne fonctionne pas dans Kubernetes : utilisez un agent sur un serveur hors du cluster.
+
 ## Notifications personnelles
 
 **Profil → Mes notifications** : des e-mails, des messages Telegram et des notifications à l’écran que vous êtes seul à recevoir. Elles sont désactivées par défaut.

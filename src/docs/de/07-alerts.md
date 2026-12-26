@@ -113,6 +113,38 @@ In ntfy, Gotify und Pushover haben kritische Alarme hohe Priorität.
 
 Der Hub sendet für jeden Alarm ein `POST` mit JSON. Ist ein **Signing Secret** gesetzt, enthält der Header `X-Kazami-Signature` den Wert `t=<time>,v1=<signature>`: ein HMAC-SHA256 der Zeichenkette `<time>.<body>`. Bei Alarmen auf Logs stehen in `alert.line` die Zeile selbst, ihre Zeit und ihre Quelle.
 
+### Wenn der Hub selbst ausfällt
+
+Alle Alarme sendet der Hub, seinen eigenen Ausfall kann er also nicht melden. Das übernimmt ein Agent auf einem anderen Server, ein oder zwei genügen.
+
+Das richten Sie im Assistenten **Hosts → Host hinzufügen** ein: Schalten Sie **Wenn der Hub ausfällt** ein und haken Sie vorhandene Kanäle an oder geben Sie eine andere Adresse ein. Die Schlüssel der Kanäle stehen dann im Befehl. Deshalb kann sie nur übergeben, wer Kanäle ändern darf, und im Änderungsprotokoll bleibt ein Eintrag. E-Mail funktioniert hier nicht: Ein Agent hat keinen Mailserver. Wenn Sie einen Kanal später ändern, erstellen Sie den Befehl neu.
+
+Läuft der Agent schon, ergänzen Sie seinen Startbefehl um diese Variablen.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=de \
+```
+
+| Variable | Bedeutung |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Das Token eines Bots und der Chat, wie in einem Telegram-Kanal |
+| `KAZAMI_WATCH_WEBHOOK` | Eine Adresse für ein `POST` mit JSON, in derselben Form, wie der Hub es sendet. Statt Telegram oder zusätzlich |
+| `KAZAMI_WATCH_CHANNELS` | Kanäle des Hubs in einem Wort, der Assistent erstellt es |
+| `KAZAMI_WATCH_AFTER` | Wie lange der Hub schweigen muss, standardmäßig `3m` |
+| `KAZAMI_WATCH_LANG` | Sprache der Nachrichten, zum Beispiel `de`; standardmäßig `en` |
+
+Prüfen Sie, ob Nachrichten ankommen:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Der Agent fragt den Hub alle 20 Sekunden und schreibt einmal, wenn er verstummt, und einmal, wenn er zurück ist. Zwei Agenten schreiben zwei Nachrichten. Verliert aber einer die eigene Verbindung, sieht der andere den Hub weiterhin. Was Sie auf dem Server von Hand einstellen, bleibt dort, der Hub kennt es nicht.
+
+> **Wichtig.** Ein Agent auf demselben Server wie der Hub fällt zusammen mit ihm aus. In Kubernetes funktioniert das nicht, nehmen Sie einen Agenten auf einem Server außerhalb des Clusters.
+
 ## Nachrichten an Sie persönlich
 
 **Profil → Meine Benachrichtigungen** – E-Mails, Nachrichten in Telegram und Benachrichtigungen auf dem Bildschirm, die nur Sie erhalten. Standardmäßig sind sie ausgeschaltet.

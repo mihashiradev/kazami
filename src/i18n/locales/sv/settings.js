@@ -626,6 +626,7 @@ export default {
     createChannel: 'lade till en notiskanal',
     updateChannel: 'ändrade en notiskanal',
     removeChannel: 'raderade en notiskanal',
+    giveChannel: 'gav en agent en notiskanal med dess hemlighet',
     createRoute: 'lade till en notisrutt',
     updateRoute: 'ändrade en notisrutt',
     removeRoute: 'raderade en notisrutt',

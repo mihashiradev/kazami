@@ -626,6 +626,7 @@ export default {
     createChannel: 'hozzáadott egy értesítési csatornát',
     updateChannel: 'módosított egy értesítési csatornát',
     removeChannel: 'törölt egy értesítési csatornát',
+    giveChannel: 'egy értesítési csatornát a titkával együtt átadott egy ügynöknek',
     createRoute: 'hozzáadott egy értesítési útvonalat',
     updateRoute: 'módosított egy értesítési útvonalat',
     removeRoute: 'törölt egy értesítési útvonalat',

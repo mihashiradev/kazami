@@ -57,6 +57,7 @@ To zmienne środowiskowe w poleceniu. Wymagane są tylko dwie pierwsze.
 | `KAZAMI_CHECKS_ALLOW` | W jakich innych sieciach prywatnych agent może [sprawdzać adresy](checks#kto-sprawdza), na przykład `10.0.5.0/24`. `off` całkiem zabrania kontroli |
 | `KAZAMI_PROCESSES` | Co zbierać o [procesach](#procesy): `on` — nazwy programów, tak jest domyślnie; `args` — także argumenty; `off` — nic |
 | `KAZAMI_SMART` | `true` włącza sprawdzanie kondycji dysków. Wymaga szerszych uprawnień, patrz niżej |
+| `KAZAMI_WATCH_…` | Kogo ten agent powiadomi, [że przestał działać sam hub](alerts#gdy-przestanie-działać-sam-hub) |
 | `KAZAMI_HUB_CONNECT` | Dokąd się łączyć zamiast pod adres huba, na przykład `127.0.0.1:443` dla agenta działającego obok huba |
 
 ### Serwer bez Dockera

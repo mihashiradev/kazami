@@ -242,12 +242,12 @@ func TestEveryType(t *testing.T) {
 }
 
 func TestChannelsOfTheHub(t *testing.T) {
-	list := channels(Config{Lang: "uk", Webhook: "https://example.com", Channels: []agentproto.WatchChannel{{ID: "1", Type: "slack", Lang: "de"}, {ID: "2", Type: "slack", Lang: "ru"}}})
+	list := channels(Config{Lang: "uk", Webhook: "https://example.com", Channels: []agentproto.WatchChannel{{ID: "1", Type: "slack", Lang: "xx"}, {ID: "2", Type: "slack", Lang: "ru"}}})
 	require.Len(t, list, 3)
 	require.Equal(t, "slack/1", list[1].name())
 	first, _ := list[1].(sender)
 	second, _ := list[2].(sender)
-	require.Equal(t, "uk", first.Lang, "there are no texts in German")
+	require.Equal(t, "uk", first.Lang, "a newer hub may have more languages")
 	require.Equal(t, "ru", second.Lang)
 }
 

@@ -63,7 +63,7 @@ The agent is set up by environment variables:
                        whom this agent tells that the hub itself is down. One or two agents are enough
   KAZAMI_WATCH_CHANNELS  the same for channels of the hub, the wizard "Add host" makes it
   KAZAMI_WATCH_AFTER  how long the hub has to be silent for it, 3m
-  KAZAMI_WATCH_LANG   language of these messages: en, ru or uk
+  KAZAMI_WATCH_LANG   language of these messages, for example de; en by default
   KAZAMI_KUBERNETES  node watches one node of Kubernetes and its pods, cluster watches the whole
                        cluster; the manifest of Kazami starts both, with KAZAMI_NODE_NAME
   KAZAMI_CLUSTER    name of the cluster in Kazami, by default kubernetes

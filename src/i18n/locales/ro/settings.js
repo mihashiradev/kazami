@@ -626,6 +626,7 @@ export default {
     createChannel: 'a adăugat canalul de notificări',
     updateChannel: 'a modificat canalul de notificări',
     removeChannel: 'a șters canalul de notificări',
+    giveChannel: 'a dat unui agent un canal de notificări împreună cu secretul lui',
     createRoute: 'a adăugat ruta de notificare',
     updateRoute: 'a modificat ruta de notificare',
     removeRoute: 'a șters ruta de notificare',

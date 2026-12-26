@@ -113,6 +113,38 @@ No ntfy, no Gotify e no Pushover, os alertas críticos têm prioridade alta.
 
 O hub envia um `POST` com JSON por cada alerta. Se houver um segredo definido, o cabeçalho `X-Kazami-Signature` contém `t=<time>,v1=<signature>`: um HMAC-SHA256 da cadeia `<time>.<body>`. Nos alertas sobre logs, `alert.line` contém a própria linha, a hora e a origem.
 
+### Se o próprio hub falhar
+
+É o hub que envia todos os alertas, por isso não pode avisar da sua própria falha. Quem o faz é um agente noutro servidor; bastam um ou dois.
+
+Configura-se no assistente **Hosts → Adicionar host**: ative **Se o hub falhar** e assinale canais já configurados ou introduza outro endereço. As chaves dos canais passam para o comando, por isso só as pode entregar quem tem permissão para alterar canais, e fica um registo no registo de alterações. O e-mail não funciona aqui: um agente não tem servidor de correio. Se alterar um canal mais tarde, crie o comando de novo.
+
+Se o agente já estiver a funcionar, acrescente estas variáveis ao comando que o arranca.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=pt \
+```
+
+| Variável | Significado |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | O token de um bot e o chat, os mesmos de um canal do Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Um endereço para um `POST` com JSON, na mesma forma que o hub envia. Em vez do Telegram ou em conjunto com ele |
+| `KAZAMI_WATCH_CHANNELS` | Canais do hub numa só palavra, preparada pelo assistente |
+| `KAZAMI_WATCH_AFTER` | Quanto tempo o hub tem de estar em silêncio, `3m` por predefinição |
+| `KAZAMI_WATCH_LANG` | Idioma das mensagens, por exemplo `pt`; `en` por predefinição |
+
+Verifique se as mensagens chegam:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+O agente contacta o hub a cada 20 segundos e escreve uma vez quando ele deixa de responder e outra quando regressa. Dois agentes enviam duas mensagens, mas se um perder a sua própria ligação, o outro continua a ver o hub. O que configurar à mão no servidor fica lá, o hub não o conhece.
+
+> **Importante.** Um agente no mesmo servidor que o hub falha juntamente com ele. No Kubernetes isto não funciona: use um agente num servidor fora do cluster.
+
 ## Mensagens pessoais
 
 **Perfil → As minhas notificações** — emails, mensagens no Telegram e notificações no ecrã que só chegam ao próprio utilizador. Estão desativados por predefinição.

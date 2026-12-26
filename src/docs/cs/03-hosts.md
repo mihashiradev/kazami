@@ -57,6 +57,7 @@ Jsou to proměnné prostředí v příkazu. Povinné jsou jen první dvě.
 | `KAZAMI_CHECKS_ALLOW` | Ve kterých dalších privátních sítích smí agent [kontrolovat adresy](checks#kdo-kontroluje), například `10.0.5.0/24`. `off` kontroly úplně zakáže |
 | `KAZAMI_PROCESSES` | Co sbírat o [procesech](#procesy): `on` jsou názvy programů, to je výchozí; `args` přidá i argumenty; `off` nesbírá nic |
 | `KAZAMI_SMART` | `true` zapne dotazy na stav disků. Potřebuje víc práv, viz níže |
+| `KAZAMI_WATCH_…` | Komu tento agent oznámí, [že přestal fungovat samotný hub](alerts#když-přestane-fungovat-samotný-hub) |
 | `KAZAMI_HUB_CONNECT` | Kam se připojovat místo adresy hubu, například `127.0.0.1:443` pro agenta na stejném stroji jako hub |
 
 ### Server bez Dockeru

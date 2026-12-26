@@ -113,6 +113,38 @@ In ntfy, Gotify en Pushover krijgen kritieke alerts een hoge prioriteit.
 
 De hub stuurt voor elke alert een `POST` met JSON. Is er een geheim ingesteld, dan bevat de header `X-Kazami-Signature` de waarde `t=<time>,v1=<signature>`: een HMAC-SHA256 van de tekst `<time>.<body>`. Bij alerts op logs staan in `alert.line` de logregel zelf, de tijd en de bron.
 
+### Als de hub zelf uitvalt
+
+De hub verstuurt alle alerts en kan dus niet melden dat hij zelf is uitgevallen. Dat doet een agent op een andere server, een of twee zijn genoeg.
+
+Dit stel je in met de wizard **Hosts → Host toevoegen**: zet **Als de hub uitvalt** aan en vink bestaande kanalen aan, of vul een ander adres in. De sleutels van de kanalen komen in de opdracht te staan. Daarom kan alleen iemand die kanalen mag wijzigen ze doorgeven, en het auditlog legt het vast. E-mail werkt hier niet: een agent heeft geen mailserver. Wijzig je later een kanaal, maak de opdracht dan opnieuw.
+
+Draait de agent al, voeg dan deze variabelen toe aan de opdracht waarmee je hem start.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=nl \
+```
+
+| Variabele | Betekenis |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Het token van een bot en de chat, dezelfde als in een Telegram-kanaal |
+| `KAZAMI_WATCH_WEBHOOK` | Een adres voor een `POST` met JSON, in dezelfde vorm als de hub verstuurt. In plaats van Telegram of ernaast |
+| `KAZAMI_WATCH_CHANNELS` | Kanalen van de hub in één woord, de wizard maakt het |
+| `KAZAMI_WATCH_AFTER` | Hoelang de hub stil moet zijn, standaard `3m` |
+| `KAZAMI_WATCH_LANG` | Taal van de berichten, bijvoorbeeld `nl`; standaard `en` |
+
+Controleer of berichten aankomen:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+De agent vraagt de hub elke 20 seconden of hij werkt en schrijft één keer als de hub stilvalt en één keer als hij terug is. Twee agents sturen twee berichten, maar als de ene zijn eigen verbinding verliest, ziet de andere de hub nog steeds. Wat je op de server met de hand instelt, blijft daar, de hub weet er niets van.
+
+> **Belangrijk.** Een agent op dezelfde server als de hub valt samen met de hub uit. In Kubernetes werkt dit niet: gebruik een agent op een server buiten het cluster.
+
 ## Berichten aan jou
 
 **Profiel → Mijn meldingen**: e-mail, berichten in Telegram en meldingen op je scherm die alleen jij krijgt. Standaard staan ze uit.

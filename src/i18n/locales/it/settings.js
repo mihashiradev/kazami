@@ -626,6 +626,7 @@ export default {
     createChannel: 'ha aggiunto un canale di notifica',
     updateChannel: 'ha modificato un canale di notifica',
     removeChannel: 'ha eliminato un canale di notifica',
+    giveChannel: 'ha consegnato a un agente un canale di notifica con il suo secret',
     createRoute: 'ha aggiunto una route di notifica',
     updateRoute: 'ha modificato una route di notifica',
     removeRoute: 'ha eliminato una route di notifica',

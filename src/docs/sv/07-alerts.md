@@ -113,6 +113,38 @@ I ntfy, Gotify och Pushover får kritiska larm hög prioritet.
 
 Hubben skickar ett `POST` med JSON för varje larm. Om en hemlighet är angiven innehåller headern `X-Kazami-Signature` `t=<time>,v1=<signature>`: en HMAC-SHA256 av strängen `<time>.<body>`. För larm på loggar innehåller `alert.line` själva raden, dess tid och dess källa.
 
+### Om själva hubben slutar fungera
+
+Hubben skickar alla larm, så den kan inte berätta att den själv har slutat fungera. Det gör en agent på en annan server, en eller två räcker.
+
+Det ställer du in i guiden **Värdar → Lägg till värd**: slå på **Om hubben slutar fungera** och kryssa för kanaler som redan finns, eller ange en annan adress. Kanalernas nycklar hamnar i kommandot. Därför kan bara den som får ändra kanaler lämna ut dem, och det sparas i ändringsloggen. E-post fungerar inte här: en agent har ingen e-postserver. Om du ändrar en kanal senare måste du skapa kommandot på nytt.
+
+Om agenten redan körs lägger du till de här variablerna i kommandot som startar den.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=sv \
+```
+
+| Variabel | Betydelse |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | En bots token och chatten, samma som i en Telegram-kanal |
+| `KAZAMI_WATCH_WEBHOOK` | En adress för ett `POST` med JSON, i samma form som hubben skickar. I stället för Telegram eller tillsammans med det |
+| `KAZAMI_WATCH_CHANNELS` | Hubbens kanaler i ett enda ord, guiden skapar det |
+| `KAZAMI_WATCH_AFTER` | Hur länge hubben ska vara tyst, `3m` som standard |
+| `KAZAMI_WATCH_LANG` | Meddelandenas språk, till exempel `sv`; `en` som standard |
+
+Kontrollera att meddelandena kommer fram:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Agenten frågar hubben var 20:e sekund och skriver en gång när den tystnar och en gång när den är tillbaka. Två agenter skickar två meddelanden, men om den ena tappar sin egen anslutning ser den andra fortfarande hubben. Det du ställer in för hand på servern stannar där, hubben känner inte till det.
+
+> **Viktigt.** En agent på samma server som hubben slutar fungera samtidigt som den. I Kubernetes fungerar det inte: använd en agent på en server utanför klustret.
+
 ## Meddelanden till dig
 
 **Profil → Mina notiser** – mejl, meddelanden i Telegram och notiser på skärmen som bara du får. De är avstängda som standard.

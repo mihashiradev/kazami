@@ -57,6 +57,7 @@ Ezek környezeti változók a parancsban. Csak az első kettő kötelező.
 | `KAZAMI_CHECKS_ALLOW` | Mely további belső hálózatokban [ellenőrizhet címeket](checks#ki-ellenőriz) az ügynök, például `10.0.5.0/24`. Az `off` teljesen megtiltja az ellenőrzéseket |
 | `KAZAMI_PROCESSES` | Mit gyűjtsön a [folyamatokról](#folyamatok): `on`: a programok neve, ez az alapértelmezés; `args`: az argumentumok is; `off`: semmi |
 | `KAZAMI_SMART` | A `true` lekérdezi a lemezek állapotát. Több jog kell hozzá, lásd lejjebb |
+| `KAZAMI_WATCH_…` | Kinek jelzi ez az ügynök, [ha maga a hub áll le](alerts#ha-maga-a-hub-áll-le) |
 | `KAZAMI_HUB_CONNECT` | Hová csatlakozzon a hub címe helyett, például `127.0.0.1:443`, ha az ügynök a hub mellett fut |
 
 ### Szerver Docker nélkül

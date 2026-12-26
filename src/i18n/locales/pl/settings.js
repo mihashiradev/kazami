@@ -626,6 +626,7 @@ export default {
     createChannel: 'dodaje kanał powiadomień',
     updateChannel: 'zmienia kanał powiadomień',
     removeChannel: 'usuwa kanał powiadomień',
+    giveChannel: 'przekazuje agentowi kanał powiadomień razem z sekretem',
     createRoute: 'dodaje trasę powiadomień',
     updateRoute: 'zmienia trasę powiadomień',
     removeRoute: 'usuwa trasę powiadomień',

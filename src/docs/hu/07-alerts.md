@@ -113,6 +113,38 @@ Az ntfy, a Gotify és a Pushover a kritikus riasztásokat magas prioritással ka
 
 A hub minden riasztásról `POST` kérést küld JSON-nal. Ha meg van adva titok, az `X-Kazami-Signature` fejléc értéke `t=<time>,v1=<signature>`: a `<time>.<body>` karakterlánc HMAC-SHA256 aláírása. A naplókra vonatkozó riasztásoknál az `alert.line` tartalmazza magát a sort, az idejét és a forrását.
 
+### Ha maga a hub áll le
+
+Minden riasztást a hub küld, ezért a saját leállását nem tudja jelezni. Ezt egy másik kiszolgálón futó ügynök teszi meg, egy vagy kettő elég.
+
+A **Gazdagépek → Gazdagép hozzáadása** varázslóban állítható be: kapcsolja be a **Ha a hub leáll** lehetőséget, és jelölje be a már beállított csatornákat, vagy adjon meg másik címet. A csatornák kulcsai bekerülnek a parancsba, ezért csak az adhatja át őket, aki módosíthatja a csatornákat, és a változásnaplóban bejegyzés marad róla. Az e-mail itt nem működik: az ügynöknek nincs levelezőkiszolgálója. Ha később módosít egy csatornát, készítse el újra a parancsot.
+
+Ha az ügynök már fut, adja hozzá ezeket a változókat az indító parancsához.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=hu \
+```
+
+| Változó | Jelentése |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Egy bot tokenje és a csevegés, ugyanaz, mint egy Telegram-csatornában |
+| `KAZAMI_WATCH_WEBHOOK` | Cím a JSON-t tartalmazó `POST` kéréshez, ugyanabban a formában, ahogyan a hub küldi. A Telegram helyett vagy mellett használható |
+| `KAZAMI_WATCH_CHANNELS` | A hub csatornái egyetlen szóban, a varázsló készíti el |
+| `KAZAMI_WATCH_AFTER` | Mennyi ideig kell hallgatnia a hubnak, alapértelmezés szerint `3m` |
+| `KAZAMI_WATCH_LANG` | Az üzenetek nyelve, például `hu`; alapértelmezés szerint `en` |
+
+Ellenőrizze, hogy megérkeznek-e az üzenetek:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Az ügynök 20 másodpercenként kérdezi meg a hubot, és egyszer ír, amikor elhallgat, egyszer pedig, amikor visszatér. Két ügynök két üzenetet küld, de ha az egyik elveszíti a saját kapcsolatát, a másik továbbra is látja a hubot. Amit a kiszolgálón kézzel állít be, az ott marad, a hub nem tud róla.
+
+> **Fontos.** A hubbal azonos kiszolgálón futó ügynök vele együtt áll le. Kubernetesben ez nem működik, használjon a fürtön kívüli kiszolgálón futó ügynököt.
+
 ## Üzenetek Önnek
 
 **Profil → Saját értesítések** — e-mailek, Telegram-üzenetek és a képernyőn megjelenő értesítések, amelyeket csak Ön kap meg. Alapértelmezés szerint ki vannak kapcsolva.

@@ -113,6 +113,38 @@ V ntfy, Gotify a Pushoveri majú kritické alerty vysokú prioritu.
 
 Pre každý alert pošle hub `POST` s JSON. Ak je nastavený podpisový kľúč, v hlavičke `X-Kazami-Signature` je `t=<time>,v1=<signature>`: HMAC-SHA256 reťazca `<time>.<body>`. Pri alertoch z logov je v `alert.line` samotný riadok, jeho čas a zdroj.
 
+### Keď prestane fungovať samotný hub
+
+Všetky alerty posiela hub, preto o vlastnom výpadku dať vedieť nemôže. Urobí to agent na inom serveri, stačí jeden alebo dvaja.
+
+Nastavíte to v sprievodcovi pridaním hosta v sekcii **Hosty**: zapnite **Keď hub prestane fungovať** a označte hotové kanály, alebo zadajte inú adresu. Kľúče kanálov sa dostanú do príkazu, preto ich môže odovzdať len ten, kto smie kanály meniť, a v protokole zmien zostane záznam. E-mail tu nefunguje: agent nemá poštový server. Ak kanál neskôr zmeníte, vytvorte príkaz znova.
+
+Ak agent už beží, pridajte do príkazu, ktorým sa spúšťa, tieto premenné.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=sk \
+```
+
+| Premenná | Význam |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Token bota a chat, rovnaké ako v kanáli Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Adresa pre `POST` s JSON, v rovnakej podobe, akú posiela hub. Namiesto Telegramu alebo spolu s ním |
+| `KAZAMI_WATCH_CHANNELS` | Kanály hubu v jednom slove, pripraví ich sprievodca |
+| `KAZAMI_WATCH_AFTER` | Ako dlho musí hub mlčať, predvolene `3m` |
+| `KAZAMI_WATCH_LANG` | Jazyk správ, napríklad `sk`; predvolene `en` |
+
+Overte, že správy prichádzajú:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Agent sa hubu pýta každých 20 sekúnd. Napíše raz, keď hub stíchne, a raz, keď sa vráti. Dvaja agenti pošlú dve správy, ale ak jeden stratí vlastné pripojenie, druhý hub stále vidí. Čo na serveri nastavíte ručne, tam aj zostane a hub o tom nevie.
+
+> **Dôležité.** Agent na tom istom serveri ako hub prestane fungovať spolu s ním. V Kubernetes to nefunguje, použite agenta na serveri mimo klastra.
+
 ## Správy priamo vám
 
 **Profil → Moje notifikácie** – e-maily, správy v Telegrame a notifikácie na obrazovke, ktoré dostávate iba vy. Predvolene sú vypnuté.

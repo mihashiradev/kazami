@@ -113,6 +113,38 @@ V ntfy, Gotify a Pushoveru mají kritické alerty vysokou prioritu.
 
 Pro každý alert pošle hub `POST` s JSON. Pokud je nastavený podpisový klíč, je v hlavičce `X-Kazami-Signature` hodnota `t=<time>,v1=<signature>`: HMAC-SHA256 řetězce `<time>.<body>`. U alertů z logů obsahuje `alert.line` samotný řádek, jeho čas a zdroj.
 
+### Když přestane fungovat samotný hub
+
+Všechny alerty posílá hub, takže o vlastním výpadku dát vědět nemůže. Udělá to agent na jiném serveru, stačí jeden nebo dva.
+
+Nastavíte to v průvodci **Hostitelé → Přidat hostitele**: zapněte **Když hub přestane fungovat** a zaškrtněte hotové kanály, nebo zadejte jinou adresu. Klíče kanálů se dostanou do příkazu, proto je může předat jen ten, kdo smí kanály měnit, a v protokolu změn zůstane záznam. E-mail tu nefunguje: agent nemá poštovní server. Pokud kanál později změníte, vytvořte příkaz znovu.
+
+Pokud agent už běží, přidejte do příkazu, kterým se spouští, tyto proměnné.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=cs \
+```
+
+| Proměnná | Význam |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Token bota a chat, stejné jako v kanálu Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Adresa pro `POST` s JSON, ve stejné podobě, jakou posílá hub. Lze ji použít místo Telegramu nebo spolu s ním |
+| `KAZAMI_WATCH_CHANNELS` | Kanály hubu v jednom slově, připraví je průvodce |
+| `KAZAMI_WATCH_AFTER` | Jak dlouho musí hub mlčet, výchozí je `3m` |
+| `KAZAMI_WATCH_LANG` | Jazyk zpráv, například `cs`; výchozí je `en` |
+
+Ověřte, že zprávy docházejí:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Agent se hubu ptá každých 20 sekund. Napíše jednou, když hub zmlkne, a jednou, když se vrátí. Dva agenti pošlou dvě zprávy, ale když jeden z nich ztratí vlastní připojení, druhý hub stále vidí. Co na serveru nastavíte ručně, tam také zůstane a hub o tom neví.
+
+> **Důležité.** Agent na stejném serveru jako hub přestane fungovat spolu s ním. V Kubernetes to nefunguje, použijte agenta na serveru mimo cluster.
+
 ## Zprávy přímo vám
 
 **Profil → Moje oznámení** – e-mail, zprávy v Telegramu a oznámení na obrazovce, které dostáváte jen vy. Ve výchozím stavu jsou vypnuté.

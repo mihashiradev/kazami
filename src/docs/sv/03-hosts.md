@@ -57,6 +57,7 @@ De är miljövariabler i kommandot. Bara de två första är obligatoriska.
 | `KAZAMI_CHECKS_ALLOW` | I vilka andra privata nätverk agenten får [kontrollera adresser](checks#vem-som-kontrollerar), till exempel `10.0.5.0/24`. `off` förbjuder alla kontroller |
 | `KAZAMI_PROCESSES` | Vad som samlas in om [processer](#processer): `on` är programmens namn och gäller som standard, `args` är även argumenten, `off` är ingenting |
 | `KAZAMI_SMART` | `true` frågar diskarna om deras hälsa. Kräver fler rättigheter, se nedan |
+| `KAZAMI_WATCH_…` | Vem agenten meddelar [om själva hubben slutar fungera](alerts#om-själva-hubben-slutar-fungera) |
 | `KAZAMI_HUB_CONNECT` | Vart agenten ansluter i stället för till hubbens adress, till exempel `127.0.0.1:443` för en agent bredvid hubben |
 
 ### En server utan Docker

@@ -113,6 +113,38 @@ Dacă un canal nu răspunde, hubul încearcă din nou timp de 40 de minute. Un c
 
 Hubul trimite câte un `POST` cu JSON pentru fiecare alertă. Dacă este setat un secret, antetul `X-Kazami-Signature` conține `t=<timp>,v1=<semnătură>`: un HMAC-SHA256 al șirului `<timp>.<corp>`. La alertele din loguri, `alert.line` conține linia însăși, ora și sursa ei.
 
+### Dacă hubul însuși cade
+
+Toate alertele sunt trimise de hub, deci el nu poate anunța propria cădere. O face un agent de pe alt server, ajung unul sau doi.
+
+Se configurează în asistentul **Hosturi → Adăugare host**: activați **Dacă hubul cade** și bifați canale deja configurate sau introduceți altă adresă. Cheile canalelor ajung în comandă, de aceea le poate da doar cine are dreptul să modifice canale, iar în jurnalul de modificări rămâne o înregistrare. E-mailul nu funcționează aici: agentul nu are server de e-mail. Dacă modificați ulterior un canal, creați din nou comanda.
+
+Dacă agentul rulează deja, adăugați aceste variabile la comanda care îl pornește.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=ro \
+```
+
+| Variabilă | Ce înseamnă |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Tokenul unui bot și chatul, aceleași ca într-un canal Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | O adresă pentru un `POST` cu JSON, în aceeași formă în care îl trimite hubul. În locul Telegramului sau împreună cu el |
+| `KAZAMI_WATCH_CHANNELS` | Canale ale hubului într-un singur cuvânt, pregătit de asistent |
+| `KAZAMI_WATCH_AFTER` | Cât timp trebuie să tacă hubul, implicit `3m` |
+| `KAZAMI_WATCH_LANG` | Limba mesajelor, de exemplu `ro`; implicit `en` |
+
+Verificați că mesajele ajung:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Agentul întreabă hubul la fiecare 20 de secunde și scrie o dată când acesta amuțește și o dată când revine. Doi agenți trimit două mesaje, dar dacă unul își pierde propria conexiune, celălalt vede în continuare hubul. Ce setați manual pe server rămâne acolo, hubul nu știe de asta.
+
+> **Important.** Un agent de pe același server cu hubul cade odată cu el. În Kubernetes nu funcționează: folosiți un agent de pe un server din afara clusterului.
+
 ## Mesaje pentru dvs.
 
 **Profil → Notificările mele**: emailuri, mesaje în Telegram și notificări pe ecran pe care le primiți numai dvs. Implicit sunt dezactivate.

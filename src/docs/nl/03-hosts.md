@@ -57,6 +57,7 @@ Dit zijn omgevingsvariabelen in het commando. Alleen de eerste twee zijn verplic
 | `KAZAMI_CHECKS_ALLOW` | In welke andere privénetwerken de agent [adressen mag controleren](checks#wie-controleert), bijvoorbeeld `10.0.5.0/24`. `off` verbiedt checks helemaal |
 | `KAZAMI_PROCESSES` | Wat de agent over [processen](#processen) verzamelt: `on` zijn de namen van programma’s (standaard), `args` ook de argumenten, `off` niets |
 | `KAZAMI_SMART` | Met `true` vraagt de agent schijven naar hun gezondheid. Daar zijn meer rechten voor nodig, zie hieronder |
+| `KAZAMI_WATCH_…` | Wie deze agent waarschuwt [als de hub zelf uitvalt](alerts#als-de-hub-zelf-uitvalt) |
 | `KAZAMI_HUB_CONNECT` | Waarmee de agent verbinding maakt in plaats van met het adres van de hub, bijvoorbeeld `127.0.0.1:443` voor een agent naast de hub |
 
 ### Een server zonder Docker

@@ -626,6 +626,7 @@ export default {
     createChannel: 'heeft een meldingskanaal toegevoegd',
     updateChannel: 'heeft een meldingskanaal gewijzigd',
     removeChannel: 'heeft een meldingskanaal verwijderd',
+    giveChannel: 'heeft een meldingskanaal met zijn geheim aan een agent gegeven',
     createRoute: 'heeft een meldingsroute toegevoegd',
     updateRoute: 'heeft een meldingsroute gewijzigd',
     removeRoute: 'heeft een meldingsroute verwijderd',

@@ -57,6 +57,7 @@ Sunt variabile de mediu din comandă. Numai primele două sunt obligatorii.
 | `KAZAMI_CHECKS_ALLOW` | În ce alte rețele private poate agentul să [verifice adrese](checks#cine-verifică), de exemplu `10.0.5.0/24`. `off` interzice complet verificările |
 | `KAZAMI_PROCESSES` | Ce se colectează despre [procese](#procese): `on` înseamnă numele programelor (implicit), `args` include și argumentele, `off` înseamnă nimic |
 | `KAZAMI_SMART` | `true` întreabă discurile despre starea lor. Este nevoie de mai multe drepturi, vedeți mai jos |
+| `KAZAMI_WATCH_…` | Pe cine anunță acest agent [dacă hubul însuși cade](alerts#dacă-hubul-însuși-cade) |
 | `KAZAMI_HUB_CONNECT` | Unde se conectează agentul în locul adresei hubului, de exemplu `127.0.0.1:443` pentru un agent aflat lângă hub |
 
 ### Un server fără Docker

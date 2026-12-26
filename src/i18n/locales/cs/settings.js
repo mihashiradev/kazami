@@ -626,6 +626,7 @@ export default {
     createChannel: 'přidává kanál oznámení',
     updateChannel: 'mění kanál oznámení',
     removeChannel: 'maže kanál oznámení',
+    giveChannel: 'předává agentovi kanál oznámení i s tajným klíčem',
     createRoute: 'přidává trasu oznámení',
     updateRoute: 'mění trasu oznámení',
     removeRoute: 'maže trasu oznámení',

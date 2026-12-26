@@ -113,6 +113,38 @@ W ntfy, Gotify i Pushover krytyczne alerty mają wysoki priorytet.
 
 Dla każdego alertu hub wysyła `POST` z JSON-em. Jeśli ustawiono sekret, nagłówek `X-Kazami-Signature` zawiera `t=<time>,v1=<signature>`: HMAC-SHA256 ciągu `<time>.<body>`. W alertach na podstawie logów `alert.line` zawiera sam wiersz, jego czas i źródło.
 
+### Gdy przestanie działać sam hub
+
+Wszystkie alerty wysyła hub, więc o własnej awarii powiadomić nie może. Zrobi to agent na innym serwerze, wystarczy jeden lub dwa.
+
+Służy do tego kreator dodawania hosta w sekcji **Hosty**: włącz **Gdy hub przestanie działać** i zaznacz gotowe kanały albo podaj inny adres. Klucze kanałów trafią do polecenia, dlatego może je przekazać tylko osoba, która ma prawo zmieniać kanały, a w dzienniku zmian zostaje wpis. Poczta tu nie działa: agent nie ma serwera pocztowego. Jeśli później zmienisz kanał, utwórz polecenie ponownie.
+
+Jeśli agent już działa, dodaj te zmienne do polecenia, które go uruchamia.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=pl \
+```
+
+| Zmienna | Znaczenie |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Token bota i czat, takie same jak w kanale Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Adres dla `POST` z JSON-em, w tej samej postaci, jaką wysyła hub. Zamiast Telegrama albo razem z nim |
+| `KAZAMI_WATCH_CHANNELS` | Kanały huba w jednym słowie, przygotowuje je kreator |
+| `KAZAMI_WATCH_AFTER` | Jak długo hub musi milczeć, domyślnie `3m` |
+| `KAZAMI_WATCH_LANG` | Język wiadomości, na przykład `pl`; domyślnie `en` |
+
+Sprawdź, czy wiadomości dochodzą:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+Agent odpytuje hub co 20 sekund i pisze raz, gdy hub zamilknie, i raz, gdy wróci. Dwa agenty wyślą dwie wiadomości, ale jeśli jeden straci własne połączenie, drugi nadal widzi hub. To, co ustawisz na serwerze ręcznie, zostaje tam, hub o tym nie wie.
+
+> **Ważne.** Agent na tym samym serwerze co hub przestanie działać razem z nim. W Kubernetes to nie działa: użyj agenta na serwerze poza klastrem.
+
 ## Wiadomości osobiste
 
 **Profil → Moje powiadomienia** — e-maile, wiadomości na Telegramie i powiadomienia na ekranie, które dostajesz tylko Ty. Domyślnie są wyłączone.

@@ -626,6 +626,7 @@ export default {
     createChannel: 'pridáva notifikačný kanál',
     updateChannel: 'mení notifikačný kanál',
     removeChannel: 'vymazáva notifikačný kanál',
+    giveChannel: 'odovzdáva agentovi notifikačný kanál aj s tajným kľúčom',
     createRoute: 'pridáva smerovanie notifikácií',
     updateRoute: 'mení smerovanie notifikácií',
     removeRoute: 'vymazáva smerovanie notifikácií',

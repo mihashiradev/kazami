@@ -57,6 +57,7 @@ Son variables de entorno del comando. Solo las dos primeras son obligatorias.
 | `KAZAMI_CHECKS_ALLOW` | En qué otras redes privadas puede el agente [comprobar direcciones](checks#quién-comprueba), por ejemplo `10.0.5.0/24`. `off` prohíbe todas las comprobaciones |
 | `KAZAMI_PROCESSES` | Qué recoger de los [procesos](#procesos): `on` son los nombres de los programas y es el valor predeterminado; `args`, también los argumentos; `off`, nada |
 | `KAZAMI_SMART` | `true` pregunta a los discos por su estado. Necesita más permisos; se explica más abajo |
+| `KAZAMI_WATCH_…` | A quién avisa este agente [de que se ha caído el propio hub](alerts#si-se-cae-el-propio-hub) |
 | `KAZAMI_HUB_CONNECT` | Adónde conectarse en lugar de la dirección del hub, por ejemplo `127.0.0.1:443` para un agente que está junto al hub |
 
 ### Un servidor sin Docker

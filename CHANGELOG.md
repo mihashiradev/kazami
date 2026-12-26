@@ -8,6 +8,7 @@
 - **Hosts → Add host** makes the command: tick channels of notifications that you have already, or enter another address. All types but mail work. Giving a channel to an agent needs the right to change channels and is recorded in the audit log.
 - The API: `POST /orgs/{org}/channels/give`, only for people, not for tokens.
 - `kazami-agent watch-test` sends a test message.
+
 ### Languages
 
 - The interface, letters, alerts and the help are also in Czech, Dutch, French, German, Hungarian, Italian, Polish, Portuguese, Romanian, Slovak, Spanish and Swedish, 15 languages in all. Choose yours in the profile, in "Settings → General" or in the setup wizard; a new browser starts with its own language.

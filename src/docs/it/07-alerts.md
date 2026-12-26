@@ -113,6 +113,38 @@ In ntfy, Gotify e Pushover gli alert critici hanno priorità alta.
 
 Per ogni alert l’hub invia un `POST` con JSON. Se è impostato un secret, l’header `X-Kazami-Signature` contiene `t=<time>,v1=<signature>`: un HMAC-SHA256 della stringa `<time>.<body>`. Per gli alert sui log, `alert.line` contiene la riga stessa, l’ora e la sorgente.
 
+### Se si ferma l’hub stesso
+
+Tutti gli alert li invia l’hub, quindi non può avvisare del proprio arresto. Lo fa un agente su un altro server, ne bastano uno o due.
+
+Si imposta nella procedura guidata **Host → Aggiungi host**: attiva **Se l’hub si ferma** e seleziona i canali già configurati oppure inserisci un altro indirizzo. Le chiavi dei canali finiscono nel comando, perciò può consegnarle solo chi ha il permesso di modificare i canali, e nel registro delle modifiche ne resta traccia. L’email qui non funziona: un agente non ha un server di posta. Se in seguito modifichi un canale, crea di nuovo il comando.
+
+Se l’agente è già in funzione, aggiungi queste variabili al comando che lo avvia.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=it \
+```
+
+| Variabile | Significato |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | Il token di un bot e la chat, gli stessi di un canale Telegram |
+| `KAZAMI_WATCH_WEBHOOK` | Un indirizzo per un `POST` con JSON, nella stessa forma inviata dall’hub. Al posto di Telegram o insieme |
+| `KAZAMI_WATCH_CHANNELS` | Canali dell’hub in una sola parola, la prepara la procedura guidata |
+| `KAZAMI_WATCH_AFTER` | Per quanto tempo l’hub deve tacere, `3m` per impostazione predefinita |
+| `KAZAMI_WATCH_LANG` | Lingua dei messaggi, per esempio `it`; `en` per impostazione predefinita |
+
+Controlla che i messaggi arrivino:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+L’agente interroga l’hub ogni 20 secondi e scrive una volta quando smette di rispondere e una volta quando torna. Due agenti inviano due messaggi, ma se uno perde la propria connessione, l’altro vede ancora l’hub. Ciò che imposti a mano sul server resta lì, l’hub non lo conosce.
+
+> **Importante.** Un agente sullo stesso server dell’hub si ferma insieme a esso. In Kubernetes non funziona: usa un agente su un server esterno al cluster.
+
 ## Messaggi personali
 
 **Profilo → Le mie notifiche**: email, messaggi Telegram e notifiche sullo schermo che ricevi solo tu. Per impostazione predefinita sono disattivate.

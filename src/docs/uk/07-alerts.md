@@ -133,7 +133,7 @@ name:api | p95(duration_ms) by path
 | `KAZAMI_WATCH_WEBHOOK` | Адреса для `POST` із JSON, у тому самому вигляді, що надсилає хаб. Можна вказати замість Telegram або разом із ним |
 | `KAZAMI_WATCH_CHANNELS` | Канали хаба одним словом, його готує майстер |
 | `KAZAMI_WATCH_AFTER` | Скільки хаб має мовчати, типово `3m` |
-| `KAZAMI_WATCH_LANG` | Мова повідомлень: `en`, `ru` або `uk` |
+| `KAZAMI_WATCH_LANG` | Мова повідомлень, наприклад `uk`; типово `en` |
 
 Перевірте, що повідомлення доходять:
 

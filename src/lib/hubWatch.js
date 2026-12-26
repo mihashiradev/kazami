@@ -1,8 +1,5 @@
 // Hub watchdog: whom the agent tells if the hub itself goes down. Same rules as in the agent (agent/config, agent/watch)
 
-/** The language of agent messages: it has three sets of texts of its own */
-export const watchLang = (locale) => (['en', 'ru', 'uk'].includes(locale) ? locale : 'en')
-
 /** How many minutes the hub must stay silent; 3, as in an agent without this setting */
 export const WATCH_AFTER = [1, 3, 5, 10]
 export const WATCH_AFTER_DEFAULT = 3
@@ -42,7 +39,7 @@ export function watchEnv({ given, own, after, locale }) {
   if (own?.type === 'webhook') out.push(['KAZAMI_WATCH_WEBHOOK', own.url.trim()])
   if (!out.length) return out
   if (after !== WATCH_AFTER_DEFAULT) out.push(['KAZAMI_WATCH_AFTER', `${after}m`])
-  if (own && watchLang(locale) !== 'en') out.push(['KAZAMI_WATCH_LANG', watchLang(locale)])
+  if (own && locale !== 'en') out.push(['KAZAMI_WATCH_LANG', locale]) // the agent knows all the interface languages
   return out
 }
 
