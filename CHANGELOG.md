@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### The hub is down
+
+- An agent on another server tells people when the hub itself stops answering, and when it is back. Set `KAZAMI_WATCH_TELEGRAM_TOKEN` and `KAZAMI_WATCH_TELEGRAM_CHAT`, or `KAZAMI_WATCH_WEBHOOK`, for one or two agents. It is off until you do.
+- `kazami-agent watch-test` sends a test message.
 ### Languages
 
 - The interface, letters, alerts and the help are also in Czech, Dutch, French, German, Hungarian, Italian, Polish, Portuguese, Romanian, Slovak, Spanish and Swedish, 15 languages in all. Choose yours in the profile, in "Settings → General" or in the setup wizard; a new browser starts with its own language.

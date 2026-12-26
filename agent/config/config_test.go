@@ -146,3 +146,28 @@ func TestSecret(t *testing.T) {
 		require.Error(t, err, "a link does not lead out of the folder")
 	}
 }
+
+func TestWatch(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	bot := "123456:AAAAAAAAAAAAAAAAAAAAAAAAA"
+	c, err := Load(env(base...))
+	require.NoError(t, err)
+	require.False(t, c.Watch.On())
+	c, err = Load(env(append(base, "WATCH_TELEGRAM_TOKEN", bot, "WATCH_TELEGRAM_CHAT", "-100123", "WATCH_AFTER", "5m", "WATCH_LANG", "UK")...))
+	require.NoError(t, err)
+	require.True(t, c.Watch.On())
+	require.Equal(t, 5*time.Minute, c.Watch.After)
+	require.Equal(t, "uk", c.Watch.Lang)
+	for name, pairs := range map[string][]string{
+		"WATCH_TELEGRAM_CHAT":  {"WATCH_TELEGRAM_TOKEN", bot},
+		"WATCH_TELEGRAM_TOKEN": {"WATCH_TELEGRAM_TOKEN", "topsecret", "WATCH_TELEGRAM_CHAT", "1"},
+		"WATCH_WEBHOOK":        {"WATCH_WEBHOOK", "topsecret"},
+		"WATCH_AFTER":          {"WATCH_AFTER", "5s"},
+		"WATCH_LANG":           {"WATCH_LANG", "xx"},
+		"do not work in Kub":   {"WATCH_WEBHOOK", "https://example.com/hook", "KUBERNETES", "cluster"},
+	} {
+		_, err := Load(env(append(base, pairs...)...))
+		require.ErrorContains(t, err, name)
+		require.NotContains(t, err.Error(), "topsecret")
+	}
+}

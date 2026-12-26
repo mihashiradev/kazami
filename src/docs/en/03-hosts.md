@@ -57,6 +57,7 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_CHECKS_ALLOW` | In which other private networks the agent may [check addresses](checks#who-checks), for example `10.0.5.0/24`. `off` forbids checks at all |
 | `KAZAMI_PROCESSES` | What to collect about [processes](#processes): `on` is the names of programs, by default; `args` is the arguments too; `off` is nothing |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
+| `KAZAMI_WATCH_…` | Whom this agent tells [that the hub itself is down](alerts#if-the-hub-itself-goes-down) |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
 ### A server without Docker

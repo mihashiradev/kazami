@@ -29,10 +29,13 @@ const (
 
 	memoryLimit = 64 << 20
 	threads     = 2
+	watchTest   = "watch-test"
 	debugAddr   = "127.0.0.1:6061"
 )
 
-const usage = `Usage: kazami-agent [version]
+const usage = `Usage: kazami-agent [version | watch-test]
+
+watch-test sends a test message to those who will be told if the hub is down.
 
 The agent is set up by environment variables:
   KAZAMI_HUB        address of the hub, for example https://kazami.example.com (required)
@@ -56,6 +59,10 @@ The agent is set up by environment variables:
                        to check, for example 10.0.5.0/24; off forbids checks at all
   KAZAMI_PROCESSES  off does not collect which processes load the machine; args sends the arguments
                        of programs too, not only their names. What looks like a password is hidden
+  KAZAMI_WATCH_TELEGRAM_TOKEN, KAZAMI_WATCH_TELEGRAM_CHAT, KAZAMI_WATCH_WEBHOOK
+                       whom this agent tells that the hub itself is down. One or two agents are enough
+  KAZAMI_WATCH_AFTER  how long the hub has to be silent for it, 3m
+  KAZAMI_WATCH_LANG   language of these messages: en, ru or uk
   KAZAMI_KUBERNETES  node watches one node of Kubernetes and its pods, cluster watches the whole
                        cluster; the manifest of Kazami starts both, with KAZAMI_NODE_NAME
   KAZAMI_CLUSTER    name of the cluster in Kazami, by default kubernetes
@@ -77,6 +84,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case len(args) > 0 && args[0] == exporter.GuardCommand: // the agent starts itself so, see the package
 		_, _ = fmt.Fprintln(stderr, exporter.Guard(args[1:]))
 		return exitError
+	case len(args) == 1 && args[0] == watchTest: // needs the settings, see below
 	case len(args) > 0:
 		_, _ = fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
 		return exitUsage
@@ -85,6 +93,14 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "%v\n", err)
 		return exitUsage
+	}
+	if len(args) == 1 {
+		if err := agent.TestWatch(context.Background(), conf); err != nil {
+			_, _ = fmt.Fprintf(stderr, "the test message is not delivered: %v\n", err)
+			return exitError
+		}
+		_, _ = fmt.Fprintln(stdout, "the test message is sent")
+		return exitOK
 	}
 	log := slog.New(slog.NewJSONHandler(stdout, &slog.HandlerOptions{Level: conf.LogLevel}))
 	if getenv("GOMEMLIMIT") == "" {

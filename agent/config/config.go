@@ -12,11 +12,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mihashiradev/kazami/agent/watch"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
@@ -63,6 +65,8 @@ type Config struct {
 	Processes string
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
+	// Watch tells people if the hub itself is down.
+	Watch watch.Config
 	// Kubernetes is what the agent watches in a cluster: KubernetesNode, KubernetesCluster or nothing.
 	Kubernetes string
 	// Node is the name of the node, and Cluster is how its owner calls the cluster.
@@ -79,6 +83,13 @@ const (
 	maxBufferMB = 1 << 20
 	exporters   = "/usr/local/lib/kazami-agent" // where the image and the archive of a release have them
 	maxSecret   = 4 << 10
+
+	minWatch, maxWatch = time.Minute, 24 * time.Hour
+)
+
+var (
+	reBot  = regexp.MustCompile(`^\d{3,20}:[A-Za-z0-9_-]{20,100}$`)
+	reChat = regexp.MustCompile(`^(@[A-Za-z][A-Za-z0-9_]{3,63}|-?\d{1,20})$`)
 )
 
 // Load reads the environment and reports all problems at once.
@@ -211,6 +222,34 @@ func Load(getenv func(string) string) (Config, error) {
 		case c.LogFolders != nil && !slices.Contains(c.LogFolders, path.Clean(one)):
 			c.LogFolders = append(c.LogFolders, path.Clean(one))
 		}
+	}
+	c.Watch = watch.Config{
+		TelegramToken: get("WATCH_TELEGRAM_TOKEN", ""), TelegramChat: get("WATCH_TELEGRAM_CHAT", ""), Webhook: get("WATCH_WEBHOOK", ""),
+		Lang: strings.ToLower(get("WATCH_LANG", "en")),
+	}
+	// Tokens are secrets, so errors do not repeat them.
+	if c.Watch.TelegramToken != "" && !reBot.MatchString(c.Watch.TelegramToken) {
+		bad("WATCH_TELEGRAM_TOKEN", "must be the token of a bot from @BotFather")
+	}
+	switch chat := c.Watch.TelegramChat; {
+	case (chat == "") != (c.Watch.TelegramToken == ""):
+		bad("WATCH_TELEGRAM_CHAT", "and KAZAMI_WATCH_TELEGRAM_TOKEN work only together")
+	case chat != "" && !reChat.MatchString(chat):
+		bad("WATCH_TELEGRAM_CHAT", "must be the number of a chat or @name of a channel")
+	}
+	if to := c.Watch.Webhook; to != "" {
+		if u, err := url.Parse(to); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
+			bad("WATCH_WEBHOOK", "must be an address like https://example.com/hook")
+		}
+	}
+	if c.Watch.After, err = time.ParseDuration(get("WATCH_AFTER", "3m")); err != nil || c.Watch.After < minWatch || c.Watch.After > maxWatch {
+		bad("WATCH_AFTER", "must be a time from 1m to 24h, for example 3m")
+	}
+	if !watch.ValidLang(c.Watch.Lang) {
+		bad("WATCH_LANG", "must be one of %s", strings.Join(watch.Langs, ", "))
+	}
+	if c.Watch.On() && c.Kubernetes != "" {
+		bad("WATCH_TELEGRAM_TOKEN", "and KAZAMI_WATCH_WEBHOOK do not work in Kubernetes, every node would write: use an agent on another machine")
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		bad("LOG_LEVEL", "must be debug, info, warn or error")

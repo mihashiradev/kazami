@@ -13,6 +13,7 @@ import (
 // Addresses of the hub that agents use, relative to its public address.
 const (
 	PathReport  = "/agent/v1/report"
+	PathReady   = "/readyz" // whether the hub works, open to everybody
 	PathActions = "/agent/v1/actions"
 	PathCluster = "/agent/v1/cluster"
 	PathMetrics = "/api/v1/write"

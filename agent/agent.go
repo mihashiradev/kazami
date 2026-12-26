@@ -29,6 +29,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/processes"
 	"github.com/mihashiradev/kazami/agent/scrape"
 	"github.com/mihashiradev/kazami/agent/smart"
+	"github.com/mihashiradev/kazami/agent/watch"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
@@ -196,6 +197,15 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if a.checks != nil {
 		sources.Go("checks", a.checks.Run)
 	}
+	if conf.Watch.On() {
+		log.Info("people will be told if the hub is down", "after", conf.Watch.After.String())
+		if conf.Connect != "" {
+			log.Warn("this agent works next to the hub and will go down together with it: let an agent on another machine watch the hub")
+		}
+		sources.Go("watch", watch.New(watch.Options{
+			Config: conf.Watch, Host: a.name, Hub: conf.Hub.String(), File: filepath.Join(conf.StateDir, "hub-watch.json"), Alive: a.hub.Alive, Log: log,
+		}).Run)
+	}
 	if conf.Actions {
 		log.Info("the hub may start and stop containers here")
 		if conf.Insecure || conf.Hub.Scheme == "http" {
@@ -215,6 +225,22 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	err = errors.Join(err, sources.Stop(stop), queues.Stop(stop))
 	// The queues have just got rid of the last lines, so they must not be read again.
 	return errors.Join(err, positions.Save())
+}
+
+// TestWatch sends a test message to those who will be told if the hub is down.
+func TestWatch(ctx context.Context, conf config.Config) error {
+	if !conf.Watch.On() {
+		return errors.New("nobody will be told: set KAZAMI_WATCH_TELEGRAM_TOKEN and KAZAMI_WATCH_TELEGRAM_CHAT, or KAZAMI_WATCH_WEBHOOK")
+	}
+	name := conf.Hostname
+	if name == "" {
+		host, err := hoststat.New(conf.HostRoot)
+		if err != nil {
+			return err
+		}
+		name = host.Hostname()
+	}
+	return watch.Try(ctx, conf.Watch, name, conf.Hub.String())
 }
 
 // places tells the names of containers by their ids.

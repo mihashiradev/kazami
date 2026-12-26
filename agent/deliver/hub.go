@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -107,6 +108,35 @@ func (h *Hub) Boot() string {
 		return *p
 	}
 	return ""
+}
+
+// Alive asks whether the hub works. Only its own answer counts: a proxy in front of it may answer
+// while the hub is down.
+func (h *Hub) Alive(ctx context.Context) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.base+agentproto.PathReady, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "kazami-agent/"+version.Version)
+	res, err := h.http.Do(req)
+	if err != nil {
+		var addr *url.Error
+		if errors.As(err, &addr) {
+			err = addr.Err
+		}
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("the answer is %d %s", res.StatusCode, http.StatusText(res.StatusCode))
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(&body) != nil || body.Status != "ok" {
+		return errors.New("something else answers at its address")
+	}
+	return nil
 }
 
 // StatusError is an answer of the hub that is not a success.

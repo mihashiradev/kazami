@@ -113,6 +113,33 @@ In ntfy, Gotify and Pushover critical alerts have a high priority.
 
 The hub sends a `POST` with JSON for every alert. If a secret is set, the header `X-Kazami-Signature` has `t=<time>,v1=<signature>`: an HMAC-SHA256 of the string `<time>.<body>`. For alerts on logs `alert.line` has the line itself, its time and its source.
 
+### If the hub itself goes down
+
+The hub sends all alerts, so it cannot tell about its own end. An agent on another server does it: choose one or two of them and add these variables to the command that starts them.
+
+```bash
+-e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
+-e KAZAMI_WATCH_TELEGRAM_CHAT=-1001234567890 \
+-e KAZAMI_WATCH_LANG=en \
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | The token of a bot and the chat, the same as in a Telegram channel |
+| `KAZAMI_WATCH_WEBHOOK` | An address for a `POST` with JSON, in the same form as the hub sends. It can be used instead of Telegram or together with it |
+| `KAZAMI_WATCH_AFTER` | How long the hub has to be silent, `3m` by default |
+| `KAZAMI_WATCH_LANG` | Language of the messages: `en`, `ru` or `uk` |
+
+Check that messages arrive:
+
+```bash
+docker exec kazami-agent kazami-agent watch-test
+```
+
+The agent asks the hub every 20 seconds and writes once when it goes silent and once when it is back. Two agents write two messages, but if one of them loses its own connection, the other still sees the hub. The settings stay on the server, the hub does not know them.
+
+> **Important.** An agent on the same server as the hub goes down together with it. In Kubernetes this does not work, use an agent on a server outside the cluster.
+
 ## Messages to you
 
 **Profile → My notifications** — email, Telegram messages and notifications on the screen that only you get. They are off by default.
