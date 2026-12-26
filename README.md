@@ -30,23 +30,22 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports. Docker, Docker Swarm and Podman | ✅ |
 | **Services** | One program with all its containers: Compose, Swarm, a single container or OTLP. Requests, load and logs on one time axis, without setup. Ready-made charts and rules for PostgreSQL, MySQL, Redis and nginx | ✅ |
 | **Control of containers** | Start, stop and restart from the page of a container. Off until you allow it on the server itself, with a right of its own and a record in the audit log | ✅ |
+| **Top processes** | Which programs load the machine or a container, now and at any past moment. Arguments of programs stay on the machine unless you allow them | ✅ |
+| **Clusters** | Docker Swarm and Kubernetes, also k3s, RKE2 and the managed ones: machines, programs with the needed and the running number of containers, volumes, and why something does not start. One command connects a cluster. Off until you turn it on | ✅ |
 | **Hardware** | Health of disks (SMART), RAID arrays and ZFS pools, temperatures, fans, battery and graphics cards of NVIDIA, AMD and Intel | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
 | **Logs** | Containers, system journals, files and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
 | **Traces** | The path of a request through services with OpenTelemetry: which step was slow or failed, with its logs next to it. A map of durations, search by any attribute, charts of requests and errors without metrics of your own | ✅ |
-| **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
+| **Alerts** | Rules in PromQL and ready-made ones. An alert about a container tells why it fell, with its last line. Silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
 | **Uptime checks** | Sites, ports, ping, DNS and the end of certificates, asked by the hub or by an agent inside your network. Ready-made alerts and an open status page | ✅ |
 | **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
-| **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
+| **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard. Saved as files, also for Git | ✅ |
+| **Dashboards from Grafana** | The import reads files of Grafana and tells about every panel whether it is carried over in full, in part or not at all, and why. Panels with Prometheus metrics are supported | ✅ |
 | **Kazami AI** | An assistant that looks at the same data, shows what it has looked at and changes nothing. Works with your key from Anthropic, OpenAI or Google, or with your own model server | ✅ |
-| **MCP server** | Claude, Cursor and other assistants look at metrics, logs, traces and alerts with a token. They only read | ✅ |
+| **MCP server** | Claude, Cursor and other assistants look at metrics, logs, traces, clusters and alerts with a token. They only read | ✅ |
 | **Other sources** | OTLP with metrics, logs and traces, Prometheus remote write and syslog. The hub can also read Prometheus targets itself | ✅ |
 | **Teams** | Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML | ✅ |
 | **Backups** | The whole hub to any S3-compatible storage, every day | ✅ |
-| **Top processes** | What takes the processor and memory of a host | 🗓️ 1.1 |
-| **Import and export of dashboards** | Dashboards as JSON files | 🗓️ 1.1 |
-| **Kubernetes** | The agent on every node, workloads and their pods, events of the cluster and a Helm chart | 🗓️ later |
-| **HashiCorp Nomad** and other schedulers | Jobs, groups and allocations instead of separate containers | 🗓️ later |
 | **SCIM** | People are added and turned off by your identity provider | 🗓️ later |
 
 ## Languages
@@ -88,7 +87,9 @@ curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/insta
 
 The script asks for the address, makes the encryption key, starts the hub with an agent for this same server and prints a link. Open it, name your organization and create the owner: the charts of the server are already there. Without a domain the hub gets a certificate for the IP address, in a home network it signs one itself.
 
-Add other machines in **Hosts → Add host**: the wizard gives you one command for each.
+Add other machines in **Hosts → Add host**: the wizard gives you one command for each. A whole cluster is connected in **Clusters → Connect a cluster**, once clusters are turned on in the setup wizard or in the settings.
+
+The hub can work in Kubernetes too, there is a [Helm chart](deploy/helm/kazami-hub) for it.
 
 > [!IMPORTANT]
 > The script shows `KAZAMI_SECRET_KEY` once. Keep a copy somewhere else: passwords, tokens and backups cannot be read without it.
