@@ -19,7 +19,7 @@ Choisissez la disposition dans **Paramètres → Général → Vue d’ensemble*
 
 ## Disposition simple
 
-En haut, une ligne donne l’état général : **Tout fonctionne**, **Quelques avertissements** ou **Problèmes détectés**. À côté se trouvent les compteurs d’hôtes, de conteneurs, d’alertes et d’erreurs dans les logs depuis une heure. Chacun mène à sa section.
+En haut, une ligne donne l’état général : **Tout fonctionne**, **Quelques avertissements** ou **Problèmes détectés**. À côté se trouvent les compteurs d’hôtes, de conteneurs, d’alertes et d’erreurs dans les logs sur la dernière heure. Chacun mène à sa section.
 
 - **À surveiller** : alertes déclenchées, conteneurs en échec, canaux qui ne livrent plus les messages et sources sans projet. Le plus urgent en premier.
 - **Ressources** : pour le CPU, la mémoire, le disque et le load average, vous voyez l’hôte le plus chargé et combien d’autres dépassent le seuil. Le load average est rapporté au nombre de cœurs, ce qui permet de comparer des machines de tailles différentes.

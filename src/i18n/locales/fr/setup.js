@@ -10,7 +10,7 @@ export default {
   fixErrors: 'Vérifiez les champs signalés',
   stepsAria: 'Étapes de la configuration',
   steps: {
-    welcome: 'Départ',
+    welcome: 'Accueil',
     org: 'Organisation',
     features: 'Fonctionnalités',
     owner: 'Propriétaire',
@@ -72,7 +72,7 @@ export default {
     checks: {
       name: 'Sondes',
       gives: 'Elles vérifient que les sites et les ports répondent et surveillent l’expiration des certificats. Vous pouvez ouvrir une page de statut pour vos clients.',
-      costs: 'Le hub et les agents interrogent vos adresses toutes les trente secondes environ. Elles ne prennent presque pas de place.',
+      costs: 'Le hub et les agents interrogent vos adresses toutes les trente secondes environ. Les sondes ne prennent presque pas de place.',
     },
     clusters: {
       name: 'Clusters',

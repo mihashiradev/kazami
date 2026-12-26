@@ -30,5 +30,5 @@ export default {
     gpu: 'beror på GPU:n',
   },
   ownHardware: 'egen hårdvara',
-  price: '{input} / {output} per 1 mn tokens',
+  price: '{input} / {output} per miljon tokens',
 }

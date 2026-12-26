@@ -33,7 +33,7 @@ export default {
     stopped: 'parados: {n}',
     unassigned: 'sem projeto: {n}',
     hub: 'Hub',
-    hubOk: 'Sem problemas',
+    hubOk: 'Tudo bem',
     hubDown: 'Em baixo',
   },
   channels: {

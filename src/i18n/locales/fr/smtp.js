@@ -4,7 +4,7 @@ export default {
   description: 'Les invitations, les réinitialisations de mot de passe et les notifications par e-mail passent par ce serveur.',
   enabled: 'Envoyer des e-mails',
   host: 'Serveur SMTP',
-  hostErr: 'Saisissez l’adresse du serveur, par exemple smtp.company.com',
+  hostErr: 'Saisissez l’adresse du serveur, par exemple smtp.entreprise.com',
   port: 'Port',
   portErr: 'Le port doit être compris entre 1 et 65535',
   security: 'Chiffrement',

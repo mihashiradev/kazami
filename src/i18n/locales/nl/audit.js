@@ -10,7 +10,7 @@ export default {
   everything: 'Alle acties',
   allTime: 'Altijd',
   gone: 'Iemand anders',
-  onlyThis: 'Alleen deze acties tonen',
+  onlyThis: 'Alleen acties van deze persoon tonen',
   token: 'token',
   changes: '{n} wijziging | {n} wijzigingen',
   notFound: 'Niets voldoet aan deze filters.',

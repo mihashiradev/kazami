@@ -90,7 +90,7 @@ export default {
     passing: 'rendben',
     started: 'Fut',
     failingSince: 'Hibás',
-    stoppedAt: 'Leállt',
+    stoppedAt: 'Áll',
     issueRestarting: 'A konténer folyton újraindul',
     issueExited: 'A konténer kilépett',
     issueUnhealthy: 'Az állapotellenőrzés sikertelen',

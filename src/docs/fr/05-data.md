@@ -73,7 +73,7 @@ Le bouton **Enregistrer** à côté de la recherche transforme une requête en q
 - **Alerte** : elle vous prévient quand le nombre franchit un seuil : « p95 supérieur à 2 secondes », « plus de 100 erreurs en 5 minutes ».
 - **Métrique** : le hub compte les nouvelles lignes à leur arrivée et conserve les nombres comme une métrique ordinaire du projet.
 
-Une métrique vit plus longtemps que les logs eux-mêmes, et son graphique s’ouvre aussitôt, même sur un mois. Le nombre de lignes et la somme deviennent un compteur : `increase(log_errors_total[5m])` montre sa progression. Les autres fonctions donnent une valeur par minute. Une métrique commence au moment où vous la créez, les anciennes lignes n’y entrent pas. Un projet peut avoir jusqu’à 20 métriques de ce type, de 1 000 séries chacune au maximum : ne groupez pas par des champs comme `request_id`. Pour créer des métriques, il faut le droit de modifier les métriques et les logs.
+Une métrique vit plus longtemps que les logs eux-mêmes, et son graphique s’ouvre aussitôt, même sur un mois. Le nombre de lignes et la somme deviennent un compteur : `increase(log_errors_total[5m])` montre sa progression. Les autres fonctions donnent une valeur par minute. Une métrique commence au moment où vous la créez, les anciennes lignes n’y entrent pas. Un projet peut avoir jusqu’à 20 métriques de ce type, de 1 000 séries chacune au maximum : ne groupez pas par des champs comme `request_id`. Pour créer des métriques, il faut le droit de modifier les métriques et les logs.
 
 L’icône de téléchargement au-dessus du résultat l’enregistre en CSV ou en JSON.
 
@@ -97,7 +97,7 @@ Les programmes sans agent envoient leurs logs par OTLP avec une clé de la secti
 
 Quand il reste moins de 1 Go d’espace libre sur le disque du hub, celui-ci n’accepte plus de logs ni de traces mais continue d’écrire les métriques. Les agents gardent leurs lignes et les envoient quand il y a de nouveau de la place.
 
-> **Astuce.** Les erreurs dans les logs depuis une heure sont affichées dans la vue d’ensemble. Cliquez sur le compteur pour ouvrir cette section avec le bon filtre.
+> **Astuce.** Les erreurs dans les logs sur la dernière heure sont affichées dans la vue d’ensemble. Cliquez sur le compteur pour ouvrir cette section avec le bon filtre.
 
 ## Traces
 
@@ -141,7 +141,7 @@ Un tableau de bord est votre propre page de graphiques pour un besoin précis :
 
 1. **Tableaux de bord → Nouveau tableau de bord**, puis donnez un nom et des tags.
 2. **Ajouter un widget** : graphique, nombre, jauge, tableau, classement, logs ou texte.
-3. Pour le widget, choisissez une métrique prête à l’emploi, écrivez du PromQL ou comptez des lignes de log. Les légendes et les unités sont définies automatiquement.
+3. Pour le widget, choisissez une métrique prédéfinie, écrivez du PromQL ou comptez des lignes de log. Les légendes et les unités sont définies automatiquement.
 
 L’étoile ajoute un tableau de bord aux **favoris** : il apparaît alors dans le menu de gauche.
 

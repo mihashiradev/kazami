@@ -148,7 +148,7 @@ export default {
     dbSize: 'Velikost databází',
     slowQueries: 'Pomalé dotazy',
     rows: 'Řádky',
-    memoryUsed: 'Paměť dat',
+    memoryUsed: 'Paměť pro data',
     commands: 'Příkazy',
     keys: 'Klíče',
     clients: 'Klienti',
@@ -205,7 +205,7 @@ export default {
     noProject: 'Metriky programů se ukládají do projektu. Nejdřív přidejte do projektu hostitele, na kterém program běží.',
     noRights: 'Nemáte oprávnění měnit dotazování na hostiteli {host}.',
     hostOff: 'Agent na hostiteli {host} má dotazování programů vypnuté.',
-    hostOld: 'Agent na hostiteli {host} zatím neumí číst programy. Aktualizujte ho.',
+    hostOld: 'Agent na hostiteli {host} se zatím neumí dotazovat programů. Aktualizujte ho.',
     noExporter: 'Agent na hostiteli {host} nemá exportér pro {type}. Pokud běží jako služba systemd, nainstalujte archiv s exportéry z vydání.',
     access: {
       postgres: 'Spusťte tento příkaz v databázi. Vytvoří uživatele, který může jen číst statistiky.',

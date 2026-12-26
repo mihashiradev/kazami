@@ -24,7 +24,7 @@ export default {
     criticalBadge: 'kritiskt',
   },
   forNow: 'Direkt',
-  evalFailed: 'Kunde inte beräknas: {msg}',
+  evalFailed: 'Kunde inte utvärderas: {msg}',
   status: {
     firing: 'larmar',
     pending: 'väntar',
@@ -103,7 +103,7 @@ export default {
     removeLabel: 'Ta bort etiketten',
     addLabel: 'Etikett',
     enabled: 'Regeln är på',
-    disabled: 'Regeln är av – beräknas inte',
+    disabled: 'Regeln är av – utvärderas inte',
     previewTitle: 'Vad regeln ser nu',
     previewEmpty: 'Skriv en fråga eller välj en mall så visas ett diagram här.',
     willFire: 'Larmar för {n} serie | Larmar för {n} serier',
@@ -241,7 +241,7 @@ export default {
     rulesEmptyTitle: 'Inga regler än',
     rulesEmptyText: 'En regel bevakar ett mätvärde eller loggar och larmar när villkoret är uppfyllt.',
     silencesEmptyTitle: 'Inget är tystat just nu',
-    silenceHint: 'Tystningar stänger inte av regler: larmen beräknas och visas här som vanligt, men inga notiser skickas.',
+    silenceHint: 'Tystningar stänger inte av regler: de utvärderas och larmen visas här som vanligt, men inga notiser skickas.',
     silenceActive: '{left} kvar, till {time}',
     silencePlanned: 'från {from} till {to}',
     silenceExpired: 'slutade {time}',
@@ -250,7 +250,7 @@ export default {
     expire: 'Avsluta',
     repeat: 'Upprepa',
     newSilence: 'Ny tystning',
-    ruleError: 'Regeln kan inte beräknas: {error}',
+    ruleError: 'Regeln kan inte utvärderas: {error}',
     onlyProject: 'bara projektet {name}',
   },
   history: {
@@ -315,7 +315,7 @@ export default {
     },
     rule: {
       name: 'En larmregel fungerar inte',
-      summary: "Regeln ”{'{{rule}}'}” kan inte beräknas. Öppna den för att se felet.",
+      summary: "Regeln ”{'{{rule}}'}” kan inte utvärderas. Öppna den för att se felet.",
     },
     backup: {
       name: 'Det finns ingen färsk backup av hubben',

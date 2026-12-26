@@ -40,7 +40,7 @@ export default {
     errResetEmail: 'Introduce el correo con el que está registrada tu cuenta',
     demo: 'Demo: cualquier contraseña de 6 o más caracteres y 6 cifras cualesquiera para el 2FA.',
     demoUsers: 'Propietario: {owner} con contraseña. Para SSO, introduce, por ejemplo, {sso}.',
-    quote1: 'Unos gráficos tranquilos son',
+    quote1: 'Unos gráficos en calma son',
     quote2: 'la mejor noticia de la noche.',
     factAgent: 'Un agente',
     factAgentText: 'en cada host',

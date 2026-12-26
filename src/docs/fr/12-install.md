@@ -1,6 +1,6 @@
 ---
 title: Installer et mettre à jour le hub
-description: Comment installer le hub, obtenir le HTTPS, mettre à jour, déplacer le hub vers une autre machine et retrouver l’accès.
+description: Comment installer le hub, activer HTTPS, mettre à jour, déplacer le hub vers une autre machine et retrouver l’accès.
 ---
 
 Le hub tient en un seul conteneur. Il n’a besoin ni de base de données ni d’autres services à côté.
@@ -119,7 +119,7 @@ Une autorité publique ne délivre pas de certificat pour une adresse comme `192
 
 Dirigez le proxy vers le port 8080 du hub et transmettez l’en-tête `X-Forwarded-For`. Désactivez la mise en tampon des réponses, sinon les logs en direct et les réponses de Kazami AI arriveront par à-coups. Dans nginx, c’est `proxy_buffering off`.
 
-Le hub fait confiance à `X-Forwarded-For` depuis n’importe quel réseau privé. Si le même réseau contient des machines auxquelles vous ne faites pas confiance, ne laissez que l’adresse du proxy : `--trusted-proxies 10.0.0.5/32`. L’accès par IP et la protection contre les essais de mots de passe en dépendent.
+Le hub fait confiance à `X-Forwarded-For` depuis n’importe quel réseau privé. Si le même réseau contient des machines auxquelles vous ne faites pas confiance, ne laissez que l’adresse du proxy : `--trusted-proxies 10.0.0.5/32`. L’accès par IP et la protection contre les attaques par force brute en dépendent.
 
 ## Ports
 
@@ -154,7 +154,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<KEY>
 ```
 
-Après un redémarrage, le service `kazami-hub` apparaît dans **Traces**. Le hub n’enregistre pas la façon dont il reçoit les données des agents et des programmes, rien ne tourne donc en rond.
+Après un redémarrage, le service `kazami-hub` apparaît dans **Traces**. Le hub n’enregistre pas la façon dont il reçoit les données des agents et des programmes, il n’y a donc pas de boucle.
 
 ## Mise à jour
 

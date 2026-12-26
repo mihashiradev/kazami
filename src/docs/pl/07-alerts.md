@@ -59,7 +59,7 @@ W nowej regule wybierz **Co sprawdzać → Słowa w logach** i dodaj słowa lub 
 - **Ile wierszy i w jakim czasie** — na przykład 10 wierszy w ciągu 5 minut, jeśli pojedynczy błąd to jeszcze nie problem.
 - **Poziom, kontenery, usługi, hosty** — gdzie szukać. Puste oznacza wszędzie.
 
-Wiersze każdego kontenera i każdej usługi liczą się osobno i każdy ma własny alert. Zamyka się sam, gdy w wybranym czasie wierszy jest mniej niż próg. Reguła widzi tylko nowe wiersze, a obok niej widać, co znalazłoby się w ostatnich godzinach.
+Wiersze każdego kontenera i każdej usługi liczą się osobno i każdy ma własny alert. Zamyka się sam, gdy w wybranym czasie wierszy jest mniej niż próg. Reguła widzi tylko nowe wiersze, a obok niej widać, co znalazłaby w ostatnich godzinach.
 
 W powiadomieniu jest sam wiersz i link: otwiera on logi w tym miejscu, razem z sąsiednimi wierszami.
 
@@ -81,7 +81,7 @@ Hub powtarza zliczanie co 30 sekund dla wybranego czasu, na przykład ostatnich 
 Na karcie **Powiadomienia** w sekcji **Alerty** decydujesz, dokąd trafiają alerty i kto je dostaje.
 
 - **Kanały** — Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, e-mail, webhook, PagerDuty i incident.io. Każdy ma własny język wiadomości. Przycisk **Testuj** wysyła wiadomość próbną.
-- **Trasy** decydują, który alert trafia do którego kanału: na przykład krytyczne z Production — na Telegram dyżurnych, a reszta — na wspólnego Slacka. Alert jest porównywany z trasami od góry do dołu i idzie pierwszą, do której pasuje. Jeśli żadna nie pasuje, wybiera trasę **Domyślna**.
+- **Trasy** decydują, który alert trafia do którego kanału: na przykład krytyczne z Production — na Telegram dyżurnych, a reszta — na wspólnego Slacka. Alert jest porównywany z trasami od góry do dołu i idzie pierwszą, do której pasuje. Jeśli żadna nie pasuje, działa **Trasa domyślna**.
 - **Dziennik** — co, dokąd i kiedy wysłano w ciągu ostatnich 30 dni.
 
 > **Ważne.** Nowy kanał nic nie dostanie, dopóki nie dodasz go do co najmniej jednej trasy.

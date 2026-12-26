@@ -170,7 +170,7 @@ export default {
       ctrUnhealthy: '{name}: healthcheck nie przechodzi',
       channelFailing: 'Kanał „{name}” nie dostarcza powiadomień',
       unknownSources: '{n} źródło bez projektu | {n} źródła bez projektu | {n} źródeł bez projektu',
-      unknownSourcesDetail: 'Dane spływają, ale nie wyzwolą się na nich alerty',
+      unknownSourcesDetail: 'Dane spływają, ale alerty dla nich nie działają',
       calm: 'Nic się nie pali',
       pending: 'Oczekujące:',
       pendingItem: '{alert} na {host}',

@@ -8,7 +8,7 @@ O hub é um só contentor. Não precisa de uma base de dados nem de outros servi
 ## O que é preciso
 
 - Uma máquina Linux com Docker: amd64, arm64 ou armv7.
-- As portas 80 e 443 livres. Para chegar ao hub a partir da internet, têm de estar abertas também do exterior.
+- As portas 80 e 443 livres. Para chegar ao hub a partir da internet, têm de estar também acessíveis do exterior.
 - Um domínio que aponte para esta máquina. Também funciona sem domínio, ver [HTTPS sem proxy](#https-sem-proxy).
 
 Os recursos dependem do número de hosts e da quantidade de métricas que os programas enviam:
@@ -105,7 +105,7 @@ O uso desta opção implica aceitar os termos da Let's Encrypt. A porta 80 é ne
 
 ### Sem domínio
 
-`KAZAMI_PUBLIC_URL` pode conter o endereço IP público do servidor: `https://203.0.113.7`. Para endereços IP, a Let's Encrypt emite certificados curtos, de 160 horas. O hub renova-os sozinho cerca de dois dias antes do fim, por isso a porta 80 tem de estar sempre aberta. Se uma renovação falhar, dispara um alerta incorporado.
+`KAZAMI_PUBLIC_URL` pode conter o endereço IP público do servidor: `https://203.0.113.7`. Para endereços IP, a Let's Encrypt emite certificados curtos, de 160 horas. O hub renova-os sozinho cerca de dois dias antes do fim, por isso a porta 80 tem de estar sempre aberta. Se uma renovação falhar, dispara um alerta do próprio hub.
 
 ### Numa rede doméstica
 
@@ -117,7 +117,7 @@ Uma autoridade pública não emite certificados para um endereço como `192.168.
 
 ## Um proxy próprio
 
-Encaminhe o proxy para a porta 8080 do hub e passe o cabeçalho `X-Forwarded-For`. Desative o buffering das respostas; caso contrário, os logs em direto e as respostas do Kazami AI chegam aos solavancos. No nginx, é `proxy_buffering off`.
+Encaminhe o proxy para a porta 8080 do hub e passe o cabeçalho `X-Forwarded-For`. Desative o buffering das respostas; caso contrário, os logs em direto e as respostas do Kazami AI chegam em blocos. No nginx, é `proxy_buffering off`.
 
 O hub confia em `X-Forwarded-For` vindo de qualquer rede privada. Se houver na mesma rede máquinas que não sejam de confiança, deixe só o endereço do proxy: `--trusted-proxies 10.0.0.5/32`. Disso dependem o acesso por IP e a proteção contra tentativas de adivinhar palavras-passe.
 
@@ -199,7 +199,7 @@ Depois, aponte o domínio para a máquina nova. As outras opções estão em [De
 | O proprietário esqueceu-se da palavra-passe ou perdeu o segundo fator | `docker compose exec hub kazami-hub reset-owner --disable-mfa` mostra uma ligação de utilização única. |
 | O hub indica que a chave não corresponde aos dados | O `.env` tem outra `KAZAMI_SECRET_KEY`. Reponha a anterior. |
 | Outra pessoa pode ter a chave | Pare o hub e substitua a chave com `kazami-hub rotate-key --old-key-file`. Os backups antigos só abrem com a chave antiga. |
-| Não há certificado | Verifique se o endereço leva a esta máquina e se as portas 80 e 443 estão abertas do exterior, também na firewall do fornecedor. A causa está em `docker logs kazami-hub`. |
+| Não há certificado | Verifique se o endereço leva a esta máquina e se as portas 80 e 443 estão acessíveis do exterior, também na firewall do fornecedor. A causa está em `docker logs kazami-hub`. |
 | Perdeu-se a ligação com o código | `docker exec kazami-hub kazami-hub setup-code` mostra uma nova. |
 | O agente menciona `KAZAMI_HUB_PIN` | O hub tem outra chave: os seus dados foram criados de novo. Adicione o host outra vez ou indique a nova impressão digital. |
 | São precisos mais detalhes | **Definições → Geral → Detalhe do registo do hub** aplica-se até o hub ser reiniciado. |

@@ -100,7 +100,7 @@ Limit to 20 000 spanów na sekundę na projekt. Nadmiar hub odrzuca i informuje 
 
 ## Nieznane źródła
 
-Jeśli dane przychodzą ze źródła, które nie jest przypisane do projektu, trafia ono do **Nieprzypisanych**. Dane są zapisywane, ale nie wyzwolą się na nich alerty projektów.
+Jeśli dane przychodzą ze źródła, które nie jest przypisane do projektu, ma ono stan **Nieprzypisane**. Dane są zapisywane, ale alerty projektów dla nich nie działają.
 
 Przypisz źródło do projektu z listy albo na jego stronie. Liczbę nieprzypisanych źródeł widać w menu po lewej obok **Ustawień**.
 

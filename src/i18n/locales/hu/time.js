@@ -7,9 +7,9 @@ export default {
     enable: 'Automatikus frissítés bekapcsolása',
   },
   range: {
-    h1: '1 óra',
-    h6: '6 óra',
-    h24: '24 óra',
+    h1: '1 h',
+    h6: '6 h',
+    h24: '24 h',
     d7: '7 nap',
     d30: '30 nap',
     custom: 'Egyéni időszak',

@@ -122,7 +122,7 @@ export default {
       mem: 'Paměť vůči limitu',
       restarts: 'Restarty',
       logErrors: 'Chyby v lozích',
-      hostDown: 'Hostitel mlčí',
+      hostDown: 'Hostitel neodpovídá',
     },
     tplName: {
       target: 'Program neposkytuje metriky',
@@ -319,7 +319,7 @@ export default {
     },
     backup: {
       name: 'Chybí čerstvá záloha hubu',
-      summary: 'Poslední záloha selhala nebo nevznikla včas. Důvod najdete v Nastavení → Data.',
+      summary: 'Poslední záloha selhala nebo nevznikla včas. Důvod najdete v Nastavení → Data a zálohy.',
     },
   },
   fireNow: 'spustí se hned',

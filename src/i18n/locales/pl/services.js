@@ -22,7 +22,7 @@ export default {
   },
   hint: {
     title: 'Każda usługa to tutaj jeden kontener',
-    text: 'Możesz umieścić w menu kontenery, a usługi zostawić na sąsiedniej karcie. Menu zmieni się w całej organizacji; przywrócisz je w Ustawienia → Ogólne.',
+    text: 'Możesz umieścić w menu kontenery, a usługi zostawić na sąsiedniej karcie. Menu zmieni się w całej organizacji; przywrócisz je w sekcji Ustawienia → Ogólne.',
     choose: 'Pokaż kontenery',
     keep: 'Zostaw usługi',
   },
@@ -39,7 +39,7 @@ export default {
     trouble: 'Nie da się odczytać metryk {type}',
     fallbackTitle: 'Usługa',
     notFound: 'Nie znaleziono usługi',
-    notFoundText: 'Jej kontenery mogły zostać usunięte lub przemianowane.',
+    notFoundText: 'Jej kontenery mogły zostać usunięte lub zmienić nazwę.',
     allServices: 'Wszystkie usługi',
     tabSummary: 'Podsumowanie',
     tabContainers: 'Kontenery · {n}',

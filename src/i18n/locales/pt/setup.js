@@ -63,7 +63,7 @@ export default {
 
   features: {
     title: 'Funcionalidades',
-    lead: 'Basta deixar o que este hub precisa. Pode ser alterado depois nas definições de dados, sem perder nada do que está guardado.',
+    lead: 'Basta deixar aquilo de que este hub precisa. Pode ser alterado depois nas definições de dados, sem perder nada do que está guardado.',
     traces: {
       name: 'Traces de pedidos',
       gives: 'Mostram por que serviços passou um pedido, onde esperou e o que o fez falhar.',
@@ -71,7 +71,7 @@ export default {
     },
     checks: {
       name: 'Verificações de uptime',
-      gives: 'Vigiam se os sites e as portas respondem e quando expira um certificado. É possível abrir uma página de estado para os clientes.',
+      gives: 'Verificam se os sites e as portas respondem e quando expira um certificado. É possível abrir uma página de estado para os clientes.',
       costs: 'O hub e os agentes consultam os endereços a cada meio minuto, aproximadamente. Quase não ocupam espaço.',
     },
     clusters: {

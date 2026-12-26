@@ -16,7 +16,7 @@ Dáta sa do Kazami nedostanú iba cez agenta. Všetko, čo posiela telemetriu sa
 | **remote_write** | Prometheus, VictoriaMetrics alebo Grafana Alloy preposielajú metriky do Kazami. |
 | **Syslog** | Sieťové zariadenia a staršie systémy posielajú logy cez UDP alebo TCP. |
 
-Kliknite na **Pripojiť**: sprievodca ukáže adresu hubu a hotový blok konfigurácie.
+Kliknite na **Pripojiť zdroj**: sprievodca ukáže adresu hubu a hotový blok konfigurácie.
 
 ## Čítanie /metrics agentom
 
@@ -53,7 +53,7 @@ Metrika `up` je 1, ak sa čítanie podarilo, a 0, ak nie. Sleduje ju hotové pra
 ### Čo agent nesmie
 
 - Agent číta iba z vlastného servera a jeho kontajnerov. Ďalšie adresy povoľuje premenná `KAZAMI_SCRAPE_ALLOW` priamo na serveri, z Kazami sa zmeniť nedá.
-- Adresy s metadátami cloudov (`169.254.169.254`) sú vždy zatvorené a agent nenasleduje presmerovania.
+- Adresy s metadátami cloudov (`169.254.169.254`) sú vždy zablokované a agent nenasleduje presmerovania.
 - Odpoveď môže mať najviac 5 MB a 20 000 sérií, host najviac 200 zdrojov.
 - Do hubu idú iba metriky. Ak odpoveď ako metriky nevyzerá, jej text sa nikam neposiela.
 

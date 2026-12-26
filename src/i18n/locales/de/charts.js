@@ -16,7 +16,7 @@ export default {
     perSec: '{v}/s',
     more: '{n} weiterer Prozess | {n} weitere Prozesse',
     less: 'Weniger anzeigen',
-    units: 'CPU ist der Mittelwert, 100 % sind ein Kern; RAM ist der Höchstwert',
+    units: 'CPU: Mittelwert, 100 % sind ein Kern; RAM: Höchstwert',
     old: 'Der Agent auf diesem Host kann keine Prozesse anzeigen. Aktualisieren Sie ihn.',
     off: 'Prozesse sind auf der Maschine selbst ausgeschaltet: KAZAMI_PROCESSES=off.',
     none: 'Derzeit beansprucht kein Prozess nennenswert CPU oder RAM.',

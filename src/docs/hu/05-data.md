@@ -147,7 +147,7 @@ A csillag az irányítópultot a **Kedvencek** közé teszi, és ekkor a bal old
 
 ### Kész irányítópultok
 
-Minden szervezetben eleve van három, az ügynökök adataira épülő irányítópult: **Összes gazdagép**, **Gazdagép** és **Konténerek**. Módosíthatók és törölhetők, a törölt nem jön vissza. A telepítési varázslóban és az új szervezet űrlapján kihagyhatók.
+Minden szervezetben eleve van három, az ügynökök adataira épülő irányítópult: **Összes gazdagép**, **Gazdagép** és **Konténerek**. Módosíthatók és törölhetők, a törölt nem jön vissza. A kezdeti beállítás varázslójában és az új szervezet űrlapján kihagyhatók.
 
 ### Szakaszok
 
@@ -167,7 +167,7 @@ A projekt nélküli irányítópultot mindenki látja, aki a szervezetben irány
 
 ### Irányítópult átvitele másik hubra
 
-Az irányítópult menüjében a **Letöltés fájlba** JSON-ként menti az irányítópultot, a listában az **Összes letöltése** pedig mindet, amelyet láthat. A fájlban nincsenek szerzők és adatok, csak az, hogyan épül fel az irányítópult.
+Az irányítópult menüjében a **Fájl letöltése** JSON-ként menti az irányítópultot, a listában az **Összes letöltése** pedig mindet, amelyet láthat. A fájlban nincsenek szerzők és adatok, csak az, hogyan épül fel az irányítópult.
 
 Az ilyen fájlt az irányítópultok listájában az **Importálás** fogadja. Az oldalra is ráhúzhatja, vagy beillesztheti a szövegét. Mentés előtt látja, hogyan fest az irányítópult a saját adataival, és mi nem található meg itt:
 
@@ -189,7 +189,7 @@ Mentés előtt látja, mi lett az egyes panelekkel: teljesen vagy részben impor
 | Stat, Gauge, Bar gauge, Pie chart, Table | Szám, mérőóra, sávok, gyűrűdiagram, táblázat |
 | State timeline, Status history | Állapotrács |
 | Text | Szöveg HTML nélkül |
-| Sorok és fülek | Címsorok |
+| Sorok és lapok | Címsorok |
 | `label_values` és `query_result` változók | **Egy címke értékei** típusú változók |
 | `$__rate_interval`, `$__interval`, `$__range` | `$window` és `$range` |
 
@@ -222,7 +222,7 @@ A próbafutás válaszában a `missing` azt sorolja fel, ami itt nem található
 
 ### Ha ketten szerkesztenek egy irányítópultot
 
-A módosítások azonnal mentődnek. Ha egy kolléga Ön előtt módosította az irányítópultot, az Ön utolsó módosítása nem íródik ki: a Kazami a friss változatot mutatja, és szól erről. Végezze el rajta újra a módosítást.
+A módosítások azonnal mentődnek. Ha egy kolléga Ön előtt módosította az irányítópultot, az Ön utolsó módosítása nem mentődik: a Kazami a friss változatot mutatja, és szól erről. Végezze el rajta újra a módosítást.
 
 ## Keresés a teljes Kazamiban
 

@@ -111,7 +111,7 @@ export default {
     willFireBadge: 'spustí sa',
     andMore: 'a ešte {n}',
     message: 'Text notifikácie',
-    routeTo: 'Notifikácie pôjdu do',
+    routeTo: 'Kam pôjdu notifikácie',
     routeNowhere: 'nikam, nevyhovuje žiadne smerovanie',
     create: 'Vytvoriť pravidlo',
     tpl: {
@@ -149,7 +149,7 @@ export default {
     query: 'Čo počítať',
     hint: 'Jedno číslo: count, uniq, sum, avg, min, max alebo p95. Pri voľbe „Rozdeliť podľa“ má každá skupina vlastný alert.',
     window: 'Za aký čas počítať',
-    within: 'v okne {window}',
+    within: 'za {window}',
     previewEmpty: 'Dokončite výpočet a zobrazí sa tu graf.',
     unit: {
       seconds: 'v sekundách: 2 je 2 s, 0.2 je 200 ms',

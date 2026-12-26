@@ -72,7 +72,7 @@ export default {
     checks: {
       name: 'Upptidskontroller',
       gives: 'Bevakar om webbplatser och portar svarar och när ett certifikat går ut. Du kan öppna en statussida för dina kunder.',
-      costs: 'Hubben och agenterna frågar dina adresser ungefär varje halvminut. De tar nästan ingen plats.',
+      costs: 'Hubben och agenterna kontrollerar dina adresser ungefär varje halvminut. Det tar nästan ingen plats.',
     },
     clusters: {
       name: 'Kluster',

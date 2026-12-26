@@ -36,7 +36,7 @@ export default {
     ready: 'pronto',
     down: 'non risponde',
     drain: 'in manutenzione',
-    pause: 'non accetta nuovi container',
+    pause: 'niente nuovi container',
     memory: 'memoria in esaurimento',
     disk: 'disco in esaurimento',
     pids: 'troppi processi',
@@ -49,7 +49,7 @@ export default {
   mode: {
     replicated: 'numero fisso',
     global: 'su ogni server',
-    job: 'job singolo',
+    job: 'job una tantum',
     cron: 'pianificato',
   },
   list: {
@@ -156,7 +156,7 @@ export default {
     name: 'Nome del cluster',
     nameHint: 'Per esempio, production. Puoi lasciarlo vuoto e dargli un nome più tardi.',
     place: 'Dove gira',
-    plain: 'Tuo, k3s, RKE2 o in cloud',
+    plain: 'Cluster proprio, k3s, RKE2 o cloud',
     managed: 'GKE Autopilot o EKS Fargate',
     openshift: 'OpenShift',
     kubeRun: 'Eseguilo dove è configurato kubectl:',

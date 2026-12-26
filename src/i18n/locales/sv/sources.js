@@ -41,7 +41,7 @@ export default {
     tracesTitle: 'Spårningar',
   },
   kinds: {
-    otlp: 'En OpenTelemetry Collector eller SDK skickar data till hubben',
+    otlp: 'En OpenTelemetry Collector eller ett SDK skickar data till hubben',
     scrape: 'Hubben eller agenten på en värd läser av /metrics',
     remoteWrite: 'Prometheus, VictoriaMetrics eller Grafana Alloy vidarebefordrar mätvärden',
     syslog: 'Nätverksutrustning och äldre system skickar loggar via UDP/TCP',

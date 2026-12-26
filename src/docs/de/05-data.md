@@ -159,7 +159,7 @@ Fügen Sie unter **Eigenschaften und Variablen** eine Variable hinzu, zum Beispi
 
 Auswählen lässt sich auch nach jedem anderen Label. Nehmen Sie **Werte eines Labels** und geben Sie das Label an, etwa `instance`, sowie die Metrik, aus der die Werte stammen: `node_uname_info`. In den Bedingungen der Metrik dürfen die Variablen darüber stehen: `node_uname_info{job="$job"}` bietet nur die Maschinen des gewählten `job` an.
 
-Zwei weitere Variablen gibt es immer: `$window` ist ein passendes Fenster für `rate`, `$range` der ganze Zeitraum auf dem Bildschirm.
+Zwei weitere Variablen gibt es immer: `$window` ist ein passendes Zeitfenster für `rate`, `$range` der ganze Zeitraum auf dem Bildschirm.
 
 ### Wer ein Dashboard sieht
 

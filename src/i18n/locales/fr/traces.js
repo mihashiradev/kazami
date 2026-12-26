@@ -4,7 +4,7 @@ export default {
   unit: { us: '{n} µs', ms: '{n} ms', s: '{n} s', min: '{m} min {s} s', minOnly: '{m} min', h: '{h} h {m} min' },
   page: {
     title: 'Traces',
-    subtitle: 'Le parcours des requêtes à travers les services : qui a pris combien de temps et où cela a cassé',
+    subtitle: 'Le parcours des requêtes à travers les services : qui a pris combien de temps et où cela a échoué',
     search: 'Rechercher dans les traces',
     placeholder: '/api/orders http.response.status_code:>=500 db.system.name:postgresql',
     where: 'Où chercher',

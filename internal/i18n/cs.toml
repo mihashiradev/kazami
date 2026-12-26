@@ -18,7 +18,7 @@ tooLong = "Odpověď se nevešla celá. Zužte otázku."
 
 [alerts.builtin.backup]
 name = "Chybí čerstvá záloha hubu"
-summary = "Poslední záloha selhala nebo nevznikla včas. Důvod najdete v Nastavení → Data."
+summary = "Poslední záloha selhala nebo nevznikla včas. Důvod najdete v Nastavení → Data a zálohy."
 
 [alerts.builtin.cert]
 name = "Certifikát hubu se neobnovuje"
@@ -133,7 +133,7 @@ summary = "{{job}}: obsazeno {{value}} % spojení"
 
 [alerts.type.mysql.down]
 name = "MySQL neodpovídá"
-summary = "{{job}} na {{host}} neodpovídá nebo Kazami nepouští dovnitř"
+summary = "{{job}} na {{host}} neodpovídá nebo odmítá přístup Kazami"
 
 [alerts.type.mysql.slow]
 name = "MySQL má mnoho pomalých dotazů"
@@ -161,7 +161,7 @@ summary = "{{job}}: {{value}} za 10 minut"
 
 [alerts.type.postgres.down]
 name = "Postgres neodpovídá"
-summary = "{{job}} na {{host}} neodpovídá nebo Kazami nepouští dovnitř"
+summary = "{{job}} na {{host}} neodpovídá nebo odmítá přístup Kazami"
 
 [alerts.type.postgres.longQuery]
 name = "Postgres má příliš dlouhou transakci"
@@ -173,7 +173,7 @@ summary = "{{job}}: našlo se jen {{value}} % klíčů"
 
 [alerts.type.redis.down]
 name = "Redis neodpovídá"
-summary = "{{job}} na {{host}} neodpovídá nebo Kazami nepouští dovnitř"
+summary = "{{job}} na {{host}} neodpovídá nebo odmítá přístup Kazami"
 
 [alerts.type.redis.evicted]
 name = "Redis vyřazuje klíče: nestačí paměť"
@@ -377,7 +377,7 @@ retention = "Model {model} nefunguje s nastavením uchovávání dat u poskytova
 status = "Poskytovatel odpověděl chybou {status}"
 
 [mail]
-footer = "Odeslalo Kazami na {hub}"
+footer = "Odeslalo Kazami ({hub})"
 linkHint = "Pokud tlačítko nefunguje, zkopírujte tento odkaz do prohlížeče:"
 raw = "{text}"
 
@@ -523,7 +523,7 @@ taken = "Taková role už existuje"
 
 [settings.security]
 badIps = "Není to adresa ani podsíť: {list}"
-lockout = "SSO není nastavené nebo ověřené – bez přihlášení heslem se do Kazami nikdo nedostane."
+lockout = "SSO není nastavené nebo není ověřené – bez přihlášení heslem se do Kazami nikdo nedostane."
 
 [settings.sso]
 errFingerprint = "Zadejte otisk SHA-256: 64 hexadecimálních číslic"
@@ -536,7 +536,7 @@ incomplete = "Před ověřením vyplňte údaje o spojení"
 needsTest = "Nejdřív ověřte spojení, jinak se přihlásí jen vlastníci"
 noOwner = "Roli vlastníka nejde přidělit přes SSO"
 onlyWay = "Hesla jsou v Zabezpečení vypnutá, takže SSO je jediná cesta dovnitř. Nejdřív hesla zapněte."
-secretAgain = "Adresa poskytovatele se změnila, zadejte secret znovu"
+secretAgain = "Adresa poskytovatele se změnila, zadejte client secret znovu"
 samlHttps = "SAML funguje jen s veřejnou adresou na https://"
 
 [setup]
@@ -557,7 +557,7 @@ passwordErr = "Heslo je příliš krátké, minimální počet znaků: {n}"
 [setup.signin]
 clientIdErr = "Zadejte Client ID"
 issuerErr = "Adresa musí začínat na https://"
-secretErr = "Secret je kratší než 8 znaků"
+secretErr = "Client secret je kratší než 8 znaků"
 
 [smtp]
 hubOwner = "Tento server posílá odkazy pro obnovení hesla všem na hubu, proto ho mohou měnit jen vlastníci první organizace"
@@ -578,7 +578,7 @@ testOff = "Nejdřív zapněte poštu"
 address = "Je potřeba adresa ve tvaru {example}"
 noExporter = "K takovému programu se tento agent připojit neumí: nemá pro něj exportér"
 secretFile = "Zadejte název souboru v /etc/kazami/secrets bez složek, například shop-db"
-hostOff = "Čtení programů je na tomto hostiteli zakázané: KAZAMI_SCRAPE_ALLOW=off"
+hostOff = "Dotazování programů je na tomto hostiteli zakázané: KAZAMI_SCRAPE_ALLOW=off"
 hostOld = "Agent na tomto hostiteli je na to příliš starý, aktualizujte ho"
 secretAgain = "Adresa serveru se změnila, zadejte heslo nebo token znovu"
 sendersHub = "Port pro syslog sdílejí všechny organizace, proto tu adresy zařízení přiřazují jen vlastníci první organizace"

@@ -125,7 +125,7 @@ Kartan högst upp visar anropen över tid: ju högre upp en ruta ligger, desto l
 
 Varje rad är ett steg, och stapeln visar när det började och hur lång tid det tog. Steg inuti ett annat steg är indragna åt höger, färgen är tjänsten. Fältet **Eget arbete** visar vart tiden tog vägen: väntan på andra tjänster räknas inte dit.
 
-Klicka på ett steg för att se dess fel, databasfrågans text och alla attribut. Knappen **Gå till felet** leder till det första steget som gick fel. Dra över skalan högst upp för att zooma in en del av anropet.
+Klicka på ett steg för att se dess fel, databasfrågans text och alla attribut. Knappen **Gå till felet** leder till det första steget som gick fel. Dra över skalan högst upp för att zooma in på en del av anropet.
 
 Om ett anrop gick genom ett projekt som du inte har åtkomst till visas inte dess steg, men platsen är markerad.
 

@@ -73,7 +73,7 @@ export default {
     empty: 'Zatiaľ žiadne metriky.',
   },
   build: {
-    toggle: 'Vizuálne',
+    toggle: 'Vizuálny editor',
     metric: 'Metrika',
     filters: 'Podmienky',
     addFilter: 'podmienka',
@@ -100,9 +100,9 @@ export default {
     fns: {
       rate: 'rýchlosť za sekundu',
       increase: 'prírastok',
-      avg_over_time: 'priemer za rozsah',
-      max_over_time: 'maximum za rozsah',
-      min_over_time: 'minimum za rozsah',
+      avg_over_time: 'priemer v rozsahu',
+      max_over_time: 'maximum v rozsahu',
+      min_over_time: 'minimum v rozsahu',
     },
   },
   editor: {

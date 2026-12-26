@@ -19,7 +19,7 @@ export default {
     name: 'Nom',
     nameHint: 'Le nom que voit votre équipe, dans les alertes et dans le journal',
     position: 'Fonction',
-    positionExample: 'ex. SRE',
+    positionExample: 'ex. : SRE',
     email: 'E-mail',
     emailSso: 'Provient du SSO : modifiez-le dans votre compte d’entreprise',
     emailAdmin: 'L’administrateur de votre organisation peut modifier votre e-mail',

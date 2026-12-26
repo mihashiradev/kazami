@@ -38,7 +38,7 @@ summary = "Hubben tar inte emot alla data med nyckeln ”{{key}}”. Orsaken st�
 
 [alerts.builtin.rule]
 name = "En larmregel fungerar inte"
-summary = "Regeln ”{{rule}}” kan inte beräknas. Öppna den för att se felet."
+summary = "Regeln ”{{rule}}” kan inte utvärderas. Öppna den för att se felet."
 
 [alerts.builtin.store]
 name = "Ett projekts data går inte att öppna"
@@ -120,7 +120,7 @@ name = "Ingen server för en tjänst"
 summary = "{{service}} i {{cluster}}: {{value}} väntar på plats"
 
 [alerts.type.cluster.service]
-name = "En tjänst körs inte i full skala"
+name = "En tjänst är inte igång fullt ut"
 summary = "{{service}} i {{cluster}}: antal containrar som saknas – {{value}}"
 
 [alerts.type.mysql.cacheLow]
@@ -189,7 +189,7 @@ passwordDisabled = "Inloggning med lösenord är avstängd – logga in med SSO.
 ssoAccount = "Det här kontot loggar in med SSO."
 
 [auth.login]
-errEmail = "Ange din jobbmejl"
+errEmail = "Ange din e-postadress på jobbet"
 
 [auth.sso]
 notFound = "SSO är inte inställt för den här domänen."
@@ -252,7 +252,7 @@ title = "Alla värdar"
 [err]
 badRequest = "Anropet har fel format"
 challenge = "Tiden för att ange koden har gått ut. Logga in igen."
-clock = "En tid som 22:00"
+clock = "Ange en tid som 22:00"
 code = "Koden stämmer inte. Kontrollera klockan i telefonen."
 configured = "Hubben är redan inställd"
 confirmDownsample = "Punkter som är äldre än den valda tiden ersätts med medelvärden, och originalen går inte att få tillbaka. Bekräfta ändringen."
@@ -300,7 +300,7 @@ traceTimeout = "Sökningen efter spårningar tog mer än 30 sekunder. Välj en k
 traceHeavy = "Frågan kräver för mycket minne. Välj en kortare period eller lägg till en tjänst"
 traceNotFound = "Det finns ingen spårning med det här id:t. Lagringstiden kan ha gått ut, eller så hör den till ett projekt som du inte får se"
 long = "Högst {n} tecken"
-mailOff = "E-post är inte inställt på den här hubben. En administratör kan ange ett nytt lösenord åt dig."
+mailOff = "E-post är inte inställd på den här hubben. En administratör kan ange ett nytt lösenord åt dig."
 matcher = "Kontrollera villkoren: etikettens namn, jämförelsen och det reguljära uttrycket"
 members = "Redan med i organisationen: {list}"
 mfaOff = "Tvåfaktorsautentisering är inte på"
@@ -491,7 +491,7 @@ r2AccountId = "Account ID har 32 tecken (0–9, a–f) och visas på R2:s övers
 r2BucketChars = "R2 tillåter små bokstäver a–z, siffror och bindestreck"
 r2KeyId = "Access Key ID för en R2-token har 32 tecken (0–9, a–f)"
 r2Secret = "Hemligheten för en R2-token har 64 tecken (0–9, a–f)"
-region = "Ange en region; om leverantören inte bryr sig använder du us-east-1"
+region = "Ange en region; om leverantören inte kräver någon viss använder du us-east-1"
 secretRequired = "Lägg till en Secret Access Key"
 secretShort = "Hemligheten är för kort"
 

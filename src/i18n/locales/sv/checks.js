@@ -59,7 +59,7 @@ export default {
     group: 'Visa som',
     empty: 'Inga kontroller matchar filtren.',
     noneTitle: 'Inga kontroller än',
-    none: 'Lägg till en webbadress, en port eller en DNS-post. Kazami frågar den varje halvminut och larmar när den slutar svara.',
+    none: 'Lägg till en webbadress, en port eller en DNS-post. Kazami kontrollerar den varje halvminut och larmar när den slutar svara.',
     noneProject: 'Inget kontrolleras i det här projektet än. Lägg till en webbadress, en port eller en DNS-post.',
   },
   col: { check: 'Kontroll', from: 'Kontrolleras från', state: 'Tillstånd', days: '30 dagar', ms: 'Svarstid', cert: 'Certifikat' },
@@ -182,7 +182,7 @@ export default {
       removeSure: 'Radera?',
     },
   },
-  off: { title: 'Kontroller är avstängda', text: 'Hubben och agenterna frågar inte adresserna. Inställningar och historik finns kvar. Hubbens ägare kan slå på dem i datainställningarna.', settings: 'Datainställningar' },
+  off: { title: 'Kontroller är avstängda', text: 'Hubben och agenterna kontrollerar inga adresser. Inställningar och historik finns kvar. Hubbens ägare kan slå på dem i datainställningarna.', settings: 'Datainställningar' },
   public: {
     off: 'Statussidan är avstängd',
     offText: 'Tjänsternas tillstånd uppdateras inte just nu.',

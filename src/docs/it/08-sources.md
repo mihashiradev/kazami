@@ -122,7 +122,7 @@ L’hub è in ascolto sulla porta 514 via UDP e TCP. Se gira in Docker, pubblica
 
 ## Chiavi di ingestione
 
-Ogni agente e ogni sorgente invia i dati con una chiave. Le chiavi si creano nella scheda **Chiavi di ingestione** di **Sorgenti** o nella procedura guidata per aggiungere un host.
+Ogni agente e ogni sorgente invia i dati con una chiave. Le chiavi si creano nella scheda **Chiavi** di **Sorgenti** o nella procedura guidata per aggiungere un host.
 
 - Una chiave può appartenere a un progetto: tutto ciò che arriva con quella chiave va subito in quel progetto.
 - **Revoca** una chiave e le sorgenti che la usano smettono di inviare dati. Fallo se la chiave potrebbe essere finita in mani altrui.

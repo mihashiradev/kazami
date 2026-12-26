@@ -17,7 +17,7 @@ export default {
   },
   link: {
     badTitle: 'Ez a hivatkozás nem működik',
-    badInvite: 'Kérje meg a meghívóját, hogy küldje el újra a meghívót.',
+    badInvite: 'Kérjen új meghívót attól, aki meghívta.',
     badReset: 'Kérjen új hivatkozást a bejelentkezési oldalon.',
     failed: 'A hivatkozás nem ellenőrizhető',
     toSignIn: 'Ugrás a bejelentkezéshez',

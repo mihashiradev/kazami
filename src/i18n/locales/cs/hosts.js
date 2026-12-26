@@ -59,7 +59,7 @@ export default {
     sync: 'kontrola nebo obnova: {v} %',
     serial: 'Sériové číslo {v}',
     col: { temp: 'Teplota', wear: 'Opotřebení', worked: 'V provozu' },
-    health: { ok: 'v pořádku', degraded: 'bez redundance', failed: 'vadný', failing: 'brzy selže', unknown: 'nehlásí' },
+    health: { ok: 'v pořádku', degraded: 'bez redundance', failed: 'vadný', failing: 'brzy selže', unknown: 'nehlásí stav' },
     error: {
       reallocated: 'přemapované sektory: {n}',
       pending: 'sektory čekající na přemapování: {n}',
@@ -112,7 +112,7 @@ export default {
       uptime: 'Uptime',
       agent: 'Agent',
       control: 'Kontejnery',
-      controlOn: 'lze ovládat',
+      controlOn: 'jdou ovládat',
     },
     fallbackTitle: 'Hostitel',
     notFound: 'Hostitel nenalezen',

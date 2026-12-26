@@ -2,7 +2,7 @@
 export default {
   connect: 'Collega sorgente',
   section: 'Sezione',
-  since: 'da {date}',
+  since: 'dal {date}',
   activeSeries: 'Serie attive',
   seriesCount: '{n} serie | {n} serie',
   metricsCount: '{n} metrica | {n} metriche',
@@ -68,7 +68,7 @@ export default {
   list: {
     intro: 'Collector OTLP, exporter Prometheus, remote_write e syslog: tutto ciò che invia dati oltre agli agenti Kazami.',
     tabSources: 'Sorgenti · {n}',
-    tabTokens: 'Chiavi di ingestione · {n}',
+    tabTokens: 'Chiavi · {n}',
     others: 'Altre · {n}',
     stateProblems: 'Problemi · {n}',
     stateUnbound: 'Non assegnate · {n}',

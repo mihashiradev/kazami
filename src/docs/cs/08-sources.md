@@ -27,7 +27,7 @@ Pokud program běží na serveru s agentem, zvolte v průvodci **Dotazuje se →
 
 Po připojení průvodce čeká na první dotaz, obvykle méně než minutu. Pokud selže, uvidíte proč a můžete to na místě opravit. Adresu a interval později změníte na stránce zdroje, na záložce **Připojení**.
 
-Když Kazami pozná v kontejneru exportér, nabídne v sekci **Zdroje dat** jeho připojení. Bez vašeho souhlasu se nic nedotazuje.
+Když Kazami pozná v kontejneru exportér, nabídne v sekci **Zdroje dat** jeho připojení. Bez vašeho souhlasu se Kazami na nic nedotazuje.
 
 ### Labely kontejneru
 

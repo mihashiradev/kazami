@@ -3,9 +3,9 @@ export default {
   notSaved: 'Neuloženo: {error}',
   monthsAgo: 'před {n} měsícem | před {n} měsíci | před {n} měsíci',
   hero: {
-    metaSso: 'v organizaci {org} od {since} · přihlášení přes SSO',
+    metaSso: 'v organizaci {org} · vstup: {since} · přihlášení přes SSO',
     noOrg: 'Zatím nejste členem žádné organizace',
-    metaPassword: 'v organizaci {org} od {since} · přihlášení heslem',
+    metaPassword: 'v organizaci {org} · vstup: {since} · přihlášení heslem',
   },
   photo: {
     upload: 'Nahrát fotku',

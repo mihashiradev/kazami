@@ -271,7 +271,7 @@ export default {
     scaleMax: 'Maximum osi',
     auto: 'auto',
     legendToggle: 'Legenda',
-    shown: 'Zobraziť',
+    shown: 'Zobrazuje sa',
     hiddenF: 'Skrytá',
     hiddenM: 'Skrytý',
     sparkline: 'Minigraf',

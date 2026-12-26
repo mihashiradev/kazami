@@ -177,7 +177,7 @@ export default {
     resourceAttrs: 'Atrybuty zasobu',
     resourceAttrsHint: 'Wysyła je samo źródło. Przydatne w wyszukiwaniu i nazwach.',
     hubLabels: 'Etykiety dodawane przez hub',
-    hubLabelsHint: 'Są na każdej serii i w każdym wierszu logu z tego źródła — opierają się na nich PromQL, alerty i uprawnienia.',
+    hubLabelsHint: 'Ma je każda seria i każdy wiersz logu z tego źródła — opierają się na nich PromQL, alerty i uprawnienia.',
     rulesHint: 'Filtry działają przy odbiorze: odrzucone dane nie zajmują miejsca i nie wliczają się do limitów. Dane już zapisane się nie zmieniają.',
     ruleToggle: 'Włącz lub wyłącz',
     rulePlaceholderLabel: 'nazwa etykiety, np. user_id',
@@ -387,6 +387,6 @@ export default {
     mysqlThreads: 'Otwarte połączenia',
     mysqlQueries: 'Wykonane zapytania',
     mysqlSlow: 'Wolne zapytania',
-    mysqlPool: 'Odczyty z pominięciem cache InnoDB',
+    mysqlPool: 'Odczyty bez trafienia w cache InnoDB',
   },
 }

@@ -70,7 +70,7 @@ export default {
     text: 'Znajdziemy dostawcę Twojej organizacji po domenie adresu e-mail.',
     next: 'Kontynuuj',
     linkTitle: 'Czy to Twoje konto?',
-    linkText: 'Zalogowano u dostawcy organizacji {org}. Aby połączyć go z kontem {email}, wpisz raz swoje hasło do Kazami.',
+    linkText: 'Zalogowano u dostawcy organizacji {org}. Aby połączyć to logowanie z kontem {email}, wpisz raz swoje hasło do Kazami.',
     linkConfirm: 'Połącz i zaloguj się',
     testDone: 'Sprawdzanie zakończone',
     testClose: 'Możesz zamknąć to okno: wynik jest w ustawieniach.',

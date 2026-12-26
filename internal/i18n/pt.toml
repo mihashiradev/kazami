@@ -57,7 +57,7 @@ code = ", código {n}"
 
 [alerts.starter.disk]
 name = "Disco quase cheio"
-summary = "{{mount}} em {{host}}: {{value}} ocupado"
+summary = "{{mount}} em {{host}}: ocupação de {{value}}"
 
 [alerts.starter.health]
 name = "O healthcheck falha"
@@ -276,7 +276,7 @@ forbidden = "Sem permissão para esta ação"
 internal = "Algo falhou no hub. Os detalhes estão no registo do hub."
 inviteLogin = "Já existe uma conta para {email}. Inicie sessão nela e abra a ligação de novo."
 ip = "A organização não aceita ligações a partir deste endereço"
-ipSelf = "O endereço atual {ip} não está na lista, por isso perderia o acesso"
+ipSelf = "O endereço atual, {ip}, não está na lista: esta conta perderia o acesso"
 logPath = "É preciso um caminho completo, como /var/log/nginx/access.log. As máscaras * e ? podem estar em, no máximo, três das suas partes"
 logPathTwice = "Este caminho já está na lista"
 patternFields = "Dê nome a entre 1 e 20 partes da linha, assim: <ip> - <status>"
@@ -334,7 +334,7 @@ setupRequired = "O hub ainda não está configurado"
 setupToken = "Introduza de novo o código de instalação"
 stale = "Outra pessoa alterou isto entretanto. Recarregue a página e tente de novo."
 stepSmall = "O passo é demasiado pequeno: uma série teria mais de {n} pontos"
-systemRole = "As funções de origem não podem ser alteradas"
+systemRole = "As funções integradas não podem ser alteradas"
 telegram = "O Telegram ainda não está associado"
 tooLarge = "O pedido é demasiado grande"
 tooMany = "No máximo, {n}"
@@ -523,7 +523,7 @@ taken = "Esta função já existe"
 
 [settings.security]
 badIps = "Não é um endereço nem uma sub-rede: {list}"
-lockout = "O SSO não está configurado ou testado — sem palavra-passe, ninguém consegue entrar no Kazami."
+lockout = "O SSO não está configurado ou não foi testado — sem palavra-passe, ninguém consegue entrar no Kazami."
 
 [settings.sso]
 errFingerprint = "Introduza uma impressão digital SHA-256: 64 algarismos hexadecimais"

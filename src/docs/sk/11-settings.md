@@ -49,7 +49,7 @@ Stránka **Auditný log** ukazuje, kto čo v organizácii zmenil, a tiež prihl�
 ## Dáta
 
 - **Uchovávanie** – koľko dní uchovávať metriky, logy a trasy. Projekt môže mať pre metriky a logy vlastnú dobu uchovávania.
-- **Funkcie** – čo je zapnuté na celom hube, pre všetky jeho organizácie. Prvýkrát to vyberáte v sprievodcovi prvým nastavením, meníte to tu. Tento blok vidia vlastníci organizácie, ktorá vznikla ako prvá.
+- **Funkcie** – čo je zapnuté na celom hube, pre všetky jeho organizácie. Prvýkrát to vyberáte v sprievodcovi prvotným nastavením, meníte to tu. Tento blok vidia vlastníci organizácie, ktorá vznikla ako prvá.
   - **[Trasovanie](data#trasovanie)**. Keď je vypnuté, sekcia zmizne z menu a hub trasy z programov odmieta. Už uložené trasy zostanú, kým neuplynie ich doba uchovávania, **Vymazať hneď** ich odstráni okamžite.
   - **[Kontroly dostupnosti](checks)**. Keď sú vypnuté, adresy nikto nekontroluje a vypnutá je aj sekcia, hotové pravidlá a stavové stránky. Nastavenia a história zostanú.
   - **[Klastre](clusters)**. Ukazujú Docker Swarm a Kubernetes ako celok. Keď ich vypnete, sekcia a hotové pravidlá zmiznú, hosty a služby zostanú ako bežné.

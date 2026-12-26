@@ -49,7 +49,7 @@ status:>=500 | top 10 path
 name:api | p95(duration_ms) by path every 5m
 ```
 
-| Passo | Che cosa fa |
+| Passaggio | Che cosa fa |
 | --- | --- |
 | `count` | Il numero di righe. `count(field)` conta solo le righe che hanno il campo |
 | `uniq(field)` | Il numero di valori diversi |
@@ -73,7 +73,7 @@ Il pulsante **Salva** accanto alla ricerca trasforma una query in qualcosa che l
 - **Alert** ti avvisa quando il numero supera una soglia: «il p95 è oltre 2 secondi», «più di 100 errori in 5 minuti».
 - **Metrica** fa contare all’hub le nuove righe man mano che arrivano e conserva i numeri come una normale metrica del progetto.
 
-Una metrica dura più a lungo dei log e il suo grafico si apre subito anche su un mese. Il numero di righe e la somma diventano un contatore: `increase(log_errors_total[5m])` ne mostra la crescita. Le altre funzioni danno un valore al minuto. Una metrica parte da quando la crei, le righe vecchie non ci entrano. Un progetto può avere al massimo 20 di queste metriche, con un massimo di 1000 serie ciascuna: non dividere per campi come `request_id`. Per creare metriche serve il permesso di modificare metriche e log.
+Una metrica dura più a lungo dei log e il suo grafico si apre subito anche su un mese. Il numero di righe e la somma diventano un counter: `increase(log_errors_total[5m])` ne mostra la crescita. Le altre funzioni danno un valore al minuto. Una metrica parte da quando la crei, le righe vecchie non ci entrano. Un progetto può avere al massimo 20 di queste metriche, con un massimo di 1000 serie ciascuna: non dividere per campi come `request_id`. Per creare metriche serve il permesso di modificare metriche e log.
 
 L’icona di download sopra il risultato lo salva in CSV o JSON.
 

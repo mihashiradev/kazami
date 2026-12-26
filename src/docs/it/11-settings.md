@@ -10,7 +10,7 @@ Le impostazioni dell’organizzazione sono disponibili agli amministratori e al 
 ## Generali
 
 - **Organizzazione**: nome, URL pubblico dell’hub, email di contatto.
-- **Lingua**: la lingua dell’interfaccia. È un’impostazione personale e vale in questo browser.
+- **Lingua**: la lingua dell’interfaccia, una di 15. È un’impostazione personale e vale in questo browser.
 - **Ora**: fuso orario, primo giorno della settimana, formato dell’ora.
 - **Panoramica**: quale vista della pagina iniziale usi.
 - **Servizi e container**: quale dei due elenchi compare nel menu di tutta l’organizzazione, vedi [Host, servizi e container](hosts).
@@ -27,7 +27,7 @@ Ruoli nell’organizzazione:
 | --- | --- |
 | **Proprietario** | Accesso completo, compresa l’eliminazione dell’organizzazione. |
 | **Amministratore** | Tutto tranne la proprietà dell’organizzazione. |
-| **Tecnico** | Host, dashboard, regole, reazione agli alert. Non può gestire i container. |
+| **Tecnico** | Host, dashboard, regole, risposta agli alert. Non può gestire i container. |
 | **Lettore** | Può solo vedere grafici, log e alert. |
 
 In **Ruoli e permessi** puoi creare un ruolo tuo e scegliere per ogni area **Nessun accesso**, **Lettura** o **Modifica**.

@@ -17,7 +17,7 @@ export default {
   personal: {
     title: 'Osobné údaje',
     name: 'Meno',
-    nameHint: 'Takto vás uvidia kolegovia, v alertoch aj v logu',
+    nameHint: 'Takto vás uvidia kolegovia, v alertoch aj v auditnom logu',
     position: 'Pozícia',
     positionExample: 'napr. SRE',
     email: 'E-mail',

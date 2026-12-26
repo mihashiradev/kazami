@@ -18,14 +18,14 @@ tooLong = "Die Antwort war zu lang. Grenzen Sie die Frage ein."
 
 [alerts.builtin.backup]
 name = "Es gibt kein aktuelles Backup des Hubs"
-summary = "Das letzte Backup ist fehlgeschlagen oder wurde nicht rechtzeitig erstellt. Der Grund steht unter „Einstellungen → Daten“."
+summary = "Das letzte Backup ist fehlgeschlagen oder wurde nicht rechtzeitig erstellt. Der Grund steht unter „Einstellungen → Daten und Backups“."
 
 [alerts.builtin.cert]
 name = "Das Zertifikat des Hubs wird nicht erneuert"
 summary = "Verbleibende Tage: {{value}}. Danach vertrauen Browser und Agenten dem Hub nicht mehr. Die Ports 80 und 443 müssen aus dem Internet erreichbar sein, der Grund steht im Log des Hubs."
 
 [alerts.builtin.channel]
-name = "Ein Kanal stellt nicht zu"
+name = "Ein Kanal stellt nichts zu"
 summary = "Die letzte Nachricht an den Kanal „{{channel}}“ wurde nicht zugestellt."
 
 [alerts.builtin.disk]
@@ -68,7 +68,7 @@ name = "Host ist ausgefallen"
 summary = "Der Agent auf {{host}} meldet sich nicht"
 
 [alerts.starter.memory]
-name = "Container geht der RAM aus"
+name = "Dem Container geht der RAM aus"
 summary = "{{container}} auf {{host}} belegt {{value}} seines RAM-Limits"
 
 [alerts.starter.restarts]
@@ -186,7 +186,7 @@ summary = "{{job}}: {{value}} % des RAM sind belegt"
 [auth.err]
 disabled = "Der Zugang ist gesperrt. Wenden Sie sich an den Administrator der Organisation."
 passwordDisabled = "Die Anmeldung mit Passwort ist ausgeschaltet – melden Sie sich mit SSO an."
-ssoAccount = "Dieses Konto meldet sich mit SSO an."
+ssoAccount = "Dieses Konto nutzt die Anmeldung mit SSO."
 
 [auth.login]
 errEmail = "Geben Sie Ihre geschäftliche E-Mail-Adresse ein"
@@ -512,7 +512,7 @@ keySpaces = "Der Schlüssel darf keine Leerzeichen enthalten"
 
 [settings.data]
 alreadyRunning = "Ein Backup läuft bereits"
-noStorage = "Richten Sie zuerst den Speicher für Backups ein"
+noStorage = "Richten Sie zuerst den Backup-Speicher ein"
 
 [settings.orgs]
 onlyOne = "Das ist Ihre einzige Organisation."

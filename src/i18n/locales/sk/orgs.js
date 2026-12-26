@@ -30,7 +30,7 @@ export default {
     startCopy: 'Kopírovať nastavenia',
     copyHint: 'Skopírujú sa roly, prihlásenie cez SSO, notifikačné kanály a pravidlá alertov. Hosty a dáta sa nekopírujú.',
     emptyHint: 'Prázdna organizácia: hosty a notifikácie nastavíte po jej vytvorení.',
-    invite: 'Pozvať tím, nepovinné',
+    invite: 'Pozvať tím (nepovinné)',
     invitePlaceholder: "anna{'@'}firma.sk, igor{'@'}firma.sk",
     badEmails: 'Nevyzerá to ako adresa: {list}',
     invitesSent: 'Po vytvorení sa odošle {n} pozvánka, rola: Technik | Po vytvorení sa odošlú {n} pozvánky, rola: Technik | Po vytvorení sa odošle {n} pozvánok, rola: Technik',

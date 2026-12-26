@@ -158,7 +158,7 @@ export default {
       errorsHour: 'Fel i loggar, senaste timmen',
       byUrgency: 'Efter hur bråttom det är',
       bullet1: '**worker-01 · queue-consumer** – omstartsloop på grund av OOM, 7 omstarter på 18 min. Mest akut: kön jobs töms inte.',
-      bullet2: '**db-01** – disken är full till {disk} och växer med ~{perDay} pp per dygn: utrymmet tar slut om cirka {days} dagar.',
+      bullet2: '**db-01** – disken är full till {disk} och växer med ~{perDay} procentenheter per dygn: utrymmet tar slut om cirka {days} dagar.',
       bullet3: '**rpi-gw** – agenten har varit tyst i 14 min. Värden finns i Edge, så bara kontorsnätet påverkas.',
       bullet4: '**stg-app-01** – billing-api klarar inte sin hälsokontroll (ledger-db går inte att nå), mailer är nere: SMTP-autentiseringen misslyckades.',
       vProdRating: 'Incident',

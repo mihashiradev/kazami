@@ -33,7 +33,7 @@ name = "Fogy a hub lemezterülete"
 summary = "A Kazami adatait tároló lemez telítettsége: {{value}}. Ha 1 GB-nál kevesebb hely marad, a hub nem fogad több naplót."
 
 [alerts.builtin.ingest]
-name = "A hub elutasít néhány adatot"
+name = "A hub az adatok egy részét elutasítja"
 summary = "A hub nem fogad el minden adatot ezzel a kulccsal: „{{key}}”. Az ok a Források oldalon, a kulcs mellett látható."
 
 [alerts.builtin.rule]
@@ -42,7 +42,7 @@ summary = "Ez a szabály nem értékelhető ki: „{{rule}}”. Nyissa meg a hib
 
 [alerts.builtin.store]
 name = "Egy projekt adatai nem nyithatók meg"
-summary = "Ez a tároló nem nyitható meg: {{store}}. Az új adatok nem íródnak ki. Az ok a hub naplójában található."
+summary = "Ez a tároló nem nyitható meg: {{store}}. Az új adatok nem tárolódnak. Az ok a hub naplójában található."
 
 [alerts.cause]
 no_place = "Nincs megfelelő szerver"
@@ -192,12 +192,12 @@ ssoAccount = "Ezzel a fiókkal SSO-n keresztül lehet bejelentkezni."
 errEmail = "Adja meg a munkahelyi e-mail-címét"
 
 [auth.sso]
-notFound = "Ehhez a tartományhoz nincs beállítva SSO."
+notFound = "Ehhez a domainhez nincs beállítva SSO."
 
 [auth.sso.err]
 denied = "Az identitásszolgáltató nem engedte be a Kazamiba."
 disabled = "A hozzáférés ki van kapcsolva. Forduljon a szervezet adminisztrátorához."
-domain = "A szervezetben nem használhatók ennek a tartománynak az e-mail-címei."
+domain = "A szervezetben nem használhatók ennek a domainnek az e-mail-címei."
 email = "A szolgáltató nem küldte el az e-mail-címét. Az adminisztrátornak ellenőriznie kell a token mezőit."
 expired = "A bejelentkezés túl sokáig tartott, vagy másik böngészőben kezdődött. Próbálja újra."
 internal = "Nem sikerült bejelentkezni. Próbálja újra."
@@ -207,7 +207,7 @@ off = "Az SSO itt nincs beállítva."
 otherAccount = "Ehhez az e-mail-címhez már tartozik fiók egy másik szervezetben. Jelentkezzen be oda a szokásos módon, és fogadja el a meghívót."
 provider = "Az identitásszolgáltató nem válaszolt, vagy hibás választ adott. Próbálja újra; ha nem segít, forduljon az adminisztrátorhoz."
 tooMany = "Túl sok próbálkozás. Várjon néhány percet."
-unverified = "A szolgáltató nem igazolja, hogy ez az e-mail-cím az Öné. Erősítse meg nála, vagy kérje meg az adminisztrátort, hogy vegye fel a tartományt az engedélyezettek közé."
+unverified = "A szolgáltató nem igazolja, hogy ez az e-mail-cím az Öné. Erősítse meg nála, vagy kérje meg az adminisztrátort, hogy vegye fel a domaint az engedélyezettek közé."
 
 [backup]
 skipped = "Ezeknek a projekteknek az adatai nem nyithatók meg, ezért hiányoznak: {projects}. A régi mentéseket nem töröltük."
@@ -261,7 +261,7 @@ confirmRetention = "Az új időnél régebbi adatok törlődnek. Erősítse meg 
 credentials = "Hibás e-mail-cím vagy jelszó"
 csrf = "A kérést elutasítottuk: nem a Kazami oldaláról érkezett. Töltse újra az oldalt."
 dashVars = "Ellenőrizze a változókat: a név latin betűkből, számjegyekből és „_” jelből áll, és egyedi; a „window” foglalt"
-domains = "Ilyen tartományokat adjon meg: company.com"
+domains = "Ilyen domaineket adjon meg: company.com"
 emails = "Ellenőrizze ezeket a címeket: {list}"
 fileOther = "Ez a fájl nem tartalmaz Kazami- vagy Grafana-irányítópultokat"
 fileNewer = "A fájl újabb Kazamiból származik: a formátuma {version}, ez a hub ezt olvassa: {known}. Frissítse a hubot"
@@ -625,4 +625,4 @@ name = "Már van ilyen nevű klaszter"
 http = "Ilyen címet adjon meg: https://shop.example.com"
 tcp = "Ilyen címet és portot adjon meg: db.example.com:5432"
 ping = "Nevet vagy IP-címet adjon meg, például 10.0.2.15"
-dns = "Tartománynevet adjon meg, például example.com"
+dns = "Domainnevet adjon meg, például example.com"

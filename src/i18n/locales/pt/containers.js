@@ -17,7 +17,7 @@ export default {
   state: {
     unknown: 'sem dados',
     restarting: 'reinício ×{n}',
-    exited: 'terminado',
+    exited: 'falhou',
     stopped: 'parado',
     running: 'em execução',
     paused: 'em pausa',
@@ -25,8 +25,8 @@ export default {
   states: {
     ok: 'Em execução',
     unhealthy: 'Unhealthy',
-    restarting: 'Em ciclo',
-    exited: 'Terminados',
+    restarting: 'Ciclo de reinícios',
+    exited: 'Com falha',
     stopped: 'Parados',
     silent: 'Offline',
   },

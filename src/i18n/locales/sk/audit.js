@@ -10,7 +10,7 @@ export default {
   everything: 'Všetky akcie',
   allTime: 'Celé obdobie',
   gone: 'Niekto iný',
-  onlyThis: 'Zobraziť len tieto akcie',
+  onlyThis: 'Zobraziť len akcie tejto osoby',
   token: 'token',
   changes: '{n} zmena | {n} zmeny | {n} zmien',
   notFound: 'Filtru nič nevyhovuje.',

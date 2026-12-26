@@ -7,7 +7,7 @@ A szerveren futó ügynök csak a saját konténereit látja. A **Klaszterek** s
 
 ## Bekapcsolás
 
-A klaszterek alapértelmezés szerint ki vannak kapcsolva. A hub tulajdonosa a telepítési varázslóban vagy később a **Beállítások → Adatok és mentések** oldalon, a **Funkciók** blokkban kapcsolhatja be őket. A menüben ekkor megjelenik a **Klaszterek** pont.
+A klaszterek alapértelmezés szerint ki vannak kapcsolva. A hub tulajdonosa a kezdeti beállítás varázslójában vagy később a **Beállítások → Adatok és mentések** oldalon, a **Funkciók** blokkban kapcsolhatja be őket. A menüben ekkor megjelenik a **Klaszterek** pont.
 
 Amíg ki vannak kapcsolva, az ügynökök semmit sem kérdeznek a klaszterről, a gazdagépei és a szolgáltatásai pedig a szokásos módon láthatók.
 

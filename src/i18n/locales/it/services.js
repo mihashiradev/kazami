@@ -47,7 +47,7 @@ export default {
     tabLogs: 'Log',
     tabRules: 'Regole · {n}',
     sections: 'Sezioni del servizio',
-    others: 'altro {n} | altri {n}',
+    others: 'ancora {n} | ancora {n}',
     onHost: 'Host {host}: {alert} · {value}',
     links: 'Da cosa è composto',
     linkHosts: 'Host',

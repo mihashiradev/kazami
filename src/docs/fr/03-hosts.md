@@ -143,9 +143,9 @@ Sous les graphiques du CPU et de la mémoire, vous voyez quels programmes charge
 - **Seulement ce qui compte.** L’agent envoie les dix premiers en CPU et les dix premiers en mémoire, à partir de 1 % d’un cœur ou de 50 Mo. Un programme absent de la liste peut donc quand même tourner sur le serveur.
 - **Les processus courts**, comme les étapes d’un build, apparaissent dans la charge du programme qui les a lancés.
 
-La page d’un conteneur a la même liste si plusieurs programmes y tournent. Pour un tableau de bord, il existe les métriques prêtes à l’emploi **CPU des processus** et **Mémoire des processus**, et vous pouvez demander à Kazami AI : « qu’est-ce qui chargeait db-01 à trois heures du matin ? ».
+La page d’un conteneur a la même liste si plusieurs programmes y tournent. Pour un tableau de bord, il existe les métriques prédéfinies **CPU des processus** et **Mémoire des processus**, et vous pouvez demander à Kazami AI : « qu’est-ce qui chargeait db-01 à trois heures du matin ? ».
 
-Par défaut, l’agent n’envoie que les noms des programmes, car les arguments peuvent contenir des mots de passe. Si vous avez besoin des arguments, définissez `KAZAMI_PROCESSES=args` sur le serveur lui-même. Avant tout envoi, l’agent masque ce qui ressemble à un mot de passe, mais personne ne peut reconnaître tous les secrets. `KAZAMI_PROCESSES=off` désactive cette collecte. Ni l’un ni l’autre ne peut être changé depuis le hub.
+Par défaut, l’agent n’envoie que les noms des programmes, car les arguments peuvent contenir des mots de passe. Si vous avez besoin des arguments, définissez `KAZAMI_PROCESSES=args` sur le serveur lui-même. Avant tout envoi, l’agent masque ce qui ressemble à un mot de passe, mais personne ne peut reconnaître tous les secrets. `KAZAMI_PROCESSES=off` désactive cette collecte. Aucun de ces deux réglages ne peut être changé depuis le hub.
 
 Le noyau n’indique ce que les processus lisent et écrivent sur les disques qu’avec le droit `SYS_PTRACE` : ajoutez `--cap-add SYS_PTRACE` à la commande de l’agent. Ce droit permet de lire la mémoire de n’importe quel programme du serveur, ne le donnez donc pas sans nécessité.
 
@@ -262,7 +262,7 @@ En bas de la page d’un hôte se trouvent ses conteneurs avec leurs principales
 | **Arrêté** | Le conteneur s’est terminé sans erreur ou a été arrêté à la main. |
 | **Hors ligne** | L’agent de l’hôte ne répond pas, l’état est donc inconnu. |
 
-Un conteneur est en boucle à partir de trois redémarrages en 10 minutes. La colonne **Redémarrages** indique combien il y en a eu depuis une heure.
+Un conteneur est en boucle à partir de trois redémarrages en 10 minutes. La colonne **Redémarrages** indique combien il y en a eu sur la dernière heure.
 
 Un conteneur en échec dit pourquoi : le code de sortie, le manque de mémoire et la dernière ligne de sa sortie. Si cette ligne ne doit pas être affichée, donnez au conteneur le label `kazami.logs=false`.
 

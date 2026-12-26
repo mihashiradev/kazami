@@ -21,7 +21,7 @@ export default {
   },
   modal: {
     name: 'Nom',
-    nameExample: 'ex. Acme Hosting',
+    nameExample: 'ex. : Acme Hosting',
     slug: 'Adresse, utilisée dans les liens et l’API',
     color: 'Couleur',
     colorLabel: 'Couleur de l’organisation',

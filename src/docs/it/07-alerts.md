@@ -32,7 +32,7 @@ Ogni organizzazione inizia con nove regole: un host non risponde, un disco è pi
 
 In un’organizzazione creata con una versione precedente la regola sui dischi può mancare. Aggiungila tu: in una nuova regola scegli il modello **Salute dei dischi**.
 
-In fondo all’elenco ci sono le verifiche dell’hub su sé stesso: lo spazio sul suo disco, gli archivi dei dati, i canali che non consegnano e le regole con errori. Non si possono disattivare, ma si possono silenziare.
+In fondo all’elenco ci sono le verifiche dell’hub su sé stesso: lo spazio sul suo disco, gli archivi dei dati, i canali che non consegnano i messaggi e le regole con errori. Non si possono disattivare, ma si possono silenziare.
 
 ## Regole
 
@@ -40,7 +40,7 @@ In fondo all’elenco ci sono le verifiche dell’hub su sé stesso: lo spazio s
 
 - **Quali dati controllare**: quelli di tutta l’organizzazione o di un solo progetto. Le regole di un progetto possono modificarle anche i suoi amministratori;
 - **Gravità**: Critico, Avviso o Info;
-- **Durata**: per quanto tempo la condizione deve persistere prima che l’alert scatti;
+- **Per almeno**: per quanto tempo la condizione deve persistere prima che l’alert scatti;
 - **Testo della notifica**: puoi usare `{{host}}`, `{{value}}` e qualsiasi altra etichetta.
 
 L’editor mostra subito se la regola sarebbe scattata sui dati delle ultime ore.
@@ -88,7 +88,7 @@ Nella scheda **Notifiche** di **Alert** decidi dove arrivano gli alert e a chi.
 
 Gli alert simili arrivano in un solo messaggio. Finché un alert è scattato e nessuno l’ha preso in carico, la route invia promemoria.
 
-Se un canale non risponde, l’hub continua a provare per 40 minuti. Un canale che non consegna si vede in **Notifiche** e diventa a sua volta un alert.
+Se un canale non risponde, l’hub continua a provare per 40 minuti. Un canale che non consegna i messaggi si vede in **Notifiche** e diventa a sua volta un alert.
 
 ### Telegram
 

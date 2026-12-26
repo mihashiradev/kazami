@@ -3,7 +3,7 @@
 
 [ai]
 budget = "W tym miesiącu organizacja wydała na Kazami AI {usd} USD. Od teraz pytania mogą zadawać tylko właściciele i administratorzy."
-busy = "Trwa jeszcze odpowiadanie na Twoje inne pytania: naraz najwyżej {n}"
+busy = "Kazami AI odpowiada jeszcze na Twoje inne pytania: naraz najwyżej {n}"
 daily = "Limit pytań na dziś wyczerpany: najwyżej {n} dziennie"
 empty = "Model nic nie odpowiedział. Spróbuj ponownie."
 failed = "Nie udało się z powodu błędu huba. Szczegóły są w jego logu."
@@ -18,7 +18,7 @@ tooLong = "Odpowiedź się nie zmieściła. Zawęź pytanie."
 
 [alerts.builtin.backup]
 name = "Brak świeżego backupu huba"
-summary = "Ostatni backup się nie udał albo nie powstał na czas. Przyczyna jest w Ustawienia → Dane."
+summary = "Ostatni backup się nie udał albo nie powstał na czas. Przyczyna jest w sekcji Ustawienia → Dane i backupy."
 
 [alerts.builtin.cert]
 name = "Certyfikat huba się nie odnawia"
@@ -97,7 +97,7 @@ summary = "{{service}} w {{cluster}}: awarie w ciągu 10 minut — {{value}}"
 
 [alerts.type.cluster.image]
 name = "Nie da się pobrać obrazu"
-summary = "{{service}} w {{cluster}}: bez obrazu nie uruchamiają się — {{value}}"
+summary = "{{service}} w {{cluster}}: kontenery bez obrazu — {{value}}"
 
 [alerts.type.cluster.job]
 name = "Zadanie się nie powiodło"
@@ -117,7 +117,7 @@ summary = "{{node}} w {{cluster}} nie odpowiada"
 
 [alerts.type.cluster.place]
 name = "Brak serwera dla usługi"
-summary = "{{service}} w {{cluster}}: na miejsce czekają — {{value}}"
+summary = "{{service}} w {{cluster}}: kontenery czekające na miejsce — {{value}}"
 
 [alerts.type.cluster.service]
 name = "Usługa w niepełnym składzie"
@@ -141,7 +141,7 @@ summary = "{{job}}: {{value}} na sekundę"
 
 [alerts.type.nginx.down]
 name = "nginx nie odpowiada"
-summary = "{{job}} na {{host}} nie udostępnia strony statusu"
+summary = "{{job}} na {{host}} nie udostępnia strony stub_status"
 
 [alerts.type.nginx.dropped]
 name = "nginx odrzuca połączenia"
@@ -271,7 +271,7 @@ fileField = "Dashboard „{title}”: ta wersja Kazami nie zna pola {field}"
 fileWrong = "Dashboard „{title}”: pole {field} jest nieprawidłowe"
 fileType = "Dashboard „{title}”: widget „{widget}” ma typ {type}, którego ta wersja Kazami nie zna"
 filePreset = "Dashboard „{title}”: widget „{widget}” pokazuje gotową metrykę {id}, której ta wersja Kazami nie zna"
-fileWidgets = "Dashboard „{title}”: dozwolona liczba widgetów to najwyżej {n}"
+fileWidgets = "Dashboard „{title}”: może mieć najwyżej {n} widgetów"
 forbidden = "Nie masz do tego uprawnień"
 internal = "Coś poszło nie tak w hubie. Szczegóły są w jego logu."
 inviteLogin = "Konto dla {email} już istnieje. Zaloguj się na nie i otwórz link ponownie."
@@ -285,7 +285,7 @@ patternNear = "Zostaw trochę tekstu między dwoma fragmentami: bez niego nie wi
 ssoRequired = "Ta organizacja wpuszcza tylko przez własne SSO. Zaloguj się przez nie"
 inviteViewer = "Zaproszona osoba dostałaby rolę obserwatora całej organizacji, a Ty nie masz takiego dostępu. Poproś administratora organizacji"
 keyActive = "Najpierw unieważnij klucz"
-lastOwner = "Jedynego właściciela nie można zdegradować, wyłączyć ani usunąć"
+lastOwner = "Jedynego właściciela nie można zdegradować, pozbawić dostępu ani usunąć"
 link = "Link nie działa: wygasł albo został już użyty"
 logGroups = "Grup jest za dużo, by pokazać je w czasie. Wybierz krótszy okres lub dłuższy krok albo zliczaj bez every"
 logHeavy = "Zapytanie potrzebuje za dużo pamięci. Wybierz krótszy okres lub dodaj filtr"
@@ -523,7 +523,7 @@ taken = "Taka rola już istnieje"
 
 [settings.security]
 badIps = "To nie adres ani podsieć: {list}"
-lockout = "SSO nie jest skonfigurowane lub sprawdzone — bez logowania hasłem nikt nie wejdzie do Kazami."
+lockout = "SSO nie jest skonfigurowane albo nie zostało sprawdzone — bez logowania hasłem nikt nie wejdzie do Kazami."
 
 [settings.sso]
 errFingerprint = "Podaj odcisk SHA-256: 64 cyfry szesnastkowe"

@@ -4,7 +4,7 @@ export default {
   unit: { us: '{n} µs', ms: '{n} ms', s: '{n} s', min: '{m} min {s} s', minOnly: '{m} min', h: '{h} h {m} min' },
   page: {
     title: 'Spårningar',
-    subtitle: 'Anropens väg genom tjänsterna: vem som arbetade hur länge och var det gick fel',
+    subtitle: 'Anropens väg genom tjänsterna: hur länge varje tjänst arbetade och var det gick fel',
     search: 'Sök i spårningar',
     placeholder: '/api/orders http.response.status_code:>=500 db.system.name:postgresql',
     where: 'Var du söker',
@@ -50,7 +50,7 @@ export default {
   one: {
     title: 'Spårning',
     missing: 'Spårningen hittades inte',
-    missingText: 'Lagringstiden kan ha gått ut, dess spans kan vara på väg, eller så har du inte åtkomst till anropets projekt.',
+    missingText: 'Lagringstiden kan ha gått ut, spårningens spans kan vara på väg, eller så har du inte åtkomst till anropets projekt.',
     failed: 'Kunde inte öppna spårningen',
     again: 'Försök igen',
     all: 'Alla spårningar',
@@ -63,7 +63,7 @@ export default {
     spansN: '{n} span | {n} spans',
     whole: 'Visa hela spårningen',
     tree: 'Anropets steg',
-    mapHint: 'Dra för att zooma in en del av anropet. Dubbelklicka för att se hela',
+    mapHint: 'Dra för att zooma in på en del av anropet. Dubbelklicka för att se hela',
     fold: 'Fäll ihop stegen inuti',
     unfold: 'Fäll ut stegen inuti',
     logs: 'Anropets loggar',

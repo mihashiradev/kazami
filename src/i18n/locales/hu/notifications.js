@@ -71,7 +71,7 @@ export default {
     forLabels: 'Az ilyen címkéjű riasztásokra',
     matchingNow: 'most {n} illik rá',
     sendTo: 'Hová küldje',
-    groupBy: 'Egy üzenetbe vonás eszerint',
+    groupBy: 'Csoportosítás egy üzenetbe',
     wait: 'Várakozás az első küldés előtt',
     repeat: 'Ismétlés, amíg aktív',
     now: 'azonnal',

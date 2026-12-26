@@ -7,7 +7,7 @@ Agent na serveri vidí iba vlastné kontajnery. Sekcia **Klastre** k tomu pridá
 
 ## Zapnutie
 
-Klastre sú vypnuté, kým o ne nepožiadate. Zapína ich vlastník hubu v sprievodcovi prvým nastavením alebo neskôr v časti **Nastavenia → Dáta a zálohy**, v bloku **Funkcie**. V menu pribudne sekcia **Klastre**.
+Klastre sú vypnuté, kým o ne nepožiadate. Zapína ich vlastník hubu v sprievodcovi prvotným nastavením alebo neskôr v časti **Nastavenia → Dáta a zálohy**, v bloku **Funkcie**. V menu pribudne sekcia **Klastre**.
 
 Kým sú vypnuté, agenty sa na klaster nepýtajú a jeho hosty a služby vidíte ako obvykle.
 

@@ -7,7 +7,7 @@ description: Kde nájdete svoje dáta, ako filtrovať logy, rozobrať pomalú po
 
 Karta **Metriky** v sekcii **Dashboardy** je prieskumník všetkých metrík, ktoré hub prijíma. Dopyty sa píšu v PromQL, dopytovacom jazyku systému Prometheus. Editor pri písaní navrhuje názvy metrík a štítkov.
 
-Nepoznáte PromQL? Začnite katalógom metrík vľavo: vyberte metriku a Kazami zostaví dopyt za vás. Upraviť ho môžete aj bez PromQL: tlačidlo **Vizuálne** v riadku dopytu otvorí polia Metrika, Podmienky, Funkcia a Zlúčiť. Polia a text sú prepojené: keď zmeníte jedno, zmení sa aj druhé. Dopyt, ktorý je na vizuálnu úpravu príliš zložitý, zostane textom.
+Nepoznáte PromQL? Začnite katalógom metrík vľavo: vyberte metriku a Kazami zostaví dopyt za vás. Upraviť ho môžete aj bez PromQL: tlačidlo **Vizuálny editor** v riadku dopytu otvorí polia Metrika, Podmienky, Funkcia a Zlúčiť. Polia a text sú prepojené: keď zmeníte jedno, zmení sa aj druhé. Dopyt, ktorý je na vizuálnu úpravu príliš zložitý, zostane textom.
 
 ## Logy
 
@@ -147,7 +147,7 @@ Hviezdička pridá dashboard medzi **Obľúbené** a zobrazí sa v ľavom menu.
 
 ### Hotové dashboardy
 
-Každá organizácia má od začiatku tri dashboardy z dát agenta: **Všetky hosty**, **Host** a **Kontajnery**. Môžete ich meniť aj vymazať, vymazané sa samy nevrátia. V sprievodcovi prvým nastavením a pri vytváraní novej organizácie sa ich môžete vzdať.
+Každá organizácia má od začiatku tri dashboardy z dát agenta: **Všetky hosty**, **Host** a **Kontajnery**. Môžete ich meniť aj vymazať, vymazané sa samy nevrátia. V sprievodcovi prvotným nastavením a pri vytváraní novej organizácie sa ich môžete vzdať.
 
 ### Sekcie
 

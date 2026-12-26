@@ -106,7 +106,7 @@ export default {
     },
   },
   editor: {
-    placeholder: 'PromQL, ex. rate(container_restarts_total[5m])',
+    placeholder: 'PromQL, par ex. rate(container_restarts_total[5m])',
     aria: 'Requête PromQL',
     label: 'label',
     window: 'plage',

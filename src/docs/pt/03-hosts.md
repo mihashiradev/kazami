@@ -174,7 +174,7 @@ Nos ficheiros do nginx, do Postgres e do MySQL, o Kazami reconhece logo os campo
 
 O agente não abre uma ligação simbólica que aponte para fora de uma pasta autorizada.
 
-### Discos e arrays
+### Discos e RAID
 
 A secção aparece quando o agente tem dados de discos, arrays RAID ou pools ZFS. O que requer atenção vem primeiro.
 
@@ -257,8 +257,8 @@ Estados de um contentor:
 | --- | --- |
 | **Em execução** | Está tudo bem. |
 | **Unhealthy** | O contentor está em execução, mas o healthcheck falha. |
-| **Em ciclo** | O contentor falha e reinicia repetidamente. |
-| **Terminado** | O contentor parou com um erro. |
+| **Ciclo de reinícios** | O contentor falha e reinicia repetidamente. |
+| **Com falha** | O contentor parou com um erro. |
 | **Parado** | O contentor terminou sem erros ou foi parado manualmente. |
 | **Offline** | O agente do host não responde, por isso o estado é desconhecido. |
 

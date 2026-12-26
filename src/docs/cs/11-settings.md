@@ -49,11 +49,11 @@ Stránka **Auditní log** ukazuje, kdo co v organizaci změnil, a také přihlá
 ## Data
 
 - **Doba uchovávání** – kolik dní se uchovávají metriky, logy a trasování. Projekt může mít pro metriky a logy vlastní dobu.
-- **Funkce** – co je zapnuté na celém hubu, pro všechny jeho organizace. Poprvé to volíte v průvodci prvním nastavením, tady to změníte. Tento blok vidí vlastníci organizace, která vznikla jako první.
-  - **[Trasování](data#trasování)**. Když je vypnuté, sekce zmizí z menu a hub trasování od programů odmítá. Už uložená zůstanou do konce své doby, **Smazat hned** je odstraní okamžitě.
+- **Funkce** – co je zapnuté na celém hubu, pro všechny jeho organizace. Poprvé to volíte v průvodci úvodním nastavením, tady to změníte. Tento blok vidí vlastníci organizace, která vznikla jako první.
+  - **[Trasování](data#trasování)**. Když je vypnuté, sekce zmizí z menu a hub trasování od programů odmítá. Už uložená trasování zůstanou do konce své doby, **Smazat hned** je odstraní okamžitě.
   - **[Kontroly dostupnosti](checks)**. Když jsou vypnuté, nikdo se na adresy nedotazuje a zmizí i sekce, hotová pravidla a stavové stránky. Nastavení a historie zůstanou.
   - **[Clustery](clusters)**. Ukazují Docker Swarm a Kubernetes jako celek. Když je vypnete, zmizí sekce a hotová pravidla, hostitelé a služby zůstanou jako běžné.
-- **Zhušťovat staré metriky** – body starší než zvolená doba se nahradí průměry za 5 minut nebo za hodinu. Grafy za celé měsíce se načítají rychleji a zabírají několikrát méně místa. Maxima se ukládají zvlášť, takže `max_over_time` dál ukáže i krátké špičky.
+- **Zhušťovat staré metriky** – body starší než zvolená doba se nahradí průměry za 5 minut nebo za hodinu. Grafy za celé měsíce se načítají rychleji a data zabírají několikrát méně místa. Maxima se ukládají zvlášť, takže `max_over_time` dál ukáže i krátké špičky.
 
 V nových organizacích je zhušťování zapnuté, a to po 7 dnech s krokem 5 minut. V organizacích, které existovaly už před aktualizací, ho musíte zapnout sami.
 

@@ -183,8 +183,8 @@ Tato část se objeví, když agent ví o discích, polích RAID nebo poolech ZF
 | **v pořádku** | Všechno je dobré | – |
 | **bez redundance** | Pole nebo pool funguje, ale další poruchu nepřežije, případně má pool chyby | Vyměňte disk, který vypadl |
 | **brzy selže** | Disk sám hlásí, že je čas ho vyměnit | Zkontrolujte zálohu a disk vyměňte |
-| **vadný** | Pole nebo pool se zastavily | Obnovte data |
-| **nehlásí** | Disk svůj stav nesděluje | – |
+| **vadný** | Pole nebo pool se zastavil | Obnovte data |
+| **nehlásí stav** | Disk o svém stavu nic nesděluje | – |
 
 Sektory čekající na přemapování a nečitelné sektory jsou špatné znamení, i když se disk sám považuje za zdravý.
 
@@ -214,7 +214,7 @@ Kazami pozná **PostgreSQL**, **MySQL** a MariaDB, **Redis** a Valkey a **nginx*
 
 1. Otevřete službu a stiskněte **Připojit metriky**.
 2. Spusťte příkaz, který se zobrazí. Vytvoří uživatele, který smí jen číst statistiky, i s připraveným heslem. U nginx je to blok konfigurace.
-3. Stiskněte **Ověřit**. Když něco nesedí, Kazami to řekne slovy: chybí spojení, špatné heslo, chybějící oprávnění.
+3. Stiskněte **Ověřit**. Když něco nesedí, Kazami to řekne slovy: chybí spojení, heslo je špatné, chybí oprávnění.
 4. Stiskněte **Zobrazit grafy**. Zároveň se zapnou hotová pravidla. Každé z nich pokrývá všechny programy tohoto typu v projektu.
 
 Nic neinstalujete: databázi čte agent na stejném hostiteli. Nemusíte ani publikovat její port.
@@ -241,7 +241,7 @@ Stejný soubor Compose na dvou serverech ukazuje Kazami jako dvě služby: nejč
 
 ### Propojení dat OTLP s kontejnery
 
-Pokud program posílá id svého kontejneru (atribut `container.id`, mnoho SDK ho přidává), ukáže Kazami jeho data na stránce služby samo. Jinak otevřete službu programu, stiskněte **Vybrat kontejnery** a zvolte správnou. Propojení zrušíte ikonou vedle zdroje. Vaše volba má přednost před automatickou.
+Pokud program posílá id svého kontejneru (atribut `container.id`, mnoho SDK ho přidává), ukáže Kazami jeho data na stránce služby samo. Jinak otevřete službu programu, stiskněte **Vybrat kontejnery** a zvolte správnou službu. Propojení zrušíte ikonou vedle zdroje. Vaše volba má přednost před automatickou.
 
 ### Služby, nebo kontejnery v menu
 

@@ -11,11 +11,11 @@ export default {
   examples: {
     cpuByHost: 'CPU per host',
     topMemory: 'I 5 container con più memoria',
-    memToLimit: 'Memoria sul limite > 80%',
+    memToLimit: 'Memoria / limite > 80%',
     restarts: 'Riavvii in 15 minuti',
     logErrors: 'Errori nei log per progetto',
     traffic: 'Traffico per progetto',
-    disksFull: 'Dischi pieni > 80%',
+    disksFull: 'Dischi pieni oltre l’80%',
     share5xx: 'Quota di 5xx per servizio, %',
     loadPerCore: 'Carico per core',
     hostsDown: 'Host offline',
@@ -98,7 +98,7 @@ export default {
       bottomk: 'più piccole',
     },
     fns: {
-      rate: 'variazione al secondo',
+      rate: 'incremento al secondo',
       increase: 'incremento',
       avg_over_time: 'media sull’intervallo',
       max_over_time: 'massimo sull’intervallo',

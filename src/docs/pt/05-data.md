@@ -123,7 +123,7 @@ O mapa no topo mostra os pedidos ao longo do tempo: quanto mais acima está uma 
 
 ### Ler um trace
 
-Cada linha é um passo; a barra mostra quando começou e quanto demorou. Os passos dentro de outro passo estão recuados para a direita e a cor indica o serviço. A barra **Trabalho próprio** mostra onde se gastou o tempo: a espera por outros serviços não está incluída.
+Cada linha é um passo; a barra mostra quando começou e quanto demorou. Os passos dentro de outro passo estão recuados para a direita e a cor indica o serviço. A barra **Tempo próprio** mostra onde se gastou o tempo: a espera por outros serviços não está incluída.
 
 Clique num passo para ver o erro, o texto da consulta à base de dados e todos os atributos. O botão **Ir para o erro** leva ao primeiro passo que falhou. Arraste sobre a escala no topo para ampliar uma parte do pedido.
 

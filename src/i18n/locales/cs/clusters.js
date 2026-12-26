@@ -6,7 +6,7 @@ export default {
   state: {
     ok: 'v pořádku',
     partial: 'má problémy',
-    down: 'nelze řídit',
+    down: 'nejde řídit',
     silent: 'bez dat',
   },
   phrase: {

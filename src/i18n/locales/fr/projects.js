@@ -89,7 +89,7 @@ export default {
 
   create: {
     subtitle: 'Hôtes, sources, alertes et équipe, à part des autres projets',
-    namePlaceholder: 'ex. API mobile',
+    namePlaceholder: 'ex. : API mobile',
     nameTaken: 'Un projet porte déjà ce nom',
     optional: '— facultatif',
     submit: 'Créer le projet',

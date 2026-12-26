@@ -9,7 +9,7 @@ Kontrola co pół minuty odpytuje adres i zauważa, gdy przestaje on odpowiadać
 
 | Rodzaj | Co sprawdza | Przykład adresu |
 | --- | --- | --- |
-| **Strona** | Strona odpowiada dobrym kodem i zawiera potrzebny tekst | `https://shop.example.com` |
+| **Strona** | Strona odpowiada poprawnym kodem i zawiera potrzebny tekst | `https://shop.example.com` |
 | **Port** | Z portem da się połączyć | `mail.example.com:993` |
 | **Ping** | Adres odpowiada na ping | `10.0.0.1` |
 | **DNS** | Istnieje rekord z potrzebną wartością | `shop.example.com` |
@@ -22,7 +22,7 @@ Kontrola co pół minuty odpytuje adres i zauważa, gdy przestaje on odpowiadać
 2. Kliknij **Testuj**: hub od razu odpyta adres i pokaże wynik.
 3. Kliknij **Dodaj**. Resztę możesz zostawić bez zmian.
 
-W przypadku strony dobre są kody od 200 do 399. Inne kody i tekst, który musi być na stronie, ustawisz w sekcji **Więcej**. Połączenie z portem może być szyfrowane, wtedy Kazami pilnuje też jego certyfikatu.
+W przypadku strony poprawne są kody od 200 do 399. Inne kody i tekst, który musi być na stronie, ustawisz w sekcji **Więcej**. Połączenie z portem może być szyfrowane, wtedy Kazami pilnuje też jego certyfikatu.
 
 Jedno niepowodzenie jeszcze nic nie znaczy: po dwóch sekundach adres jest odpytywany ponownie i dopiero drugie z rzędu liczy się jako awaria.
 
@@ -41,7 +41,7 @@ Gdy agent zamilknie, kontrola pokazuje **brak danych**, a nie awarię: ze stron�
 
 - **Dostępność i czas odpowiedzi** w wybranym okresie. Linia przerywana to ta sama pora wczoraj.
 - **Z czego się składa** odpowiedź strony: DNS, połączenie, TLS, oczekiwanie i pobieranie. Widać, co jest wolne: sieć czy sam program.
-- **Dostępność w kolejnych dniach** z 90 dni. Udział liczy się z wykonanych kontroli. Dni wstrzymania i dni bez danych się nie wliczają.
+- **Dostępność dzień po dniu** z 90 dni. Udział liczy się z wykonanych kontroli. Dni wstrzymania i dni bez danych się nie wliczają.
 - **Kiedy nie działało**: przyczyna, początek i czas trwania każdej awarii.
 
 Na czas prac serwisowych kliknij **Wstrzymaj**: kontrola nie zepsuje statystyk i nie będzie wysyłać alertów.
@@ -66,7 +66,7 @@ Każda ma etykiety `check` (nazwa), `target` (adres), `kind`, `from` (kto sprawd
 
 To publiczna strona dla klientów i współpracowników: nie muszą logować się do Kazami. Utwórz ją w **Kontrole → Strony statusu**, wybierz kontrole i nadaj im zrozumiałe nazwy.
 
-Strona pokazuje, co teraz działa, dostępność w kolejnych dniach i awarie z 30 dni. **Nie** pokazuje adresów, przyczyn awarii, projektów ani hostów. Odświeża się sama raz na minutę.
+Strona pokazuje, co teraz działa, dostępność dzień po dniu i awarie z 30 dni. **Nie** pokazuje adresów, przyczyn awarii, projektów ani hostów. Odświeża się sama raz na minutę.
 
 Adres strony to `/status/` i nazwa, którą ustawisz. Ukryta strona nie otworzy się nawet z linku. Takie strony tworzą administratorzy organizacji.
 

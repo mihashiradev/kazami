@@ -58,7 +58,7 @@ export default {
     r2AccountId: 'Account ID har 32 tecken (0–9, a–f) och visas på R2:s översiktssida',
     r2KeyId: 'Access Key ID för en R2-token har 32 tecken (0–9, a–f)',
     endpoint: 'Adress som https://s3.example.com eller http://minio:9000, utan sökväg',
-    region: 'Ange en region; om leverantören inte bryr sig använder du us-east-1',
+    region: 'Ange en region; om leverantören inte kräver någon viss använder du us-east-1',
     keyIdRequired: 'Ange ett Access Key ID',
     secretEmpty: 'Klistra in hemligheten',
     awsSecret: 'AWS Secret Access Key har 40 tecken',

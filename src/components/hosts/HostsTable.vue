@@ -159,7 +159,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
 .ht-row {
   display: grid;
   grid-template-columns:
-    minmax(220px, 1fr) repeat(3, 84px) 56px 80px 64px 60px 72px 84px;
+    minmax(200px, 1fr) repeat(3, 84px) 56px 80px 64px 60px 72px 118px;
   align-items: center;
   gap: 16px;
   width: 100%;
@@ -342,7 +342,7 @@ const pct = (v) => (v == null ? '—' : `${num(v, 0)}%`)
 
 /* Without the alerts column */
 .no-alerts .ht-row {
-  grid-template-columns: minmax(220px, 1fr) repeat(3, 84px) 56px 80px 64px 72px 84px;
+  grid-template-columns: minmax(200px, 1fr) repeat(3, 84px) 56px 80px 64px 72px 118px;
 }
 
 @container (max-width: 1080px) {

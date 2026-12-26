@@ -60,7 +60,7 @@ export default {
   actions: {
     bind: 'Asignar',
     reject: 'Rechazar',
-    rejectConfirm: '¿No aceptar más?',
+    rejectConfirm: '¿Dejar de aceptar?',
     stopAccepting: 'Descartar',
     restore: 'Restaurar',
   },

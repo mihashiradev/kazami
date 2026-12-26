@@ -15,7 +15,7 @@ export default {
       firing: 'disparada',
       pending: 'pendiente',
     },
-    last: 'última {ago}',
+    last: 'última: {ago}',
   },
   containers: {
     needAttention: '{n} requiere atención | {n} requieren atención',

@@ -26,5 +26,5 @@ export default {
     settings: 'Ustawienia',
     help: 'Pomoc',
   },
-  busy: 'Szukam…',
+  busy: 'Wyszukiwanie…',
 }

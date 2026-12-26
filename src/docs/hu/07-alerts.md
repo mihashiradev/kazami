@@ -117,7 +117,7 @@ A hub minden riasztásról `POST` kérést küld JSON-nal. Ha meg van adva titok
 
 **Profil → Saját értesítések** — e-mailek, Telegram-üzenetek és a képernyőn megjelenő értesítések, amelyeket csak Ön kap meg. Alapértelmezés szerint ki vannak kapcsolva.
 
-- A Telegramhoz kattintson az **Összekapcsolás** gombra, nyissa meg a botot, és nyomja meg a Start gombot. A szervezetnek kell hogy legyen bekapcsolt Telegram-csatornája.
+- A Telegramhoz kattintson az **Összekapcsolás** gombra, nyissa meg a botot, és nyomja meg a Start gombot. A szervezetnek ehhez bekapcsolt Telegram-csatornára van szüksége.
 - **Ebben a böngészőben** — értesítések a képernyőn akkor is, ha a Kazami be van zárva. Minden eszközön külön kell bekapcsolni.
 - **Csak a saját projektjeim** — kihagyja azoknak a projekteknek a riasztásait, amelyeknek nem tagja.
 - **Csendes órák** — a végükig csak a kritikus riasztások jönnek meg, a többi vár.

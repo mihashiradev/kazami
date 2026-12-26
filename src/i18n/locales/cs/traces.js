@@ -46,7 +46,7 @@ export default {
     sources: 'Připojit zdroj',
     help: 'Jak to funguje',
   },
-  off: { title: 'Trasování je vypnuté', text: 'Hub žádná nová nepřijímá ani neukládá. Zapnout ho může vlastník hubu v nastavení dat.', settings: 'Nastavení dat' },
+  off: { title: 'Trasování je vypnuté', text: 'Hub žádná nová trasování nepřijímá ani neukládá. Zapnout ho může vlastník hubu v nastavení dat.', settings: 'Nastavení dat' },
   one: {
     title: 'Trasování',
     missing: 'Trasování nenalezeno',

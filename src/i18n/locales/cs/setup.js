@@ -19,7 +19,7 @@ export default {
 
   welcome: {
     title: 'Vítejte v Kazami',
-    lead: 'Stačí název organizace a vlastník a hub je připravený. E-mail, SSO, zálohy a ostatní nastavíte později: seznam najdete v Přehledu.',
+    lead: 'Stačí název organizace a vlastník a hub je připravený. E-mail, SSO, zálohy a ostatní nastavíte později: seznam najdete v přehledu.',
     envTitle: 'Prostředí hubu',
     envKey: 'Šifrovací klíč',
     envKeyOk: '{bits} bitů · otisk {fp}',

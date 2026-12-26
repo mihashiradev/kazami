@@ -261,7 +261,7 @@ export default {
     format: 'Formato',
     tokenNote: 'El token se muestra una sola vez y solo sirve para el proyecto {project}.',
     waiting: 'Esperando los primeros datos',
-    waitingSub: '{method} · {name} · normalmente menos de 30 segundos',
+    waitingSub: '{method} · {name} · normalmente en menos de 30 segundos',
     connected: '{name}: conectado',
     connectedHost: 'Han llegado las métricas de CPU, memoria, disco y red y los datos de los contenedores. Los gráficos aparecerán en un minuto.',
     connectedOtlp: 'El hub ha recibido los primeros datos. Ya puedes verlos en Métricas.',

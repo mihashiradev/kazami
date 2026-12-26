@@ -11,7 +11,7 @@ export default {
   examples: {
     cpuByHost: 'CPU por host',
     topMemory: 'Los 5 contenedores con más memoria',
-    memToLimit: 'Memoria sobre el límite > 80 %',
+    memToLimit: 'Memoria > 80 % del límite',
     restarts: 'Reinicios en 15 minutos',
     logErrors: 'Errores en logs por proyecto',
     traffic: 'Tráfico por proyecto',
@@ -50,7 +50,7 @@ export default {
     table: 'Tabla',
     view: 'Vista del resultado',
     allHidden: 'Todas las series están ocultas: haz clic en una fila de la leyenda para recuperarla.',
-    overflow: 'El gráfico muestra las primeras {max} series, {n} más están en la leyenda. Acota la consulta con etiquetas o usa',
+    overflow: 'El gráfico muestra las primeras {max} series, las otras {n} están en la leyenda. Acota la consulta con etiquetas o usa',
     series: 'Serie',
     avg: 'media',
     max: 'máx.',

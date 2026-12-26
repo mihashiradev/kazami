@@ -147,7 +147,7 @@ Hvězdičkou přidáte dashboard do **Oblíbených** – pak se objeví v levém
 
 ### Hotové dashboardy
 
-Každá organizace už má tři dashboardy nad daty agenta: **Všichni hostitelé**, **Hostitel** a **Kontejnery**. Můžete je změnit nebo smazat, smazané se nevrátí. V průvodci prvním nastavením a ve formuláři nové organizace je můžete vynechat.
+Každá organizace už má tři dashboardy nad daty agenta: **Všichni hostitelé**, **Hostitel** a **Kontejnery**. Můžete je změnit nebo smazat, smazané se nevrátí. V průvodci úvodním nastavením a ve formuláři nové organizace je můžete vynechat.
 
 ### Sekce
 
@@ -179,7 +179,7 @@ Pokud dashboard s tímto názvem už existuje, můžete ho nahradit. Projekt a o
 
 ### Přenos dashboardu z Grafany
 
-**Importovat** pozná soubor z Grafany samo, ve starším i novém formátu. Exportujte dashboard z Grafany jako JSON, nebo vezměte soubor z grafana.com. Samotný hub se ke grafana.com nikdy nepřipojuje.
+Tlačítko **Importovat** samo pozná soubor z Grafany, ve starším i novém formátu. Exportujte dashboard z Grafany jako JSON, nebo vezměte soubor z grafana.com. Samotný hub se ke grafana.com nikdy nepřipojuje.
 
 Než se cokoli uloží, uvidíte, co se s každým panelem stalo: importuje se celý, zčásti, nebo se vynechá, a proč.
 

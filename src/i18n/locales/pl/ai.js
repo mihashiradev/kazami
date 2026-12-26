@@ -119,7 +119,7 @@ export default {
       bullet1: '{min} min temu pamięć po raz pierwszy doszła do limitu **{limit}** — jądro zabiło proces (OOMKilled, exit 137).',
       bullet2: 'Od tego czasu kontener restartuje się co 2–3 minuty: w jednym cyklu przetwarzania pamięć rośnie z ~500 MB do limitu.',
       bullet3: 'Przed każdą awarią w logach widać `heap usage 86–97%` i przerwy GC do 900 ms: proces traci czas na odśmiecanie zamiast na zadania.',
-      bullet4: 'Pozostałych 14 kontenerów na worker-01 działa stabilnie; CPU hosta wzrosło przez ciągłe restarty.',
+      bullet4: 'Pozostałych 14 kontenerów na worker-01 działa stabilnie; użycie CPU hosta wzrosło przez ciągłe restarty.',
       vMemory: 'Pamięć kontenera',
       vMemoryRating: 'Ponad limit',
       vMemoryReason: 'RSS dochodzi do limitu w jednym cyklu',
@@ -141,7 +141,7 @@ export default {
     triage: {
       title: 'Co wymaga uwagi',
       reasoning:
-        'Potrzebuję podsumowania całej infrastruktury. Zbiorę aktywne alerty, hosty offline i problematyczne kontenery, sprawdzę też błędy w logach poszczególnych projektów. Potem ułożę to według pilności: co już teraz szkodzi produkcji, co będzie problemem w najbliższych dniach, a co może poczekać.',
+        'Potrzebuję podsumowania całej infrastruktury. Zbiorę aktywne alerty, hosty offline i problematyczne kontenery, sprawdzę też błędy w logach poszczególnych projektów z tego okresu. Potem ułożę to według pilności: co już teraz szkodzi produkcji, co będzie problemem w najbliższych dniach, a co może poczekać.',
       stepAlerts: 'Aktywne alerty: {firing}, oczekujące: {pending}',
       stepHosts: 'Hosty: {online} z {total} online',
       stepContainers: 'Problematyczne kontenery: {n}',
@@ -171,7 +171,7 @@ export default {
       vHubRating: 'W normie',
       vHubReason: 'dane przyjmowane bez opóźnień',
       summary:
-        'Zacznij od **queue-consumer**: dopóki się restartuje, zadania się kumulują i widzą to użytkownicy. Drugi w kolejności jest dysk **db-01**: zostało {days} dni zapasu, ale przyczyna (nieaktywny replication slot) sama nie zniknie. Staging i rpi-gw nie wpływają na produkcję, mogą poczekać.',
+        'Zacznij od **queue-consumer**: dopóki się restartuje, zadania się kumulują i widzą to użytkownicy. Drugi w kolejności jest dysk **db-01**: zostało {days} dni zapasu, ale przyczyna (nieaktywny slot replikacji) sama nie zniknie. Staging i rpi-gw nie wpływają na produkcję, mogą poczekać.',
       unbound:
         'Jeszcze {n} źródło telemetrii nie jest przypisane do projektu — alerty dla niego nie działają. | Jeszcze {n} źródła telemetrii nie są przypisane do projektów — alerty dla nich nie działają. | Jeszcze {n} źródeł telemetrii nie jest przypisanych do projektów — alerty dla nich nie działają.',
       allErrorsHour: 'Wszystkie błędy z ostatniej godziny',
@@ -180,7 +180,7 @@ export default {
     disk: {
       title: 'Dysk na db-01',
       reasoning:
-        'Muszę ustalić, dlaczego dysk na db-01 się zapełnia i kiedy skończy się miejsce. Sprawdzę zajętość partycji z dwóch tygodni, rozbiję przyrost na katalogi PostgreSQL — dane, WAL, pliki tymczasowe — oraz obejrzę replication sloty i lokalne backupy. Z tempa wzrostu w ostatnich dniach zrobię prognozę.',
+        'Muszę ustalić, dlaczego dysk na db-01 się zapełnia i kiedy skończy się miejsce. Sprawdzę zajętość partycji z dwóch tygodni, rozbiję przyrost na katalogi PostgreSQL — dane, WAL, pliki tymczasowe — oraz sprawdzę sloty replikacji i lokalne backupy. Z tempa wzrostu w ostatnich dniach zrobię prognozę.',
       stepUsage: 'Zajętość / na db-01 z 14 dni',
       stepDirs: 'Rozmiary katalogów: base, pg_wal, backups',
       stepSlots: 'pg_replication_slots: slot analytics_replica nieaktywny od 6 dni',
@@ -198,12 +198,12 @@ export default {
       atCurrentRate: 'przy obecnym tempie',
       walSize: 'Rozmiar pg_wal',
       whatsGoingOn: 'Co się dzieje',
-      bullet1: 'Przyrost przyspieszył **6 dni temu** — wtedy przestano czytać replication slot `analytics_replica`.',
+      bullet1: 'Przyrost przyspieszył **6 dni temu** — wtedy przestano czytać slot replikacji `analytics_replica`.',
       bullet2: 'Przez nieaktywny slot PostgreSQL trzyma cały WAL: **{wal} GB** zamiast zwykłych 60–80.',
       bullet3: 'Tabele rosną równomiernie, ~5 GB dziennie — to norma przy obecnym obciążeniu.',
       bullet4: 'Lokalne backupy ({size} GB) nie są rotowane: restic trzyma je na tej samej partycji.',
       vWalRating: 'Rośnie bez ograniczeń',
-      vWalReason: 'nieaktywny replication slot',
+      vWalReason: 'nieaktywny slot replikacji',
       vSpace: 'Zapas miejsca',
       vSpaceReason: 'przy obecnym tempie wzrostu',
       vBackups: 'Backupy',
@@ -213,7 +213,7 @@ export default {
       vDataRating: 'Normalny wzrost',
       vDataReason: '~5 GB dziennie',
       summary:
-        "Główna przyczyna to **nieaktywny replication slot**. Jeśli replika `analytics_replica` nie jest już potrzebna, usuń slot: `SELECT pg_drop_replication_slot('analytics_replica')` — PostgreSQL od razu zwolni około {free} GB. Jeśli jest potrzebna, uruchom ją ponownie i ustaw `max_slot_wal_keep_size`, żeby jeden opóźniony odbiorca nie mógł zapełnić dysku. Osobno włącz rotację lokalnych backupów (`restic forget --keep-daily 7`).",
+        "Główna przyczyna to **nieaktywny slot replikacji**. Jeśli replika `analytics_replica` nie jest już potrzebna, usuń slot: `SELECT pg_drop_replication_slot('analytics_replica')` — PostgreSQL od razu zwolni około {free} GB. Jeśli jest potrzebna, uruchom ją ponownie i ustaw `max_slot_wal_keep_size`, żeby jeden opóźniony odbiorca nie mógł zapełnić dysku. Osobno włącz rotację lokalnych backupów (`restic forget --keep-daily 7`).",
       journal: 'Dziennik db-01',
       openHost: 'Otwórz db-01',
     },
@@ -243,7 +243,7 @@ export default {
     traces: 'Ślady',
     trace: 'Ślad',
     history: 'Historia alertów',
-    search: 'Szukaj',
+    search: 'Wyszukiwanie',
     chart: 'Wykres',
   },
 }

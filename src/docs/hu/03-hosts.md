@@ -121,7 +121,7 @@ Az elaludt kártyát az ügynök nem ébreszti fel: a kihasználtsága ilyenkor 
 
 ## A gazdagép oldala
 
-Nyisson meg egy gazdagépet a listából, és minden metrikáját látja: a CPU-t, a memóriát, a lemezt, a hálózatot, az átlagos terhelést (Load avg) és a hőmérsékletet. Ha a szerverben vannak, a videokártyákat, a ventilátorokat és az akkumulátort is. A grafikonok időszaka az oldal tetején választható ki (1 óra, 6 óra, 24 óra, 7 nap), az adatok maguktól frissülnek.
+Nyisson meg egy gazdagépet a listából, és minden metrikáját látja: a CPU-t, a memóriát, a lemezt, a hálózatot, az átlagos terhelést (Load avg) és a hőmérsékletet. Ha a szerverben vannak, a videokártyákat, a ventilátorokat és az akkumulátort is. A grafikonok időszaka az oldal tetején választható ki (1 h, 6 h, 24 h, 7 nap), az adatok maguktól frissülnek.
 
 ![A gazdagép oldala: grafikonok és események](host.jpg)
 
@@ -138,7 +138,7 @@ A grafikonoktól jobbra a gazdagép eseményei, az őt leginkább terhelő kont�
 A CPU és a memória grafikonja alatt látszik, mely programok terhelték a szervert. Jelöljön ki egy csúcsot a grafikonon, és a lista megmutatja, ki okozta, akkor is, ha tegnap éjjel történt. Kijelölés nélkül az utolsó öt perc látható.
 
 - **Egy sor egy program.** Ha egy konténerben húsz `php-fpm` folyamat fut, az egyetlen sor, mellette a 20-as számmal.
-- **A név mellett** a konténer áll hivatkozással, vagy a systemd unit.
+- **A név mellett** a konténer áll hivatkozással, vagy a systemd-egység.
 - **CPU:** a kiválasztott idő átlaga, a 100% egy mag. **Memória:** az ez idő alatti legnagyobb érték; amin egy program folyamatai osztoznak, azt csak egyszer számítjuk.
 - **Csak a jelentősek.** Az ügynök a CPU és a memória szerinti első tízet küldi el, egy mag 1%-ától vagy 50 MB-tól. Ha egy program nincs a listában, attól még futhat a szerveren.
 - **A rövid folyamatok**, például egy build lépései, az őket elindító program terheléseként jelennek meg.

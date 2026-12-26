@@ -44,7 +44,7 @@ export default {
     quote2: 'la meilleure nouvelle de la nuit.',
     factAgent: 'Un agent',
     factAgentText: 'sur chaque hôte',
-    factOtlpText: 'depuis tout service',
+    factOtlpText: 'de tous vos services',
     factAlerts: 'Des alertes',
     factAlertsText: 'là où vous les verrez vraiment',
   },

@@ -21,7 +21,7 @@ La vista si sceglie in **Impostazioni → Generali → Panoramica**. È un’imp
 
 In alto c’è la riga di stato: **Tutto funziona**, **Funziona, con qualche avviso** o **Ci sono problemi**. Accanto ci sono i contatori di host, container, alert ed errori nei log dell’ultima ora: ognuno porta alla propria sezione.
 
-- **Richiede attenzione**: alert scattati, container in crash, canali che non consegnano e sorgenti senza progetto. Prima le cose più urgenti.
+- **Richiede attenzione**: alert scattati, container in crash, canali che non consegnano i messaggi e sorgenti senza progetto. Prima le cose più urgenti.
 - **Risorse**: per CPU, memoria, disco e Load avg vedi l’host più carico e quanti altri host superano la soglia. Il Load avg è rapportato al numero di core, così si possono confrontare macchine di dimensioni diverse.
 - **Host**: una tabella con in cima gli host con problemi e le macchine più cariche.
 

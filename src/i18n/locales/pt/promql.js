@@ -1,6 +1,6 @@
 export default {
   err: {
-    unclosedString: 'Faltam as aspas a fechar o texto',
+    unclosedString: 'Faltam as aspas de fecho',
     badChar: 'Carácter inesperado «{ch}»',
     empty: 'Consulta vazia',
     cutExpected: 'A consulta terminou cedo demais: esperava-se «{text}»',

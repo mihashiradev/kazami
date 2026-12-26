@@ -121,7 +121,7 @@ L’agente non sveglia una scheda in standby: il suo utilizzo è zero.
 
 ## Pagina dell’host
 
-Apri un host dall’elenco per vedere tutte le sue metriche: CPU, memoria, disco, rete, Load avg e temperatura. Se il server ne ha, anche schede grafiche, ventole e batteria. Il periodo dei grafici si sceglie in cima alla pagina (1h, 6h, 24h, 7d); i dati si aggiornano da soli.
+Apri un host dall’elenco per vedere tutte le sue metriche: CPU, memoria, disco, rete, Load avg e temperatura. Se il server ne ha, anche schede grafiche, ventole e batteria. Il periodo dei grafici si sceglie in cima alla pagina (1h, 6h, 24h, 7g); i dati si aggiornano da soli.
 
 ![Pagina dell’host: grafici ed eventi](host.jpg)
 
@@ -201,7 +201,7 @@ Se cambi `KAZAMI_HOSTNAME`, l’host resta lo stesso e i vecchi link continuano 
 
 Un **servizio** è un programma, per esempio un’API o un database, qualunque sia il numero dei suoi container. Non c’è nulla da configurare, Kazami trova i servizi da solo:
 
-- **Docker Compose e Podman**: un servizio del file compose. Più suoi container sullo stesso server sono un solo servizio.
+- **Docker Compose e Podman**: un servizio del file compose. Se ha più container sullo stesso server, il servizio resta uno solo.
 - **Docker Swarm**: un servizio di uno stack con i suoi container su tutti i server.
 - **Un container senza Compose**: un servizio con il nome del container.
 - **OTLP**: un programma che invia da sé metriche, log e tracce, riconosciuto dal suo `service.name`.

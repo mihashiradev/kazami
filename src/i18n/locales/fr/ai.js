@@ -36,7 +36,7 @@ export default {
     periods: {
       '1h': 'Dernière heure',
       '6h': '6 dernières heures',
-      '24h': 'Dernières 24 heures',
+      '24h': '24 dernières heures',
       '7d': 'Dernière semaine',
     },
     inputLabel: 'Question pour Kazami AI',

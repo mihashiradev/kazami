@@ -124,7 +124,7 @@ export default {
       table: 'Tabell',
     },
     groups: '{n} grupp | {n} grupper',
-    more: 'Alla grupper visas inte. Begränsa sökningen eller höj limit.',
+    more: 'Bara en del av grupperna visas. Begränsa sökningen eller höj limit.',
     nothing: 'Inget att räkna: inga rader har de här villkoren och fälten.',
     open: 'Visa raderna',
     busy: 'Räknar…',

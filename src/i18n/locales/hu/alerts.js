@@ -20,7 +20,7 @@ export default {
     info: 'Infó',
     label: 'Súlyosság',
     any: 'Bármilyen súlyosság',
-    warningShort: 'Figyelm.',
+    warningShort: 'Figyelem',
     criticalBadge: 'kritikus',
   },
   forNow: 'Azonnal',
@@ -303,10 +303,10 @@ export default {
     },
     store: {
       name: 'Egy projekt adatai nem nyithatók meg',
-      summary: "Ez a tároló nem nyitható meg: {'{{store}}'}. Az új adatok nem íródnak ki. Az ok a hub naplójában található.",
+      summary: "Ez a tároló nem nyitható meg: {'{{store}}'}. Az új adatok nem tárolódnak. Az ok a hub naplójában található.",
     },
     ingest: {
-      name: 'A hub elutasít néhány adatot',
+      name: 'A hub az adatok egy részét elutasítja',
       summary: "A hub nem fogad el minden adatot ezzel a kulccsal: „{'{{key}}'}”. Az ok a Források oldalon, a kulcs mellett látható.",
     },
     channel: {

@@ -3,7 +3,7 @@ export default {
   containersOf: '{n} sur {total} conteneurs en marche',
   instancesN: '{n} instance | {n} instances',
   kind: { app: 'Applications', data: 'Bases de données et caches', web: 'Serveurs web et proxys', aux: 'Auxiliaires' },
-  state: { ok: 'en marche', partial: 'a des échecs', down: 'en panne', silent: 'hors ligne', stopped: 'arrêté' },
+  state: { ok: 'en marche', partial: 'dégradé', down: 'en panne', silent: 'hors ligne', stopped: 'arrêté' },
   unit: { perSec: '/s', ms: 'ms', sec: 's' },
   list: {
     title: 'Services',

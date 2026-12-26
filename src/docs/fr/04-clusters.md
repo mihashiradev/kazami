@@ -70,7 +70,7 @@ En haut, l’état tient en une phrase : « Fonctionne, mais 2 services sont i
 | --- | --- |
 | Aucun serveur adapté | S’il y a assez de mémoire et de cœurs, si les contraintes de placement ne sont pas trop strictes |
 | L’image ne peut pas être téléchargée | Le nom et le tag de l’image, l’accès au registre depuis les serveurs |
-| S’arrête sur une erreur au démarrage | Les dernières lignes du log du service, le code de sortie |
+| Plante au démarrage | Les dernières lignes du log du service, le code de sortie |
 | Le healthcheck échoue | Le healthcheck lui-même et le temps dont le programme a besoin pour démarrer |
 | Ne démarre pas | Les volumes, les ports et les réseaux dans la description du service |
 
@@ -81,7 +81,7 @@ La page d’un service indique en plus « 2 en marche sur 3 requis », celle d
 Les règles sont prêtes dès le départ, une par type de problème. Le message contient la cause, le code de sortie et la dernière ligne écrite par le programme :
 
 - **Aucun serveur pour un service** depuis plus de deux minutes.
-- **Un conteneur s’arrête sans cesse sur une erreur** : trois fois en 10 minutes.
+- **Un conteneur plante sans cesse** : trois fois en 10 minutes.
 - **Un service est incomplet** depuis plus de cinq minutes. Une mise à jour ordinaire prend moins de temps.
 - **Une image ne peut pas être téléchargée** depuis plus de deux minutes.
 - **Une mise à jour est bloquée** : la nouvelle version ne démarre pas depuis plus de cinq minutes, et l’ancienne fonctionne.

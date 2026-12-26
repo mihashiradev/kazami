@@ -10,7 +10,7 @@ export default {
   everything: 'Toate acțiunile',
   allTime: 'Toată perioada',
   gone: 'Altcineva',
-  onlyThis: 'Arată numai aceste acțiuni',
+  onlyThis: 'Arată numai acțiunile acestei persoane',
   token: 'token',
   changes: '{n} modificare | {n} modificări | {n} de modificări',
   notFound: 'Nimic nu corespunde acestor filtre.',

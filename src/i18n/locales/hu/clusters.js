@@ -210,7 +210,7 @@ export default {
     node: {
       ready: 'kész',
       down: 'nem áll készen',
-      pause: 'új podoknak zárva',
+      pause: 'nem fogad új podokat',
     },
     role: {
       manager: 'control plane',
@@ -234,7 +234,7 @@ export default {
       node_ready: 'A(z) {name} node ismét kész',
       node_added: 'A(z) {name} node csatlakozott a klaszterhez',
       node_removed: 'A(z) {name} node-ot eltávolították a klaszterből',
-      node_pause: 'A(z) {name} node új podoknak zárva',
+      node_pause: 'A(z) {name} node nem fogad új podokat',
       node_active: 'A(z) {name} node újra fogad podokat',
     },
   },

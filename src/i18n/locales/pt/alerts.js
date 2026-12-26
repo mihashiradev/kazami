@@ -242,7 +242,7 @@ export default {
     rulesEmptyText: 'Uma regra vigia uma métrica ou os logs e cria um alerta quando a sua condição se verifica.',
     silencesEmptyTitle: 'Não há nada silenciado',
     silenceHint: 'Os silêncios não desativam as regras: os alertas continuam a ser avaliados e mostrados aqui, mas não são enviadas notificações.',
-    silenceActive: 'mais {left}, até {time}',
+    silenceActive: 'ainda {left}, até {time}',
     silencePlanned: 'de {from} a {to}',
     silenceExpired: 'terminou {time}',
     silencing: 'silencia {n} alerta | silencia {n} alertas',
@@ -279,7 +279,7 @@ export default {
     rules: {
       logs: { name: 'Erros de ligação nos logs' },
       slow: { name: 'Respostas lentas do servidor web', summary: '95% das respostas de {name} demoram até {value}' },
-      disk: { name: 'Disco com mais de 90% ocupado', summary: 'Partição {mount} em {host}: {value} ocupado' },
+      disk: { name: 'Disco com mais de 90% ocupado', summary: 'Partição {mount} em {host}: ocupação de {value}' },
       restart: { name: 'Contentor em ciclo de reinícios', summary: '{container} em {host}: {value} reinícios em 15 min' },
       agent: { name: 'Agente sem comunicar', summary: 'O agente {host} não comunica' },
       health: { name: 'O healthcheck falha', summary: '{container} em {host} não passa no healthcheck' },

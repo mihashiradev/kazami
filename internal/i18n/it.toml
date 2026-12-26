@@ -25,7 +25,7 @@ name = "Il certificato dell’hub non si rinnova"
 summary = "Giorni rimasti: {{value}}. Dopo, i browser e gli agenti non si fideranno più dell’hub. Le porte 80 e 443 devono essere aperte verso internet, il motivo è nel log dell’hub."
 
 [alerts.builtin.channel]
-name = "Un canale non consegna"
+name = "Un canale non consegna i messaggi"
 summary = "L’ultimo messaggio al canale «{{channel}}» non è stato consegnato."
 
 [alerts.builtin.disk]
@@ -85,7 +85,7 @@ summary = "{{job}} ({{instance}}) non risponde"
 
 [alerts.type.check.cert]
 name = "Certificato in scadenza"
-summary = "{{check}}: giorni rimasti: {{value}}"
+summary = "{{check}}, giorni rimasti: {{value}}"
 
 [alerts.type.check.down]
 name = "L’indirizzo non risponde"
@@ -97,7 +97,7 @@ summary = "{{service}} in {{cluster}}: {{value}} crash in 10 minuti"
 
 [alerts.type.cluster.image]
 name = "Un’immagine non si può scaricare"
-summary = "{{service}} in {{cluster}}: container non avviati per questo: {{value}}"
+summary = "{{service}} in {{cluster}}, container non avviati per questo: {{value}}"
 
 [alerts.type.cluster.job]
 name = "Un job è fallito"
@@ -117,11 +117,11 @@ summary = "{{node}} in {{cluster}} non risponde"
 
 [alerts.type.cluster.place]
 name = "Nessun server per un servizio"
-summary = "{{service}} in {{cluster}}: container in attesa di un posto: {{value}}"
+summary = "{{service}} in {{cluster}}, container in attesa di un posto: {{value}}"
 
 [alerts.type.cluster.service]
 name = "Un servizio non è al completo"
-summary = "{{service}} in {{cluster}}: container mancanti: {{value}}"
+summary = "{{service}} in {{cluster}}, container mancanti: {{value}}"
 
 [alerts.type.mysql.cacheLow]
 name = "MySQL legge spesso dal disco"
@@ -133,7 +133,7 @@ summary = "{{job}}: è in uso il {{value}}% delle connessioni"
 
 [alerts.type.mysql.down]
 name = "MySQL non risponde"
-summary = "{{job}} su {{host}} non risponde o non lascia entrare Kazami"
+summary = "{{job}} su {{host}} non risponde o nega l’accesso a Kazami"
 
 [alerts.type.mysql.slow]
 name = "MySQL ha molte query lente"
@@ -161,7 +161,7 @@ summary = "{{job}}: {{value}} in 10 minuti"
 
 [alerts.type.postgres.down]
 name = "Postgres non risponde"
-summary = "{{job}} su {{host}} non risponde o non lascia entrare Kazami"
+summary = "{{job}} su {{host}} non risponde o nega l’accesso a Kazami"
 
 [alerts.type.postgres.longQuery]
 name = "In Postgres c’è una transazione troppo lunga"
@@ -173,7 +173,7 @@ summary = "{{job}}: è stato trovato solo il {{value}}% delle chiavi"
 
 [alerts.type.redis.down]
 name = "Redis non risponde"
-summary = "{{job}} su {{host}} non risponde o non lascia entrare Kazami"
+summary = "{{job}} su {{host}} non risponde o nega l’accesso a Kazami"
 
 [alerts.type.redis.evicted]
 name = "Redis rimuove chiavi: la memoria non basta"
@@ -232,7 +232,7 @@ load = "Load average"
 maxCpu = "CPU più carica"
 memory = "Memoria"
 network = "Traffico in entrata"
-ofLimit = "Memoria sul limite"
+ofLimit = "Memoria / limite"
 online = "Host online"
 restarts = "Riavvii in un’ora"
 unhealthy = "Healthcheck falliti"
@@ -334,7 +334,7 @@ setupRequired = "L’hub non è ancora configurato"
 setupToken = "Inserisci di nuovo il codice di configurazione"
 stale = "Qualcun altro ha appena fatto una modifica. Ricarica la pagina e riprova."
 stepSmall = "Il passo è troppo breve: una serie avrebbe più di {n} punti"
-systemRole = "I ruoli predefiniti non si possono modificare"
+systemRole = "I ruoli di sistema non si possono modificare"
 telegram = "Telegram non è ancora collegato"
 tooLarge = "La richiesta è troppo grande"
 tooMany = "Al massimo {n}"
@@ -522,8 +522,8 @@ ownerCantLeave = "Il proprietario non può lasciare l’organizzazione: prima de
 taken = "Questo ruolo esiste già"
 
 [settings.security]
-badIps = "Non è un indirizzo o una sottorete: {list}"
-lockout = "SSO non è configurato o verificato: senza l’accesso con password nessuno potrà entrare in Kazami."
+badIps = "Non è un indirizzo né una sottorete: {list}"
+lockout = "SSO non è ancora configurato e verificato: senza l’accesso con password nessuno potrà entrare in Kazami."
 
 [settings.sso]
 errFingerprint = "Inserisci un’impronta SHA-256: 64 cifre esadecimali"

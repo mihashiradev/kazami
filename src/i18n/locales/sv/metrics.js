@@ -69,7 +69,7 @@ export default {
     asNew: 'Som ny fråga',
     queryTitle: 'Fråga: {q}',
     more: '{n} till',
-    narrow: 'Alla mätvärden visas inte – begränsa sökningen.',
+    narrow: 'Bara en del av mätvärdena visas – begränsa sökningen.',
     empty: 'Inga mätvärden än.',
   },
   build: {

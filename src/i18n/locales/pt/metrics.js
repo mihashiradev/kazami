@@ -15,7 +15,7 @@ export default {
     restarts: 'Reinícios em 15 minutos',
     logErrors: 'Erros nos logs por projeto',
     traffic: 'Tráfego por projeto',
-    disksFull: 'Discos ocupados > 80%',
+    disksFull: 'Discos com ocupação > 80%',
     share5xx: 'Proporção de 5xx por serviço, %',
     loadPerCore: 'Carga por núcleo',
     hostsDown: 'Hosts offline',

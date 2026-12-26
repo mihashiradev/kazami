@@ -35,7 +35,7 @@ Där körs två delar av samma agent: en podd på varje nod och en till, `kazami
 
 > Agenten läser bara. Den kommer inte åt Secrets och ConfigMaps, kan inte köra kommandon i poddar och ändrar ingenting. Den kastar poddarnas variabler och argument och skickar dem aldrig till hubben.
 
-Agenten på en nod behöver serverns mappar: därifrån hämtar den mätvärden och loggar. Om klustret inte tillåter poddar att göra det ger du namespace `kazami` lov. Kommandot finns i samma fönster.
+Agenten på en nod behöver serverns mappar: därifrån hämtar den mätvärden och loggar. Om klustret inte tillåter det för poddar behöver du tillåta det för namespace `kazami`. Kommandot finns i samma fönster.
 
 - **GKE Autopilot, EKS Fargate.** Där får ingen installera något på noderna, så bara `kazami-cluster` körs. Du ser tillstånd, händelser och orsaker, men inte nodernas belastning och poddarnas loggar.
 - **OpenShift.** Välj det i fönstret: chartet lägger till den behörighet som krävs.
@@ -58,7 +58,7 @@ Agenten på en nod behöver serverns mappar: därifrån hämtar den mätvärden 
 
 ## Klustrets sida
 
-Högst upp står tillståndet i en mening: ”Fungerar, men 2 tjänster körs inte i full skala”. Därunder finns:
+Högst upp står tillståndet i en mening: ”Fungerar, men 2 tjänster är inte igång fullt ut”. Därunder finns:
 
 - **Det som inte startar**: tjänsten, orsaken och hur många containrar som saknas.
 - **Översikt**: servrarna, antalet containrar som behövs och är igång samt serverbelastningen på en gemensam tidsaxel. Bredvid står klustrets händelser under 30 dagar.
@@ -82,14 +82,14 @@ Reglerna finns från början, en för varje sorts problem. I meddelandet finns o
 
 - **Ingen server för en tjänst** i mer än två minuter.
 - **En container kraschar om och om igen**: tre krascher på 10 minuter.
-- **En tjänst körs inte i full skala** i mer än fem minuter. En vanlig uppdatering går fortare.
+- **En tjänst är inte igång fullt ut** i mer än fem minuter. En vanlig uppdatering går fortare.
 - **En image går inte att hämta** i mer än två minuter.
 - **En uppdatering har fastnat**: den nya versionen startar inte på mer än fem minuter, och den gamla är igång.
 - **En volym håller på att bli full**: mer än 90 % används i mer än fem minuter. En volym på en nods egen disk räknas inte, den täcks av regeln om diskar.
 - **Ett jobb har misslyckats**: den senaste körningen slutade med ett fel.
 - **En server i ett kluster svarar inte** i mer än två minuter. Om även dess agent är tyst får du ett enda larm, det om värden.
 
-Ett problem ger ett larm: om en podd startar om ofta eller inte klarar sin hälsokontroll får du inget separat larm om att tjänsten inte körs i full skala.
+Ett problem ger ett larm: om en podd startar om ofta eller inte klarar sin hälsokontroll får du inget separat larm om att tjänsten inte är igång fullt ut.
 
 En server som du har tagit ut ur klustret och stängt av är ingen incident: den försvinner ur värdlistan utan larm. Slå på den igen, så kommer den tillbaka av sig själv med hela sin historik.
 

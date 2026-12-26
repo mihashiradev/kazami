@@ -3,7 +3,7 @@ export default {
   noData: 'nessun dato',
   agentSilent: 'l’agente non risponde da {n} min',
   allAlerts: 'Tutti gli alert',
-  moreHosts: 'Altro {n} host | Altri {n} host',
+  moreHosts: 'Ancora {n} host | Ancora {n} host',
   alerts: {
     critical: 'Critici',
     warning: 'Avvisi',
@@ -24,7 +24,7 @@ export default {
     attention: 'Richiedono attenzione',
     count: '{n} container | {n} container',
     empty: 'Tutti i container funzionano regolarmente',
-    moreIssues: 'Altro {n} problema | Altri {n} problemi',
+    moreIssues: 'Ancora {n} problema | Ancora {n} problemi',
     none: 'Ancora nessun container',
   },
   summary: {
@@ -50,7 +50,7 @@ export default {
     label: 'Metriche degli host',
     allHosts: 'Tutti gli host',
     threshold: 'soglia {value}',
-    vsAverage: 'sulla media del periodo',
+    vsAverage: 'vs media del periodo',
     metric: 'Metrica',
     pickHost: 'Scegli un host',
     projectFilter: 'Filtra per progetto',

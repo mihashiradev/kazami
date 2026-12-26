@@ -10,7 +10,7 @@ export default {
   everything: 'Minden művelet',
   allTime: 'Teljes időszak',
   gone: 'Valaki más',
-  onlyThis: 'Csak ezek a műveletek',
+  onlyThis: 'Csak ennek a személynek a műveletei',
   token: 'token',
   changes: '{n} módosítás | {n} módosítás',
   notFound: 'Nincs a szűrőknek megfelelő bejegyzés.',

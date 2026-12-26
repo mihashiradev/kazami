@@ -174,7 +174,7 @@ export default {
     notAccepted: 'zahazuje se',
     logLine: '{rate} řádků/s · {errors} % chyb',
     openLogs: 'Otevřít v průzkumníku logů',
-    resourceAttrs: 'Resource atributy',
+    resourceAttrs: 'Atributy resource',
     resourceAttrsHint: 'Posílá je sám zdroj. Hodí se k hledání a pojmenování.',
     hubLabels: 'Labely přidané hubem',
     hubLabelsHint: 'Má je každá řada a řádek logu z tohoto zdroje – spoléhají na ně PromQL, alerty a oprávnění.',
@@ -348,7 +348,7 @@ export default {
     exporterKernel: 'Jádro hostitele je na bezpečné spuštění exportéru příliš staré: je potřeba 5.13 nebo novější',
     notStatus: 'Tohle není stránka stub_status: zkontrolujte cestu',
   },
-  polledBy: 'Dotazuje se agent na {hosts}',
+  polledBy: 'Dotazování: agent na {hosts}',
   help: {
     httpDuration: 'Doba HTTP požadavků',
     grpcDuration: 'Doba volání gRPC',

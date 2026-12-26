@@ -92,8 +92,8 @@ name = "L’adresse ne répond pas"
 summary = "{{check}} : {{target}} ne répond pas"
 
 [alerts.type.cluster.crash]
-name = "Un conteneur s’arrête sans cesse sur une erreur"
-summary = "{{service}} dans {{cluster}} : {{value}} arrêts sur erreur en 10 minutes"
+name = "Un conteneur plante sans cesse"
+summary = "{{service}} dans {{cluster}} : {{value}} plantages en 10 minutes"
 
 [alerts.type.cluster.image]
 name = "Une image ne peut pas être téléchargée"
@@ -261,7 +261,7 @@ confirmRetention = "Les données plus anciennes que la nouvelle durée seront su
 credentials = "E-mail ou mot de passe incorrect"
 csrf = "La requête a été refusée : elle ne vient pas d’une page de Kazami. Rechargez la page."
 dashVars = "Vérifiez les variables : un nom se compose de lettres sans accent, de chiffres et de « _ » et doit être unique ; « window » est réservé"
-domains = "Saisissez des domaines comme company.com"
+domains = "Saisissez des domaines comme entreprise.com"
 emails = "Vérifiez ces adresses : {list}"
 fileOther = "Ce n’est pas un fichier de tableaux de bord Kazami ou Grafana"
 fileNewer = "Le fichier vient d’un Kazami plus récent : son format est {version}, ce hub lit le format {known}. Mettez le hub à jour"
@@ -343,7 +343,7 @@ validation = "Vérifiez les champs du formulaire"
 value = "Cette valeur n’est pas autorisée"
 
 [err.actions]
-agent = "La gestion des conteneurs est désactivée sur ce serveur. Elle ne peut être activée que là-bas : KAZAMI_ACTIONS=true pour l’agent."
+agent = "La gestion des conteneurs est désactivée sur ce serveur. Elle ne s’active que sur le serveur lui-même : KAZAMI_ACTIONS=true pour l’agent."
 busy = "Une action est déjà en cours sur ce conteneur. Attendez un peu."
 failed = "Échec : {reason}"
 label = "Le propriétaire du conteneur interdit de le gérer : label kazami.actions=false"
@@ -353,7 +353,7 @@ slow = "L’agent met plus de temps que d’habitude. Surveillez l’état du co
 swarm = "Ce conteneur a été créé par Swarm : s’il était arrêté, Swarm en démarrerait aussitôt un nouveau. Modifiez le service lui-même."
 
 [err.logStep]
-count = "Indiquez que compter après | : count, avg(champ), p95(champ), top 10 champ"
+count = "Indiquez ce qu’il faut compter après | : count, avg(champ), p95(champ), top 10 champ"
 field = "Il manque un nom de champ, ou il ne convient pas ici : « {text} »"
 live = "Une métrique ne peut pas utiliser « {text} » : elle regarde chaque nouvelle ligne une seule fois et appartient à un seul projet"
 many = "C’est trop pour un seul calcul : 5 fonctions et 4 champs après by au maximum. « {text} » est de trop"
@@ -392,7 +392,7 @@ title = "La sauvegarde a échoué"
 button = "Accepter l’invitation"
 expires = "Le lien est valable {days} jours et ne sert qu’une fois."
 subject = "Invitation à rejoindre {org}"
-text = "{name} vous invite dans l’organisation {org} sur Kazami, où sont supervisés les serveurs et les applications."
+text = "{name} vous invite à rejoindre l’organisation {org} sur Kazami, où sont supervisés les serveurs et les applications."
 title = "Vous êtes invité à rejoindre {org}"
 
 [mail.reset]
@@ -568,7 +568,7 @@ failSend = "Le serveur n’a pas accepté l’e-mail"
 failStartTLS = "Le serveur ne prend pas en charge STARTTLS sur ce port"
 failTo = "Le serveur n’a pas accepté le destinataire"
 fromErr = "Vérifiez l’adresse de l’expéditeur"
-hostErr = "Saisissez l’adresse du serveur, par exemple smtp.company.com"
+hostErr = "Saisissez l’adresse du serveur, par exemple smtp.entreprise.com"
 passwordAgain = "L’adresse du serveur a changé, saisissez de nouveau le mot de passe"
 passwordErr = "Saisissez le mot de passe de cet utilisateur"
 portErr = "Le port doit être compris entre 1 et 65535"

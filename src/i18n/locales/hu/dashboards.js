@@ -74,7 +74,7 @@ export default {
 
   // Files: export and import
   transfer: {
-    export: 'Letöltés fájlba',
+    export: 'Fájl letöltése',
     exportAll: 'Összes letöltése',
     import: 'Importálás',
     fromFile: 'Importálás fájlból',
@@ -94,7 +94,7 @@ export default {
     asNew: 'Új',
     replace: 'Csere',
     sameHint: 'Már van ilyen nevű irányítópult, módosítva: {ago}. Kettő lesz belőle.',
-    replaceHint: 'A widgetek, a változók és a leírás olyan lesz, mint a fájlban. A helye nem változik: {place}.',
+    replaceHint: 'A widgetek, a változók és a leírás olyanok lesznek, mint a fájlban. A helye nem változik: {place}.',
     missing: 'Itt nem található',
     missingHint: 'Ezek a fájlban szereplő nevek nincsenek meg a szervezetben. Válassza ki, mi jelenjen meg helyettük.',
     keep: 'Maradjon így',
@@ -292,7 +292,7 @@ export default {
   },
 
   type: {
-    timeseries: { label: 'Grafikon', desc: 'Idősorok: vonalak, területek, halmozva vagy oszlopokkal' },
+    timeseries: { label: 'Grafikon', desc: 'Idősorok vonalakkal, területekkel, halmozva vagy oszlopokkal' },
     stat: { label: 'Szám', desc: 'Egy nagy érték trenddel és küszöbszínekkel' },
     gauge: { label: 'Mérőóra', desc: 'Érték egy skálán, küszöbzónákkal' },
     bargauge: { label: 'Sávok', desc: 'Idősorok összehasonlítása vízszintes sávokkal' },

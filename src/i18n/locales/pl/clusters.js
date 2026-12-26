@@ -6,7 +6,7 @@ export default {
   state: {
     ok: 'w normie',
     partial: 'są problemy',
-    down: 'niezarządzany',
+    down: 'brak zarządzania',
     silent: 'brak danych',
   },
   phrase: {
@@ -73,7 +73,7 @@ export default {
     running: 'działa',
     needed: 'potrzeba',
     ofNeeded: 'z {n} potrzebnych',
-    busiest: 'najbardziej obciążony',
+    busiest: 'maksymalnie',
     average: 'średnio',
     kind: 'Klaster',
     managers: 'Managery',
@@ -222,7 +222,7 @@ export default {
       load: 'Obciążenie węzłów',
       containers: 'Pody',
       managers: 'Control plane',
-      busiest: 'najbardziej obciążony',
+      busiest: 'maksymalnie',
     },
     col: {
       server: 'Węzeł',

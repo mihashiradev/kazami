@@ -10,7 +10,7 @@ Organisationens inställningar är öppna för administratörer och ägaren: **I
 ## Allmänt
 
 - **Organisation** – namn, hubbens publika adress, kontaktadress.
-- **Språk** – gränssnittets språk. Inställningen är personlig och gäller den här webbläsaren.
+- **Språk** – gränssnittets språk, ett av 15. Inställningen är personlig.
 - **Tid** – tidszon, veckans första dag, tidsformat.
 - **Översikt** – vilken vy startsidan har för dig.
 - **Tjänster och containrar** – vilken av de två listorna som finns i menyn för hela organisationen, se [Värdar, tjänster och containrar](hosts).
@@ -51,7 +51,7 @@ Sidan **Granskningslogg** visar vem som har ändrat vad i organisationen samt in
 - **Lagringstid** – hur många dagar mätvärden, loggar och spårningar sparas. Ett projekt kan ha en egen lagringstid för mätvärden och loggar.
 - **Funktioner** – vad som är på för hela hubben, för alla dess organisationer. Du väljer det först i guiden för grundinställning och ändrar det här. Blocket visas för ägarna till organisationen som skapades först.
   - **[Spårningar](data#spårningar)**. När de är avstängda försvinner avsnittet ur menyn och hubben nekar spårningar från program. Spårningar som redan är sparade finns kvar tills lagringstiden går ut, **Radera nu** tar bort dem direkt.
-  - **[Upptidskontroller](checks)**. När de är avstängda frågar ingen adresserna, och avsnittet, de färdiga reglerna och statussidorna är också avstängda. Inställningarna och historiken finns kvar.
+  - **[Upptidskontroller](checks)**. När de är avstängda kontrolleras inga adresser, och avsnittet, de färdiga reglerna och statussidorna är också avstängda. Inställningarna och historiken finns kvar.
   - **[Kluster](clusters)**. De visar Docker Swarm och Kubernetes som helhet. Stänger du av dem försvinner avsnittet och de färdiga reglerna, och värdarna och tjänsterna syns som vanligt.
 - **Glesa ut gamla mätvärden** – punkter som är äldre än den valda tiden ersätts med medelvärden över 5 minuter eller en timme. Diagram över flera månader laddas snabbare och tar flera gånger mindre plats. De högsta värdena sparas för sig, så `max_over_time` visar fortfarande korta toppar.
 

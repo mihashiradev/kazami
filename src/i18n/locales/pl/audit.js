@@ -1,6 +1,6 @@
 // Change log
 export default {
-  lead: 'Kto i co zmienił w organizacji oraz kto się zalogował lub nie zdołał. Czas przechowywania ustawisz w Ustawienia → Bezpieczeństwo.',
+  lead: 'Kto i co zmienił w organizacji oraz kto się zalogował, a komu się to nie udało. Czas przechowywania ustawisz w sekcji Ustawienia → Bezpieczeństwo.',
   noAccess: 'Dziennik widzą osoby z dostępem do ustawień organizacji.',
   export: 'Pobierz CSV',
   who: 'Kto',

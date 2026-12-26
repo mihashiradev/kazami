@@ -30,7 +30,7 @@ export default {
     traces: 'Spårningar',
     allTraces: 'spårningar',
     zoom: 'Zooma in',
-    hintZoom: 'Dra över ett diagram för att zooma in ett tidsintervall',
+    hintZoom: 'Dra över ett diagram för att zooma in på ett tidsintervall',
   },
   timeline: {
     aria: 'Mätvärden över tid',

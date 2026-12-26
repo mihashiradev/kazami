@@ -10,7 +10,7 @@ A szervezet beállításait az adminisztrátorok és a tulajdonos éri el: **Be�
 ## Általános
 
 - **Szervezet** — név, a hub nyilvános címe, kapcsolattartási e-mail-cím.
-- **Nyelv** — a menük, a feliratok és az értesítések nyelve a felületen. Személyes beállítás, erre a böngészőre érvényes.
+- **Nyelv** — a felület nyelve, 15 közül választható. Személyes beállítás.
 - **Idő** — időzóna, a hét első napja, időformátum.
 - **Áttekintés** — a kezdőlap melyik elrendezését látja.
 - **Szolgáltatások és konténerek** — a két lista közül melyik szerepel a teljes szervezet menüjében, lásd [Gazdagépek, szolgáltatások és konténerek](hosts).
@@ -49,11 +49,11 @@ Az **Auditnapló** oldal megmutatja, ki mit módosított a szervezetben, valamin
 ## Adatok
 
 - **Adatok megőrzése** — hány napig maradjanak meg a metrikák, a naplók és a nyomkövetések. Egy projektnek saját megőrzési ideje lehet a metrikákra és a naplókra.
-- **Funkciók** — mi legyen bekapcsolva a teljes hubon, minden szervezeténél. Először a telepítési varázslóban választja ki, itt módosíthatja. Ezt a blokkot az elsőként létrehozott szervezet tulajdonosai látják.
+- **Funkciók** — mi legyen bekapcsolva a teljes hubon, minden szervezeténél. Először a kezdeti beállítás varázslójában választja ki, itt módosíthatja. Ezt a blokkot az elsőként létrehozott szervezet tulajdonosai látják.
   - **[Nyomkövetések](data#nyomkövetések)**. Kikapcsolva a szakasz eltűnik a menüből, és a hub nem fogad nyomkövetéseket a programoktól. A már tárolt nyomkövetések a megőrzési idejük végéig megmaradnak, a **Törlés most** azonnal törli őket.
   - **[Elérhetőségi ellenőrzések](checks)**. Kikapcsolva senki sem kérdezi le a címeket, és a szakasz, a kész szabályok meg az állapotoldalak sem működnek. A beállítások és az előzmények megmaradnak.
   - **[Klaszterek](clusters)**. Egészében mutatják a Docker Swarmot és a Kubernetest. Kikapcsolva a szakasz és a kész szabályok eltűnnek, a gazdagépek és a szolgáltatások a szokásos módon láthatók maradnak.
-- **Régi metrikák ritkítása** — a megadott időnél régebbi pontok helyére 5 perces vagy egyórás átlagok kerülnek. A több hónapos grafikonok gyorsabban betöltődnek, és többször kevesebb helyet foglalnak. A maximumok külön megmaradnak, ezért a `max_over_time` a rövid csúcsokat továbbra is megmutatja.
+- **Régi metrikák ritkítása** — a megadott időnél régebbi pontok helyére 5 perces vagy egyórás átlagok kerülnek. A több hónapos grafikonok gyorsabban betöltődnek, és a helyigényük a töredéke. A maximumok külön megmaradnak, ezért a `max_over_time` a rövid csúcsokat továbbra is megmutatja.
 
 Az új szervezetekben a ritkítás be van kapcsolva: 7 nap után, 5 perces lépésközzel. A frissítés előtt is létező szervezetekben kézzel kell bekapcsolni.
 

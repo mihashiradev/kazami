@@ -21,7 +21,7 @@ Das Layout wählen Sie unter **Einstellungen → Allgemein → Übersicht**. Die
 
 Ganz oben steht der Status: **Alle Systeme laufen normal**, **Läuft mit Warnungen** oder **Es gibt Probleme**. Daneben sehen Sie, wie viele Hosts, Container, Alarme und Fehler in den Logs der letzten Stunde es gibt. Jede Zahl führt in ihren Bereich.
 
-- **Auffällig** – ausgelöste Alarme, abgestürzte Container, Kanäle, die nicht zustellen, und Quellen ohne Projekt. Das Dringendste steht oben.
+- **Auffällig** – ausgelöste Alarme, abgestürzte Container, Kanäle, die nichts zustellen, und Quellen ohne Projekt. Das Dringendste steht oben.
 - **Ressourcen** – für CPU, RAM, Festplatte und Load Average sehen Sie den Host mit der höchsten Last und wie viele weitere Hosts über der Schwelle liegen. Der Load Average wird auf die Zahl der Kerne bezogen, damit sich unterschiedlich große Maschinen vergleichen lassen.
 - **Hosts** – eine Tabelle, in der Hosts mit Problemen und die am stärksten ausgelasteten Maschinen oben stehen.
 

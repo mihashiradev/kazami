@@ -5,7 +5,7 @@ description: Hogyan figyelheti, hogy válaszolnak-e a weboldalak és a portok, �
 
 ## Mit csinálnak az ellenőrzések
 
-Az ellenőrzés félpercenként lekér egy címet, és észreveszi, ha az nem válaszol többé. Az **Ellenőrzések** oldalon az összes cím egyszerre látható: az állapot, az utolsó 30 nap, a válaszidő, és hogy meddig érvényes még a tanúsítvány.
+Az ellenőrzés félpercenként lekér egy címet, és észreveszi, ha az már nem válaszol. Az **Ellenőrzések** oldalon az összes cím egyszerre látható: az állapot, az utolsó 30 nap, a válaszidő, és hogy meddig érvényes még a tanúsítvány.
 
 | Fajta | Mit ellenőriz | Példa a címre |
 | --- | --- | --- |

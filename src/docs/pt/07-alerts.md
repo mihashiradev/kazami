@@ -28,7 +28,7 @@ Quando a condição deixa de se verificar, o alerta fecha-se sozinho e chega a n
 
 ## Regras predefinidas
 
-Cada organização começa com nove regras: um host não comunica, um disco está mais de 90% ocupado, um disco ou um array avariou, um contentor está a ficar sem memória, um contentor está sempre a reiniciar, um healthcheck falha, um programa não fornece métricas, um [endereço](checks) não responde, um certificado expira em breve. Todas podem ser alteradas, desativadas ou eliminadas. Enquanto não houver canais, os alertas só são visíveis no Kazami.
+Cada organização começa com nove regras: um host não comunica, um disco está mais de 90% ocupado, um disco ou um RAID avariou, um contentor está a ficar sem memória, um contentor está sempre a reiniciar, um healthcheck falha, um programa não fornece métricas, um [endereço](checks) não responde, um certificado expira em breve. Todas podem ser alteradas, desativadas ou eliminadas. Enquanto não houver canais, os alertas só são visíveis no Kazami.
 
 Uma organização criada por uma versão anterior pode não ter a regra dos discos. Para a adicionar, escolha o modelo **Estado dos discos** numa nova regra.
 

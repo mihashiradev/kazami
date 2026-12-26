@@ -121,7 +121,7 @@ Kartu, ktorá zaspala, agent nebudí: jej vyťaženie je nula.
 
 ## Stránka hosta
 
-Otvorte host zo zoznamu a uvidíte všetky jeho metriky: CPU, pamäť, disk, sieť, Load avg a teplotu. Ak ich server má, tak aj grafické karty, ventilátory a batériu. Obdobie grafov vyberiete hore na stránke (1h, 6h, 24h, 7d), dáta sa obnovujú samy.
+Otvorte host zo zoznamu a uvidíte všetky jeho metriky: CPU, pamäť, disk, sieť, Load avg a teplotu. Ak ich server má, tak aj grafické karty, ventilátory a batériu. Obdobie grafov vyberiete hore na stránke (1 h, 6 h, 24 h, 7 d), dáta sa obnovujú samy.
 
 ![Stránka hosta: grafy a udalosti](host.jpg)
 
@@ -256,7 +256,7 @@ Stavy kontajnerov:
 | Stav | Čo znamená |
 | --- | --- |
 | **Bežia** | Všetko je v poriadku. |
-| **Nezdravé** | Kontajner beží, ale jeho healthcheck zlyháva. |
+| **Unhealthy** | Kontajner beží, ale jeho healthcheck zlyháva. |
 | **Slučka reštartov** | Kontajner stále padá a znova sa spúšťa. |
 | **Spadnuté** | Kontajner sa skončil chybou. |
 | **Zastavené** | Kontajner dobehol bez chyby alebo ho niekto zastavil. |

@@ -148,7 +148,7 @@ export default {
     result: {
       full: 'Helt',
       partial: 'Delvis',
-      none: 'Utelämnat',
+      none: 'Utelämnade',
     },
     all: {
       full: '{n} panel importeras helt | Alla {n} paneler importeras helt',
@@ -255,7 +255,7 @@ export default {
     markupHint: '# rubrik · - listpunkt · **fetstil** · `kod`',
     title: 'Rubrik',
     description: 'Beskrivning',
-    descriptionHint: '– tips bredvid rubriken',
+    descriptionHint: '– visas som hjälptext vid rubriken',
     descriptionPh: 'Vad widgeten visar och när det är dags att reagera',
     width: 'Bredd',
     height: 'Höjd',
@@ -292,7 +292,7 @@ export default {
   },
 
   type: {
-    timeseries: { label: 'Diagram', desc: 'Serier över tid: linjer, ytor, staplat eller staplar' },
+    timeseries: { label: 'Diagram', desc: 'Serier över tid: linjer, ytor, staplade ytor eller staplar' },
     stat: { label: 'Tal', desc: 'Ett stort värde med trend och tröskelfärger' },
     gauge: { label: 'Mätare', desc: 'Värdet på en rund mätare med tröskelzoner' },
     bargauge: { label: 'Stapelmätare', desc: 'Jämför serier med vågräta staplar' },

@@ -89,5 +89,5 @@ Nastavení kontrol a stránek i historie zůstanou. Když kontroly znovu zapnete
 | --- | --- |
 | **Tuto adresu není dovoleno kontrolovat** | Adresa je v privátní síti, ke které server není připojený. Povolte ji v `KAZAMI_CHECKS_ALLOW` |
 | **Systém nedovoluje ping** | Spusťte na serveru `sysctl -w net.ipv4.ping_group_range="0 2147483647"` |
-| **Agent potřebuje aktualizovat** | Kontroly vyžadují agenta nové verze, viz [aktualizace](install) |
+| **Agent potřebuje aktualizaci** | Kontroly vyžadují agenta nové verze, viz [aktualizace](install) |
 | **Certifikát podepsala neznámá autorita** | U vlastního certifikátu zapněte **Neověřovat, kdo certifikát podepsal** |

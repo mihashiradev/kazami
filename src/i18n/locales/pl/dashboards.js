@@ -135,7 +135,7 @@ export default {
       wrong: 'Dashboard „{title}”: pole {field} jest nieprawidłowe',
       type: 'Dashboard „{title}”: widget „{widget}” ma typ {type}, którego ta wersja Kazami nie zna',
       preset: 'Dashboard „{title}”: widget „{widget}” pokazuje gotową metrykę {id}, której ta wersja Kazami nie zna',
-      widgets: 'Dashboard „{title}”: dozwolona liczba widgetów to najwyżej {n}',
+      widgets: 'Dashboard „{title}”: może mieć najwyżej {n} widgetów',
     },
   },
 
@@ -272,8 +272,8 @@ export default {
     auto: 'auto',
     legendToggle: 'Legenda',
     shown: 'Pokazuj',
-    hiddenF: 'Ukryta',
-    hiddenM: 'Ukryty',
+    hiddenF: 'Nie pokazuj',
+    hiddenM: 'Nie pokazuj',
     sparkline: 'Miniwykres',
     thresholds: 'Progi',
     thresholdsHint: '— w wyświetlanych jednostkach; puste pole oznacza brak progu',
@@ -400,7 +400,7 @@ export default {
       cpuMem: 'CPU i pamięć',
       runbook: 'Runbook',
       runbookText:
-        '# Jeśli dysk > 90%\n- Sprawdź replication sloty: `SELECT * FROM pg_replication_slots`\n- Nieaktywny slot trzyma WAL — usuń go albo uruchom replikę\n- Rotacja backupów: `restic forget --keep-daily 7`\n\nDyżur: **#on-call** na Telegramie',
+        '# Jeśli dysk > 90%\n- Sprawdź sloty replikacji: `SELECT * FROM pg_replication_slots`\n- Nieaktywny slot trzyma WAL — usuń go albo uruchom replikę\n- Rotacja backupów: `restic forget --keep-daily 7`\n\nDyżur: **#on-call** na Telegramie',
       logLevels: 'Ostrzeżenia i błędy w logu',
       journal: 'Log {host}',
     },

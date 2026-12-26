@@ -20,7 +20,7 @@ Dopóki są wyłączone, agenci nie pytają o klaster, a hosty i usługi klastra
 
 ### Jeśli nie widać klastra
 
-O Swarmie wiedzą tylko managery. Jeśli agent działa jedynie na workerach, strona to napisze i je wymieni. Zainstaluj agenta na dowolnym managerze.
+O Swarmie wiedzą tylko managery. Jeśli agent działa jedynie na workerach, strona o tym poinformuje i poda ich nazwy. Zainstaluj agenta na dowolnym managerze.
 
 Jeśli agenci są na kilku managerach, o klastrze informuje jeden z nich. Gdy zamilknie, po minucie lub dwóch hub zapyta innego.
 
@@ -44,7 +44,7 @@ Agent na węźle potrzebuje katalogów serwera: stamtąd bierze metryki i logi. 
 
 - **Nazwy kontenerów.** Nazwy podów są losowe, dlatego kontener nazywa się według numeru swojego miejsca: `shop_api.1`. Nowy pod zajmuje miejsce starego, a wykresy są kontynuowane. Nazwa poda jest na stronie kontenera i w logach, można po niej wyszukiwać.
 - **Ostrzeżenia Kubernetesa** są zapisywane w logach, z typem źródła **Kubernetes**. Sam klaster pamięta je około godziny.
-- **Aktualizacja utknęła.** Jeśli nowa wersja się nie uruchamia, a stara działa, strona to napisze.
+- **Aktualizacja utknęła.** Jeśli nowa wersja się nie uruchamia, a stara działa, strona o tym poinformuje.
 - **Wolumeny** pokazują, ile miejsca jest zajęte. **Zadania według harmonogramu** pokazują, jak skończyło się ostatnie uruchomienie.
 - **Etykieta `cluster`** jest na wszystkich metrykach węzłów i podów.
 - Uruchamianie i zatrzymywanie kontenerów z Kazami jest wyłączone: w Kubernetesie decyduje o tym sam klaster.
@@ -68,7 +68,7 @@ U góry jest stan w jednym zdaniu: „Działa, ale 2 usługi w niepełnym skład
 
 | Przyczyna | Co sprawdzić |
 | --- | --- |
-| Brak odpowiedniego serwera | Czy wystarcza pamięci i rdzeni, czy ograniczenia rozmieszczenia nie są zbyt surowe |
+| Brak odpowiedniego serwera | Czy wystarcza pamięci i rdzeni, czy ograniczenia rozmieszczenia nie są zbyt restrykcyjne |
 | Nie da się pobrać obrazu | Nazwę i tag obrazu, dostęp serwerów do rejestru |
 | Awaria przy starcie | Ostatnie wiersze logu usługi, kod wyjścia |
 | Healthcheck nie przechodzi | Sam healthcheck i czas, którego program potrzebuje na start |

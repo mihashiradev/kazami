@@ -168,7 +168,7 @@ export default {
       ctrExited: 'Container {name} ist abgestürzt',
       ctrRestarting: '{name} steckt in einer Neustartschleife',
       ctrUnhealthy: '{name}: Healthcheck schlägt fehl',
-      channelFailing: 'Kanal „{name}“ stellt nicht zu',
+      channelFailing: 'Kanal „{name}“ stellt nichts zu',
       unknownSources: '{n} Quelle ohne Projekt | {n} Quellen ohne Projekt',
       unknownSourcesDetail: 'Daten kommen an, lösen aber keine Alarme aus',
       calm: 'Alles ruhig',

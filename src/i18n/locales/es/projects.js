@@ -19,10 +19,10 @@ export default {
     alert: 'Alerta',
     fired: 'se disparó',
     resolved: 'se resolvió',
-    acked: 'se reconoció',
+    acked: 'fue reconocida',
     unacked: 'dejó de estar reconocida',
-    silenced: 'silencio añadido',
-    unsilenced: 'silencio terminado',
+    silenced: 'en silencio',
+    unsilenced: 'ya sin silencio',
   },
   tab: {
     shownAll: 'se muestran todos',

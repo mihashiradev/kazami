@@ -105,7 +105,7 @@ export default {
 
   tokens: {
     new: 'Nova chave',
-    hint: 'Uma chave com projeto atribui-lhe todas as origens que a utilizam; sem projeto, as origens ficam à espera de atribuição manual.',
+    hint: 'Uma chave com projeto atribui a esse projeto todas as origens que a utilizam; sem projeto, as origens ficam à espera de atribuição manual.',
     created: 'criada em {date}',
     revoked: 'revogada',
     neverUsed: 'nunca utilizada',
@@ -200,8 +200,8 @@ export default {
     scrapeNow: 'Recolher agora',
     tokenPlaceholder: 'chave',
     snippetExporter: 'exporter do Collector',
-    snippetScrape: 'como o hub recolhe do alvo',
-    snippetAgent: 'como o agente recolhe do alvo',
+    snippetScrape: 'recolha do alvo pelo hub',
+    snippetAgent: 'recolha do alvo pelo agente',
     errorBanner: 'A última leitura falhou: {error}',
     senders: 'Remetentes',
   },
@@ -328,7 +328,7 @@ export default {
     no_way: 'O host não consegue chegar ao contentor: não há uma rede visível para o host nem a porta {port} publicada',
     forbidden: 'O endereço {addr} não é deste host. É preciso autorizá-lo no host em KAZAMI_SCRAPE_ALLOW',
     dns: 'Não é possível resolver o nome {name}',
-    refused: 'Ninguém responde neste endereço e porta',
+    refused: 'Nada responde neste endereço e porta',
     timeout: 'O programa não respondeu a tempo',
     tls: 'Sem ligação segura: verifique o certificado e o https no endereço',
     http: 'O programa respondeu com o código {detail}',

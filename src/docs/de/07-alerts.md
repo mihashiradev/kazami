@@ -32,7 +32,7 @@ Jede Organisation beginnt mit neun Regeln: Ein Host meldet sich nicht, eine Fest
 
 Einer Organisation, die mit einer früheren Version angelegt wurde, kann die Regel für Festplatten fehlen. Fügen Sie sie selbst hinzu: Wählen Sie in einer neuen Regel die Vorlage **Festplattenzustand**.
 
-Am Ende der Liste stehen die Prüfungen des Hubs selbst: Platz auf seiner Festplatte, Datenspeicher, Kanäle, die nicht zustellen, und Regeln mit Fehlern. Ausschalten lassen sie sich nicht, aber stummschalten.
+Am Ende der Liste stehen die Prüfungen des Hubs selbst: Platz auf seiner Festplatte, Datenspeicher, Kanäle, die nichts zustellen, und Regeln mit Fehlern. Ausschalten lassen sie sich nicht, aber stummschalten.
 
 ## Regeln
 
@@ -40,7 +40,7 @@ Am Ende der Liste stehen die Prüfungen des Hubs selbst: Platz auf seiner Festpl
 
 - **Wessen Daten geprüft werden** – die der ganzen Organisation oder eines Projekts. Die Regeln eines Projekts können auch dessen Administratoren ändern;
 - **Schweregrad** – „Kritisch“, „Warnung“ oder „Info“;
-- **Dauer** – wie lange die Bedingung gelten muss, bevor der Alarm ausgelöst wird;
+- **Für mindestens** – wie lange die Bedingung gelten muss, bevor der Alarm ausgelöst wird;
 - **Text der Benachrichtigung** – Sie können `{{host}}`, `{{value}}` und jedes andere Label verwenden.
 
 Der Editor zeigt sofort, ob die Regel mit den Daten der letzten Stunden ausgelöst hätte.
@@ -56,8 +56,8 @@ Wählen Sie in einer neuen Regel **Was geprüft wird → Wörter in Logs** und f
 | `user * not found` | Ein beliebiges Wort an der Stelle des einzelnen Sternchens |
 
 - **Außer Zeilen mit** – Wörter, bei denen eine Zeile nicht zählt.
-- **Wie viele Zeilen und in welcher Zeit** – zum Beispiel 10 Zeilen in 5 Minuten, wenn ein einzelner Fehler noch kein Problem ist.
-- **Level, Container, Dienste, Hosts** – wo gesucht wird. Leer heißt: überall.
+- **Wie viele Zeilen einen Alarm auslösen** und **Innerhalb von** – zum Beispiel 10 Zeilen in 5 Minuten, wenn ein einzelner Fehler noch kein Problem ist.
+- **Level**, **Container und Dienste**, **Hosts** – wo gesucht wird. Leer heißt: überall.
 
 Die Zeilen jedes Containers und Dienstes werden getrennt gezählt, und jeder hat seinen eigenen Alarm. Er schließt sich von selbst, wenn in der gewählten Zeit weniger Zeilen eintreffen, als die Schwelle vorgibt. Die Regel sieht nur neue Zeilen; was sie in den letzten Stunden gefunden hätte, steht daneben.
 
@@ -80,7 +80,7 @@ Der Hub wiederholt die Zählung alle 30 Sekunden über die gewählte Zeit, zum B
 
 Im Tab **Benachrichtigungen** unter **Alarme** legen Sie fest, wohin Alarme gehen und wer sie erhält.
 
-- **Kanäle** – Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, E-Mail, Webhook, PagerDuty und incident.io. Jeder hat seine eigene Sprache für Nachrichten. Die Schaltfläche **Test** sendet eine Testnachricht.
+- **Kanäle** – Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, E-Mail, Webhook, PagerDuty und incident.io. Jeder hat seine eigene Sprache für Nachrichten. Die Schaltfläche **Testen** sendet eine Testnachricht.
 - **Routen** entscheiden, welcher Alarm in welchen Kanal geht: Kritisches aus Production zum Beispiel an die Bereitschaft in Telegram, alles andere in einen gemeinsamen Slack-Kanal. Ein Alarm wird von oben nach unten geprüft und nimmt die erste passende Route. Passt keine, geht er über die Route **Standard**.
 - **Zustellungen** – was in den letzten 30 Tagen wohin und wann gesendet wurde.
 
@@ -111,7 +111,7 @@ In ntfy, Gotify und Pushover haben kritische Alarme hohe Priorität.
 
 ### Webhook
 
-Der Hub sendet für jeden Alarm ein `POST` mit JSON. Ist ein Geheimnis gesetzt, enthält der Header `X-Kazami-Signature` den Wert `t=<time>,v1=<signature>`: ein HMAC-SHA256 der Zeichenkette `<time>.<body>`. Bei Alarmen auf Logs stehen in `alert.line` die Zeile selbst, ihre Zeit und ihre Quelle.
+Der Hub sendet für jeden Alarm ein `POST` mit JSON. Ist ein **Signing Secret** gesetzt, enthält der Header `X-Kazami-Signature` den Wert `t=<time>,v1=<signature>`: ein HMAC-SHA256 der Zeichenkette `<time>.<body>`. Bei Alarmen auf Logs stehen in `alert.line` die Zeile selbst, ihre Zeit und ihre Quelle.
 
 ## Nachrichten an Sie persönlich
 

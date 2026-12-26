@@ -10,7 +10,7 @@ Die Einstellungen der Organisation sehen Administratoren und der Besitzer: **Ein
 ## Allgemein
 
 - **Organisation** – Name, öffentliche URL des Hubs, Kontakt-E-Mail.
-- **Sprache** – Deutsch, Englisch und weitere europäische Sprachen. Die Einstellung ist persönlich und gilt in diesem Browser.
+- **Sprache** – die Sprache der Oberfläche, eine von 15. Die Einstellung ist persönlich.
 - **Zeit** – Zeitzone, erster Tag der Woche, Zeitformat.
 - **Übersicht** – welches Layout Ihre Startseite hat.
 - **Dienste und Container** – welche der beiden Listen im Menü der ganzen Organisation steht, siehe [Hosts, Dienste und Container](hosts).
@@ -63,7 +63,7 @@ In neuen Organisationen ist das Verdichten eingeschaltet, nach 7 Tagen mit einem
 
 Ein Backup ist eine Kopie des ganzen Hubs: Einstellungen, Metriken und Logs aller Organisationen. Verwaltet wird es von den Besitzern der Organisation, die zuerst erstellt wurde.
 
-1. Füllen Sie **Speicher für Backups** aus: Amazon S3, Cloudflare R2 oder ein beliebiger S3-kompatibler Speicher (MinIO, Backblaze B2, Wasabi und andere).
+1. Füllen Sie **Backup-Speicher** aus: Amazon S3, Cloudflare R2 oder ein beliebiger S3-kompatibler Speicher (MinIO, Backblaze B2, Wasabi und andere).
 2. Klicken Sie auf **Verbindung testen**. Der Hub prüft nacheinander Endpoint, Schlüssel, Bucket, Schreiben, Lesen und Löschen. Klicken Sie dann auf **Speichern**.
 3. Schalten Sie **Backups erstellen** ein und wählen Sie die Uhrzeit und wie viele Kopien aufbewahrt werden.
 

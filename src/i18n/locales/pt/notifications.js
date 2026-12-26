@@ -86,7 +86,7 @@ export default {
     newRoute: 'Nova rota',
     newChannel: 'Novo canal',
     lead: 'Os alertas percorrem as rotas de cima para baixo e vão para os canais das que correspondem',
-    stats: '{ok} entregues, {error} falhadas neste período',
+    stats: 'entregues: {ok}, falhadas: {error} neste período',
     lastFailed: 'a última entrega falhou: {error}',
     check: 'Verificar',
     tabs: {

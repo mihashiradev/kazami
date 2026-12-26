@@ -110,7 +110,7 @@ CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
 
 Agent odpytuje dyski co 10 minut i nie budzi tych, które są uśpione. Dopóki dysk śpi, widzisz jego ostatnią odpowiedź. Razem ze SMART dostajesz też zajętość i błędy pul ZFS.
 
-Dysków SAS i dysków za sprzętowym kontrolerem RAID nie widać. Dyski wirtualne nie mają kondycji.
+Dysków SAS i dysków za sprzętowym kontrolerem RAID nie widać. Dyski wirtualne nie podają informacji o kondycji.
 
 ### Karty graficzne
 

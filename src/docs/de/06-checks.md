@@ -40,7 +40,7 @@ Meldet sich der Agent nicht, zeigt der Check **keine Daten** und keinen Ausfall:
 ## Seite des Checks
 
 - **Verfügbarkeit und Antwortzeit** im gewählten Zeitraum. Die gestrichelte Linie ist dieselbe Zeit gestern.
-- **Zusammensetzung** bei einer Website: DNS, Verbindung, TLS, Warten und Herunterladen. So sehen Sie, was langsam ist, das Netzwerk oder das Programm selbst.
+- **Zusammensetzung** bei einer Website: DNS, Verbindung, TLS, Warten und Download. So sehen Sie, was langsam ist, das Netzwerk oder das Programm selbst.
 - **Verfügbarkeit nach Tagen** für 90 Tage. Der Anteil bezieht sich auf die Checks, die tatsächlich stattgefunden haben. Tage mit Pause und Tage ohne Daten zählen nicht.
 - **Ausfälle**: Grund, Beginn und Dauer jedes Ausfalls.
 

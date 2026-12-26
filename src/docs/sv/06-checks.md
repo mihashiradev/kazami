@@ -5,7 +5,7 @@ description: Hur du bevakar om webbplatser och portar svarar, och hur du visar d
 
 ## Vad kontrollerna gör
 
-En kontroll frågar en adress varje halvminut och märker när den slutar svara. Avsnittet **Kontroller** visar alla adresser på en gång: tillståndet, de senaste 30 dagarna, svarstiden och hur länge certifikatet gäller.
+En kontroll anropar en adress varje halvminut och märker när den slutar svara. Avsnittet **Kontroller** visar alla adresser på en gång: tillståndet, de senaste 30 dagarna, svarstiden och hur länge certifikatet gäller.
 
 | Typ | Vad som kontrolleras | Exempel på adress |
 | --- | --- | --- |
@@ -19,12 +19,12 @@ En kontroll frågar en adress varje halvminut och märker när den slutar svara.
 ## Lägg till en kontroll
 
 1. Tryck på **Kontroller → Lägg till kontroll**, välj typ och ange adressen.
-2. Tryck på **Testa**: hubben frågar adressen direkt och visar resultatet.
+2. Tryck på **Testa**: hubben anropar adressen direkt och visar resultatet.
 3. Tryck på **Lägg till**. Resten kan du lämna som det är.
 
 För en webbplats är koderna 200 till 399 godkända. Andra koder och en text som måste finnas på sidan anger du under **Mer**. Anslutningen till en port kan vara krypterad, och då bevakar Kazami även dess certifikat.
 
-Ett enstaka fel betyder ingenting: adressen får frågan igen efter två sekunder, och först två misslyckade försök i rad räknas som ett fel.
+Ett enstaka fel betyder ingenting: adressen kontrolleras igen efter två sekunder, och först två misslyckade försök i rad räknas som ett fel.
 
 > **Tips.** Projektets och organisationens administratörer lägger till kontroller. Alla som får se projektets värdar ser dem.
 
@@ -35,7 +35,7 @@ Ett enstaka fel betyder ingenting: adressen får frågan igen efter två sekunde
 
 Agenten kontrollerar adresser på internet, på sin egen server och i de nätverk som servern är ansluten till. Serverns ägare tillåter andra privata nätverk med variabeln `KAZAMI_CHECKS_ALLOW`, till exempel `10.0.5.0/24,10.0.7.3`. Värdet `off` förbjuder alla kontroller från servern. På servern med hubben lägger du till raden i `/opt/kazami/.env` och kör `docker compose up -d` där.
 
-När agenten tystnar visar kontrollen **inga data** och inget fel: webbplatsen kan må bra. För den tysta värden finns ett eget larm.
+När agenten tystnar visar kontrollen **inga data**, inte ett fel: webbplatsen kan må bra. För den tysta värden finns ett eget larm.
 
 ## Kontrollens sida
 
@@ -76,7 +76,7 @@ Sidans adress är `/status/` följt av namnet du har valt. En dold sida öppnas 
 
 Om du inte behöver kontroller stänger hubbens ägare av dem under **Inställningar → Data och backuper → Funktioner**, för alla organisationer på en gång. Då gäller följande:
 
-- hubben och agenterna slutar fråga adresserna;
+- hubben och agenterna slutar kontrollera adresserna;
 - avsnittet **Kontroller**, de färdiga reglerna och sökträffarna försvinner;
 - öppna larm från kontroller stängs utan meddelande om att de är återställda: ingen vet om adressen svarar;
 - statussidan meddelar att den är avstängd.

@@ -1,9 +1,9 @@
 // LLM providers and models for Kazami AI (data/llm). Model names are not translated.
 export default {
   providers: {
-    anthropic: 'Claude modellek',
-    openai: 'GPT modellek',
-    google: 'Gemini modellek',
+    anthropic: 'Claude-modellek',
+    openai: 'GPT-modellek',
+    google: 'Gemini-modellek',
     localName: 'Saját szerver',
     local: 'OpenAI-kompatibilis API: Ollama, vLLM, LM Studio',
     keyOptional: 'Nem kötelező',

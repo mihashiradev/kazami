@@ -133,7 +133,7 @@ summary = "{{job}}: využitých je {{value}} % spojení"
 
 [alerts.type.mysql.down]
 name = "MySQL neodpovedá"
-summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+summary = "{{job}} na {{host}} neodpovedá alebo nepustí Kazami dnu"
 
 [alerts.type.mysql.slow]
 name = "MySQL má veľa pomalých dopytov"
@@ -161,7 +161,7 @@ summary = "{{job}}: {{value}} za 10 minút"
 
 [alerts.type.postgres.down]
 name = "Postgres neodpovedá"
-summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+summary = "{{job}} na {{host}} neodpovedá alebo nepustí Kazami dnu"
 
 [alerts.type.postgres.longQuery]
 name = "Postgres má príliš dlhú transakciu"
@@ -173,7 +173,7 @@ summary = "{{job}}: našlo sa iba {{value}} % kľúčov"
 
 [alerts.type.redis.down]
 name = "Redis neodpovedá"
-summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+summary = "{{job}} na {{host}} neodpovedá alebo nepustí Kazami dnu"
 
 [alerts.type.redis.evicted]
 name = "Redis vyraďuje kľúče: nemá dosť pamäte"
@@ -261,7 +261,7 @@ confirmRetention = "Dáta staršie ako nová doba uchovávania sa vymažú. Potv
 credentials = "Nesprávny e-mail alebo heslo"
 csrf = "Požiadavka bola odmietnutá: neprišla zo stránky Kazami. Načítajte stránku znova."
 dashVars = "Skontrolujte premenné: názov tvoria písmená bez diakritiky, číslice a „_“ a nesmie sa opakovať; „window“ je obsadené"
-domains = "Zadajte domény v tvare company.com"
+domains = "Zadajte domény v tvare firma.sk"
 emails = "Skontrolujte tieto adresy: {list}"
 fileOther = "Toto nie je súbor s dashboardmi Kazami ani Grafany"
 fileNewer = "Súbor je z novšieho Kazami: má formát {version}, tento hub číta {known}. Aktualizujte hub"
@@ -578,7 +578,7 @@ testOff = "Najprv zapnite poštu"
 address = "Zadajte adresu v tvare {example}"
 noExporter = "Tento agent sa k takému programu nevie pripojiť: nemá preň exportér"
 secretFile = "Zadajte názov súboru v /etc/kazami/secrets bez priečinkov, napríklad shop-db"
-hostOff = "Čítanie programov je na tomto hoste zakázané: KAZAMI_SCRAPE_ALLOW=off"
+hostOff = "Čítanie metrík z programov je na tomto hoste zakázané: KAZAMI_SCRAPE_ALLOW=off"
 hostOld = "Agent na tomto hoste je na to príliš starý, aktualizujte ho"
 secretAgain = "Adresa servera sa zmenila, zadajte heslo alebo token znova"
 sendersHub = "Port pre syslog je spoločný pre všetky organizácie, adresy zariadení tu preto priraďujú iba vlastníci prvej organizácie"

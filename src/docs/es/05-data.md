@@ -218,7 +218,7 @@ jq --slurpfile plan plan.json '{file: ., to: [$plan[0].dashboards[].same | if . 
   curl -s -H "$AUTH" -H 'Content-Type: application/json' -d @- $API/import
 ```
 
-En la respuesta a la prueba, `missing` es lo que falta aquí y `known`, entre qué se puede elegir. Escribe las sustituciones en `names`: `{"host": {"db-01": "pg-1"}}`, o `"all"` para mostrarlo todo.
+En la respuesta con `dryRun`, `missing` es lo que falta aquí y `known`, entre qué se puede elegir. Escribe las sustituciones en `names`: `{"host": {"db-01": "pg-1"}}`, o `"all"` para mostrarlo todo.
 
 ### Cuando dos personas editan un dashboard
 

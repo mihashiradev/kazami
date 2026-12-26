@@ -18,7 +18,7 @@ export default {
     nodes: '{n} server neodpovedá | {n} servery neodpovedajú | {n} serverov neodpovedá',
     services: '{n} služba nebeží v plnom počte | {n} služby nebežia v plnom počte | {n} služieb nebeží v plnom počte',
     noAgent: 'Agenty na uzloch fungujú, ale o celom klastri zatiaľ nikto nič neoznámil',
-    pressure: 'na {n} serveri dochádza disk alebo pamäť | na {n} serveroch dochádza disk alebo pamäť | na {n} serveroch dochádza disk alebo pamäť',
+    pressure: 'na {n} serveri dochádza miesto na disku alebo pamäť | na {n} serveroch dochádza miesto na disku alebo pamäť | na {n} serveroch dochádza miesto na disku alebo pamäť',
     stuck: 'aktualizácia {n} služby sa zasekla | aktualizácie {n} služieb sa zasekli | aktualizácie {n} služieb sa zasekli',
   },
   reason: {
@@ -37,8 +37,8 @@ export default {
     down: 'neodpovedá',
     drain: 'v údržbe',
     pause: 'neprijíma nič nové',
-    memory: 'dochádza pamäť',
-    disk: 'dochádza disk',
+    memory: 'málo pamäte',
+    disk: 'málo miesta na disku',
     pids: 'priveľa procesov',
   },
   role: {
@@ -47,7 +47,7 @@ export default {
     worker: 'worker',
   },
   mode: {
-    replicated: 'daný počet',
+    replicated: 'pevný počet',
     global: 'na každom serveri',
     job: 'jednorazová úloha',
     cron: 'podľa plánu',
@@ -200,7 +200,7 @@ export default {
     nodes: '{n} uzol | {n} uzly | {n} uzlov',
     phrase: {
       nodes: '{n} uzol nie je pripravený | {n} uzly nie sú pripravené | {n} uzlov nie je pripravených',
-      pressure: 'na {n} uzle dochádza disk alebo pamäť | na {n} uzloch dochádza disk alebo pamäť | na {n} uzloch dochádza disk alebo pamäť',
+      pressure: 'na {n} uzle dochádza miesto na disku alebo pamäť | na {n} uzloch dochádza miesto na disku alebo pamäť | na {n} uzloch dochádza miesto na disku alebo pamäť',
     },
     reason: {
       no_place: 'Žiadny vhodný uzol',
@@ -210,7 +210,7 @@ export default {
     node: {
       ready: 'pripravený',
       down: 'nepripravený',
-      pause: 'zatvorený pre nové pody',
+      pause: 'neprijíma nové pody',
     },
     role: {
       manager: 'control plane',
@@ -234,7 +234,7 @@ export default {
       node_ready: 'Uzol {name} je znova pripravený',
       node_added: 'Uzol {name} sa pridal do klastra',
       node_removed: 'Uzol {name} bol odstránený z klastra',
-      node_pause: 'Uzol {name} je zatvorený pre nové pody',
+      node_pause: 'Uzol {name} neprijíma nové pody',
       node_active: 'Uzol {name} znova prijíma pody',
     },
   },

@@ -13,7 +13,7 @@ export default {
   mfa: {
     enterCode: 'Zadajte 6-miestny kód z aplikácie',
     qrLabel: 'QR kód pre overovaciu aplikáciu',
-    step1: '1. Naskenujte kód v Google Authenticator, 1Password, Aegis alebo inej aplikácii.',
+    step1: '1. Naskenujte kód cez Google Authenticator, 1Password, Aegis alebo inú aplikáciu.',
     manualKey: 'Nedá sa naskenovať? Zadajte kľúč ručne:',
     step2: '2. Zadajte 6-miestny kód z aplikácie.',
     confirm: 'Overiť',

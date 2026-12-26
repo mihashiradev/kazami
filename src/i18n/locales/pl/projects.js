@@ -148,7 +148,7 @@ export default {
     state: 'Stan',
     grouping: 'Grupowanie',
     noMatch: 'Żaden kontener nie pasuje do tych filtrów.',
-    empty: 'Na hostach projektu nie ma kontenerów — albo Docker nie jest zainstalowany, albo agent działa bez dostępu do socketu.',
+    empty: 'Na hostach projektu nie ma kontenerów — albo Docker nie jest zainstalowany, albo agent działa bez dostępu do gniazda Dockera.',
   },
 
   alerts: {

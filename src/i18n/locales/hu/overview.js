@@ -209,7 +209,7 @@ export default {
       aria: 'Gazdagépek',
       host: 'Gazdagép',
       containers: 'Konténerek',
-      containersShort: 'Kont.',
+      containersShort: 'Konténer',
       cores: '{n} mag | {n} mag',
       offline: '{min} perce offline',
       ctrIssues: '{n} hibás | {n} hibás',

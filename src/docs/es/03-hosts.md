@@ -121,7 +121,7 @@ El agente no despierta una tarjeta en reposo: su uso es cero.
 
 ## Página de un host
 
-Abre un host de la lista para ver todas sus métricas: CPU, memoria, disco, red, carga media y temperatura. Si el servidor los tiene, también las tarjetas gráficas, los ventiladores y la batería. El periodo de los gráficos se elige arriba (1h, 6h, 24h, 7d); los datos se actualizan solos.
+Abre un host de la lista para ver todas sus métricas: CPU, memoria, disco, red, carga media y temperatura. Si el servidor los tiene, también las tarjetas gráficas, los ventiladores y la batería. El periodo de los gráficos se elige arriba (1 h, 6 h, 24 h, 7 d); los datos se actualizan solos.
 
 ![Página de un host: gráficos y eventos](host.jpg)
 

@@ -5,9 +5,9 @@ export default {
   customizeAria: 'Personnaliser la vue d’ensemble',
   greeting: {
     morning: 'Bonjour',
-    day: 'Bon après-midi',
+    day: 'Bonjour',
     evening: 'Bonsoir',
-    night: 'Bonne nuit',
+    night: 'Bonsoir',
   },
   modes: {
     classic: { label: 'Classique', hint: 'Graphiques des hôtes, alertes, conteneurs, canaux et sources pour la période choisie' },
@@ -60,7 +60,7 @@ export default {
       metric: 'Métrique',
       hostsMax: 'Hôtes : {n} au maximum',
       project: 'Projet',
-      count: 'Combien',
+      count: 'Nombre',
       level: 'Niveau',
       sections: 'Sections',
       title: 'Titre',
@@ -70,7 +70,7 @@ export default {
     allHosts: 'Tous les hôtes',
     errorsOnly: 'Erreurs uniquement',
     errorsWarnings: 'Erreurs et avertissements',
-    notePlaceholderTitle: 'ex. Astreinte',
+    notePlaceholderTitle: 'ex. : Astreinte',
     notePlaceholderText: 'Anna est d’astreinte jusqu’à vendredi, téléphone dans Telegram.',
     titles: {
       metricChart: '{metric} par hôte',
@@ -161,7 +161,7 @@ export default {
       hostsOnline: 'hôtes en ligne',
       containers: 'conteneurs',
       alerts: 'alerte | alertes',
-      logErrors: 'erreur dans les logs depuis une heure | erreurs dans les logs depuis une heure',
+      logErrors: 'erreur dans les logs sur la dernière heure | erreurs dans les logs sur la dernière heure',
     },
     issues: {
       title: 'À surveiller',
@@ -170,7 +170,7 @@ export default {
       ctrUnhealthy: '{name} : healthcheck en échec',
       channelFailing: 'Le canal « {name} » ne livre plus les messages',
       unknownSources: '{n} source sans projet | {n} sources sans projet',
-      unknownSourcesDetail: 'Les données arrivent, mais aucune alerte ne se déclenchera dessus',
+      unknownSourcesDetail: 'Les données arrivent, mais ne déclencheront aucune alerte',
       calm: 'Rien à signaler',
       pending: 'En attente :',
       pendingItem: '{alert} sur {host}',
@@ -193,7 +193,7 @@ export default {
     logs: {
       title: 'Erreurs dans les logs',
       hint: 'dernière heure',
-      vsPrev: '{arrow} {pct} % vs l’heure précédente',
+      vsPrev: '{arrow} {pct} % vs heure précédente',
       open: 'Ouvrir les erreurs',
       none: 'Aucune erreur depuis une heure',
       noAccess: 'Vous n’avez pas accès aux logs.',

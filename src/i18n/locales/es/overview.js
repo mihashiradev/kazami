@@ -150,7 +150,7 @@ export default {
     status: {
       critTitle: 'Hay fallos',
       urgent: '{n} problema urgente | {n} problemas urgentes',
-      items: '{n} punto | {n} puntos',
+      items: '{n} asunto | {n} asuntos',
       critText: '{urgent}, {items} en total',
       warnTitle: 'Funciona con avisos',
       warnText: '{n} aviso, nada urgente | {n} avisos, nada urgente',

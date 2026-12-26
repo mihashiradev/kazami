@@ -11,7 +11,7 @@ export default {
   },
   quality: {
     high: {
-      label: 'Élevé',
+      label: 'Puissant',
       text: 'Mène les investigations avec assurance : écrit des requêtes de métriques, recoupe graphiques et logs, tire rarement de mauvaises conclusions.',
     },
     mid: {

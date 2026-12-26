@@ -21,7 +21,7 @@ Sehen Sie dann nach, was der Agent selbst meldet: `docker logs kazami-agent`. Do
 
 ### Warum habe ich keine Benachrichtigung bekommen?
 
-Prüfen Sie drei Dinge: Der Alarm ist wirklich **ausgelöst** und nicht **wartend**; für ihn ist keine **Stummschaltung** aktiv; und die Route unter **Alarme → Benachrichtigungen** führt zum richtigen Kanal. Die Schaltfläche **Test** am Kanal zeigt, ob Nachrichten ankommen.
+Prüfen Sie drei Dinge: Der Alarm ist wirklich **ausgelöst** und nicht **wartend**; für ihn ist keine **Stummschaltung** aktiv; und die Route unter **Alarme → Benachrichtigungen** führt zum richtigen Kanal. Die Schaltfläche **Testen** am Kanal zeigt, ob Nachrichten ankommen.
 
 ### Wie aktualisiere ich Kazami?
 

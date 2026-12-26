@@ -7,7 +7,7 @@ export default {
     morning: 'Dobré ráno',
     day: 'Dobré odpoledne',
     evening: 'Dobrý večer',
-    night: 'Klidnou noc',
+    night: 'Dobrý večer',
   },
   modes: {
     classic: { label: 'Klasický', hint: 'Grafy hostitelů, alerty, kontejnery, kanály a zdroje za zvolené období' },
@@ -38,7 +38,7 @@ export default {
     },
     widgets: {
       fleet: { name: 'Souhrn', description: 'Hostitelé online, kontejnery, zdroje a stav hubu v jednom řádku.' },
-      events: { name: 'Poslední události', description: 'Co se stalo za poslední hodinu: spuštěné a vyřešené alerty, ztracení agenti.' },
+      events: { name: 'Poslední události', description: 'Co se stalo za poslední hodinu: spuštěné a vyřešené alerty, agenti, kteří se odmlčeli.' },
       hostMetrics: { name: 'Zátěž hostitelů', description: 'Velký graf jedné metriky pro vybraného hostitele a seznam hostitelů s minigrafy.' },
       alerts: { name: 'Alerty', description: 'Aktivní alerty podle závažnosti a co je spuštěno právě teď.' },
       containers: { name: 'Kontejnery', description: 'Stavy všech kontejnerů a ty, které vyžadují zásah.' },
@@ -236,7 +236,7 @@ export default {
     hosts: { title: 'Další servery', text: 'Na každý stačí jeden příkaz' },
     channel: { title: 'Kam posílat alerty', text: 'Telegram, Slack, e-mail, webhook' },
     mail: { title: 'Poštovní server', text: 'Pozvánky a obnovení hesla' },
-    backups: { title: 'Zálohy hubu', text: 'Každou noc na S3' },
+    backups: { title: 'Zálohy hubu', text: 'Každou noc do S3' },
     sso: { title: 'Přihlášení přes SSO', text: 'Keycloak, Okta, Entra ID, Google' },
     ai: { title: 'Kazami AI', text: 'Potřebuje klíč nebo vlastní model' },
   },

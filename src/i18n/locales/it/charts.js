@@ -14,7 +14,7 @@ export default {
     unit: 'Unità systemd',
     disk: 'Disco: letture e scritture',
     perSec: '{v}/s',
-    more: 'Altro {n} processo | Altri {n} processi',
+    more: 'Ancora {n} processo | Ancora {n} processi',
     less: 'Mostra meno',
     units: 'La CPU è la media, 100% è un core; la memoria è il valore massimo',
     old: 'L’agente su questo host non sa mostrare i processi. Aggiornalo.',

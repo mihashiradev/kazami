@@ -36,11 +36,11 @@ Se manca qualcosa, lo script dice che cosa fare e non modifica nulla. Le imposta
 | --- | --- |
 | `--address hub.example.com` | Imposta l’indirizzo senza chiederlo. |
 | `--self-signed` | L’hub firma da sé il proprio certificato. Per una rete senza internet. |
-| `--no-agent` | Non monitorare questo server. |
+| `--no-agent` | Non monitora questo server. |
 | `--actions` | Permette di avviare e arrestare da Kazami i container di questo server, vedi «Host, servizi e container». |
 | `--smart` | Interroga i dischi sul loro stato di salute. L’agente ottiene più permessi, vedi «Host, servizi e container». |
 | `--dir /srv/kazami` | Un’altra directory per le impostazioni. |
-| `--yes` | Non chiedere nulla. |
+| `--yes` | Non chiede nulla. |
 
 Le opzioni vanno dopo `sh -s --`: `curl … | sh -s -- --address hub.example.com`.
 
@@ -141,7 +141,7 @@ Vanno dopo `serve`. L’elenco completo lo mostra `kazami-hub serve --help`.
 | `--memory-limit` | Quanta memoria può usare l’hub: `80%` o `4GiB`. 80% per impostazione predefinita. |
 | `--trusted-proxies` | Le reti dei proxy di cui l’hub si fida. |
 | `--deny-networks` | Dove l’hub non deve connettersi: webhook, posta, S3, target Prometheus. Utile quando le impostazioni sono in mano a persone che non devono raggiungere la tua rete. |
-| `--no-update-check` | Non chiedere a GitHub se ci sono nuove versioni. |
+| `--no-update-check` | Non chiede a GitHub se ci sono nuove versioni. |
 | `--metrics-addr` | Un indirizzo con le metriche dell’hub stesso per Prometheus. Non ha password e deve essere chiuso dall’esterno. |
 | `--syslog-addr ""` | Disattiva syslog. Allo stesso modo si disattivano `--otlp-grpc-addr` e `--otlp-http-addr`. |
 

@@ -12,7 +12,7 @@ A Kazamiba nem csak az ügynökön át juthatnak adatok. Minden, ami maga küld 
 | Mód | Mikor jó |
 | --- | --- |
 | **OTLP** | Egy OpenTelemetry Collector vagy a szolgáltatásba épített SDK metrikákat, naplókat és nyomkövetéseket küld a hubnak. |
-| **Prometheus scrape** | A hub vagy egy gazdagépen futó ügynök begyűjti egy program vagy exporter `/metrics` végpontját. |
+| **Prometheus scrape** | A hub vagy egy gazdagépen futó ügynök begyűjti egy program vagy exporter metrikáit a `/metrics` végpontról. |
 | **remote_write** | A Prometheus, a VictoriaMetrics vagy a Grafana Alloy továbbítja a metrikákat a Kazaminak. |
 | **Syslog** | Hálózati eszközök és régebbi rendszerek küldenek naplókat UDP-n vagy TCP-n. |
 

@@ -87,7 +87,7 @@ Le impostazioni dei controlli e delle pagine e la cronologia restano. Quando ria
 
 | Che cosa dice | Che cosa fare |
 | --- | --- |
-| **Questo indirizzo non si può controllare** | L’indirizzo è in una rete privata a cui il server non è collegato. Consentilo in `KAZAMI_CHECKS_ALLOW` |
+| **Non è consentito controllare questo indirizzo** | L’indirizzo è in una rete privata a cui il server non è collegato. Consentilo in `KAZAMI_CHECKS_ALLOW` |
 | **Il sistema non consente il ping** | Esegui `sysctl -w net.ipv4.ping_group_range="0 2147483647"` sul server |
 | **L’agente va aggiornato** | Per i controlli serve un agente della nuova versione, vedi [aggiornamento](install) |
-| **Il certificato è firmato da un’autorità sconosciuta** | Se il certificato è tuo, attiva **Non verificare chi ha firmato il certificato** |
+| **Il certificato è firmato da un’autorità sconosciuta** | Se il certificato è autofirmato o di una tua CA, attiva **Non verificare chi ha firmato il certificato** |

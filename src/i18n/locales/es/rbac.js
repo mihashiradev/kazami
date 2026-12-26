@@ -23,6 +23,6 @@ export default {
     owner: { name: 'Propietario', description: 'Acceso completo, incluso para eliminar la organización y transferir la propiedad' },
     admin: { name: 'Administrador', description: 'Lo gestiona todo salvo la propiedad de la organización' },
     editor: { name: 'Ingeniero', description: 'Trabaja con la monitorización: hosts, dashboards, reglas, respuesta a alertas' },
-    viewer: { name: 'Lector', description: 'Solo ve: gráficos, logs, alertas' },
+    viewer: { name: 'Lector', description: 'Solo lectura: gráficos, logs, alertas' },
   },
 }

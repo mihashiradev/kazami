@@ -34,7 +34,7 @@ export default {
     sentTitle: 'Kolla inkorgen',
     sentText: 'Om {email} hör till organisationen kommer ett mejl med en länk inom ett par minuter. Länken gäller i en timme.',
     backToSignIn: 'Tillbaka till inloggningen',
-    errEmail: 'Ange din jobbmejl',
+    errEmail: 'Ange din e-postadress på jobbet',
     errPassword: 'Ange ditt lösenord',
     errCode: 'Ange 6 siffror från appen eller en återställningskod',
     errResetEmail: 'Ange e-postadressen som kontot är registrerat med',

@@ -178,7 +178,7 @@ export default {
     },
   },
   card: {
-    cpuTrend: 'CPU w wybranym okresie',
+    cpuTrend: 'CPU w tym okresie',
     silent: 'Agent milczy od {min} min — dane są nieaktualne',
     containersTitle: 'Kontenery: działające / wszystkie',
     loadTitle: 'Load average z 1 minuty',
@@ -254,7 +254,7 @@ export default {
     foldersBad: '„{path}” nie jest pełną ścieżką do katalogu. Powinna wyglądać tak: /srv/shop/logs',
     setupSource: 'Skonfiguruj wysyłanie',
     runAgent: 'Uruchom agenta na hoście',
-    runLead: 'Wykonaj na {host}. Agent potrzebuje dostępu do odczytu hosta i Dockera.',
+    runLead: 'Wykonaj na {host}. Agent potrzebuje dostępu do hosta i Dockera, tylko do odczytu.',
     composeLead: 'Dodaj usługę do {file} i wykonaj {cmd}.',
     ownCert: 'Hub sam podpisał swój certyfikat, dlatego program potrzebuje pliku {file}. Na serwerze huba leży on w {path}.',
     otlpLead: 'Wpisz te dane w swoim Collectorze lub SDK. Zadziała każdy klient OTLP.',

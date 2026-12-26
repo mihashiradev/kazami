@@ -213,7 +213,7 @@ export default {
     days: '{n} d',
     tb: '{n} TB',
     general: 'Všeobecné',
-    generalHint: 'Názov a farbu uvidíte v ponukách, filtroch a značkách v celom Kazami',
+    generalHint: 'Názov a farbu uvidíte v menu, filtroch a značkách v celom Kazami',
     untitled: 'Bez názvu',
     letter: 'Písmeno',
     saved: 'Uložené',

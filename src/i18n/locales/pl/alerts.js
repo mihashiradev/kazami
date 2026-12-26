@@ -2,7 +2,7 @@
 export default {
   cause: {
     title: 'Dlaczego',
-    wrote: 'Ostatnie, co zapisał program',
+    wrote: 'Ostatni komunikat programu',
     no_place: 'Brak odpowiedniego serwera',
     image: 'Nie da się pobrać obrazu',
     exit: 'Program zakończył się błędem',
@@ -20,7 +20,7 @@ export default {
     info: 'Info',
     label: 'Ważność',
     any: 'Dowolna ważność',
-    warningShort: 'Ostrzeż.',
+    warningShort: 'Ostrzeżenie',
     criticalBadge: 'krytyczny',
   },
   forNow: 'Od razu',
@@ -93,7 +93,7 @@ export default {
     hasData: 'ma dane',
     threshold: 'próg',
     holds: 'Co najmniej przez',
-    severityLabel: 'Ważność — od niej zależy, kogo i jak obudzić',
+    severityLabel: 'Ważność — od niej zależy, kto i jak zostanie obudzony',
     summaryLabel: 'Treść powiadomienia',
     summaryHint: '{host}, {container}, {value} i dowolna etykieta serii',
     extraLabels: 'Dodatkowe etykiety',
@@ -149,7 +149,7 @@ export default {
     query: 'Co zliczać',
     hint: 'Jedna liczba: count, uniq, sum, avg, min, max lub p95. Z opcją „Podziel według” każda grupa ma własny alert.',
     window: 'Z jakiego czasu zliczać',
-    within: 'z ostatnich {window}',
+    within: 'w ciągu {window}',
     previewEmpty: 'Dokończ zliczanie, a tutaj pojawi się wykres.',
     unit: {
       seconds: 'w sekundach: 2 to 2 s, 0.2 to 200 ms',
@@ -175,7 +175,7 @@ export default {
     hosts: 'Hosty',
     any: 'Dowolne',
     summaryPlaceholder: 'Opcjonalnie: sam wiersz logu i tak zostanie wysłany',
-    previewTitle: 'Co znalazłoby się w ostatnich godzinach',
+    previewTitle: 'Co reguła znalazłaby w ostatnich godzinach',
     previewEmpty: 'Dodaj słowo lub frazę, a tutaj pojawią się pasujące wiersze.',
     found: 'Znaleziono {n} wiersz | Znaleziono {n} wiersze | Znaleziono {n} wierszy',
     notFound: 'Takich wierszy nie było',
@@ -319,7 +319,7 @@ export default {
     },
     backup: {
       name: 'Brak świeżego backupu huba',
-      summary: 'Ostatni backup się nie udał albo nie powstał na czas. Przyczyna jest w Ustawienia → Dane.',
+      summary: 'Ostatni backup się nie udał albo nie powstał na czas. Przyczyna jest w sekcji Ustawienia → Dane i backupy.',
     },
   },
   fireNow: 'wyzwala się od razu',

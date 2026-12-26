@@ -51,7 +51,7 @@ export default {
   details: {
     label: 'Alarm',
     firingFor: 'ausgelöst seit {d}',
-    pendingFor: 'wartet, für {for}',
+    pendingFor: 'wartet {for} ab',
     ackedBy: 'quittiert von {who} um {time}',
     silencedUntil: 'stumm bis {time}',
     host: 'Host',
@@ -69,7 +69,7 @@ export default {
     event: {
       fired: 'Ausgelöst',
       resolved: 'Behoben',
-      pending: 'Bedingung erfüllt, warten',
+      pending: 'Bedingung erfüllt, wartet',
       acked: 'Quittiert',
       unacked: 'Quittierung aufgehoben',
     },
@@ -92,7 +92,7 @@ export default {
     condition: 'Löst aus, wenn der Wert',
     hasData: 'vorhanden ist',
     threshold: 'Schwelle',
-    holds: 'Mindestens für',
+    holds: 'Für mindestens',
     severityLabel: 'Schweregrad – entscheidet, wer wie geweckt wird',
     summaryLabel: 'Text der Benachrichtigung',
     summaryHint: '{host}, {container}, {value} und alle Labels der Zeitreihe',
@@ -149,7 +149,7 @@ export default {
     query: 'Was gezählt wird',
     hint: 'Eine Zahl: count, uniq, sum, avg, min, max oder p95. Mit „Aufteilen nach“ erhält jede Gruppe ihren eigenen Alarm.',
     window: 'Zeitraum der Zählung',
-    within: 'in den letzten {window}',
+    within: 'innerhalb von {window}',
     previewEmpty: 'Vervollständigen Sie die Zählung – hier erscheint dann ein Diagramm.',
     unit: {
       seconds: 'in Sekunden: 2 steht für 2 s, 0.2 für 200 ms',
@@ -175,7 +175,7 @@ export default {
     hosts: 'Hosts',
     any: 'Beliebig',
     summaryPlaceholder: 'Optional: Die Logzeile wird in jedem Fall mitgesendet',
-    previewTitle: 'Was in den letzten Stunden gefunden worden wäre',
+    previewTitle: 'Was die letzten Stunden ergeben hätten',
     previewEmpty: 'Fügen Sie ein Wort oder eine Phrase hinzu – hier erscheinen dann die passenden Zeilen.',
     found: '{n} Zeile gefunden | {n} Zeilen gefunden',
     notFound: 'Solche Zeilen gab es nicht',
@@ -310,7 +310,7 @@ export default {
       summary: "Der Hub nimmt die Daten mit dem Schlüssel „{'{{key}}'}“ nicht vollständig an. Der Grund steht unter „Quellen“ bei diesem Schlüssel.",
     },
     channel: {
-      name: 'Ein Kanal stellt nicht zu',
+      name: 'Ein Kanal stellt nichts zu',
       summary: "Die letzte Nachricht an den Kanal „{'{{channel}}'}“ wurde nicht zugestellt.",
     },
     rule: {
@@ -319,7 +319,7 @@ export default {
     },
     backup: {
       name: 'Es gibt kein aktuelles Backup des Hubs',
-      summary: 'Das letzte Backup ist fehlgeschlagen oder wurde nicht rechtzeitig erstellt. Der Grund steht unter „Einstellungen → Daten“.',
+      summary: 'Das letzte Backup ist fehlgeschlagen oder wurde nicht rechtzeitig erstellt. Der Grund steht unter „Einstellungen → Daten und Backups“.',
     },
   },
   fireNow: 'löst sofort aus',

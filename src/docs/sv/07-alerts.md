@@ -5,7 +5,7 @@ description: Hur reglerna fungerar, vad du gör med ett aktivt larm och vart not
 
 ## Så fungerar larmen
 
-En **larmregel** är ett villkor för ett mätvärde eller för loggar, till exempel ”diskanvändningen är över 90 % i mer än 5 minuter” eller ”i loggarna står `database connection failed`”. Hubben kontrollerar reglerna hela tiden.
+En **larmregel** är ett villkor för ett mätvärde eller för loggar, till exempel ”diskanvändningen är över 90 % i mer än 5 minuter” eller ”i loggarna står `database connection failed`”. Hubben utvärderar reglerna hela tiden.
 
 | Tillstånd | Vad det betyder |
 | --- | --- |
@@ -81,7 +81,7 @@ Hubben upprepar beräkningen var 30:e sekund över den valda tiden, till exempel
 På fliken **Notiser** under **Larm** bestämmer du vart larmen går och vem som får dem.
 
 - **Kanaler** – Telegram, Slack, Discord, Microsoft Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, e-post, webhook, PagerDuty och incident.io. Varje kanal har sitt eget meddelandespråk. Knappen **Testa** skickar ett provmeddelande.
-- **Rutter** avgör vilket larm som går till vilken kanal: till exempel går kritiska larm från Produktion till jourens Telegram och resten till ett gemensamt Slack. Ett larm prövas uppifrån och ner och går till den första rutt som matchar. Om ingen gör det går det till rutten **Standard**.
+- **Rutter** avgör vilket larm som går till vilken kanal: till exempel går kritiska larm från Produktion till jourens Telegram och resten till en gemensam Slack-kanal. Ett larm prövas uppifrån och ner och går till den första rutt som matchar. Om ingen gör det går larmet till rutten **Standard**.
 - **Logg** – vad som skickades, vart och när, under de senaste 30 dagarna.
 
 > **Viktigt.** En ny kanal får ingenting förrän du lägger till den i minst en rutt.

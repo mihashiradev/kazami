@@ -131,7 +131,7 @@ export default {
     copyTarget: 'Copier l’adresse',
     good: 'Tout va bien si',
     every: 'Vérifié par',
-    everyValue: '{who}, toutes les {v}',
+    everyValue: '{who}, intervalle de {v}',
     timeout: 'Délai d’attente',
     cert: 'Certificat jusqu’au',
     certValue: '{date}, encore {days}',

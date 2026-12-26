@@ -21,7 +21,7 @@ export default {
     title: 'Willkommen bei Kazami',
     lead: 'Ein Name für die Organisation und ein Besitzer, und der Hub ist bereit. E-Mail, SSO, Backups und alles Weitere richten Sie später ein: In der Übersicht steht eine Liste.',
     envTitle: 'Umgebung des Hubs',
-    envKey: 'Schlüssel',
+    envKey: 'Verschlüsselung',
     envKeyOk: '{bits} Bit · Fingerabdruck {fp}',
     envUrl: 'Öffentliche URL',
     envUrlHttp: 'antwortet, aber ohne HTTPS: Passwörter gehen im Klartext über das Netz',
@@ -71,12 +71,12 @@ export default {
     },
     checks: {
       name: 'Uptime-Checks',
-      gives: 'Sie überwachen, ob Websites und Ports antworten und wann ein Zertifikat abläuft. Für Ihre Kunden können Sie eine Statusseite öffnen.',
+      gives: 'Sie überwachen, ob Websites und Ports antworten und wann ein Zertifikat abläuft. Für Ihre Kunden können Sie eine Statusseite veröffentlichen.',
       costs: 'Der Hub und die Agenten fragen Ihre Adressen etwa alle 30 Sekunden ab. Das belegt fast keinen Platz.',
     },
     clusters: {
       name: 'Cluster',
-      gives: 'Zeigt Docker Swarm und Kubernetes als Ganzes: Server, Dienste, was fehlt und warum.',
+      gives: 'Sie zeigen Docker Swarm und Kubernetes als Ganzes: Server, Dienste, was fehlt und warum.',
       costs: 'Nur nötig, wenn Sie einen Cluster haben. Der Agent auf einem Manager liest ihn alle 30 Sekunden aus.',
     },
   },

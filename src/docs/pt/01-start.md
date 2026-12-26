@@ -3,7 +3,7 @@ title: Primeiros passos
 description: O que é o Kazami, de que partes é feito e o que fazer no primeiro dia.
 ---
 
-O Kazami recolhe métricas, logs e o estado dos contentores dos servidores e mostra tudo num só sítio. Quando algo corre mal, envia um alerta para onde for mais fácil vê-lo.
+O Kazami recolhe dos servidores as métricas, os logs e o estado dos contentores e mostra tudo num só sítio. Quando algo corre mal, envia um alerta para onde for mais fácil vê-lo.
 
 ![Visão geral: o estado de todo o sistema num só ecrã](overview.jpg)
 

@@ -68,7 +68,7 @@ export default {
     unfold: 'Rozwiń kroki wewnątrz',
     logs: 'Logi żądania',
     openLogs: 'Otwórz w Logach',
-    noLogs: 'Nie ma wierszy z tym trace_id. Aby się pojawiły, program musi zapisywać ID śladu w logach — OpenTelemetry robi to samo z siebie, jeśli logi też przez nie przechodzą.',
+    noLogs: 'Nie ma wierszy z tym trace_id. Aby się pojawiły, program musi zapisywać ID śladu w logach — OpenTelemetry robi to automatycznie, jeśli logi też przez nie przechodzą.',
     moreLogs: 'Jeszcze {n} w Logach',
   },
   span: {

@@ -178,7 +178,7 @@ export default {
     },
   },
   card: {
-    cpuTrend: 'CPU în perioada aleasă',
+    cpuTrend: 'CPU în perioadă',
     silent: 'Agentul nu răspunde de {min} min, datele sunt vechi',
     containersTitle: 'Containere: pornite / total',
     loadTitle: 'Load average pe 1 minut',

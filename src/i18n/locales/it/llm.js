@@ -12,14 +12,14 @@ export default {
   quality: {
     high: {
       label: 'Potente',
-      text: 'Conduce le analisi con sicurezza: scrive query alle metriche, confronta grafici e log, sbaglia di rado le conclusioni.',
+      text: 'Conduce le analisi con sicurezza: scrive query sulle metriche, confronta grafici e log, sbaglia di rado le conclusioni.',
     },
     mid: {
       label: 'Medio',
       text: 'Risponde bene alle domande dirette, ma nelle analisi lunghe può saltare dei passaggi e sbagliare le query.',
     },
     low: {
-      label: 'Di base',
+      label: 'Semplice',
       text: 'Va bene per brevi riepiloghi. Spesso confonde host e metriche e sbaglia le query: verifica le risposte prima di fidarti.',
     },
   },

@@ -106,7 +106,7 @@ export default {
       stepErrors: 'Errori di queue-consumer in 30 min: {n}',
       stepKernel: 'Log del kernel di worker-01: eventi oom-killer',
       stepDeploys: 'Deploy: immagine jobs/consumer:5.1 avviata 6 giorni fa, poi nessuna modifica',
-      memChart: 'Memoria sul limite',
+      memChart: 'Memoria e limite',
       limit: 'limite {v}',
       errChart: 'Errori nei log e OOM del kernel',
       consumerErrors: 'errori di queue-consumer',

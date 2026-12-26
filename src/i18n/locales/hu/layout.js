@@ -3,7 +3,7 @@ export default {
     navigation: 'Navigáció',
     searchHint: 'Keresés · Ctrl K',
     closeMenu: 'Menü bezárása',
-    main: 'Fő menü',
+    main: 'Főmenü',
     scope: 'Projekt: minden oldal listáira érvényes',
     favorites: 'Kedvenc irányítópultok',
     favoritesHint: 'A kedvencnek jelölt irányítópultok itt jelennek meg',

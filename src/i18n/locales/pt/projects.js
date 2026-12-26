@@ -169,7 +169,7 @@ export default {
     silenceProject: 'Silenciar todo o projeto',
     noComment: 'Sem comentário',
     silencePlanned: 'de {from} a {to}',
-    silenceLeft: 'mais {left}, até {to}',
+    silenceLeft: 'ainda {left}, até {to}',
     expire: 'Terminar',
     noSilences: 'Não há nada silenciado. Os silêncios são úteis durante a manutenção: as notificações não saem, mas os alertas continuam visíveis.',
     history: 'Histórico',

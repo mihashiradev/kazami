@@ -17,7 +17,7 @@ export default {
   personal: {
     title: 'Persönliche Angaben',
     name: 'Name',
-    nameHint: 'So sieht Sie Ihr Team, in Alarmen und im Log',
+    nameHint: 'So erscheinen Sie im Team, in Alarmen und im Audit-Log',
     position: 'Position',
     positionExample: 'z. B. SRE',
     email: 'E-Mail',
@@ -33,7 +33,7 @@ export default {
     whatCan: 'Was jede Rolle darf',
   },
   prefs: {
-    title: 'Vorlieben',
+    title: 'Präferenzen',
     description: 'Nur für Sie; andere sehen die Zeit nach ihren eigenen Einstellungen.',
     timezone: 'Zeitzone',
     timeFormat: 'Zeitformat',

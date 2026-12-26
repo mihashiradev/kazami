@@ -15,7 +15,7 @@ Die Ressourcen hängen von der Zahl der Hosts ab und davon, wie viele Metriken I
 
 | Last | Prozessor | RAM | Speicherplatz pro Tag |
 | --- | --- | --- | --- |
-| Bis 50 Hosts, 50 Tausend Zeitreihen, 5 GB Logs am Tag | 1 Kern | 1 GB | etwa 3 GB |
+| Bis 50 Hosts, 50.000 Zeitreihen, 5 GB Logs am Tag | 1 Kern | 1 GB | etwa 3 GB |
 | Bis 500 Hosts, 1 Million Zeitreihen, 50 GB Logs am Tag | 8 Kerne | 16 GB | etwa 30 GB |
 
 Multiplizieren Sie die letzte Spalte mit der Aufbewahrungszeit in Tagen. Eine SSD ist besser. Alte Metriken belegen weniger Platz, wenn sie [verdichtet](settings#daten) werden.
@@ -30,7 +30,7 @@ Das Skript prüft Docker und die Ports, fragt nach der Adresse, erzeugt den Schl
 
 Fehlt etwas, sagt das Skript, was zu tun ist, und ändert nichts. Die Einstellungen liegen in `/opt/kazami`, die Daten in Docker-Volumes. Hat die Maschine nur eine interne Adresse, fragt das Skript die externe bei `api.ipify.org` ab; mit `--address` entfällt diese Anfrage.
 
-> **Wichtig.** Das Skript zeigt `KAZAMI_SECRET_KEY` nur einmal an. Bewahren Sie eine Kopie außerhalb dieser Maschine auf: Der Schlüssel verschlüsselt Passwörter, Token und Backups, ohne ihn lassen sie sich nicht lesen.
+> **Wichtig.** Das Skript zeigt `KAZAMI_SECRET_KEY` nur einmal an. Bewahren Sie eine Kopie außerhalb dieser Maschine auf: Mit diesem Schlüssel sind Passwörter, Token und Backups verschlüsselt, ohne ihn lassen sie sich nicht lesen.
 
 | Option | Was sie bewirkt |
 | --- | --- |
@@ -73,7 +73,7 @@ Zusammen mit dem Hub startet Caddy: Es holt und erneuert das Zertifikat selbst.
 
 Der Code gilt 24 Stunden. Einen neuen gibt `docker compose exec hub kazami-hub setup-code` aus.
 
-> **Wichtig.** Bewahren Sie eine Kopie von `KAZAMI_SECRET_KEY` außerhalb dieser Maschine auf. Der Schlüssel verschlüsselt Passwörter, Token und Backups. Ohne ihn lassen sie sich nicht lesen.
+> **Wichtig.** Bewahren Sie eine Kopie von `KAZAMI_SECRET_KEY` außerhalb dieser Maschine auf. Mit diesem Schlüssel sind Passwörter, Token und Backups verschlüsselt. Ohne ihn lassen sie sich nicht lesen.
 
 ## Installation in Kubernetes
 

@@ -21,7 +21,7 @@ Potem zobacz, co pisze sam agent: `docker logs kazami-agent`. Znajdziesz tam prz
 
 ### Dlaczego nie przyszło powiadomienie?
 
-Sprawdź trzy rzeczy: czy alert jest naprawdę **wyzwolony**, a nie **oczekuje**; czy nie ma dla niego **wyciszenia**; i czy trasa w **Alerty → Powiadomienia** prowadzi do właściwego kanału. Przycisk **Testuj** przy kanale pokaże, czy wiadomości docierają.
+Sprawdź trzy rzeczy: czy alert jest naprawdę **wyzwolony**, a nie tylko **oczekuje**; czy nie ma dla niego **wyciszenia**; i czy trasa w **Alerty → Powiadomienia** prowadzi do właściwego kanału. Przycisk **Testuj** przy kanale pokaże, czy wiadomości docierają.
 
 ### Jak zaktualizować Kazami?
 

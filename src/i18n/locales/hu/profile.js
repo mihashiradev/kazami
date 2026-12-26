@@ -30,7 +30,7 @@ export default {
     title: 'Szerepkör és projektek',
     org: '„{name}” szervezet',
     changedByAdmin: 'A szerepkörét egy adminisztrátor állítja be.',
-    whatCan: 'Mire jogosít az egyes szerepkör',
+    whatCan: 'Mire jogosítanak az egyes szerepkörök',
   },
   prefs: {
     title: 'Egyéni beállítások',
@@ -70,7 +70,7 @@ export default {
     pushTest: 'Teszt',
     pushRemove: 'Kikapcsolás',
     pushSent: 'A tesztüzenet elment',
-    pushFailed: 'Nem kézbesíthető: {error}',
+    pushFailed: 'Nem sikerült kézbesíteni: {error}',
     pushLast: 'Utolsó üzenet: {ago}',
     pushNever: 'Még nem volt üzenet',
     pushWhy: {

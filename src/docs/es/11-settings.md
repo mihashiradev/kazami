@@ -10,7 +10,7 @@ Los ajustes de la organización están disponibles para los administradores y el
 ## General
 
 - **Organización**: nombre, URL pública del hub, correo de contacto.
-- **Idioma**: el idioma de la interfaz. Es un ajuste personal y se aplica en este navegador.
+- **Idioma**: el idioma de la interfaz, uno de 15. Es un ajuste personal.
 - **Hora**: zona horaria, primer día de la semana, formato de hora.
 - **Resumen**: qué vista de la página principal ves.
 - **Servicios y contenedores**: cuál de las dos listas aparece en el menú de toda la organización; se explica en [Hosts, servicios y contenedores](hosts).

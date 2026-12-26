@@ -103,7 +103,7 @@ export default {
     },
     fn: {
       count: 'número de linhas',
-      uniq: 'número de diferentes',
+      uniq: 'valores diferentes',
       sum: 'soma',
       avg: 'média',
       min: 'mínimo',

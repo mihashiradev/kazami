@@ -4,7 +4,7 @@ export default {
   place: { moscow: 'Moskau', spb: 'Sankt Petersburg' },
   err: {
     passwordDisabled: 'Die Anmeldung mit Passwort ist ausgeschaltet – melden Sie sich mit SSO an.',
-    ssoAccount: 'Dieses Konto meldet sich mit SSO an.',
+    ssoAccount: 'Dieses Konto nutzt die Anmeldung mit SSO.',
     noUser: 'In der Organisation gibt es keinen Benutzer mit dieser E-Mail-Adresse. Bitten Sie einen Administrator um eine Einladung.',
     invited: 'Die Einladung wurde noch nicht angenommen – öffnen Sie den Link aus der E-Mail, um ein Passwort festzulegen.',
     disabled: 'Der Zugang ist gesperrt. Wenden Sie sich an den Administrator der Organisation.',

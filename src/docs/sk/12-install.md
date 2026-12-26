@@ -36,7 +36,7 @@ Ak niečo chýba, skript povie, čo treba urobiť, a nič nezmení. Nastavenia s
 | --- | --- |
 | `--address hub.example.com` | Nastaví adresu bez pýtania. |
 | `--self-signed` | Hub si certifikát podpíše sám. Pre sieť bez internetu. |
-| `--no-agent` | Nesledovať tento server. |
+| `--no-agent` | Tento server sa nebude sledovať. |
 | `--actions` | Povolí ľuďom spúšťať a zastavovať kontajnery tohto servera z Kazami, pozri „Hosty, služby a kontajnery“. |
 | `--smart` | Zisťuje od diskov ich stav. Agent dostane viac práv, pozri „Hosty, služby a kontajnery“. |
 | `--dir /srv/kazami` | Iný adresár pre nastavenia. |
@@ -141,8 +141,8 @@ Píšu sa za `serve`. Celý zoznam ukáže `kazami-hub serve --help`.
 | `--memory-limit` | Koľko pamäte môže hub využiť: `80%` alebo `4GiB`. Predvolene 80 %. |
 | `--trusted-proxies` | Siete proxy serverov, ktorým hub dôveruje. |
 | `--deny-networks` | Kam sa hub nesmie pripájať: webhooky, pošta, S3, ciele Prometheus. Hodí sa, ak nastavenia spravujú ľudia, ktorí sa do vašej siete dostať nemajú. |
-| `--no-update-check` | Nepýtať sa GitHubu na nové verzie. |
-| `--metrics-addr` | Adresa s metrikami samotného hubu pre Prometheus. Nemá heslo a zvonka musí byť zatvorená. |
+| `--no-update-check` | Hub sa nebude pýtať GitHubu na nové verzie. |
+| `--metrics-addr` | Adresa s metrikami samotného hubu pre Prometheus. Nemá heslo a zvonka nesmie byť dostupná. |
 | `--syslog-addr ""` | Vypne syslog. Rovnako sa vypínajú `--otlp-grpc-addr` a `--otlp-http-addr`. |
 
 ### Trasy samotného hubu

@@ -31,7 +31,7 @@ export default {
   presets: {
     minio: 'Saját szerveren. Azt a címet adja meg, amelyet a hub lát: a Docker-szolgáltatás nevét vagy az IP-címet.',
     b2: 'A régió a bucket beállításaiban látható (Endpoint). A buckethez hozzáférő Application Key kulcsot használjon.',
-    wasabi: 'A Wasabi minden objektumot legalább 90 napig tárol.',
+    wasabi: 'A Wasabinál egy objektum legrövidebb tárolási ideje 90 nap.',
     do: 'Az API szakaszban található Spaces Keys kulcsokat használja.',
     hetzner: 'Az S3-kulcsok a Hetzner Console projektjében, a Security oldalon hozhatók létre.',
     customName: 'Egyéb',

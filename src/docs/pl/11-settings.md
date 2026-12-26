@@ -10,7 +10,7 @@ Ustawienia organizacji są dostępne dla administratorów i właściciela: **Ust
 ## Ogólne
 
 - **Organizacja** — nazwa, publiczny adres huba, e-mail kontaktowy.
-- **Język** — polski, angielski lub inny język z listy. To ustawienie osobiste i działa w tej przeglądarce.
+- **Język** — język interfejsu, jeden z 15. To ustawienie osobiste.
 - **Czas** — strefa czasowa, pierwszy dzień tygodnia, format czasu.
 - **Przegląd** — jaki układ strony głównej widzisz.
 - **Usługi i kontenery** — która z dwóch list jest w menu całej organizacji, patrz [Hosty, usługi i kontenery](hosts).

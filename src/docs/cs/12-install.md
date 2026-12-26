@@ -26,7 +26,7 @@ Poslední sloupec vynásobte dobou uchovávání. Lepší je SSD. Staré metriky
 curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/install.sh | sh
 ```
 
-Skript zkontroluje Docker a porty, zeptá se na adresu, vytvoří klíč a spustí hub i agenta pro tento server. Na konci vypíše odkaz s instalačním kódem: otevřete ho, pojmenujte organizaci, nechte zapnuté funkce, které potřebujete, a vytvořte vlastníka. Grafy tohoto serveru uvidíte hned.
+Skript zkontroluje Docker a porty, zeptá se na adresu, vytvoří klíč a spustí hub i agenta pro tento server. Na konci vypíše odkaz s kódem pro nastavení: otevřete ho, pojmenujte organizaci, nechte zapnuté funkce, které potřebujete, a vytvořte vlastníka. Grafy tohoto serveru uvidíte hned.
 
 Pokud něco chybí, skript řekne, co udělat, a nic nezmění. Nastavení je v `/opt/kazami`, data ve svazcích Dockeru. Pokud má stroj jen interní adresu, zeptá se skript na vnější u `api.ipify.org`; s volbou `--address` se tento dotaz neposílá.
 
@@ -68,8 +68,8 @@ Spolu s hubem se spustí Caddy: certifikát získá a obnovuje sám.
    KAZAMI_PUBLIC_URL=https://hub.example.com
    ```
 
-3. Spusťte ho: `docker compose up -d`.
-4. Spusťte `docker compose logs hub` a otevřete odkaz z logu: instalační kód už v něm je.
+3. Spusťte hub: `docker compose up -d`.
+4. Spusťte `docker compose logs hub` a otevřete odkaz z logu: kód pro nastavení už v něm je.
 
 Kód platí 24 hodin. Nový vydá `docker compose exec hub kazami-hub setup-code`.
 
@@ -84,7 +84,7 @@ helm upgrade --install kazami oci://ghcr.io/mihashiradev/charts/kazami-hub \
   --set ingress.enabled=true --set ingress.tlsSecret=kazami-tls
 ```
 
-Hub běží jako jeden pod se svazkem. Odkaz pro první nastavení je v jeho logu, příkaz ukáže Helm.
+Hub běží jako jeden pod se svazkem. Odkaz pro úvodní nastavení je v jeho logu, příkaz ukáže Helm.
 
 > `KAZAMI_SECRET_KEY` vytvoří chart sám a uloží ho do Secretu. Kopii si uložte jinam: bez klíče nejde přečíst data ani zálohy. Jak ho získat, vypíše Helm. Při aktualizaci i odebrání chartu klíč a svazek zůstanou.
 

@@ -12,7 +12,7 @@ Der Agent ist nicht der einzige Weg, Daten an Kazami zu senden. Alles, was selbs
 | Methode | Wann sie passt |
 | --- | --- |
 | **OTLP** | Ein OpenTelemetry Collector oder das SDK in Ihrem Dienst sendet Metriken, Logs und Traces an den Hub. |
-| **Prometheus Scrape** | Der Hub oder der Agent auf einem Host ruft `/metrics` eines Programms oder Exporters ab. |
+| **Prometheus scrape** | Der Hub oder der Agent auf einem Host ruft `/metrics` eines Programms oder Exporters ab. |
 | **remote_write** | Prometheus, VictoriaMetrics oder Grafana Alloy leiten Metriken an Kazami weiter. |
 | **Syslog** | Netzwerkgeräte und ältere Systeme senden Logs über UDP oder TCP. |
 
@@ -95,7 +95,7 @@ Das Limit liegt bei 20.000 Spans pro Sekunde und Projekt. Was darüber hinausgeh
 
 - **OTLP** – jeder Dienst (`service.name`). Senden zehn Dienste ihre Daten über einen Collector, sehen Sie zehn Quellen und können sie verschiedenen Projekten zuordnen.
 - **remote_write** – ein Prometheus oder Alloy. Teilen sich mehrere einen Schlüssel, ergänzen Sie `external_labels` um das Label `cluster`, damit sie sich unterscheiden lassen.
-- **Prometheus Scrape** – eine Adresse mit `/metrics` oder ein Container. Mehrere Container eines Dienstes auf einem Host sind eine Quelle.
+- **Prometheus scrape** – eine Adresse mit `/metrics` oder ein Container. Mehrere Container eines Dienstes auf einem Host sind eine Quelle.
 - **Syslog** – die Adresse oder das Netzwerk des Absenders.
 
 ## Unbekannte Quellen

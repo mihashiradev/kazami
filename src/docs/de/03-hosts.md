@@ -161,7 +161,7 @@ Ein Programm schreibt seine Logs in eine Datei und nicht nach stdout eines Conta
 Dateien von nginx, Postgres und MySQL zerlegt Kazami auf Wunsch sofort in Felder: Sie können dann nach `status:>=500` suchen oder Zeilen nach `path` zählen. Dafür gibt es unter der Datei einen Schalter, er wird nur einmal gebraucht.
 
 - **Alte Zeilen** werden nicht gesendet: nur die letzte Stunde und danach alles Neue.
-- **Rotation** verliert keine Zeilen. Komprimieren Sie die Kopie bei `copytruncate` nicht sofort (`delaycompress`): Der Agent liest daraus die letzten Zeilen. Nach einem Neustart macht er an derselben Stelle weiter.
+- **Bei der Rotation** gehen keine Zeilen verloren. Komprimieren Sie die Kopie bei `copytruncate` nicht sofort (`delaycompress`): Der Agent liest daraus die letzten Zeilen. Nach einem Neustart macht er an derselben Stelle weiter.
 - **Mehrzeilige Einträge**, zum Beispiel ein Fehler mit Stacktrace, kommen als eine Zeile an.
 - **Komprimierte Dateien** (`.gz`) und Binärdateien werden nicht gelesen.
 - Pro Host sind höchstens 20 Pfade und 100 Dateien möglich.

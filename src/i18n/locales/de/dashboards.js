@@ -59,7 +59,7 @@ export default {
     inFavorites: 'In Favoriten – links im Menü sichtbar',
     addFavorite: 'Zu Favoriten hinzufügen',
     variables: 'Variablen',
-    variablesHint: '– Auswahllisten über dem Dashboard; in Abfragen',
+    variablesHint: '– Auswahllisten über dem Dashboard; in Abfragen als',
     varName: 'Name',
     varLabel: 'Label, z. B. instance',
     varMatch: 'Metrik: node_uname_info, oder leer für alle',

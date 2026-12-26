@@ -7,7 +7,7 @@ Agent na serveru vidí jen své vlastní kontejnery. Sekce **Clustery** přidáv
 
 ## Zapnutí
 
-Clustery jsou vypnuté, dokud si o ně neřeknete. Vlastník hubu je zapne v průvodci prvním nastavením nebo později v **Nastavení → Data a zálohy**, v bloku **Funkce**. V menu se pak objeví sekce **Clustery**.
+Clustery jsou vypnuté, dokud si o ně neřeknete. Vlastník hubu je zapne v průvodci úvodním nastavením nebo později v **Nastavení → Data a zálohy**, v bloku **Funkce**. V menu se pak objeví sekce **Clustery**.
 
 Dokud jsou vypnuté, agenti se na nic o clusteru neptají a hostitelé a služby z clusteru jsou vidět jako obvykle.
 

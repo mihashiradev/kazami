@@ -11,7 +11,7 @@ export default {
     telemetry: { label: 'Metriche e log', hint: 'Esplorazione delle metriche, ricerca nei log, log dei container' },
     dashboards: { label: 'Dashboard', hint: 'Creazione e modifica delle dashboard' },
     alerts: { label: 'Regole di alert', hint: 'Soglie, condizioni, gravità' },
-    incidents: { label: 'Reazione agli alert', hint: 'Presa in carico, silenzi' },
+    incidents: { label: 'Risposta agli alert', hint: 'Presa in carico, silenzi' },
     notifications: { label: 'Notifiche', hint: 'Canali e route' },
     sources: { label: 'Sorgenti e chiavi di ingestione', hint: 'Collegamento di sorgenti, emissione di chiavi' },
     ai: { label: 'Kazami AI', hint: 'Chat con l’IA sui dati di monitoraggio' },
@@ -22,7 +22,7 @@ export default {
   roles: {
     owner: { name: 'Proprietario', description: 'Accesso completo, compresi l’eliminazione dell’organizzazione e il trasferimento della proprietà' },
     admin: { name: 'Amministratore', description: 'Gestisce tutto tranne la proprietà dell’organizzazione' },
-    editor: { name: 'Tecnico', description: 'Lavora con il monitoraggio: host, dashboard, regole, reazione agli alert' },
+    editor: { name: 'Tecnico', description: 'Lavora con il monitoraggio: host, dashboard, regole, risposta agli alert' },
     viewer: { name: 'Lettore', description: 'Sola lettura: grafici, log, alert' },
   },
 }

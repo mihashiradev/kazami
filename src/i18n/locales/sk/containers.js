@@ -24,7 +24,7 @@ export default {
   },
   states: {
     ok: 'Bežia',
-    unhealthy: 'Nezdravé',
+    unhealthy: 'Unhealthy',
     restarting: 'Slučka reštartov',
     exited: 'Spadnuté',
     stopped: 'Zastavené',

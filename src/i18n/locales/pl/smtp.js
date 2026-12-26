@@ -1,7 +1,7 @@
 // SMTP mail server: form fields (setup wizard and Settings → General)
 export default {
   title: 'Serwer poczty',
-  description: 'Przez ten serwer są wysyłane zaproszenia, resetowanie haseł i powiadomienia e-mail.',
+  description: 'Przez ten serwer są wysyłane zaproszenia, linki do resetowania haseł i powiadomienia e-mail.',
   enabled: 'Wysyłaj e-maile',
   host: 'Serwer SMTP',
   hostErr: 'Podaj adres serwera, na przykład smtp.company.com',

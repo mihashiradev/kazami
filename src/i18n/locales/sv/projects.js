@@ -119,7 +119,7 @@ export default {
     noRoutes: 'Ingen rutt fångar projektets larm – de går till standardrutten',
     loadTitle: 'Värdbelastning',
     emptyTitle: 'Inga värdar i projektet än',
-    allHosts: 'Projektets alla värdar',
+    allHosts: 'Alla värdar i projektet',
     events: 'Händelser',
     noEvents: 'Inga händelser den senaste veckan.',
   },

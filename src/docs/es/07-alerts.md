@@ -40,7 +40,7 @@ Al final de la lista están los controles del propio hub: el espacio en su disco
 
 - **Qué datos comprobar**: los de toda la organización o los de un proyecto. Las reglas de un proyecto también las pueden cambiar sus administradores;
 - **Gravedad**: Crítica, Aviso o Info;
-- **Duración**: cuánto tiempo debe cumplirse la condición para que se dispare la alerta;
+- **Durante al menos**: cuánto tiempo debe cumplirse la condición para que se dispare la alerta;
 - **Texto de la notificación**: puedes usar `{{host}}`, `{{value}}` y cualquier otra etiqueta.
 
 El editor muestra al momento si la regla se habría disparado con los datos de las últimas horas.

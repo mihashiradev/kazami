@@ -16,7 +16,7 @@ export default {
     perSec: '{v}/s',
     more: '{n} proceso más | {n} procesos más',
     less: 'Mostrar menos',
-    units: 'La CPU es la media, 100 % es un núcleo; la memoria es la máxima',
+    units: 'La CPU es la media, el 100 % es un núcleo; la memoria es la máxima',
     old: 'El agente de este host no puede mostrar los procesos. Actualízalo.',
     off: 'Los procesos están desactivados en la propia máquina: KAZAMI_PROCESSES=off.',
     none: 'Ahora ningún proceso ocupa una parte apreciable de la CPU o la memoria.',

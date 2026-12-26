@@ -8,7 +8,7 @@ export default {
   metricsCount: '{n} metrika | {n} metrika',
 
   status: {
-    ok: 'Fogadás',
+    ok: 'Érkezik adat',
     unknown: 'Hozzárendeletlen',
     stale: 'Nincs adat',
     error: 'Begyűjtési hiba',
@@ -42,7 +42,7 @@ export default {
   },
   kinds: {
     otlp: 'Egy OpenTelemetry Collector vagy SDK küld adatokat a hubnak',
-    scrape: 'A hub vagy a gazdagépen futó ügynök gyűjti be a /metrics végpontról',
+    scrape: 'A hub vagy a gazdagépen futó ügynök gyűjti be a metrikákat a /metrics végpontról',
     remoteWrite: 'A Prometheus, a VictoriaMetrics vagy a Grafana Alloy továbbítja a metrikákat',
     syslog: 'Hálózati eszközök és régebbi rendszerek küldenek naplókat UDP-n vagy TCP-n',
   },
@@ -66,7 +66,7 @@ export default {
   },
 
   list: {
-    intro: 'OTLP-gyűjtők, Prometheus-exporterek, remote_write és syslog: minden, ami a Kazami-ügynökökön kívül adatokat küld.',
+    intro: 'OTLP-collectorok, Prometheus-exporterek, remote_write és syslog: minden, ami a Kazami-ügynökökön kívül adatokat küld.',
     tabSources: 'Források · {n}',
     tabTokens: 'Kulcsok · {n}',
     others: 'Egyéb · {n}',
@@ -105,7 +105,7 @@ export default {
 
   tokens: {
     new: 'Új kulcs',
-    hint: 'A projekthez tartozó kulcs minden őt használó forrást a projekthez rendel; projekt nélkül a forrásokat kézzel kell hozzárendelni.',
+    hint: 'A projekthez tartozó kulcs a projekthez rendel minden forrást, amely használja; projekt nélkül a forrásokat kézzel kell hozzárendelni.',
     created: 'létrehozva: {date}',
     revoked: 'visszavonva',
     neverUsed: 'még nem használták',
@@ -178,7 +178,7 @@ export default {
     resourceAttrsHint: 'Maga a forrás küldi őket. Kereséshez és elnevezéshez hasznosak.',
     hubLabels: 'A hub által hozzáadott címkék',
     hubLabelsHint: 'A forrás minden idősorán és naplósorán megvannak: ezekre épül a PromQL, a riasztások és a jogok.',
-    rulesHint: 'A szűrők fogadáskor működnek: az eldobott adat nem foglal helyet, és nem számít bele a korlátokba. A már kiírt adatok nem változnak.',
+    rulesHint: 'A szűrők fogadáskor működnek: az eldobott adat nem foglal helyet, és nem számít bele a korlátokba. A már tárolt adatok nem változnak.',
     ruleToggle: 'Be- vagy kikapcsolás',
     rulePlaceholderLabel: 'címke neve, pl. user_id',
     rulePlaceholderMetric: 'metrika neve, a * bármire illik',
@@ -200,8 +200,8 @@ export default {
     scrapeNow: 'Begyűjtés most',
     tokenPlaceholder: 'kulcs',
     snippetExporter: 'a Collector exportere',
-    snippetScrape: 'így gyűjti be a hub a célpontot',
-    snippetAgent: 'így gyűjti be az ügynök a célpontot',
+    snippetScrape: 'így gyűjti be a hub a célpont metrikáit',
+    snippetAgent: 'így gyűjti be az ügynök a célpont metrikáit',
     errorBanner: 'Az utolsó begyűjtés nem sikerült: {error}',
     senders: 'Feladók',
   },
@@ -223,7 +223,7 @@ export default {
   tokenModal: {
     title: 'Új adatküldési kulcs',
     purpose: 'Mire való a kulcs',
-    purposePlaceholder: 'Pl. gyűjtők a k8s-ben',
+    purposePlaceholder: 'Pl. collectorok a k8s-ben',
     project: 'Melyik projekthez tartoznak az adatok',
     noProject: 'Projekt nélkül',
     noProjectHint: 'A kulcsot használó forrásokat kézzel kell majd hozzárendelni.',
@@ -283,7 +283,7 @@ export default {
   // Demo data: ingest keys and metric descriptions
   mock: {
     targets: '{n} célpont | {n} célpont',
-    tokenProd: 'Prod — gyűjtők',
+    tokenProd: 'Prod — collectorok',
     tokenStage: 'Staging és labor',
     tokenShared: 'Közös a fejlesztőknek',
     tokenOld: 'Régi Grafana Agent',
@@ -336,7 +336,7 @@ export default {
     too_big: 'A válasz nagyobb, mint {detail} MB',
     too_many: 'A válaszban több mint {detail} idősor van',
     failed: 'A kapcsolat megszakadt',
-    host: 'A célpontot begyűjtő gazdagépet eltávolították. Válasszon másikat',
+    host: 'A célpont metrikáit begyűjtő gazdagépet eltávolították. Válasszon másikat',
     password: 'Hibás a felhasználónév ({user}) vagy a jelszó',
     grant: 'Ez a felhasználó nem olvashatja a statisztikákat: {user}',
     denied: 'Az adatbázis az ügynök címéről nem engedi be ezt a felhasználót',

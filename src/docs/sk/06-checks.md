@@ -40,7 +40,7 @@ Keď sa agent odmlčí, kontrola ukazuje **žiadne dáta**, nie výpadok: s webo
 ## Stránka kontroly
 
 - **Dostupnosť a čas odozvy** za vybrané obdobie. Prerušovaná čiara je rovnaký čas včera.
-- **Z čoho sa skladá** odpoveď webu: DNS, spojenie, TLS, čakanie a sťahovanie. Vidno z toho, čo je pomalé, či sieť, alebo samotný program.
+- **Z čoho sa skladá** odpoveď webu: DNS, spojenie, TLS, čakanie a prenos. Vidno z toho, čo je pomalé, či sieť, alebo samotný program.
 - **Dostupnosť po dňoch** za 90 dní. Podiel sa počíta z vykonaných kontrol. Dni s pozastavenou kontrolou a dni bez dát sa nerátajú.
 - **Kedy to nefungovalo**: príčina, začiatok a trvanie každého výpadku.
 

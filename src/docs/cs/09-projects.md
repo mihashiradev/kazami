@@ -3,7 +3,7 @@ title: Projekty
 description: Jak seskupit hostitele a dát přístup kolegům.
 ---
 
-**Projekt** spojuje hostitele, kontejnery, zdroje a alerty jednoho systému nebo prostředí. Obvykle je to produkce, staging, samostatný produkt nebo web.
+**Projekt** spojuje hostitele, kontejnery, zdroje a alerty jednoho systému nebo prostředí. Obvykle je to produkce, staging, samostatný produkt nebo lokalita.
 
 ## Co je v projektu
 
