@@ -40,7 +40,8 @@ type world struct {
 	reports  []*agentproto.Report
 	series   map[string]float64
 	lines    []string
-	state    string // of the only container
+	batches  map[string]bool // of logs, by id
+	state    string          // of the only container
 	events   chan string
 	logLines chan string
 
@@ -119,6 +120,13 @@ func (w *world) hub(rw http.ResponseWriter, r *http.Request) {
 			w.series[name] = s.Samples[0].Value
 		}
 	case agentproto.PathLogs:
+		// A stop may cut a request that has arrived already. The agent sends it again and says so, and the hub
+		// drops what it has.
+		batch := r.Header.Get(agentproto.HeaderBatch)
+		if w.batches[batch] && r.Header.Get(agentproto.HeaderReplay) == "1" {
+			return
+		}
+		w.batches[batch] = true
 		req := plogotlp.NewExportRequest()
 		require.NoError(w.t, req.UnmarshalProto(raw))
 		for _, res := range req.Logs().ResourceLogs().All() {
@@ -201,7 +209,7 @@ func (w *world) last() *agentproto.Report {
 func start(t *testing.T) (*world, config.Config, func() func() error) {
 	t.Helper()
 	w := &world{
-		t: t, state: "running", series: map[string]float64{}, events: make(chan string, 10), logLines: make(chan string, 10),
+		t: t, state: "running", series: map[string]float64{}, batches: map[string]bool{}, events: make(chan string, 10), logLines: make(chan string, 10),
 		orders: make(chan *agentproto.Action), done: make(chan *agentproto.ActionResult, 1),
 		config: &agentproto.AgentConfig{MetricsIntervalS: 5, ReportIntervalS: 5, Logs: &agentproto.LogConfig{Containers: true}},
 	}
