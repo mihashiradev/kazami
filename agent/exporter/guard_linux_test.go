@@ -3,6 +3,7 @@
 package exporter
 
 import (
+	"debug/elf"
 	"errors"
 	"fmt"
 	"net"
@@ -99,6 +100,15 @@ func TestGuard(t *testing.T) {
 	if !Supported() {
 		t.Skip("the kernel has no Landlock")
 	}
+	program, err := os.Executable()
+	require.NoError(t, err)
+	if file, err := elf.Open(program); err == nil {
+		needs, _ := file.ImportedLibraries()
+		_ = file.Close()
+		if len(needs) > 0 {
+			t.Skip("built with cgo: the guard closes the libraries that this program needs, the agent has none")
+		}
+	}
 	dir := t.TempDir()
 	listen := func(network, address string) net.Listener {
 		l, err := net.Listen(network, address) //nolint:noctx // a test
@@ -113,8 +123,6 @@ func TestGuard(t *testing.T) {
 	socket, err := listen("unix", filepath.Join(dir, "exporter.sock")).(*net.UnixListener).File()
 	require.NoError(t, err)
 	config, err := inMemory([]byte("settings"))
-	require.NoError(t, err)
-	program, err := os.Executable()
 	require.NoError(t, err)
 
 	cmd := exec.CommandContext(t.Context(), program, GuardCommand, port, "0", program)
