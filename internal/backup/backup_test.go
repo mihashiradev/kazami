@@ -145,13 +145,13 @@ func (h *hub) run(to Storage) (Result, error) {
 		Tmp:    filepath.Join(h.t.TempDir(), "tmp"),
 		Stores: []Store{{Org: "o1", OrgSlug: "acme", Store: "s1", Project: "shop", Name: "Shop"}, {Org: "o1", OrgSlug: "acme", Store: "_unbound"}},
 		Meta:   func(_ context.Context, path string) error { return put("meta.db", path) },
-		Snapshot: func(_ context.Context, s Store, dir string, logs bool) error {
+		Snapshot: func(_ context.Context, s Store, dir string) error {
 			if s.Store == h.bad {
 				return errors.New("broken")
 			}
 			for name := range h.files {
 				rel, ok := strings.CutPrefix(name, s.Dir()+"/")
-				if !ok || !logs && strings.HasPrefix(rel, "logs") {
+				if !ok || h.what != All && strings.HasPrefix(rel, "logs") {
 					continue
 				}
 				if err := put(name, filepath.Join(dir, rel)); err != nil {

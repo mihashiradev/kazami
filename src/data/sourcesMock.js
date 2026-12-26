@@ -57,6 +57,7 @@ export const SOURCE_DETAILS = {
     firstSeen: '2026-08-14',
     token: 'tk-prod',
     logs: { services: ['checkout', 'payments', 'auth'], linesPerSec: 48 },
+    traces: { services: ['checkout', 'payments', 'auth'], spansPerSec: 36 },
     resource: {
       'service.namespace': 'shop',
       'deployment.environment': 'production',

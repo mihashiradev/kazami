@@ -26,10 +26,10 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/instance"
-	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 	"github.com/mihashiradev/kazami/internal/version"
 )
 
@@ -46,7 +46,7 @@ const (
 
 func newStores(dir string, store *meta.Store) (*manager.Manager, error) {
 	log := slog.New(slog.DiscardHandler)
-	if err := logs.Setup(log, 0); err != nil {
+	if err := vlog.Setup(log, 0); err != nil {
 		return nil, err
 	}
 	return manager.New(manager.Options{
@@ -59,11 +59,13 @@ func newStores(dir string, store *meta.Store) (*manager.Manager, error) {
 func backupTo() tool {
 	var to, contents string
 	var keep int
+	var traces bool
 	return tool{
 		offline: true, long: true,
 		flags: func(fs *flag.FlagSet) {
 			fs.StringVar(&to, "to", "", "directory for the backup, for example on another disk; the next one adds only what is new")
 			fs.StringVar(&contents, "contents", backup.All, "what to copy: "+strings.Join(backup.Contents, ", "))
+			fs.BoolVar(&traces, "traces", false, "copy traces too, they take much space")
 			fs.IntVar(&keep, "keep", 0, "how many backups of this hub to leave in the directory, 0 leaves all")
 		},
 		run: func(ctx context.Context, cfg config.Config, store *meta.Store, keys *crypto.Keys, out io.Writer) (err error) {
@@ -97,9 +99,9 @@ func backupTo() tool {
 			}
 			res, err := backup.Job{
 				To: backup.Dir(to), Keys: keys, Log: slog.New(slog.NewTextHandler(out, nil)), Hub: hub.Uid, Version: version.Version, Now: time.Now(),
-				Contents: contents, Keep: keep, Tmp: filepath.Join(cfg.DataDir, "tmp", "backup-"+id.New()), Meta: store.Snapshot, Stores: list,
-				Snapshot: func(ctx context.Context, s backup.Store, dir string, logs bool) error {
-					return stores.Snapshot(ctx, manager.Key{Org: s.Org, Store: s.Store}, dir, logs)
+				Contents: contents, Traces: traces, Keep: keep, Tmp: filepath.Join(cfg.DataDir, "tmp", "backup-"+id.New()), Meta: store.Snapshot, Stores: list,
+				Snapshot: func(ctx context.Context, s backup.Store, dir string) error {
+					return stores.Snapshot(ctx, manager.Key{Org: s.Org, Store: s.Store}, dir, manager.Parts{Logs: contents == backup.All, Traces: traces})
 				},
 			}.Run(ctx)
 			if err != nil {

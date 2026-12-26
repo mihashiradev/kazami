@@ -27,6 +27,7 @@ export const setupBackend = {
     const body = {
       org: { name: org.name, slug: org.slug, timezone: org.timezone, timeFormat: org.timeFormat },
       owner: { name: owner.name, email: owner.email, password: secrets.password, lang: /** @type {'ru' | 'uk' | 'en'} */ (locale) },
+      traces: draft.traces,
     }
     let done = false
     await apiStream('post', '/setup/apply', { body }, (e) => {

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, inject, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertTriangle, Ban, FileText, Link2, LoaderCircle, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-vue-next'
+import { AlertTriangle, Ban, FileText, Link2, LoaderCircle, Pause, Pencil, Play, Plus, Trash2, Workflow } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -17,6 +17,7 @@ import ScrapeModal from '@/components/sources/ScrapeModal.vue'
 import BindSourceModal from '@/components/sources/BindSourceModal.vue'
 import { useAction } from '@/composables/useAction'
 import { useFamilies, useSourceServices, useSources } from '@backend/sources'
+import { tracesOn } from '@backend/traces'
 import { num } from '@/lib/format'
 import { HEAVY_SERIES, KINDS, METRIC_TYPES, RULE_TYPES, SOURCE_STATUS, effectiveSeries, lastSeen, rate, richText, ruleMatches, scrapeError, seriesCount, seriesText } from '@/lib/sources'
 import { groupText, shortGroup } from '@/lib/exporters'
@@ -79,6 +80,7 @@ const charts = computed(() => {
   const out = []
   if (s.value.pointsPerSec) out.push({ key: 'points', title: t('sources.signal.metricsTitle'), unit: t('sources.units.points'), values: rates.value.points, now: s.value.pointsPerSec })
   if (s.value.linesPerSec) out.push({ key: 'lines', title: t('sources.signal.logsTitle'), unit: t('sources.units.lines'), values: rates.value.lines, now: s.value.linesPerSec })
+  if (s.value.spansPerSec) out.push({ key: 'spans', title: t('sources.signal.tracesTitle'), unit: t('sources.units.spans'), values: rates.value.spans, now: s.value.spansPerSec })
   return out
 })
 
@@ -117,6 +119,8 @@ const logServices = computed(() => {
   return list.map((name, i) => ({ name, perSec: (s.value.linesPerSec * weights[i]) / sum, errors: Math.round(r() * 4 * 10) / 10 }))
 })
 const logsLink = computed(() => ({ path: '/logs', query: s.value?.logs?.services.length ? { name: s.value.logs.services.join(','), ...(s.value.project && { project: s.value.project }) } : {} }))
+
+const tracesLink = computed(() => ({ path: '/traces', query: s.value?.traces?.services.length ? { service: s.value.traces.services.join(','), ...(s.value.project && { project: s.value.project }) } : {} }))
 
 // ——— Attributes ———
 const hubLabels = computed(() => {
@@ -225,6 +229,7 @@ async function drop() {
           <component :is="s.paused ? Play : Pause" />{{ s.paused ? t('sources.view.resume') : t('sources.view.pause') }}
         </UiButton>
         <UiButton v-if="s.logs" variant="quiet" size="sm" as="RouterLink" :to="logsLink"><FileText />{{ t('sources.signal.logsTitle') }}</UiButton>
+        <UiButton v-if="s.traces && tracesOn" variant="quiet" size="sm" as="RouterLink" :to="tracesLink"><Workflow />{{ t('sources.signal.tracesTitle') }}</UiButton>
         <span class="src__spacer" />
         <UiButton v-if="!confirmDrop" variant="quiet" size="sm" @click="confirmDrop = true">
           <component :is="deletable ? Trash2 : Ban" />{{ deletable ? t('common.delete') : t('sources.actions.stopAccepting') }}
@@ -276,8 +281,8 @@ async function drop() {
       </div>
     </div>
 
-    <div v-if="charts.length" class="src__charts" :style="{ '--n': Math.min(charts.length, 2) }">
-      <section v-for="c in charts.slice(0, 2)" :key="c.key" class="src__chart">
+    <div v-if="charts.length" class="src__charts" :style="{ '--n': charts.length }">
+      <section v-for="c in charts" :key="c.key" class="src__chart">
         <h2>{{ c.title }}, {{ c.unit }}</h2>
         <TimeChart :series="[{ name: c.title, values: c.values }]" :labels="src.timeline.value.axis" :decimals="0" :height="150" />
       </section>

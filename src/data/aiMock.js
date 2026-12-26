@@ -9,6 +9,7 @@ import { containerBy, containerSeries } from '@/lib/containers'
 import { hostById } from '@/data/fleetMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { bytesMb, num } from '@/lib/format'
+import { HAS_TRACES, tracesBetween } from '@/data/tracesMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { isProblem } from '@/lib/containerRows'
 import { localeTag, t } from '@/i18n'
@@ -175,6 +176,7 @@ function triageScenario(tel) {
       { kind: 'metrics', text: t('ai.mock.triage.stepHosts', { online: HOSTS.length - offline.length, total: HOSTS.length }), to: '/hosts' },
       { kind: 'metrics', text: t('ai.mock.triage.stepContainers', { n: problems.length }), to: { path: '/containers', query: { state: 'problems' } } },
       { kind: 'logs', text: t('ai.mock.triage.stepErrors', { n: num(errHour) }), to: logsLink({ level: 'error' }) },
+      ...(HAS_TRACES ? [{ kind: 'traces', text: t('ai.mock.triage.stepTraces', { n: num(tracesBetween(Date.now() - 3_600_000, Date.now()).filter((x) => x.spans.some((s) => s.status === 'error')).length) }), to: { path: '/traces', query: { status: 'error' } } }] : []),
     ],
     blocks: [
       {

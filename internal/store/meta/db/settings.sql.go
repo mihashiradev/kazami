@@ -135,13 +135,14 @@ func (q *Queries) CreateMailSettings(ctx context.Context, arg CreateMailSettings
 }
 
 const createRetention = `-- name: CreateRetention :exec
-INSERT INTO org_retention (org_id, metrics_days, logs_days, updated_at) VALUES (?, ?, ?, ?)
+INSERT INTO org_retention (org_id, metrics_days, logs_days, traces_days, updated_at) VALUES (?, ?, ?, ?, ?)
 `
 
 type CreateRetentionParams struct {
 	OrgID       string
 	MetricsDays int64
 	LogsDays    int64
+	TracesDays  int64
 	UpdatedAt   int64
 }
 
@@ -150,6 +151,7 @@ func (q *Queries) CreateRetention(ctx context.Context, arg CreateRetentionParams
 		arg.OrgID,
 		arg.MetricsDays,
 		arg.LogsDays,
+		arg.TracesDays,
 		arg.UpdatedAt,
 	)
 	return err
@@ -260,7 +262,7 @@ func (q *Queries) GetMailSettings(ctx context.Context, orgID string) (MailSettin
 }
 
 const getRetention = `-- name: GetRetention :one
-SELECT org_id, metrics_days, logs_days, downsample_enabled, downsample_after_days, downsample_step, updated_at, version FROM org_retention WHERE org_id = ?
+SELECT org_id, metrics_days, logs_days, downsample_enabled, downsample_after_days, downsample_step, updated_at, version, traces_days FROM org_retention WHERE org_id = ?
 `
 
 func (q *Queries) GetRetention(ctx context.Context, orgID string) (OrgRetention, error) {
@@ -275,6 +277,7 @@ func (q *Queries) GetRetention(ctx context.Context, orgID string) (OrgRetention,
 		&i.DownsampleStep,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.TracesDays,
 	)
 	return i, err
 }
@@ -391,13 +394,14 @@ func (q *Queries) UpdateMailSettings(ctx context.Context, arg UpdateMailSettings
 
 const updateRetention = `-- name: UpdateRetention :exec
 UPDATE org_retention
-SET metrics_days = ?, logs_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
+SET metrics_days = ?, logs_days = ?, traces_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
 WHERE org_id = ?
 `
 
 type UpdateRetentionParams struct {
 	MetricsDays         int64
 	LogsDays            int64
+	TracesDays          int64
 	DownsampleEnabled   bool
 	DownsampleAfterDays int64
 	DownsampleStep      string
@@ -409,6 +413,7 @@ func (q *Queries) UpdateRetention(ctx context.Context, arg UpdateRetentionParams
 	_, err := q.db.ExecContext(ctx, updateRetention,
 		arg.MetricsDays,
 		arg.LogsDays,
+		arg.TracesDays,
 		arg.DownsampleEnabled,
 		arg.DownsampleAfterDays,
 		arg.DownsampleStep,

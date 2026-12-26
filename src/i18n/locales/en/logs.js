@@ -70,6 +70,7 @@ export default {
     collector: 'Collector',
     journal: 'Journal',
     context: 'Context',
+    trace: 'Trace',
     filter: 'Only lines with this value',
     filterBy: 'Only lines with the same {field}',
     count: 'Count by this field',

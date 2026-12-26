@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
+
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 // ErrGroups means that an answer would have too many groups.
@@ -181,7 +183,7 @@ func (e *Engine) stats(ctx context.Context, slot chan struct{}, workers int, lim
 	case slot <- struct{}{}:
 		defer func() { <-slot }()
 	case <-ctx.Done():
-		return StatsAnswer{}, stopped(ctx)
+		return StatsAnswer{}, vlog.Stopped(ctx)
 	case <-wait.C:
 		return StatsAnswer{}, ErrBusy
 	}
@@ -357,7 +359,7 @@ func (e *Engine) countOnly(ctx context.Context, workers int, parts []Shard, f Fi
 			}
 			one.AddTimeFilter(f.From.UnixNano(), f.To.UnixNano())
 			var mu sync.Mutex
-			if err := p.Store.db.RunQuery(qctx.WithContext(ctx).WithQuery(one), func(_ uint, block *logstorage.DataBlock) {
+			if err := p.Store.RunQuery(qctx.WithContext(ctx).WithQuery(one), func(_ uint, block *logstorage.DataBlock) {
 				mu.Lock()
 				defer mu.Unlock()
 				write(uint(i), block)
@@ -368,7 +370,7 @@ func (e *Engine) countOnly(ctx context.Context, workers int, parts []Shard, f Fi
 		return nil
 	})
 	if ctx.Err() != nil {
-		return StatsAnswer{}, stopped(ctx)
+		return StatsAnswer{}, vlog.Stopped(ctx)
 	}
 	if err != nil && strings.Contains(err.Error(), "not enough memory") {
 		return StatsAnswer{}, ErrHeavy

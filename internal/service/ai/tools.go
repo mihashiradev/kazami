@@ -25,7 +25,7 @@ import (
 
 // Step is what the model has looked at.
 type Step struct {
-	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,count,hosts,host,containers,container,events,alerts,history,checks,search,chart"`
+	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,count,traces,trace,hosts,host,containers,container,events,alerts,history,checks,search,chart"`
 	Text string `json:"text" description:"The query or the name of what was looked at, may be empty"`
 	Link *Link  `json:"link"`
 }
@@ -101,7 +101,9 @@ func with(more obj, base obj) obj {
 type tool struct {
 	llm.Tool
 	logs bool // needs the permission to send logs
-	run  func(s *Service, ctx context.Context, r *run, args []byte) (string, Step, error)
+	// traces means that the tool is of no use while the hub does not take traces.
+	traces bool
+	run    func(s *Service, ctx context.Context, r *run, args []byte) (string, Step, error)
 }
 
 // def makes a tool with typed arguments.
@@ -123,6 +125,12 @@ func forLogs(t tool) tool {
 	return t
 }
 
+// Spans have queries, addresses and texts of errors inside, just like logs.
+func forTraces(t tool) tool {
+	t.logs, t.traces = true, true
+	return t
+}
+
 var tools = []tool{
 	def("promql_query", "Evaluates a PromQL query at one moment. Best for present values, tops and counts.",
 		obj{"query": str("PromQL"), "time": str("Moment: " + timeHelp + ". Now by default")}, []string{"query"}, (*Service).toolQuery),
@@ -136,6 +144,16 @@ var tools = []tool{
 		with(obj{}, logFilter), nil, (*Service).toolHistogram)),
 	forLogs(def("logs_count", "Counts lines of logs and numbers in them: tops, sums, averages and percentiles by any field, also over time. Use it instead of reading many lines.",
 		with(obj{"query": str(countHelp)}, logFilter), []string{"query"}, (*Service).toolCount)),
+	forTraces(def("search_traces", "Finds traces: the ways of requests through services. Shows how long every one took and which services spent the time. Start here for slow or failed requests.",
+		obj{
+			"service": list("Only these services"), "name": str("The whole name of a span, like GET /cart"),
+			"status": obj{"type": "string", "enum": []string{"error", "ok"}, "description": "Only spans that end so"}, "min_ms": obj{"type": "number", "description": "The shortest duration in milliseconds"},
+			"query": str(`Conditions about attributes that all have to fit: http.response.status_code:>=500 db.system:postgres* -http.route:/health, exception.type:*. A word alone is a part of the name of a span`),
+			"order": obj{"type": "string", "enum": []string{"new", "slow"}, "description": "New ones first by default"}, "project": list("Short names of projects"),
+			"from": str("Start: " + timeHelp + ". An hour ago by default"), "to": str("End, now by default"), "limit": obj{"type": "integer", "description": "20 by default, up to 30"},
+		}, nil, (*Service).toolTraces)),
+	forTraces(def("get_trace", "Tells one trace as a tree of spans with their own time, errors and attributes. Lines of logs may have its id in the field trace_id.",
+		obj{"id": str("Id of the trace, 32 hexadecimal digits")}, []string{"id"}, (*Service).toolTrace)),
 	def("list_hosts", "Lists hosts with their state, load and problems.", obj{}, nil, (*Service).toolHosts),
 	def("get_host", "Describes a host: hardware, system, addresses, agent, present load, and its containers.",
 		obj{"host": str("Name of the host")}, []string{"host"}, (*Service).toolHost),
@@ -161,9 +179,9 @@ var tools = []tool{
 }
 
 // toolsFor lists the tools that the settings allow.
-func toolsFor(sendLogs bool) (out []llm.Tool) {
+func toolsFor(sendLogs, traces bool) (out []llm.Tool) {
 	for _, t := range tools {
-		if sendLogs || !t.logs {
+		if (sendLogs || !t.logs) && (traces || !t.traces) {
 			out = append(out, t.Tool)
 		}
 	}
@@ -274,7 +292,7 @@ func notes(b *strings.Builder, warnings []telemetry.Warning) {
 		case telemetry.ProjectUnavailable:
 			fmt.Fprintf(b, "Note: the data of the project %s cannot be read now\n", w.Detail)
 		case telemetry.DiskFull:
-			b.WriteString("Note: the disk of the hub is full, new lines of logs are not stored\n")
+			b.WriteString("Note: the disk of the hub is full, new logs and traces are not stored\n")
 		}
 	}
 }

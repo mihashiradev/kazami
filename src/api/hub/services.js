@@ -12,6 +12,7 @@ import { MB, prevOf, seriesOf, usePage, usePoints } from './page'
 import { boxesOf, serviceList, serviceRowOf, serviceRows, useServiceRows } from './serviceList'
 import { sourceList } from './sourceList'
 import { useSources } from './sources'
+import { tracesOn } from './traces'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { valueText } from '@/lib/alerting'
 import { groupOf } from '@/lib/exporters'
@@ -139,14 +140,18 @@ export function useTypeRules(type, project) {
 // ——— Charts ———
 
 const REQUEST_PRESETS = ['svc_codes', 'svc_errors', 'svc_latency', 'svc_cpu', 'svc_mem']
-const CODE_COLORS = { '4xx': 'var(--status-warn)', '5xx': 'var(--status-crit)', '3xx': 'var(--series-4)', '2xx': 'var(--series-1)' }
+// Response codes come from HTTP metrics; for programs known only from traces, from how the request ended
+const CODES = ['1xx', '2xx', '3xx', '4xx', '5xx', 'ok', 'error']
+const CODE_NAMES = { ok: t('traces.facet.ok'), error: t('traces.facet.error') }
+const CODE_COLORS = { ok: 'var(--series-1)', error: 'var(--status-crit)', '4xx': 'var(--status-warn)', '5xx': 'var(--status-crit)', '3xx': 'var(--series-4)', '2xx': 'var(--series-1)' }
 const alive = (lane) => lane.series.some((s) => s.values.some((v) => v != null))
 
 /** Requests, errors and response time — from OpenTelemetry HTTP metrics */
 function requestLanes({ byId: p, before }) {
-  const codes = seriesOf(p.svc_codes, { order: ['1xx', '2xx', '3xx', '4xx', '5xx'] })
+  const codes = seriesOf(p.svc_codes, { order: CODES, name: (k) => CODE_NAMES[k] ?? k })
+  const keys = CODES.filter((k) => p.svc_codes?.[k])
   return [
-    { id: 'svc-codes', of: 'rps', title: t('services.m.requestsByCode'), unit: t('services.unit.perSec'), decimals: 1, kind: 'bars', stacked: true, colors: codes.map((s) => CODE_COLORS[s.name] ?? 'var(--neutral)'), prev: prevOf(before.svc_codes), series: codes },
+    { id: 'svc-codes', of: 'rps', title: t('services.m.requestsByCode'), unit: t('services.unit.perSec'), decimals: 1, kind: 'bars', stacked: true, colors: keys.map((k) => CODE_COLORS[k] ?? 'var(--neutral)'), prev: prevOf(before.svc_codes), series: codes },
     { id: 'svc-errors', of: 'err', title: t('services.m.errors'), unit: '%', decimals: 1, levelOf: REQUEST_LEVELS.err, series: seriesOf(p.svc_errors, { name: () => '5xx' }) },
     { id: 'svc-latency', of: 'p95', title: t('services.m.latency'), unit: t('services.unit.ms'), decimals: 0, levelOf: REQUEST_LEVELS.p95, prev: prevOf(before.svc_latency, { scale: 0.001, key: 'p95' }), series: seriesOf(p.svc_latency, { scale: 0.001, order: ['p95', 'p50'] }) },
   ].filter(alive)
@@ -382,6 +387,11 @@ export function useServicePage(id) {
       const x = row.value
       const { type, host, name, project } = logs.value.where ?? (x?.containers.length ? { type: ['container'], host: x.hosts, name: x.containers.map((c) => c.name) } : { name: [x?.name ?? ''], project: x?.project.id ? [x.project.id] : undefined })
       return Object.fromEntries(Object.entries({ type, host, name, project }).filter(([, v]) => v).map(([k, v]) => [k, v.join(',')]))
+    }),
+    /** Filters of this service in "Traces"; null — it does not send them */
+    traceQuery: computed(() => {
+      const names = uniq((row.value?.sources ?? []).filter((x) => x.service && listed(x)?.signals.includes('traces')).map((x) => x.service))
+      return tracesOn.value && names.length ? { service: names.join(','), ...(row.value.project.id && { project: row.value.project.id }) } : null
     }),
     /** Who else is in the same stack */
     neighbours: computed(() => (row.value ? neighboursOf(serviceRows.value, row.value) : [])),

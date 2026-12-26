@@ -94,7 +94,7 @@ func (s *Service) resetTarget(ctx context.Context, c core.Client, token string) 
 	if err != nil {
 		return db.User{}, nil, err
 	}
-	orgs, err := core.Memberships(ctx, q, user, c.IP)
+	orgs, err := s.Memberships(ctx, q, user, c.IP)
 	return user, orgs, err
 }
 

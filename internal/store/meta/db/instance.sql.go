@@ -148,7 +148,7 @@ func (q *Queries) FirstOrg(ctx context.Context) (string, error) {
 }
 
 const getBackupSettings = `-- name: GetBackupSettings :one
-SELECT id, enabled, schedule, time, timezone, keep, provider, config, secret, secret_last4, secret_set_at, last_test, updated_at, version, contents FROM backup_settings WHERE id = 1
+SELECT id, enabled, schedule, time, timezone, keep, provider, config, secret, secret_last4, secret_set_at, last_test, updated_at, version, contents, traces FROM backup_settings WHERE id = 1
 `
 
 func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) {
@@ -170,12 +170,13 @@ func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) 
 		&i.UpdatedAt,
 		&i.Version,
 		&i.Contents,
+		&i.Traces,
 	)
 	return i, err
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key FROM instance WHERE id = 1
+SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key, traces FROM instance WHERE id = 1
 `
 
 func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
@@ -194,6 +195,7 @@ func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
 		&i.SetupCodeExpiresAt,
 		&i.Uid,
 		&i.PushKey,
+		&i.Traces,
 	)
 	return i, err
 }
@@ -435,7 +437,7 @@ func (q *Queries) ListRetiredKeys(ctx context.Context) ([]RetiredKey, error) {
 
 const markConfigured = `-- name: MarkConfigured :execrows
 UPDATE instance
-SET configured_at = ?, default_tz = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
+SET configured_at = ?, default_tz = ?, traces = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
     updated_at = ?, version = version + 1
 WHERE id = 1 AND configured_at IS NULL
 `
@@ -443,11 +445,17 @@ WHERE id = 1 AND configured_at IS NULL
 type MarkConfiguredParams struct {
 	ConfiguredAt *int64
 	DefaultTz    string
+	Traces       bool
 	UpdatedAt    int64
 }
 
 func (q *Queries) MarkConfigured(ctx context.Context, arg MarkConfiguredParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, markConfigured, arg.ConfiguredAt, arg.DefaultTz, arg.UpdatedAt)
+	result, err := q.db.ExecContext(ctx, markConfigured,
+		arg.ConfiguredAt,
+		arg.DefaultTz,
+		arg.Traces,
+		arg.UpdatedAt,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -502,6 +510,20 @@ func (q *Queries) SetSetupCode(ctx context.Context, arg SetSetupCodeParams) erro
 	return err
 }
 
+const setTraces = `-- name: SetTraces :exec
+UPDATE instance SET traces = ?, updated_at = ?, version = version + 1 WHERE id = 1
+`
+
+type SetTracesParams struct {
+	Traces    bool
+	UpdatedAt int64
+}
+
+func (q *Queries) SetTraces(ctx context.Context, arg SetTracesParams) error {
+	_, err := q.db.ExecContext(ctx, setTraces, arg.Traces, arg.UpdatedAt)
+	return err
+}
+
 const stopBackups = `-- name: StopBackups :exec
 UPDATE backups SET finished_at = ?, state = 'failed', error = ? WHERE state = 'running'
 `
@@ -519,7 +541,7 @@ func (q *Queries) StopBackups(ctx context.Context, arg StopBackupsParams) error 
 
 const updateBackupSettings = `-- name: UpdateBackupSettings :exec
 UPDATE backup_settings
-SET enabled = ?, schedule = ?, time = ?, timezone = ?, keep = ?, contents = ?, provider = ?, config = ?, secret = ?, secret_last4 = ?,
+SET enabled = ?, schedule = ?, time = ?, timezone = ?, keep = ?, contents = ?, traces = ?, provider = ?, config = ?, secret = ?, secret_last4 = ?,
     secret_set_at = ?, last_test = ?, updated_at = ?, version = version + 1
 WHERE id = 1
 `
@@ -531,6 +553,7 @@ type UpdateBackupSettingsParams struct {
 	Timezone    string
 	Keep        int64
 	Contents    string
+	Traces      bool
 	Provider    string
 	Config      string
 	Secret      crypto.Secret
@@ -548,6 +571,7 @@ func (q *Queries) UpdateBackupSettings(ctx context.Context, arg UpdateBackupSett
 		arg.Timezone,
 		arg.Keep,
 		arg.Contents,
+		arg.Traces,
 		arg.Provider,
 		arg.Config,
 		arg.Secret,

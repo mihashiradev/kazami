@@ -48,7 +48,8 @@ The **Audit log** page shows who changed what in the organization, as well as si
 
 ## Data
 
-- **Retention** — how many days to keep metrics and logs. A project can have its own retention period.
+- **Retention** — how many days to keep metrics, logs and traces. A project can have its own retention period for metrics and logs.
+- **Traces of requests** turns [traces](data#traces) on for the whole hub, for all its organizations. When it is off, the section leaves the menu and the hub refuses traces from programs. Traces that are stored already stay until their term ends, **Delete now** erases them at once. The owners of the organization that was created first see it.
 - **Downsample old metrics** — points older than the chosen term are replaced with averages over 5 minutes or an hour. Charts for months load faster and take several times less space. Maximums are kept separately, so `max_over_time` still shows short spikes.
 
 In new organizations downsampling is on, after 7 days with a step of 5 minutes. In organizations that existed before the update you have to turn it on yourself.
@@ -63,7 +64,7 @@ A backup is a copy of the whole hub: the settings, metrics and logs of all organ
 2. Click **Test connection**. The hub checks the endpoint, keys, bucket, write, read and delete step by step. Then click **Save**.
 3. Turn on **Make backups**, choose the time and how many copies to keep.
 
-The hub sends only what is not in the storage yet, so the second backup and the ones after it are quick. Still, every copy is complete: you don't need the others to restore it. If space is tight, choose a copy without logs or with settings only.
+The hub sends only what is not in the storage yet, so the second backup and the ones after it are quick. Still, every copy is complete: you don't need the others to restore it. If space is tight, choose a copy without logs or with settings only. Traces are not in a backup until you turn on **Copy traces**: they are large and soon out of date.
 
 The hub tries a failed backup again in 15 minutes. If that fails too, hub owners get an email and **There is no fresh backup of the hub** appears in **Alerts**.
 

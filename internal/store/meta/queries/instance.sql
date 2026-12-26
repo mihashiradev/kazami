@@ -9,7 +9,7 @@ UPDATE instance SET setup_code_hash = ?, setup_code_expires_at = ?, updated_at =
 
 -- name: MarkConfigured :execrows
 UPDATE instance
-SET configured_at = ?, default_tz = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
+SET configured_at = ?, default_tz = ?, traces = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
     updated_at = ?, version = version + 1
 WHERE id = 1 AND configured_at IS NULL;
 
@@ -46,7 +46,7 @@ SELECT * FROM backup_settings WHERE id = 1;
 
 -- name: UpdateBackupSettings :exec
 UPDATE backup_settings
-SET enabled = ?, schedule = ?, time = ?, timezone = ?, keep = ?, contents = ?, provider = ?, config = ?, secret = ?, secret_last4 = ?,
+SET enabled = ?, schedule = ?, time = ?, timezone = ?, keep = ?, contents = ?, traces = ?, provider = ?, config = ?, secret = ?, secret_last4 = ?,
     secret_set_at = ?, last_test = ?, updated_at = ?, version = version + 1
 WHERE id = 1;
 
@@ -81,6 +81,9 @@ ORDER BY created_at, id;
 -- name: LastBackup :one
 -- By state, whoever started it.
 SELECT * FROM backups WHERE state = ? ORDER BY started_at DESC LIMIT 1;
+
+-- name: SetTraces :exec
+UPDATE instance SET traces = ?, updated_at = ?, version = version + 1 WHERE id = 1;
 
 -- name: SetInstanceUID :exec
 UPDATE instance SET uid = ? WHERE id = 1;

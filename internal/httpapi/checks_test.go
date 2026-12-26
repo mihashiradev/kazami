@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -77,7 +78,9 @@ func TestHubChecks(t *testing.T) {
 	paused := checkInput(m{"name": "Broken", "target": site.URL + "/broken", "paused": true})
 	require.Equal(t, "paused", b.ok("PUT", "/orgs/acme/checks/"+bad.at("id").(string), paused, "If-Match", "1").at("state"))
 	b.do("PUT", "/orgs/acme/checks/"+bad.at("id").(string), paused, "If-Match", "1").fails(412, "version_mismatch")
-	require.Equal(t, map[string]string{"Shop": "1"}, values(b, "probe_success", "check"))
+	require.Eventually(t, func() bool {
+		return maps.Equal(map[string]string{"Shop": "1"}, values(b, "probe_success", "check"))
+	}, 5*time.Second, 20*time.Millisecond, "the end of the series is a moment later than its last point")
 	incidents := b.ok("GET", "/orgs/acme/checks/"+bad.at("id").(string), nil).at("incidents").([]any)
 	require.NotNil(t, incidents[0].(m)["endedAt"])
 

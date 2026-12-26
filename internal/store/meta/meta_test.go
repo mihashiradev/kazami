@@ -37,6 +37,14 @@ func TestOpenCreatesAndReopens(t *testing.T) {
 	require.Greater(t, created, int64(1_700_000_000_000), "time is stored in unix milliseconds")
 }
 
+func TestRelativePath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	s, err := Open(t.Context(), "meta.db")
+	require.NoError(t, err)
+	require.NoError(t, s.Close(t.Context()))
+	require.FileExists(t, "meta.db")
+}
+
 func TestPragmas(t *testing.T) {
 	s := openTest(t, filepath.Join(t.TempDir(), "meta.db"))
 	defer func() { require.NoError(t, s.Close(t.Context())) }()

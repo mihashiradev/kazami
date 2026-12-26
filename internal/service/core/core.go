@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
+	"sync/atomic"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
@@ -37,9 +38,20 @@ type Core struct {
 	// AgentToken is the key of an agent that was installed together with the hub.
 	AgentToken string
 	Now        func() time.Time
+	// Traces tells whether the hub takes traces.
+	Traces Switch
 	// Go runs a job in the background; the hub waits for it on shutdown.
 	Go func(name string, job func(ctx context.Context) error)
 }
+
+// Switch is a setting of the whole hub that is read on every request.
+type Switch struct{ on atomic.Bool }
+
+// On reports the state.
+func (s *Switch) On() bool { return s.on.Load() }
+
+// Set changes the state.
+func (s *Switch) Set(on bool) { s.on.Store(on) }
 
 // Link makes an absolute address of a UI page.
 func (c *Core) Link(path string) string { return c.PublicURL.String() + path }
@@ -69,6 +81,8 @@ type Membership struct {
 	PasswordBlocked bool
 	// AI is false when Kazami AI is turned off.
 	AI bool
+	// Traces is false when the hub takes none.
+	Traces bool
 }
 
 // Closed explains why the caller may not enter the organization now, nil if they may.
@@ -110,6 +124,7 @@ type OrgInfo struct {
 	RoleName    string            `json:"roleName" description:"Name of the role; for built-in roles it is the id"`
 	Permissions map[string]string `json:"permissions" description:"Level by area: none, read or write"`
 	AI          bool              `json:"ai" description:"Kazami AI is on"`
+	Traces      bool              `json:"traces" description:"The hub takes traces"`
 }
 
 // Info describes the organization to its member.
@@ -117,7 +132,7 @@ func (m *Membership) Info() OrgInfo {
 	return OrgInfo{
 		ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone, WeekStart: m.Org.WeekStart,
 		TimeFormat: m.Org.TimeFormat, Workloads: m.Org.Workloads, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
-		AI: m.AI,
+		AI: m.AI, Traces: m.Traces,
 	}
 }
 

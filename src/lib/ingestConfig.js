@@ -16,7 +16,7 @@ export const alloyConfig = ({ url, token }) => ({
   code: ['prometheus.remote_write "kazami" {', '  endpoint {', `    url          = "${url}"`, `    bearer_token = "${token}"`, '  }', '}'].join('\n'),
 })
 
-/** signals: what to send: metrics, logs; grpc: the endpoint is given as "host:port" */
+/** signals: what to send: metrics, logs, traces; grpc: the endpoint is given as "host:port" */
 export function collectorConfig({ endpoint, token, signals, grpc = false }) {
   const exporter = grpc ? 'otlp/kazami' : 'otlphttp/kazami'
   return {

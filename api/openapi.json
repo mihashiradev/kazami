@@ -598,6 +598,44 @@
         ]
       }
     },
+    "/instance/modules": {
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Turn parts of the hub on and off",
+        "description": "Only for owners of the first organization of the hub",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Modules"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/instance/status": {
       "get": {
         "tags": [
@@ -625,6 +663,35 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/instance/traces": {
+      "delete": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Delete the traces of all organizations now",
+        "description": "Only for owners of the first organization of the hub",
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
           }
         },
         "security": [
@@ -11096,6 +11163,241 @@
         ]
       }
     },
+    "/orgs/{org}/traces/histogram": {
+      "post": {
+        "tags": [
+          "traces"
+        ],
+        "summary": "Count spans by time and duration",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceHistogramIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceHistogram"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/traces/operations": {
+      "post": {
+        "tags": [
+          "traces"
+        ],
+        "summary": "Count spans by service and name",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceOperationsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/traces/search": {
+      "post": {
+        "tags": [
+          "traces"
+        ],
+        "summary": "Find traces by their spans",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchTracesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TracePage"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/traces/{trace}": {
+      "get": {
+        "tags": [
+          "traces"
+        ],
+        "summary": "A trace with all its spans",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "trace",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trace"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/users": {
       "get": {
         "tags": [
@@ -12202,6 +12504,10 @@
           "timezone": {
             "type": "string"
           },
+          "traces": {
+            "description": "Whether backups with data have traces too",
+            "type": "boolean"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
@@ -12215,6 +12521,7 @@
           "timezone",
           "keep",
           "contents",
+          "traces",
           "storage",
           "lastTest",
           "nextAt"
@@ -14196,6 +14503,10 @@
             ],
             "type": "string"
           },
+          "traces": {
+            "description": "The hub takes traces",
+            "type": "boolean"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
@@ -14232,6 +14543,7 @@
           "roleName",
           "permissions",
           "ai",
+          "traces",
           "version",
           "contactEmail"
         ],
@@ -14472,7 +14784,7 @@
             "type": "string"
           },
           "otlpHttp": {
-            "description": "Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it",
+            "description": "Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it",
             "type": "string"
           },
           "pin": {
@@ -15178,13 +15490,22 @@
             "type": "integer"
           },
           "settingsBytes": {
-            "description": "The database with everything except metrics and logs",
+            "description": "The database with everything except metrics, logs and traces",
             "format": "int64",
             "type": "integer"
           },
           "startedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "traces": {
+            "description": "The hub takes traces",
+            "type": "boolean"
+          },
+          "tracesBytes": {
+            "description": "Traces of all organizations",
+            "format": "int64",
+            "type": "integer"
           },
           "updates": {
             "$ref": "#/components/schemas/Updates"
@@ -15198,10 +15519,12 @@
           "startedAt",
           "metricsBytes",
           "logsBytes",
+          "tracesBytes",
           "settingsBytes",
           "diskFree",
           "diskTotal",
           "logLevel",
+          "traces",
           "updates"
         ],
         "type": "object"
@@ -15329,6 +15652,13 @@
           },
           "owner": {
             "$ref": "#/components/schemas/OwnerInput"
+          },
+          "traces": {
+            "description": "Whether the hub takes traces, yes by default",
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
         "required": [
@@ -17443,6 +17773,18 @@
         ],
         "type": "object"
       },
+      "Modules": {
+        "properties": {
+          "traces": {
+            "description": "Take traces of all organizations",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "NewKey": {
         "properties": {
           "createdAt": {
@@ -17685,6 +18027,73 @@
         },
         "type": "object"
       },
+      "Operation": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "server",
+              "client",
+              "producer",
+              "consumer",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "p50Ns": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "p95Ns": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "service",
+          "name",
+          "kind",
+          "count",
+          "errors",
+          "p50Ns",
+          "p95Ns"
+        ],
+        "type": "object"
+      },
+      "OperationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Options": {
         "properties": {
           "expect": {
@@ -17802,6 +18211,10 @@
             ],
             "type": "string"
           },
+          "traces": {
+            "description": "The hub takes traces",
+            "type": "boolean"
+          },
           "weekStart": {
             "description": "0 is Sunday, 1 is Monday",
             "enum": [
@@ -17833,7 +18246,8 @@
           "role",
           "roleName",
           "permissions",
-          "ai"
+          "ai",
+          "traces"
         ],
         "type": "object"
       },
@@ -19325,6 +19739,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "traces": {
+            "description": "Days. Projects have no term of their own for traces",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tracesBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
@@ -19334,8 +19757,10 @@
           "version",
           "metrics",
           "logs",
+          "traces",
           "metricsBytes",
           "logsBytes",
+          "tracesBytes",
           "downsample"
         ],
         "type": "object"
@@ -20349,6 +20774,91 @@
         ],
         "type": "object"
       },
+      "SearchTracesIn": {
+        "properties": {
+          "all": {
+            "description": "Look at all spans. Otherwise only at requests that came to a service from outside",
+            "type": "boolean"
+          },
+          "before": {
+            "description": "The value of next of the last page",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "limit": {
+            "description": "50 by default",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxMs": {
+            "description": "The longest duration, not included; 0 means no limit",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "minMs": {
+            "description": "The shortest duration of a span in milliseconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "description": "The whole name of a span",
+            "type": "string"
+          },
+          "order": {
+            "description": "New ones first by default. The slow ones have no pages",
+            "enum": [
+              "new",
+              "slow"
+            ],
+            "type": "string"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Conditions that all have to fit: http.route:/cart, duration:\u003e500ms, http.response.status_code:\u003e=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span",
+            "type": "string"
+          },
+          "service": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "",
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
       "SecretKey": {
         "properties": {
           "bits": {
@@ -20658,6 +21168,12 @@
               "null",
               "string"
             ]
+          },
+          "traces": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
         "type": "object"
@@ -20747,6 +21263,14 @@
           },
           "metrics": {
             "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "traces": {
+            "maximum": 90,
             "minimum": 1,
             "type": [
               "null",
@@ -21198,7 +21722,8 @@
           "signals": {
             "enum": [
               "metrics",
-              "logs"
+              "logs",
+              "traces"
             ],
             "items": {
               "type": "string"
@@ -21278,6 +21803,63 @@
         },
         "required": [
           "syslogUnknown"
+        ],
+        "type": "object"
+      },
+      "SpanRef": {
+        "properties": {
+          "durationNs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "server",
+              "client",
+              "producer",
+              "consumer",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "service": {
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "Empty if the program has not told",
+            "enum": [
+              "",
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "service",
+          "name",
+          "kind",
+          "status",
+          "start",
+          "durationNs",
+          "project"
         ],
         "type": "object"
       },
@@ -21410,6 +21992,8 @@
               "logs",
               "histogram",
               "count",
+              "traces",
+              "trace",
               "hosts",
               "host",
               "containers",
@@ -21819,6 +22403,10 @@
             ],
             "type": "string"
           },
+          "traces": {
+            "description": "The hub takes traces",
+            "type": "boolean"
+          },
           "weekStart": {
             "description": "0 is Sunday, 1 is Monday",
             "enum": [
@@ -21851,6 +22439,7 @@
           "roleName",
           "permissions",
           "ai",
+          "traces",
           "members",
           "ipAllowed",
           "ssoRequired"
@@ -22185,6 +22774,524 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "Trace": {
+        "properties": {
+          "cut": {
+            "description": "There are more spans than here",
+            "type": "boolean"
+          },
+          "durationNs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/TraceShare"
+            },
+            "type": "array"
+          },
+          "spans": {
+            "description": "Every span comes after its parent, before the next one of the same level",
+            "items": {
+              "$ref": "#/components/schemas/TraceSpan"
+            },
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "durationNs",
+          "errors",
+          "services",
+          "spans",
+          "cut",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "TraceEvent": {
+        "properties": {
+          "attrs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offsetNs": {
+            "description": "From the start of the trace",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "offsetNs",
+          "attrs"
+        ],
+        "type": "object"
+      },
+      "TraceHistogram": {
+        "properties": {
+          "bands": {
+            "description": "Where every band of durations begins, milliseconds. The last one has no end",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "cells": {
+            "description": "Number of the step, number of the band, spans, spans with an error",
+            "items": {
+              "items": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "errors": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "spans": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stepMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "from",
+          "stepMs",
+          "bands",
+          "cells",
+          "spans",
+          "errors",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "TraceHistogramIn": {
+        "properties": {
+          "all": {
+            "description": "Look at all spans. Otherwise only at requests that came to a service from outside",
+            "type": "boolean"
+          },
+          "buckets": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxMs": {
+            "description": "The longest duration, not included; 0 means no limit",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "minMs": {
+            "description": "The shortest duration of a span in milliseconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "description": "The whole name of a span",
+            "type": "string"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Conditions that all have to fit: http.route:/cart, duration:\u003e500ms, http.response.status_code:\u003e=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span",
+            "type": "string"
+          },
+          "service": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "",
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "TraceHit": {
+        "properties": {
+          "durationNs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "errors": {
+            "description": "Spans with an error",
+            "type": "integer"
+          },
+          "found": {
+            "$ref": "#/components/schemas/SpanRef",
+            "description": "The longest of the spans that fit"
+          },
+          "id": {
+            "type": "string"
+          },
+          "root": {
+            "$ref": "#/components/schemas/SpanRef",
+            "description": "Where the trace begins, null if this span is not here"
+          },
+          "services": {
+            "description": "The first one is where the trace begins",
+            "items": {
+              "$ref": "#/components/schemas/TraceShare"
+            },
+            "type": "array"
+          },
+          "spans": {
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "durationNs",
+          "spans",
+          "errors",
+          "root",
+          "found",
+          "services"
+        ],
+        "type": "object"
+      },
+      "TraceLink": {
+        "properties": {
+          "attrs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "spanId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "traceId",
+          "spanId",
+          "attrs"
+        ],
+        "type": "object"
+      },
+      "TraceOperationsIn": {
+        "properties": {
+          "all": {
+            "description": "Look at all spans. Otherwise only at requests that came to a service from outside",
+            "type": "boolean"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maxMs": {
+            "description": "The longest duration, not included; 0 means no limit",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "minMs": {
+            "description": "The shortest duration of a span in milliseconds",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "name": {
+            "description": "The whole name of a span",
+            "type": "string"
+          },
+          "project": {
+            "description": "Short names of projects, - for data without a project",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "query": {
+            "description": "Conditions that all have to fit: http.route:/cart, duration:\u003e500ms, http.response.status_code:\u003e=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span",
+            "type": "string"
+          },
+          "service": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "",
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Included",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "TracePage": {
+        "properties": {
+          "next": {
+            "description": "The value of \"before\" for the next page, null if this is the last one",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "traces": {
+            "items": {
+              "$ref": "#/components/schemas/TraceHit"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "traces",
+          "next",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "TraceShare": {
+        "properties": {
+          "ownNs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "ownNs"
+        ],
+        "type": "object"
+      },
+      "TraceSpan": {
+        "properties": {
+          "attrs": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "container": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "dropped": {
+            "description": "Attributes, events and links that are not stored",
+            "type": "integer"
+          },
+          "durationNs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/TraceEvent"
+            },
+            "type": "array"
+          },
+          "gap": {
+            "description": "The parent is not here: it has not come, or the caller may not see its project",
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "server",
+              "client",
+              "producer",
+              "consumer",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/TraceLink"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Text of the error",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "offsetNs": {
+            "description": "From the start of the trace",
+            "format": "int64",
+            "type": "integer"
+          },
+          "ownNs": {
+            "description": "Without the time of the spans inside",
+            "format": "int64",
+            "type": "integer"
+          },
+          "parentId": {
+            "description": "Empty if the trace begins here",
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resource": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Attributes of the program",
+            "type": "object"
+          },
+          "scope": {
+            "description": "The library that has made the span",
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "Empty if the program has not told",
+            "enum": [
+              "",
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "service",
+          "name",
+          "kind",
+          "status",
+          "start",
+          "durationNs",
+          "project",
+          "parentId",
+          "depth",
+          "gap",
+          "offsetNs",
+          "ownNs",
+          "message",
+          "namespace",
+          "host",
+          "container",
+          "scope",
+          "attrs",
+          "resource",
+          "events",
+          "links",
+          "dropped"
         ],
         "type": "object"
       },
@@ -23084,16 +24191,27 @@
           "series": {
             "description": "Active series",
             "type": "integer"
+          },
+          "tracesBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tracesRetentionDays": {
+            "description": "The same for traces, a project has no term of its own for them",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "metricsBytes",
           "logsBytes",
+          "tracesBytes",
           "series",
           "keys",
           "hosts",
           "retentionDays",
-          "logsRetentionDays"
+          "logsRetentionDays",
+          "tracesRetentionDays"
         ],
         "type": "object"
       },

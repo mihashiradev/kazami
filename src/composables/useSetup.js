@@ -23,6 +23,7 @@ function fresh() {
     verified: false,
     org: { name: '', slug: '', slugEdited: false, timezone: localTz, timeFormat: '24' },
     owner: { name: '', email: '' },
+    traces: true,
   }
 }
 

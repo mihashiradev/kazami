@@ -11,6 +11,7 @@ import { HOSTS, SOURCES } from '@/data/mock'
 import { LOG_FILES } from '@/data/hostLogsMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
+import { traceBefore } from '@/data/tracesMock'
 import { hash, seeded } from '@/lib/random'
 import { normalize } from '@/lib/format'
 import { BUCKETS, LEVELS } from '@/lib/logFields'
@@ -115,10 +116,10 @@ const KINDS = {
     rate: 5,
     mix: { error: 0.02, warn: 0.05, debug: 0.1 },
     msg: {
-      info: (r) => `${pick(r, ['POST', 'GET'])} ${pick(r, ['/api/checkout', '/api/orders', '/api/token', '/api/quote'])} status=200 duration=${int(r, 8, 140)}ms trace_id=${hex(r, 32)}`,
-      debug: (r) => `cache ${pick(r, ['hit', 'miss'])} key=${pick(r, ['cart', 'price', 'session'])}:${hex(r, 6)} trace_id=${hex(r, 32)}`,
-      warn: (r) => `retry ${int(r, 1, 3)}/3 calling ${pick(r, ['payments', 'inventory'])}: 503 trace_id=${hex(r, 32)}`,
-      error: (r) => `payment provider timeout after 10s order_id=${int(r, 100000, 999999)} trace_id=${hex(r, 32)}`,
+      info: (r) => `${pick(r, ['POST', 'GET'])} ${pick(r, ['/api/checkout', '/api/orders', '/api/token', '/api/quote'])} status=200 duration=${int(r, 8, 140)}ms`,
+      debug: (r) => `cache ${pick(r, ['hit', 'miss'])} key=${pick(r, ['cart', 'price', 'session'])}:${hex(r, 6)}`,
+      warn: (r) => `retry ${int(r, 1, 3)}/3 calling ${pick(r, ['payments', 'inventory'])}: 503`,
+      error: (r) => `payment provider timeout after 10s order_id=${int(r, 100000, 999999)}`,
     },
   },
 
@@ -377,7 +378,11 @@ function sliceLines(M, src, s) {
     const level = LEVELS[l]
     const make = kind.msg[level] ?? kind.msg.info
     for (let n = 0; n < M.counts[o + l]; n++) {
-      const ts = from + rnd() * M.sliceMs
+      let ts = from + rnd() * M.sliceMs
+      // Programs write to the log in the middle of a request whose trace was sent too
+      const trace = src.kind === 'service' ? traceBefore(src.name, ts, level === 'error') : null
+      const span = trace && (trace.spans.find((x) => x.service === src.name && level === 'error' && x.status === 'error') ?? trace.spans.find((x) => x.service === src.name))
+      if (trace && trace.start >= from) ts = trace.start + Math.min(M.sliceMs, trace.took / 1e6) * rnd()
       lines.push({
         id: `${src.idx}:${s}:${k++}`,
         ts,
@@ -385,6 +390,7 @@ function sliceLines(M, src, s) {
         msg: make(rnd, ts),
         src,
         ...(src.file && { attrs: [['file', src.file]] }),
+        ...(span && { attrs: [['trace_id', trace.id], ['span_id', span.id]] }),
       })
     }
   }

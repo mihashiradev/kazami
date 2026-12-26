@@ -34,7 +34,45 @@ type widget struct {
 const (
 	requests = "http_server_request_duration_seconds"
 	code5xx  = `http_response_status_code=~"5.."`
+
+	// What the hub counts from traces.
+	spanCalls    = "traces_spanmetrics_calls_total"
+	spanDuration = "traces_spanmetrics_duration_seconds"
+	spanFailed   = `status_code="STATUS_CODE_ERROR"`
 )
+
+// asked is the rate of requests: what services measure themselves, and what the hub has counted from
+// traces for the services that do not. The names of metrics have an end like _count.
+func asked(own, ownMatch, spans, spansMatch string) string {
+	rate := func(name, match string) string {
+		if match != "" {
+			match += ","
+		}
+		return "rate(" + name + "{" + match + "$filter}[$window])"
+	}
+	return rate(own, ownMatch) + " or (" + rate(spans, spansMatch) + " unless on (project, job) " + rate(requests+"_count", "") + ")"
+}
+
+var (
+	askedAll     = asked(requests+"_count", "", spanCalls, "")
+	askedFailed  = asked(requests+"_count", code5xx, spanCalls, spanFailed)
+	askedBuckets = asked(requests+"_bucket", "", spanDuration+"_bucket", "")
+)
+
+// Requests is the query for the rate of requests by some labels, like "project, job".
+func Requests(by, window string) string { return plain("sum by ("+by+") ("+askedAll+")", window) }
+
+// Failed counts the requests that a service has not managed.
+func Failed(by, window string) string { return plain("sum by ("+by+") ("+askedFailed+")", window) }
+
+// Latency is the time that 95% of requests fit in.
+func Latency(by, window string) string {
+	return plain("histogram_quantile(0.95, sum by (le, "+by+") ("+askedBuckets+"))", window)
+}
+
+func plain(expr, window string) string {
+	return tidy(strings.NewReplacer("$filter", "", "$window", window).Replace(expr))
+}
 
 var widgets = map[string]widget{
 	"host_cpu":  {expr: `host_cpu_usage_percent{$filter}`},
@@ -56,18 +94,18 @@ var widgets = map[string]widget{
 
 	// Names of OpenTelemetry for HTTP servers, as the hub stores them.
 	"svc_rps": {grouped: func(by string) string {
-		return fmt.Sprintf(`sum%s (rate(%s_count{$filter}[$window]))`, by, requests)
+		return "sum" + by + " (" + askedAll + ")"
 	}},
 	"svc_5xx": {grouped: func(by string) string {
-		all := fmt.Sprintf(`sum%s (rate(%s_count{$filter}[$window]))`, by, requests)
-		return fmt.Sprintf(`(sum%s (rate(%s_count{%s,$filter}[$window])) or %s * 0) / %s * 100`, by, requests, code5xx, all, all)
+		all := "sum" + by + " (" + askedAll + ")"
+		return fmt.Sprintf(`(sum%s (%s) or %s * 0) / %s * 100`, by, askedFailed, all, all)
 	}},
 	"svc_p95": {grouped: func(by string) string {
 		by = strings.TrimSuffix(strings.TrimPrefix(by, " by ("), ")")
 		if by != "" {
 			by = ", " + by
 		}
-		return fmt.Sprintf(`histogram_quantile(0.95, sum by (le%s) (rate(%s_bucket{$filter}[$window])))`, by, requests)
+		return fmt.Sprintf(`histogram_quantile(0.95, sum by (le%s) (%s))`, by, askedBuckets)
 	}},
 }
 

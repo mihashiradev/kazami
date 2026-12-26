@@ -146,6 +146,7 @@ export default {
       stepHosts: 'Hosts: {online} of {total} online',
       stepContainers: 'Problem containers: {n}',
       stepErrors: 'Log errors in the last hour: {n}',
+      stepTraces: 'Failed requests in the last hour: {n}',
       errChart: 'Log errors by project',
       diskChart: 'db-01 disk vs threshold',
       rootPartition: 'root partition',

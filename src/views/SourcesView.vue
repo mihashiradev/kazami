@@ -62,10 +62,12 @@ const unboundSeries = computed(() => unbound.value.reduce((a, s) => a + s.series
 const problems = computed(() => src.sources.value.filter((s) => s.status === 'stale' || s.status === 'error'))
 
 // Ingest chart: the five largest sources and "others"
-const signal = ref('points')
+const picked = ref('')
+// Until a signal is chosen, show the first one that has data
+const signal = computed({ get: () => picked.value || ['points', 'lines', 'spans'].find((k) => src.totals.value[k]) || 'points', set: (v) => (picked.value = v) })
 const chart = computed(() => {
   const key = signal.value
-  const per = key === 'points' ? 'pointsPerSec' : 'linesPerSec'
+  const per = `${key}PerSec`
   const ranked = src.sources.value.filter((s) => s[per] > 0).sort((a, b) => b[per] - a[per])
   const top = ranked.slice(0, 5)
   const rest = ranked.slice(5)
@@ -79,6 +81,8 @@ const chart = computed(() => {
   return series
 })
 
+// No data for the selected signal: a flat zero keeps the time scale
+const flat = computed(() => [{ name: '', values: Array.from({ length: src.timeline.value.points }, () => 0) }])
 const chartColors = computed(() => chart.value.map((c, i) => (i < 5 ? `var(--series-${i + 1})` : 'var(--color-ash-gray)')))
 
 // ——— List ———
@@ -120,7 +124,10 @@ function reset() {
   state.value = 'all'
 }
 
-const mainRate = (s) => (s.pointsPerSec ? { v: s.pointsPerSec, unit: t('sources.units.points'), key: 'points' } : { v: s.linesPerSec, unit: t('sources.units.lines'), key: 'lines' })
+const mainRate = (s) => {
+  const key = ['points', 'lines', 'spans'].find((k) => s[`${k}PerSec`]) ?? 'lines'
+  return { v: s[`${key}PerSec`], unit: t(`sources.units.${key}`), key }
+}
 
 // ——— Actions ———
 const bindOpen = ref(false)
@@ -246,12 +253,13 @@ const date = (iso) => new Date(iso).toLocaleDateString(localeTag(), { day: 'nume
             :options="[
               { value: 'points', label: t('sources.list.chartPoints') },
               { value: 'lines', label: t('sources.list.chartLines') },
+              ...(src.totals.value.spans ? [{ value: 'spans', label: t('sources.list.chartSpans') }] : []),
             ]"
             size="sm"
             :label="t('sources.list.signal')"
           />
         </header>
-        <TimeChart :series="chart" :colors="chartColors" :labels="src.timeline.value.axis" stacked fill="all" :decimals="0" :height="180" />
+        <TimeChart :series="chart.length ? chart : flat" :colors="chartColors" :labels="src.timeline.value.axis" stacked fill="all" :decimals="0" :height="180" />
         <ul class="ingest__legend">
           <li v-for="(c, i) in chart" :key="c.name"><i :style="{ background: chartColors[i] }" />{{ c.name }}</li>
         </ul>

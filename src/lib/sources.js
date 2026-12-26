@@ -65,9 +65,9 @@ export const HEAVY_SERIES = 5000
 /** "1 series", "774 series", "18.4K series" */
 export const seriesCount = (n) => t('sources.seriesCount', { n: seriesText(n) }, n >= 1e4 ? 5 : n)
 
-// What a source sends: the data holds the metrics/logs identifiers. Russian words
+// What a source sends: the data holds the metrics/logs/traces identifiers. Russian words
 // are for sources saved in the browser before the translation. Unknown ones are shown as is.
-const SIGNAL_KEYS = { метрики: 'metrics', логи: 'logs', metrics: 'metrics', logs: 'logs' }
+const SIGNAL_KEYS = { метрики: 'metrics', логи: 'logs', metrics: 'metrics', logs: 'logs', traces: 'traces' }
 export const signalLabel = (v) => (SIGNAL_KEYS[v] ? t(`sources.signal.${SIGNAL_KEYS[v]}`) : v)
 
 /**

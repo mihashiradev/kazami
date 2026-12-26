@@ -38,7 +38,10 @@ const (
 const (
 	SignalMetrics = 1
 	SignalLogs    = 2
+	SignalTraces  = 4
 )
+
+var allSignals = []int{SignalMetrics, SignalLogs, SignalTraces}
 
 // SourceLabel is the hidden label with the id of the source of a series. Answers of the API do not
 // show it.
@@ -48,7 +51,10 @@ const SourceLabel = "kz_source"
 const (
 	MetricSourcePoints = "source_points_total"
 	MetricSourceLines  = "source_lines_total"
+	MetricSourceSpans  = "source_spans_total"
 )
+
+var sourceCounters = map[int]string{SignalMetrics: MetricSourcePoints, SignalLogs: MetricSourceLines, SignalTraces: MetricSourceSpans}
 
 // Reasons to drop data of a source on purpose. The sender is told that all is well.
 const (
@@ -117,10 +123,9 @@ type activity struct {
 	project        string
 	signals        int
 	addr, version  string
-	points, lines  float64
+	sent           map[int]float64 // by signal
+	written        map[int]bool
 	at             time.Time
-	writtenPoints  bool
-	writtenLines   bool
 	writtenProject string
 }
 
@@ -131,11 +136,12 @@ type sources struct {
 	active map[string]*activity // by id
 	// programs remembers the last source of a program of remote write, see writeRemote.
 	programs map[string]string
+	spots    map[spotKey]knownSpot
 	round    int
 }
 
 func newSources() *sources {
-	return &sources{byKey: map[sourceKey]*source{}, active: map[string]*activity{}, programs: map[string]string{}}
+	return &sources{byKey: map[sourceKey]*source{}, active: map[string]*activity{}, programs: map[string]string{}, spots: map[spotKey]knownSpot{}}
 }
 
 // ForgetSources makes the hub read the sources of an organization again: one has changed.
@@ -262,19 +268,19 @@ func (s *Service) link(ctx context.Context, r db.Source, resource map[string]str
 
 var errTooManySources = errors.New("the organization has too many sources; delete those that are not needed")
 
-// noted remembers that a source has sent something. The registry is updated in the background.
-func (s *Service) noted(src *source, signal int, points, lines int, seen Seen) {
+// noted remembers that a source has sent n points, lines or spans. The registry is updated in the
+// background.
+func (s *Service) noted(src *source, signal, n int, seen Seen) {
 	s.src.mu.Lock()
 	defer s.src.mu.Unlock()
 	a := s.src.active[src.id]
 	if a == nil {
-		a = &activity{org: src.org}
+		a = &activity{org: src.org, sent: map[int]float64{}, written: map[int]bool{}}
 		s.src.active[src.id] = a
 	}
 	a.store, a.project = src.store, src.project
 	a.signals |= signal
-	a.points += float64(points)
-	a.lines += float64(lines)
+	a.sent[signal] += float64(n)
 	a.at = s.Now()
 	if seen.Addr != "" {
 		a.addr = clip(seen.Addr, 100)
@@ -284,8 +290,8 @@ func (s *Service) noted(src *source, signal int, points, lines int, seen Seen) {
 	}
 }
 
-// saveActivity writes what sources have sent: the time in the registry and the counters of points
-// and lines to the metrics of their projects.
+// saveActivity writes what sources have sent: the time in the registry and the counters of points,
+// lines and spans to the metrics of their projects.
 func (s *Service) saveActivity(ctx context.Context, now time.Time) {
 	type seenRow struct {
 		org, id, addr, version string
@@ -303,23 +309,22 @@ func (s *Service) saveActivity(ctx context.Context, now time.Time) {
 		if a.at.After(now.Add(-countEvery)) {
 			rows = append(rows, seenRow{a.org, sid, a.addr, a.version, a.at.UnixMilli(), a.signals})
 		}
-		add := func(name string, n float64, written *bool) {
-			one := metrics.Series{Labels: sourceCounter(name, sid, a.project)}
-			if !*written {
-				*written = true
+		if a.writtenProject != a.project { // a new store: the counter starts again there
+			clear(a.written)
+			a.writtenProject = a.project
+		}
+		for _, signal := range allSignals {
+			n := a.sent[signal]
+			if n == 0 && !a.written[signal] {
+				continue
+			}
+			one := metrics.Series{Labels: sourceCounter(sourceCounters[signal], sid, a.project)}
+			if !a.written[signal] {
+				a.written[signal] = true
 				one.Points = append(one.Points, metrics.Point{T: now.Add(-countEvery).UnixMilli()})
 			}
 			one.Points = append(one.Points, metrics.Point{T: now.UnixMilli(), V: n})
 			todo[a.store] = append(todo[a.store], one)
-		}
-		if a.writtenProject != a.project { // a new store: the counter starts again there
-			a.writtenPoints, a.writtenLines, a.writtenProject = false, false, a.project
-		}
-		if a.points > 0 || a.writtenPoints {
-			add(MetricSourcePoints, a.points, &a.writtenPoints)
-		}
-		if a.lines > 0 || a.writtenLines {
-			add(MetricSourceLines, a.lines, &a.writtenLines)
 		}
 	}
 	s.src.mu.Unlock()
@@ -450,7 +455,7 @@ func (s *Service) writeSource(ctx context.Context, proto string, k *key, src *so
 	own.project, own.store, own.source = src.project, src.store, src.id
 	rejected, err := s.write(ctx, proto, &own, b)
 	if err == nil {
-		s.noted(src, SignalMetrics, total-lost(rejected), 0, seen)
+		s.noted(src, SignalMetrics, total-lost(rejected), seen)
 	}
 	return rejected, err
 }
@@ -567,7 +572,7 @@ func (s *Service) writeSourceLogs(ctx context.Context, proto string, k *key, src
 	own.project, own.store, own.source = src.project, src.store, src.id
 	rejected, err := s.writeLogs(ctx, proto, &own, b, refused)
 	if err == nil {
-		s.noted(src, SignalLogs, 0, len(b.Rows)+refused-lost(rejected), seen)
+		s.noted(src, SignalLogs, len(b.Rows)+refused-lost(rejected), seen)
 	}
 	return rejected, err
 }

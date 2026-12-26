@@ -79,7 +79,7 @@ func TestParseUnfinished(t *testing.T) {
 func TestLinks(t *testing.T) {
 	for ref, want := range map[string]string{
 		"host:web-01": "/hosts/web-01", "host:../x": "", "container:a/b/c": "", "container:a": "", "alerts": "/alerts", "hosts": "/hosts",
-		"dashboards": "/dashboards", "alert-history": "/alerts", "settings": "", "": "", "//evil": "", "metrics:up": "/metrics", "logs:": "/logs",
+		"dashboards": "/dashboards", "alert-history": "/alerts", "settings": "", "": "", "//evil": "", "metrics:up": "/metrics", "trace:0af7651916cd43dd8448eb211c80319c": "/traces/0af7651916cd43dd8448eb211c80319c", "trace:../hosts": "", "logs:": "/logs",
 	} {
 		got := testLinks.of(ref)
 		if want == "" {

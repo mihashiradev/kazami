@@ -8,7 +8,7 @@ import { useDraft } from '@/composables/useDraft'
 
 // Backups of the whole hub. They are managed by the owners of the first organization (hubOwner)
 const POLL_MS = 2000
-const PLAN = ['enabled', 'schedule', 'time', 'keep', 'contents']
+const PLAN = ['enabled', 'schedule', 'time', 'keep', 'contents', 'traces']
 const ms = (iso) => (iso ? Date.parse(iso) : null)
 
 const itemOf = (b) => ({ ...b, at: ms(b.startedAt) })
@@ -27,7 +27,7 @@ const bodyOf = ({ secret, ...form }) => ({ provider: form.provider, ...form[form
 
 export function useBackups() {
   const { hubOwner } = useAuth()
-  const plan = reactive({ enabled: false, schedule: 'daily', time: '03:00', keep: 14, contents: 'all' })
+  const plan = reactive({ enabled: false, schedule: 'daily', time: '03:00', keep: 14, contents: 'all', traces: false })
   const storage = useDraft({ ...emptyStorage(), secret: '' })
   const info = reactive({ timezone: 'UTC', nextAt: /** @type {number | null} */ (null), configured: false, provider: '', secret: /** @type {any} */ (null), lastTest: /** @type {any} */ (null) })
   const history = shallowRef(/** @type {ReturnType<typeof itemOf>[]} */ ([]))

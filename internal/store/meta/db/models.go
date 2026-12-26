@@ -188,6 +188,7 @@ type BackupSetting struct {
 	UpdatedAt   int64
 	Version     int64
 	Contents    string
+	Traces      bool
 }
 
 type Channel struct {
@@ -408,6 +409,7 @@ type Instance struct {
 	SetupCodeExpiresAt *int64
 	Uid                string
 	PushKey            crypto.Secret
+	Traces             bool
 }
 
 type Invite struct {
@@ -545,6 +547,7 @@ type OrgRetention struct {
 	DownsampleStep      string
 	UpdatedAt           int64
 	Version             int64
+	TracesDays          int64
 }
 
 type PasswordReset struct {

@@ -12,6 +12,7 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import ScrapeFields from './ScrapeFields.vue'
 import { useSources } from '@backend/sources'
+import { tracesOn } from '@backend/traces'
 import { useAction } from '@/composables/useAction'
 import { KINDS, richText, scrapeError, seriesCount } from '@/lib/sources'
 import { alloyConfig, collectorConfig, prometheusConfig } from '@/lib/ingestConfig'
@@ -108,7 +109,7 @@ const snippets = computed(() => {
   if (!f) return []
   if (f.kind === 'otlp') {
     return [
-      collectorConfig({ endpoint: grpc.value ? HUB.value.otlpGrpc : HUB.value.otlpHttp, token: tokenPlain.value, signals: ['metrics', 'logs'], grpc: grpc.value }),
+      collectorConfig({ endpoint: grpc.value ? HUB.value.otlpGrpc : HUB.value.otlpHttp, token: tokenPlain.value, signals: ['metrics', 'logs', ...(tracesOn.value ? ['traces'] : [])], grpc: grpc.value }),
       {
         key: 'sdk',
         label: 'SDK',
@@ -118,8 +119,8 @@ const snippets = computed(() => {
           `OTEL_EXPORTER_OTLP_ENDPOINT=${grpc.value ? `http://${HUB.value.otlpGrpc}` : HUB.value.otlpHttp}`,
           `OTEL_EXPORTER_OTLP_PROTOCOL=${grpc.value ? 'grpc' : 'http/protobuf'}`,
           `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20${tokenPlain.value}`,
-          // The hub does not accept traces, but the SDK sends them by default
-          'OTEL_TRACES_EXPORTER=none',
+          // Traces are off on the hub, but the SDK sends them by default
+          ...(tracesOn.value ? [] : ['OTEL_TRACES_EXPORTER=none']),
           'OTEL_RESOURCE_ATTRIBUTES=service.name=my-service,deployment.environment=' + f.project,
         ].join('\n'),
       },

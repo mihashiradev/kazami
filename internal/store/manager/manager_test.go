@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/internal/store/traces"
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 const day = 24 * time.Hour
@@ -42,7 +45,7 @@ func (f *fixture) start(t *testing.T) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if d, ok := f.keep[k]; ok {
-				return Keep{Metrics: metrics.Keep{For: d}, Logs: d}, nil
+				return Keep{Metrics: metrics.Keep{For: d}, Logs: d, Traces: d}, nil
 			}
 			return Keep{}, ErrUnknown
 		},
@@ -105,9 +108,9 @@ func TestOpenOnDemand(t *testing.T) {
 	f.put(t, k, 1)
 	require.Equal(t, 1.0, f.get(t, k))
 	require.Equal(t, Stats{Metrics: Kind{Open: 1}, Series: 1}, f.Stats())
-	size, _, err := f.Size(k)
+	size, err := f.Size(k)
 	require.NoError(t, err)
-	require.Positive(t, size)
+	require.Positive(t, size.Metrics)
 }
 
 func TestIdleStoresClose(t *testing.T) {
@@ -282,7 +285,7 @@ func TestCloseUnderLoad(t *testing.T) {
 }
 
 func TestLogs(t *testing.T) {
-	require.NoError(t, logs.Setup(slog.New(slog.DiscardHandler), 0))
+	require.NoError(t, vlog.Setup(slog.New(slog.DiscardHandler), 0))
 	f := newFixture(t)
 	f.now.Store(time.Now().UnixMilli()) // the engine looks at the clock of the system
 	k := f.project("org", "a", 7*day)
@@ -321,13 +324,13 @@ func TestLogs(t *testing.T) {
 	f.project("org", "a", 2*day)
 	require.NoError(t, f.Maintain(t.Context(), "org"))
 	require.Equal(t, []string{"new"}, get())
-	metricsSize, logsSize, err := f.Size(k)
+	size, err := f.Size(k)
 	require.NoError(t, err)
-	require.Positive(t, metricsSize)
-	require.Positive(t, logsSize)
-	_, same, err := f.Size(Key{Org: "org"})
+	require.Positive(t, size.Metrics)
+	require.Positive(t, size.Logs)
+	same, err := f.Size(Key{Org: "org"})
 	require.NoError(t, err)
-	require.Equal(t, logsSize, same)
+	require.Equal(t, size.Logs, same.Logs)
 
 	f.pass(2 * time.Hour)
 	f.CloseIdle(t.Context())
@@ -346,7 +349,7 @@ func TestLogs(t *testing.T) {
 }
 
 func TestSnapshotAndReplace(t *testing.T) {
-	require.NoError(t, logs.Setup(slog.New(slog.DiscardHandler), 0))
+	require.NoError(t, vlog.Setup(slog.New(slog.DiscardHandler), 0))
 	f := newFixture(t)
 	f.now.Store(time.Now().UnixMilli())
 	k := f.project("org", "a", 7*day)
@@ -371,16 +374,16 @@ func TestSnapshotAndReplace(t *testing.T) {
 	say("before") // not flushed: the snapshot has to do it
 	dir := t.TempDir()
 	first, second, short := filepath.Join(dir, "1"), filepath.Join(dir, "2"), filepath.Join(dir, "3")
-	require.NoError(t, f.Snapshot(t.Context(), k, first, true))
+	require.NoError(t, f.Snapshot(t.Context(), k, first, Parts{Logs: true}))
 	f.pass(time.Minute)
 	f.put(t, k, 2)
 	say("after")
 	f.pass(2 * time.Hour)
 	f.CloseIdle(t.Context())
-	require.NoError(t, f.Snapshot(t.Context(), k, second, true), "a closed store opens for it")
-	require.NoError(t, f.Snapshot(t.Context(), k, short, false))
+	require.NoError(t, f.Snapshot(t.Context(), k, second, Parts{Logs: true}), "a closed store opens for it")
+	require.NoError(t, f.Snapshot(t.Context(), k, short, Parts{}))
 	require.NoDirExists(t, filepath.Join(short, logsDir))
-	require.NoError(t, f.Snapshot(t.Context(), Key{"org", "nope"}, filepath.Join(dir, "4"), true), "nothing to copy")
+	require.NoError(t, f.Snapshot(t.Context(), Key{"org", "nope"}, filepath.Join(dir, "4"), Parts{Logs: true, Traces: true}), "nothing to copy")
 
 	// The copies do not depend on the store and on each other.
 	f.pass(-2 * time.Hour)
@@ -393,4 +396,53 @@ func TestSnapshotAndReplace(t *testing.T) {
 	}
 	require.Equal(t, 2.0, f.get(t, k))
 	require.Equal(t, []string{"after", "before"}, message(f, k))
+}
+
+func TestTraces(t *testing.T) {
+	require.NoError(t, vlog.Setup(slog.New(slog.DiscardHandler), 0))
+	f := newFixture(t)
+	f.now.Store(time.Now().UnixMilli())
+	k := f.project("org", "a", 7*day)
+	put := func(id string, ago time.Duration) {
+		ref, err := f.WriteTraces(t.Context(), k)
+		require.NoError(t, err)
+		defer ref.Release()
+		require.NoError(t, ref.Write([]traces.Span{{TraceID: id, SpanID: "1", Service: "api", Name: "GET", Start: f.time().Add(-ago)}}))
+		ref.Flush()
+	}
+	has := func(f *fixture, k Key, id string) bool {
+		ref, err := f.ReadTraces(t.Context(), k)
+		if errors.Is(err, ErrNoData) {
+			return false
+		}
+		require.NoError(t, err)
+		defer ref.Release()
+		list, _, err := traces.NewEngine().Trace(t.Context(), []*traces.Store{ref.Store}, id, f.time())
+		require.NoError(t, err)
+		return len(list) == 1
+	}
+	put("old", 5*day)
+	put("new", time.Hour)
+	require.True(t, has(f, k, "old"))
+	copied := filepath.Join(t.TempDir(), "1")
+	require.NoError(t, f.Snapshot(t.Context(), k, copied, Parts{Logs: true}))
+	require.NoDirExists(t, filepath.Join(copied, tracesDir), "nobody has asked for them")
+	require.NoError(t, f.Snapshot(t.Context(), k, copied, Parts{Traces: true}))
+	g := newFixture(t)
+	g.now.Store(f.now.Load())
+	to := g.project("org", "b", 7*day)
+	require.NoError(t, g.Replace(to, copied))
+	require.True(t, has(g, to, "new"))
+
+	f.project("org", "a", 2*day)
+	require.NoError(t, f.Maintain(t.Context(), "org"))
+	require.False(t, has(f, k, "old"))
+	require.True(t, has(f, k, "new"))
+	size, err := f.Size(k)
+	require.NoError(t, err)
+	require.Positive(t, size.Traces)
+	require.Equal(t, 1, f.Stats().Traces.Open)
+	require.NoError(t, f.DropTraces(t.Context()))
+	require.False(t, has(f, k, "new"))
+	require.NoDirExists(t, f.path(k))
 }

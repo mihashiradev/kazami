@@ -96,7 +96,7 @@ type Source struct {
 	Version   string            `json:"version" description:"The program, as it calls itself"`
 	Resource  map[string]string `json:"resource" description:"Attributes of the resource, for OTLP"`
 	Senders   []string          `json:"senders" description:"Syslog: networks whose lines belong to the source"`
-	Signals   []string          `json:"signals" enum:"metrics,logs"`
+	Signals   []string          `json:"signals" enum:"metrics,logs,traces"`
 	Rules     []ingest.Rule     `json:"rules"`
 	State     string            `json:"state" enum:"ok,unknown,stale,error,paused,revoked,rejected"`
 	PausedAt  *time.Time        `json:"pausedAt"`
@@ -135,6 +135,9 @@ func signalsOf(mask int64) []string {
 	}
 	if mask&ingest.SignalLogs != 0 {
 		out = append(out, "logs")
+	}
+	if mask&ingest.SignalTraces != 0 {
+		out = append(out, "traces")
 	}
 	return out
 }

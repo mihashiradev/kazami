@@ -3,6 +3,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useOrganizations } from '@/composables/useOrganizations'
 import { tr, useSettings } from '@/composables/useSettings'
 import { HUB } from '@/data/mock'
+import { HAS_TRACES } from '@/data/tracesMock'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 import { useSources } from './sources'
@@ -60,16 +61,19 @@ export const confirmRequired = (text = t('settings.data.confirm')) => Object.ass
 
 const METRICS_GB = HUB.tsdbGb / 30
 const LOGS_GB = 0.9
+export const TRACES_GB = 0.6
 const gb = (v) => (v >= 1000 ? t('settings.data.tb', { n: num(v / 1000, 1) }) : t('format.gb', { n: num(v, v < 10 ? 1 : 0) }))
 
 export function useRetention() {
   const { data } = st.state
   const days = data.retention
+  // Without traces there is no line about them either: no retention period, no disk space
+  const storesTraces = computed(() => HAS_TRACES && data.traces !== false)
   // Downsampling compresses old metrics about 10 times (a 5 minute step instead of 30 seconds)
   const estimate = computed(() => {
     const ds = data.downsample
     const full = ds.enabled ? Math.min(days.metrics, ds.afterDays) : days.metrics
-    return { metrics: METRICS_GB * (full + (days.metrics - full) / (ds.step === '1h' ? 120 : 10)), logs: LOGS_GB * days.logs }
+    return { metrics: METRICS_GB * (full + (days.metrics - full) / (ds.step === '1h' ? 120 : 10)), logs: LOGS_GB * days.logs, traces: storesTraces.value ? TRACES_GB * days.traces : 0 }
   })
   return {
     days,
@@ -82,12 +86,14 @@ export function useRetention() {
     },
     load: async () => {},
     canEdit: computed(() => true),
+    signals: computed(() => ['metrics', 'logs', ...(data.traces !== false ? ['traces'] : [])]),
     hints: computed(() => ({
       metrics: `${t('settings.data.metricsHint')} · ≈ ${gb(estimate.value.metrics)}`,
       logs: `${t('settings.data.logsHint')} · ≈ ${gb(estimate.value.logs)}`,
+      traces: storesTraces.value ? `${t('settings.data.tracesHint')} · ≈ ${gb(estimate.value.traces)}` : t('settings.data.tracesHint'),
     })),
     summary: computed(() => {
-      const total = t('settings.data.total', { size: gb(estimate.value.metrics + estimate.value.logs) })
+      const total = t('settings.data.total', { size: gb(estimate.value.metrics + estimate.value.logs + estimate.value.traces) })
       return days.metrics >= 90 && !data.downsample.enabled ? `${total} ${t('settings.data.noDownsample')}` : total
     }),
     async save(key, value, confirm) {

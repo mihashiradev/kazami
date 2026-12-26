@@ -58,6 +58,9 @@ export default {
     timezone: 'Time zone',
     timezoneHint: 'Used for chart labels and the backup schedule',
     timeFormat: 'Time format',
+    traces: 'Traces of requests',
+    tracesHint: 'They show the path of a request through services for programs with OpenTelemetry. You can change this later in the data settings',
+    tracesOn: 'Accept',
   },
 
   owner: {
@@ -90,6 +93,9 @@ export default {
     key: 'Encryption',
     org: 'Organization',
     owner: 'Owner',
+    traces: 'Traces',
+    tracesOn: 'accepted',
+    tracesOff: 'off',
     later: 'in the next steps',
   },
 

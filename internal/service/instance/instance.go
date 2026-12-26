@@ -70,17 +70,19 @@ type HubStatus struct {
 	// Sizes in bytes.
 	MetricsBytes  int64 `json:"metricsBytes" description:"Metrics of all organizations"`
 	LogsBytes     int64 `json:"logsBytes" description:"Logs of all organizations"`
-	SettingsBytes int64 `json:"settingsBytes" description:"The database with everything except metrics and logs"`
+	TracesBytes   int64 `json:"tracesBytes" description:"Traces of all organizations"`
+	SettingsBytes int64 `json:"settingsBytes" description:"The database with everything except metrics, logs and traces"`
 	DiskFree      int64 `json:"diskFree" description:"Free space on the disk of the hub"`
 	DiskTotal     int64 `json:"diskTotal"`
 
 	LogLevel string  `json:"logLevel" enum:"debug,info,warn,error"`
+	Traces   bool    `json:"traces" description:"The hub takes traces"`
 	Updates  Updates `json:"updates"`
 }
 
 // Status measures the hub.
 func (s *Service) Status(_ context.Context) (HubStatus, error) {
-	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Updates: s.Updates()}
+	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Traces: s.Traces.On(), Updates: s.Updates()}
 	keys, err := s.Stores.Keys()
 	if err != nil {
 		return out, err
@@ -91,12 +93,13 @@ func (s *Service) Status(_ context.Context) (HubStatus, error) {
 			continue
 		}
 		orgs[k.Org] = true
-		m, l, err := s.Stores.Size(manager.Key{Org: k.Org})
+		size, err := s.Stores.Size(manager.Key{Org: k.Org})
 		if err != nil {
 			return out, err
 		}
-		out.MetricsBytes += m
-		out.LogsBytes += l
+		out.MetricsBytes += size.Metrics
+		out.LogsBytes += size.Logs
+		out.TracesBytes += size.Traces
 	}
 	files, err := filepath.Glob(filepath.Join(s.o.Dir, "meta.db*"))
 	if err != nil {

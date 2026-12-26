@@ -250,10 +250,10 @@ const source = (id, name, protocol, addr, project, signals, lastMin, tags = []) 
 
 // Signal labels — only for display
 // Signals are identifiers; signalLabel from lib/sources gives the label in the current language
-const SIG = { metrics: 'metrics', logs: 'logs' }
+const SIG = { metrics: 'metrics', logs: 'logs', traces: 'traces' }
 
 export const SOURCES = only([
-  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs], 0, ['shop', 'collector']),
+  source('otel-gateway', 'otel-gateway', 'otlp', '10.0.1.20', 'prod', [SIG.metrics, SIG.logs, SIG.traces], 0, ['shop', 'collector']),
   source('prom-federate', 'prom-federate', 'prometheus', '10.0.1.31:9090', 'prod', [SIG.metrics], 1, ['federation']),
   source('blackbox', 'blackbox-exporter', 'prometheus', '10.0.1.32:9115', 'prod', [SIG.metrics], 1, ['uptime', 'http']),
   source('otel-stage', 'otel-stage', 'otlp', '10.1.0.12', 'stage', [SIG.metrics], 2, ['staging']),

@@ -68,6 +68,11 @@ var (
 		record := shapes(map[int]*shape{5: anyValue, 6: keyValue})
 		return shapes(map[int]*shape{1: shapes(map[int]*shape{1: resource, 2: shapes(map[int]*shape{1: scope, 2: record})})})
 	}()
+	tracesShape = func() *shape {
+		event, link := shapes(map[int]*shape{3: keyValue}), shapes(map[int]*shape{4: keyValue})
+		span := shapes(map[int]*shape{9: keyValue, 11: event, 13: link, 15: leaf})
+		return shapes(map[int]*shape{1: shapes(map[int]*shape{1: resource, 2: shapes(map[int]*shape{1: scope, 2: span})})})
+	}()
 	remoteShape = func() *shape {
 		histogram := shapes(map[int]*shape{8: leaf, 11: leaf})
 		return shapes(map[int]*shape{1: shapes(map[int]*shape{1: leaf, 2: leaf, 3: shapes(map[int]*shape{1: leaf}), 4: histogram}), 3: leaf})

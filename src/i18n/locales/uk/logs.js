@@ -70,6 +70,7 @@ export default {
     collector: 'Колектор',
     journal: 'Журнал',
     context: 'Контекст',
+    trace: 'Трейс',
     filter: 'Лише рядки з цим значенням',
     filterBy: 'Лише рядки з таким самим значенням {field}',
     count: 'Порахувати за цим полем',

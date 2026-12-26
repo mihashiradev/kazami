@@ -130,6 +130,17 @@ Add them after `serve`. `kazami-hub serve --help` shows the full list.
 | `--metrics-addr` | An address with metrics of the hub itself for Prometheus. It has no password and must be closed from outside. |
 | `--syslog-addr ""` | Turns syslog off. `--otlp-grpc-addr` and `--otlp-http-addr` are turned off the same way. |
 
+### Traces of the hub itself
+
+If the interface is slow, the hub can show where the time goes: it can send traces of its own work to any OTLP receiver, itself included. Create an [ingest key](sources#ingest-keys) and give the hub two variables:
+
+```env
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<KEY>
+```
+
+After a restart the service `kazami-hub` appears in **Traces**. The hub does not record how it takes data from agents and programs, so nothing goes in circles.
+
 ## Updating
 
 Once a day the hub asks GitHub about a new version and shows it to the hub owners in **Settings → General → Hub**. It says nothing about your hub and does not update itself.

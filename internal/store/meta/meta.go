@@ -126,6 +126,10 @@ func (s *Store) closePools() error {
 }
 
 func dsn(path string, readOnly bool) string {
+	// The address has no relative paths: ./data would become /data.
+	if full, err := filepath.Abs(path); err == nil {
+		path = full
+	}
 	path = filepath.ToSlash(path)
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path // file:///C:/...

@@ -16,6 +16,7 @@ const rows = computed(() => {
     { id: 'address', label: t('setup.summary.address'), value: INSTANCE.publicUrl.replace(/^https?:\/\//, ''), sub: ENV.url, env: true },
     { id: 'key', label: t('setup.summary.key'), value: `AES-256 · ${INSTANCE.secretKey.fingerprint}`, sub: ENV.key, env: true },
     { id: 'org', step: 'org', typed: true, label: t('setup.summary.org'), value: d.org.name.trim(), sub: d.org.slug && `${d.org.slug} · ${d.org.timezone}` },
+    { id: 'traces', step: 'org', label: t('setup.summary.traces'), value: t(d.traces ? 'setup.summary.tracesOn' : 'setup.summary.tracesOff') },
     { id: 'owner', step: 'owner', typed: true, label: t('setup.summary.owner'), value: d.owner.name.trim(), sub: d.owner.email.trim() },
   ].map((r) => {
     const pending = r.step && !reached(r.step)

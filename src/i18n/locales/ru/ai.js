@@ -146,6 +146,7 @@ export default {
       stepHosts: 'Хосты: {online} из {total} на связи',
       stepContainers: 'Контейнеры с проблемами: {n}',
       stepErrors: 'Ошибки в логах за час: {n}',
+      stepTraces: 'Запросы с ошибкой за час: {n}',
       errChart: 'Ошибки в логах по проектам',
       diskChart: 'Диск db-01 vs порог',
       rootPartition: 'корневой раздел',

@@ -12,6 +12,7 @@ import {
   Bell,
   Megaphone,
   Waypoints,
+  Workflow,
   Layers,
   Signpost,
   UserRound,
@@ -38,7 +39,8 @@ const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, ke
 const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
 
 // workloads — what the organization put in the menu: services or containers. The other list is on the neighbouring tab
-export const mainNav = (workloads) => [
+// traces — the hub accepts traces: this section can be turned off
+export const mainNav = (workloads, traces) => [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
@@ -46,6 +48,7 @@ export const mainNav = (workloads) => [
   { to: '/checks', label: t('nav.checks'), icon: HeartPulse, keywords: t('nav.kw.checks'), also: ['/status-pages'] },
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
+  ...(traces ? [{ to: '/traces', label: t('nav.traces'), icon: Workflow, keywords: t('nav.kw.traces') }] : []),
   { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts'), also: ['/notifications'] },
 ]
 

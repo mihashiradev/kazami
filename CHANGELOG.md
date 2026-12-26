@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Traces
+
+**Read before updating**
+
+- The hub now takes traces over OTLP and keeps them for 7 days. Programs that were sending them all along start to take disk space. The owners of the hub can turn traces off in "Settings → Data and backups", then programs get a refusal as before.
+- Spans of requests give the metrics `traces_spanmetrics_calls_total` and `traces_spanmetrics_duration_seconds`, which add series to a project. At most 200 names of operations are counted, the rest become `other`. If a Collector sends such metrics itself, the hub does not count them.
+
+**New**
+
+- The section **Traces** has a map of requests by time and duration, a list and a summary of operations. Drag over the map to see only the slow or the failed ones. Search knows words, attributes, comparisons such as `duration:>500ms` and exclusions.
+- The page of a trace has all steps on one time axis, how long every service worked itself, the error and attributes of a step, and the log lines of the request.
+- A log line with `trace_id` opens its trace, and a part of a chart of a service opens the requests of that time.
+- A service has charts of requests, errors and response time as soon as it sends traces, without HTTP metrics of its own.
+- A request that went through a project you have no access to shows its open part and marks the gap.
+- Kazami AI and the MCP server search traces and read them. Secrets in attributes are masked, and the switch for log lines now covers traces too.
+- Traces are kept for 1, 3, 7 or 14 days. They are not in backups until you turn it on.
+- The hub can send traces of its own work, to itself too: set `OTEL_EXPORTER_OTLP_ENDPOINT`. It is off by default.
+
+**Fixed**
+
+- Commands such as `kazami-hub backup` and `restore` did not find the hub by a relative `--data-dir`.
+
 ### Uptime checks and the status page
 
 - Checks ask a site, a port, an address or a DNS record every half a minute. The list shows the state, the last 30 days, the response time and how long the certificate has left. The page of a check has the parts of the response time, 90 days and every failure with its reason.

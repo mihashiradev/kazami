@@ -363,10 +363,10 @@ func (s *Service) copy(ctx context.Context, b db.AddBackupParams, row db.BackupS
 		return backup.Result{}, &remoteError{err}
 	}
 	return backup.Job{
-		To: remote{to}, Keys: s.Keys, Log: s.Log, Hub: hub.Uid, Version: version.Version, Now: time.UnixMilli(b.StartedAt), Contents: b.Contents, Keep: int(row.Keep),
+		To: remote{to}, Keys: s.Keys, Log: s.Log, Hub: hub.Uid, Version: version.Version, Now: time.UnixMilli(b.StartedAt), Contents: b.Contents, Traces: row.Traces, Keep: int(row.Keep),
 		Tmp: filepath.Join(s.tmp(), tmpPrefix+b.ID), Meta: s.Store.Snapshot, Stores: stores,
-		Snapshot: func(ctx context.Context, one backup.Store, dir string, logs bool) error {
-			return s.Stores.Snapshot(ctx, manager.Key{Org: one.Org, Store: one.Store}, dir, logs)
+		Snapshot: func(ctx context.Context, one backup.Store, dir string) error {
+			return s.Stores.Snapshot(ctx, manager.Key{Org: one.Org, Store: one.Store}, dir, manager.Parts{Logs: b.Contents == backup.All, Traces: row.Traces})
 		},
 		Progress: func(p backup.Progress) {
 			s.mu.Lock()

@@ -24,6 +24,7 @@ import (
 const (
 	metricsDays = 30
 	logsDays    = 14
+	tracesDays  = 7
 )
 
 // Apply writes the whole draft in one transaction. begin is called once the draft is
@@ -36,6 +37,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 	if err := in.normalize(); err != nil {
 		return err
 	}
+	traces := in.Traces == nil || *in.Traces
 	// The wizard ends signed in, "remembered" on this device.
 	orgID, ownerID := id.New(), id.New()
 	sess, session := s.auth.Prepare(c, ownerID, true, 0)
@@ -49,7 +51,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 	var done []string
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		// First of all: a second wizard must fail before it writes anything.
-		if n, err := q.MarkConfigured(ctx, db.MarkConfiguredParams{ConfiguredAt: &ms, DefaultTz: in.Org.Timezone, UpdatedAt: ms}); err != nil {
+		if n, err := q.MarkConfigured(ctx, db.MarkConfiguredParams{ConfiguredAt: &ms, DefaultTz: in.Org.Timezone, Traces: traces, UpdatedAt: ms}); err != nil {
 			return err
 		} else if n == 0 {
 			return errConfigured()
@@ -94,7 +96,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 		if err := q.CreateMailSettings(ctx, post); err != nil {
 			return err
 		}
-		if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: metricsDays, LogsDays: logsDays, UpdatedAt: ms}); err != nil {
+		if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: metricsDays, LogsDays: logsDays, TracesDays: tracesDays, UpdatedAt: ms}); err != nil {
 			return err
 		}
 		backup := db.UpsertBackupSettingsParams{Timezone: in.Org.Timezone, Provider: objstore.AWS, Config: "{}", UpdatedAt: ms}
@@ -130,6 +132,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 	if err != nil {
 		return err
 	}
+	s.Traces.Set(traces)
 	s.configured.Store(true)
 	for _, task := range done {
 		progress(task)

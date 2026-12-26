@@ -30,7 +30,7 @@ function fieldsOf(line) {
   const hit = known.get(line)
   if (hit?.by === patterns.value) return hit.fields
   const own = patterns.value.filter((p) => p.type === line.src.type && p.name === line.src.name && (p.project ?? '') === (line.src.project?.id ?? ''))
-  const fields = lineFields(line.msg, own.map((p) => p.pattern))
+  const fields = { ...lineFields(line.msg, own.map((p) => p.pattern)), ...Object.fromEntries((line.attrs ?? []).map(([k, value]) => [k, { value }])) }
   known.set(line, { by: patterns.value, fields })
   return fields
 }

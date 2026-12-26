@@ -1,4 +1,4 @@
-// Package telemetry answers questions about metrics and logs: queries, the catalog and the volume
+// Package telemetry answers questions about metrics, logs and traces: queries, the catalog and the volume
 // of data.
 package telemetry
 
@@ -20,21 +20,23 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/internal/store/traces"
 )
 
-// Service reads metrics and logs.
+// Service reads metrics, logs and traces.
 type Service struct {
 	*core.Core
 	engine *metrics.Engine
 	flight *flight
 	logs   *logs.Engine
+	traces *traces.Engine
 	// Meter makes metrics of new lines by the rules of log_metrics.
 	Meter *logmeter.Meter
 }
 
 // New makes the service. memory is the limit of the hub in bytes, 0 if there is none.
 func New(c *core.Core, engine *logs.Engine, memory int64) *Service {
-	return &Service{Core: c, engine: metrics.NewEngine(c.Log, max(4, runtime.GOMAXPROCS(0)), memory), flight: newFlight(c.Now), logs: engine, Meter: logmeter.New()}
+	return &Service{Core: c, engine: metrics.NewEngine(c.Log, max(4, runtime.GOMAXPROCS(0)), memory), flight: newFlight(c.Now), logs: engine, traces: traces.NewEngine(), Meter: logmeter.New()}
 }
 
 // place is a store that the caller may read.

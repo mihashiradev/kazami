@@ -187,9 +187,9 @@ A **service** is one program, such as an API or a database, however many contain
 - **Docker Compose and Podman** — a service of the compose file. Several of its containers on one server are one service.
 - **Docker Swarm** — a service of a stack with its containers on all servers.
 - **A container without Compose** — a service named after the container.
-- **OTLP** — a program that sends its own metrics and logs, by its `service.name`.
+- **OTLP** — a program that sends its own metrics, logs and traces, by its `service.name`.
 
-The page of a service has requests, the load of all its containers and logs on one time axis. Requests, errors and response time are there if the program sends HTTP metrics over OTLP. Below the charts are frequent errors from the logs, on the right are events, hosts, containers and sources of data. **“2 of 3 containers running”** counts the containers that Kazami has found: a removed one leaves both numbers.
+The page of a service has requests, the load of all its containers and logs on one time axis. Requests, errors and response time are there if the program sends traces or HTTP metrics over OTLP. Below the charts are frequent errors from the logs, on the right are events, hosts, containers and sources of data. **“2 of 3 containers running”** counts the containers that Kazami has found: a removed one leaves both numbers.
 
 ### Metrics of databases and nginx
 

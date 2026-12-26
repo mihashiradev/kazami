@@ -30,14 +30,15 @@ type Job struct {
 	Version  string
 	Now      time.Time
 	Contents string
-	Keep     int // how many backups to leave, 0 leaves all
+	Traces   bool // copy traces too, if there is any data in the backup
+	Keep     int  // how many backups to leave, 0 leaves all
 	// Tmp is a new directory on the disk of the data. The job deletes it.
 	Tmp string
 	// Meta writes a copy of the database to a new file.
 	Meta func(ctx context.Context, path string) error
 	// Stores are the stores to copy, Snapshot makes links to the files of one of them.
 	Stores   []Store
-	Snapshot func(ctx context.Context, s Store, dir string, logs bool) error
+	Snapshot func(ctx context.Context, s Store, dir string) error
 	// Progress is called from time to time.
 	Progress func(Progress)
 }
@@ -76,7 +77,7 @@ func (j Job) Run(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 	w := &writer{Job: j, known: map[string]int64{}, before: map[string]File{}}
-	w.list = Manifest{Format: format, Hub: j.Hub, Version: j.Version, CreatedAt: j.Now.UTC(), Contents: j.Contents, Stores: []Store{}, Files: []File{}}
+	w.list = Manifest{Format: format, Hub: j.Hub, Version: j.Version, CreatedAt: j.Now.UTC(), Contents: j.Contents, Traces: j.Traces && j.Contents != Settings, Stores: []Store{}, Files: []File{}}
 	name := Found{Hub: j.Hub, Name: j.Now.UTC().Format(nameFormat), Key: j.Keys.ID().String()}
 
 	if err := retry(ctx, func() error {
@@ -153,7 +154,7 @@ func (w *writer) report() {
 func (w *writer) store(ctx context.Context, s Store) error {
 	dir := filepath.Join(w.Tmp, filepath.FromSlash(s.Dir()))
 	defer func() { _ = os.RemoveAll(filepath.Join(w.Tmp, dataDir)) }()
-	if err := w.Snapshot(ctx, s, dir, w.Contents == All); err != nil {
+	if err := w.Snapshot(ctx, s, dir); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

@@ -16,6 +16,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/presets"
 	"github.com/mihashiradev/kazami/internal/programs"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
@@ -485,7 +486,6 @@ func plus(to **float64, v float64) {
 }
 
 const (
-	httpRequests = "http_server_request_duration_seconds"
 	// Programs send their metrics once a minute, so there are a few of them in this time.
 	httpWindow = "5m"
 	instances  = "3m"
@@ -534,19 +534,16 @@ func (s *Service) gauge(ctx context.Context, m *core.Membership, f *fleet, list 
 			}
 		}
 	}
-	rate := func(filter string) string {
-		return fmt.Sprintf(`sum by (project, job) (rate(%s_count%s[%s]))`, httpRequests, filter, httpWindow)
-	}
 	failed := map[*Program]float64{}
-	read(rate(""), func(p *Program, _ map[string]string, v float64) { plus(&p.Requests.Rate, v) })
-	read(rate(`{http_response_status_code=~"5.."}`), func(p *Program, _ map[string]string, v float64) { failed[p] += v })
+	read(presets.Requests("project, job", httpWindow), func(p *Program, _ map[string]string, v float64) { plus(&p.Requests.Rate, v) })
+	read(presets.Failed("project, job", httpWindow), func(p *Program, _ map[string]string, v float64) { failed[p] += v })
 	for _, p := range jobs {
 		if all := p.Requests.Rate; all != nil && *all > 0 {
 			share := failed[p] / *all * 100
 			p.Requests.Errors = &share
 		}
 	}
-	read(fmt.Sprintf(`histogram_quantile(0.95, sum by (le, project, job) (rate(%s_bucket[%s])))`, httpRequests, httpWindow), func(p *Program, _ map[string]string, v float64) {
+	read(presets.Latency("project, job", httpWindow), func(p *Program, _ map[string]string, v float64) {
 		if p.Requests.Latency == nil || *p.Requests.Latency < v {
 			p.Requests.Latency = &v
 		}

@@ -146,7 +146,8 @@ function seeds() {
       lastTest: { ok: true, at: now - 12 * DAY, by: demoName('anna') },
     },
     data: {
-      retention: { metrics: 30, logs: 14 },
+      traces: true, // the hub accepts traces
+      retention: { metrics: 30, logs: 14, traces: 7 },
       downsample: { enabled: true, afterDays: 7, step: '5m' },
       backups: {
         enabled: byAmount(true, { min: false, empty: false }),
@@ -183,6 +184,7 @@ function load() {
         saved.data.backups.storage = storageSeed()
         delete saved.data.backups.target
       }
+      if (saved.data?.retention) saved.data.retention.traces ??= 7 // saved before traces appeared
       // Demo data saved in another language goes to the current one; what people wrote themselves is left alone
       const oncall = saved.roles?.find((r) => r.id === 'oncall')
       if (oncall) {

@@ -73,6 +73,7 @@ type Manifest struct {
 	Version   string    `json:"version"` // of the program
 	CreatedAt time.Time `json:"createdAt"`
 	Contents  string    `json:"contents"`
+	Traces    bool      `json:"traces,omitempty"`
 	Stores    []Store   `json:"stores"`
 	// Skipped are the stores that could not be read.
 	Skipped []string `json:"skipped,omitempty"`

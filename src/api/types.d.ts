@@ -724,6 +724,55 @@ export interface paths {
         };
         trace?: never;
     };
+    "/instance/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn parts of the hub on and off
+         * @description Only for owners of the first organization of the hub
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Modules"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/instance/status": {
         parameters: {
             query?: never;
@@ -766,6 +815,51 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/instance/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the traces of all organizations now
+         * @description Only for owners of the first organization of the hub
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -9109,6 +9203,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/traces/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count spans by time and duration */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TraceHistogramIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TraceHistogram"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/traces/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count spans by service and name */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TraceOperationsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperationList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/traces/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find traces by their spans */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["SearchTracesIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TracePage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/traces/{trace}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A trace with all its spans */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    trace: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Trace"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/users": {
         parameters: {
             query?: never;
@@ -9787,6 +10082,8 @@ export interface components {
             /** @description HH:MM */
             time: string;
             timezone: string;
+            /** @description Whether backups with data have traces too */
+            traces: boolean;
             /** Format: int64 */
             version: number;
         };
@@ -10400,6 +10697,8 @@ export interface components {
             timezone: string;
             /** @enum {string} */
             tint: "blue" | "green" | "orange" | "ink";
+            /** @description The hub takes traces */
+            traces: boolean;
             /** Format: int64 */
             version: number;
             /**
@@ -10488,7 +10787,7 @@ export interface components {
             agentImage: string;
             /** @description Host and port of OTLP/gRPC without TLS, empty if it is off */
             otlpGrpc: string;
-            /** @description Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it */
+            /** @description Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it */
             otlpHttp: string;
             /** @description Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub */
             pin: string;
@@ -10717,11 +11016,18 @@ export interface components {
             metricsBytes: number;
             /**
              * Format: int64
-             * @description The database with everything except metrics and logs
+             * @description The database with everything except metrics, logs and traces
              */
             settingsBytes: number;
             /** Format: date-time */
             startedAt: string;
+            /** @description The hub takes traces */
+            traces: boolean;
+            /**
+             * Format: int64
+             * @description Traces of all organizations
+             */
+            tracesBytes: number;
             updates: components["schemas"]["Updates"];
             version: string;
         };
@@ -10760,6 +11066,8 @@ export interface components {
         Input: {
             org: components["schemas"]["OrgInput"];
             owner: components["schemas"]["OwnerInput"];
+            /** @description Whether the hub takes traces, yes by default */
+            traces?: null | boolean;
         };
         Instance: {
             configured: boolean;
@@ -11372,6 +11680,10 @@ export interface components {
             /** @enum {string} */
             provider: "anthropic" | "openai" | "google" | "local";
         };
+        Modules: {
+            /** @description Take traces of all organizations */
+            traces?: null | boolean;
+        };
         NewKey: {
             /** Format: date-time */
             createdAt: string;
@@ -11435,6 +11747,24 @@ export interface components {
             quietTo?: null | string;
             telegram?: null | boolean;
         };
+        Operation: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            errors: number;
+            /** @enum {string} */
+            kind: "server" | "client" | "producer" | "consumer" | "internal";
+            name: string;
+            /** Format: int64 */
+            p50Ns: number;
+            /** Format: int64 */
+            p95Ns: number;
+            project: null | string;
+            service: string;
+        };
+        OperationList: {
+            items: components["schemas"]["Operation"][];
+        };
         Options: {
             /** @description DNS: a value that has to be in the answer */
             expect?: string;
@@ -11487,6 +11817,8 @@ export interface components {
             timezone: string;
             /** @enum {string} */
             tint: "blue" | "green" | "orange" | "ink";
+            /** @description The hub takes traces */
+            traces: boolean;
             /**
              * Format: int64
              * @description 0 is Sunday, 1 is Monday
@@ -11954,6 +12286,13 @@ export interface components {
              * @description Space that the metrics of the organization take now
              */
             metricsBytes: number;
+            /**
+             * Format: int64
+             * @description Days. Projects have no term of their own for traces
+             */
+            traces: number;
+            /** Format: int64 */
+            tracesBytes: number;
             /** Format: int64 */
             version: number;
         };
@@ -12282,6 +12621,48 @@ export interface components {
             to: string;
             type?: ("container" | "system" | "service" | "file")[];
         };
+        SearchTracesIn: {
+            /** @description Look at all spans. Otherwise only at requests that came to a service from outside */
+            all?: boolean;
+            /**
+             * Format: date-time
+             * @description The value of next of the last page
+             */
+            before?: null | string;
+            /** Format: date-time */
+            from: string;
+            /** @description 50 by default */
+            limit?: number;
+            /**
+             * Format: double
+             * @description The longest duration, not included; 0 means no limit
+             */
+            maxMs?: number;
+            /**
+             * Format: double
+             * @description The shortest duration of a span in milliseconds
+             */
+            minMs?: number;
+            /** @description The whole name of a span */
+            name?: string;
+            /**
+             * @description New ones first by default. The slow ones have no pages
+             * @enum {string}
+             */
+            order?: "new" | "slow";
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Conditions that all have to fit: http.route:/cart, duration:>500ms, http.response.status_code:>=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span */
+            query?: string;
+            service?: string[];
+            /** @enum {string} */
+            status?: "" | "ok" | "error";
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+        };
         SecretKey: {
             bits: number;
             /** @description Only while the hub is not configured */
@@ -12371,6 +12752,7 @@ export interface components {
             /** @description HH:MM */
             time?: null | string;
             timezone?: null | string;
+            traces?: null | boolean;
         };
         SetMailIn: {
             enabled?: null | boolean;
@@ -12393,6 +12775,7 @@ export interface components {
             downsample?: components["schemas"]["DownsamplePatch"];
             logs?: null | number;
             metrics?: null | number;
+            traces?: null | number;
         };
         SetSSOIn: {
             claimEmail?: null | string;
@@ -12507,7 +12890,7 @@ export interface components {
             /** @description Active series */
             series: number;
             /** @enum {array} */
-            signals: "metrics" | "logs";
+            signals: "metrics" | "logs" | "traces";
             /** @enum {string} */
             state: "ok" | "unknown" | "stale" | "error" | "paused" | "revoked" | "rejected";
             tags: string[];
@@ -12520,6 +12903,23 @@ export interface components {
         };
         SourceSettingsIn: {
             syslogUnknown: boolean;
+        };
+        SpanRef: {
+            /** Format: int64 */
+            durationNs: number;
+            id: string;
+            /** @enum {string} */
+            kind: "server" | "client" | "producer" | "consumer" | "internal";
+            name: string;
+            project: null | string;
+            service: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * @description Empty if the program has not told
+             * @enum {string}
+             */
+            status: "" | "ok" | "error";
         };
         Spent: {
             /** Format: double */
@@ -12563,7 +12963,7 @@ export interface components {
         };
         StepType2: {
             /** @enum {string} */
-            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "checks" | "search" | "chart";
+            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "traces" | "trace" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "checks" | "search" | "chart";
             link: components["schemas"]["Link"];
             /** @description The query or the name of what was looked at, may be empty */
             text: string;
@@ -12691,6 +13091,8 @@ export interface components {
             timezone: string;
             /** @enum {string} */
             tint: "blue" | "green" | "orange" | "ink";
+            /** @description The hub takes traces */
+            traces: boolean;
             /**
              * Format: int64
              * @description 0 is Sunday, 1 is Monday
@@ -12796,6 +13198,194 @@ export interface components {
         };
         TokenList: {
             items: components["schemas"]["Token"][];
+        };
+        Trace: {
+            /** @description There are more spans than here */
+            cut: boolean;
+            /** Format: int64 */
+            durationNs: number;
+            errors: number;
+            id: string;
+            services: components["schemas"]["TraceShare"][];
+            /** @description Every span comes after its parent, before the next one of the same level */
+            spans: components["schemas"]["TraceSpan"][];
+            /** Format: date-time */
+            start: string;
+            warnings: components["schemas"]["Warning"][];
+        };
+        TraceEvent: {
+            attrs: {
+                [key: string]: string;
+            };
+            name: string;
+            /**
+             * Format: int64
+             * @description From the start of the trace
+             */
+            offsetNs: number;
+        };
+        TraceHistogram: {
+            /** @description Where every band of durations begins, milliseconds. The last one has no end */
+            bands: number[];
+            /** @description Number of the step, number of the band, spans, spans with an error */
+            cells: number[][];
+            /** Format: int64 */
+            errors: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: int64 */
+            spans: number;
+            /** Format: int64 */
+            stepMs: number;
+            warnings: components["schemas"]["Warning"][];
+        };
+        TraceHistogramIn: {
+            /** @description Look at all spans. Otherwise only at requests that came to a service from outside */
+            all?: boolean;
+            buckets: number;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: double
+             * @description The longest duration, not included; 0 means no limit
+             */
+            maxMs?: number;
+            /**
+             * Format: double
+             * @description The shortest duration of a span in milliseconds
+             */
+            minMs?: number;
+            /** @description The whole name of a span */
+            name?: string;
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Conditions that all have to fit: http.route:/cart, duration:>500ms, http.response.status_code:>=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span */
+            query?: string;
+            service?: string[];
+            /** @enum {string} */
+            status?: "" | "ok" | "error";
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+        };
+        TraceHit: {
+            /** Format: int64 */
+            durationNs: number;
+            /** @description Spans with an error */
+            errors: number;
+            /** @description The longest of the spans that fit */
+            found: components["schemas"]["SpanRef"];
+            id: string;
+            /** @description Where the trace begins, null if this span is not here */
+            root: components["schemas"]["SpanRef"];
+            /** @description The first one is where the trace begins */
+            services: components["schemas"]["TraceShare"][];
+            spans: number;
+            /** Format: date-time */
+            start: string;
+        };
+        TraceLink: {
+            attrs: {
+                [key: string]: string;
+            };
+            spanId: string;
+            traceId: string;
+        };
+        TraceOperationsIn: {
+            /** @description Look at all spans. Otherwise only at requests that came to a service from outside */
+            all?: boolean;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: double
+             * @description The longest duration, not included; 0 means no limit
+             */
+            maxMs?: number;
+            /**
+             * Format: double
+             * @description The shortest duration of a span in milliseconds
+             */
+            minMs?: number;
+            /** @description The whole name of a span */
+            name?: string;
+            /** @description Short names of projects, - for data without a project */
+            project?: string[];
+            /** @description Conditions that all have to fit: http.route:/cart, duration:>500ms, http.response.status_code:>=500, db.system:postgres*, -name:value, field:* for any value. A word alone is a part of the name of a span */
+            query?: string;
+            service?: string[];
+            /** @enum {string} */
+            status?: "" | "ok" | "error";
+            /**
+             * Format: date-time
+             * @description Included
+             */
+            to: string;
+        };
+        TracePage: {
+            /**
+             * Format: date-time
+             * @description The value of "before" for the next page, null if this is the last one
+             */
+            next: null | string;
+            traces: components["schemas"]["TraceHit"][];
+            warnings: components["schemas"]["Warning"][];
+        };
+        TraceShare: {
+            /** Format: int64 */
+            ownNs: number;
+            service: string;
+        };
+        TraceSpan: {
+            attrs: {
+                [key: string]: string;
+            };
+            container: string;
+            depth: number;
+            /** @description Attributes, events and links that are not stored */
+            dropped: number;
+            /** Format: int64 */
+            durationNs: number;
+            events: components["schemas"]["TraceEvent"][];
+            /** @description The parent is not here: it has not come, or the caller may not see its project */
+            gap: boolean;
+            host: string;
+            id: string;
+            /** @enum {string} */
+            kind: "server" | "client" | "producer" | "consumer" | "internal";
+            links: components["schemas"]["TraceLink"][];
+            /** @description Text of the error */
+            message: string;
+            name: string;
+            namespace: string;
+            /**
+             * Format: int64
+             * @description From the start of the trace
+             */
+            offsetNs: number;
+            /**
+             * Format: int64
+             * @description Without the time of the spans inside
+             */
+            ownNs: number;
+            /** @description Empty if the trace begins here */
+            parentId: string;
+            project: null | string;
+            /** @description Attributes of the program */
+            resource: {
+                [key: string]: string;
+            };
+            /** @description The library that has made the span */
+            scope: string;
+            service: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * @description Empty if the program has not told
+             * @enum {string}
+             */
+            status: "" | "ok" | "error";
         };
         Tried: {
             cert: components["schemas"]["Cert"];
@@ -13064,6 +13654,13 @@ export interface components {
             retentionDays: number;
             /** @description Active series */
             series: number;
+            /** Format: int64 */
+            tracesBytes: number;
+            /**
+             * Format: int64
+             * @description The same for traces, a project has no term of its own for them
+             */
+            tracesRetentionDays: number;
         };
         User: {
             /**

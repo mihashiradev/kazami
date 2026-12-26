@@ -1,4 +1,4 @@
-package logs
+package vlog
 
 import (
 	"bytes"
@@ -34,12 +34,12 @@ func Setup(log *slog.Logger, memory int64) error {
 		"memory.allowedBytes": strconv.FormatInt(cache, 10), "loggerLevel": "WARN", "loggerDisableTimestamps": "true", "loggerMaxArgLen": "300",
 	} {
 		if err := flag.Set(name, value); err != nil {
-			return fmt.Errorf("set up the storage of logs: %w", err)
+			return fmt.Errorf("set up the storage: %w", err)
 		}
 	}
 	if !flag.Parsed() {
 		if err := flag.CommandLine.Parse(nil); err != nil {
-			return fmt.Errorf("set up the storage of logs: %w", err)
+			return fmt.Errorf("set up the storage: %w", err)
 		}
 	}
 	logger.SetOutputForTests(journal{log}) // there is no other way to set the output
@@ -59,6 +59,6 @@ func (j journal) Write(line []byte) (int, error) {
 	if parts[0] == "warn" {
 		level = slog.LevelWarn
 	}
-	j.log.Log(context.Background(), level, "storage of logs: "+parts[2], "at", parts[1])
+	j.log.Log(context.Background(), level, "storage: "+parts[2], "at", parts[1])
 	return len(line), nil
 }

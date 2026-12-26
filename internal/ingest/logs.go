@@ -396,7 +396,7 @@ func (s *Service) RunCounts(ctx context.Context) error {
 	}
 }
 
-// WriteCounts writes the numbers of lines and what sources have sent once.
+// WriteCounts writes the numbers of lines and requests and what sources have sent once.
 func (s *Service) WriteCounts(ctx context.Context) {
 	now := s.Now()
 	s.saveActivity(ctx, now)
@@ -418,7 +418,17 @@ func (s *Service) WriteCounts(ctx context.Context) {
 			todo[store] = append(todo[store], one)
 		}
 	}
+	asked := map[manager.Key]bool{}
+	s.requestSeries(now, func(store manager.Key, one metrics.Series) {
+		asked[store] = true
+		todo[store] = append(todo[store], one)
+	})
 	s.mu.Unlock()
+	for store := range asked {
+		if err := s.describe(ctx, store, requestMeta); err != nil && !errors.Is(err, manager.ErrUnknown) && ctx.Err() == nil {
+			s.Log.ErrorContext(ctx, "descriptions of metrics of requests are not saved", "error", err)
+		}
+	}
 	for store, found := range s.Meter.Take(now, countEvery) {
 		todo[store] = append(todo[store], found.Series...)
 		list := make([]Meta, len(found.Meta))
@@ -438,9 +448,10 @@ func (s *Service) WriteCounts(ctx context.Context) {
 		if errors.Is(err, manager.ErrUnknown) {
 			s.mu.Lock()
 			delete(s.counts, store)
+			delete(s.requests, store)
 			s.mu.Unlock()
 		} else if err != nil && ctx.Err() == nil {
-			s.Log.ErrorContext(ctx, "numbers of log lines are not saved", "error", err)
+			s.Log.ErrorContext(ctx, "numbers of log lines and requests are not saved", "error", err)
 		}
 	}
 }

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// pool keeps the open stores of one kind: metrics or logs.
+// pool keeps the open stores of one kind: metrics, logs or traces.
 type pool[S interface{ Close() error }] struct {
 	kind    string // also the name of the directory
 	log     *slog.Logger

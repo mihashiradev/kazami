@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { ArrowUpRight, Filter, Sigma, TextSelect, X } from 'lucide-vue-next'
+import { ArrowUpRight, Filter, Sigma, TextSelect, Workflow, X } from 'lucide-vue-next'
 import { useLogPatterns } from '@backend/logPatterns'
+import { tracesOn } from '@backend/traces'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
@@ -9,6 +10,7 @@ import PatternEditor from '@/components/logs/PatternEditor.vue'
 import { TYPES } from '@/lib/logFields'
 import { lineFields } from '@/lib/logPattern'
 import { clockSec, stamp } from '@/lib/time'
+import { TRACE_ID, traceLink } from '@/lib/traces'
 import { t } from '@/i18n'
 
 // Line details: full text, source fields and context, that is what the same
@@ -37,6 +39,13 @@ const parsed = computed(() => {
   const sent = (props.line.attrs ?? []).map(([key, value]) => ({ key, value: String(value) }))
   const found = Object.entries(lineFields(props.line.msg, own.value.map((p) => p.pattern))).map(([key, { value }]) => ({ key, value }))
   return [...sent, ...found.filter((f) => !sent.some((x) => x.key === f.key))].slice(0, MAX_FIELDS)
+})
+
+// A line knows its request, from it the whole path opens. Libraries name the field differently: trace_id, traceId
+const valueOf = (name) => parsed.value.find((f) => name.test(f.key))?.value ?? ''
+const trace = computed(() => {
+  const id = valueOf(/^trace_?id$/i).toLowerCase()
+  return tracesOn.value && TRACE_ID.test(id) ? traceLink(id, valueOf(/^span_?id$/i).toLowerCase()) : null
 })
 
 const fields = computed(() => {
@@ -86,6 +95,7 @@ watch(
     <div class="log-details__actions">
       <button type="button" @click="emit('only-source')"><Filter :size="13" />{{ t('logs.details.onlySource') }}</button>
       <RouterLink v-if="src.link" :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'service' ? t('logs.details.source') : t('logs.details.host') }}</RouterLink>
+      <RouterLink v-if="trace" :to="trace"><Workflow :size="13" />{{ t('logs.details.trace') }}</RouterLink>
       <button v-if="canEdit(projectId)" type="button" @click="editor = true"><TextSelect :size="13" />{{ t('logs.pattern.make') }}</button>
     </div>
 

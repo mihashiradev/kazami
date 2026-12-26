@@ -134,6 +134,7 @@ function build(tel) {
           rawSeries,
           pointsPerSec: s.interval ? series / s.interval : 0,
           linesPerSec: s.logs?.linesPerSec ?? 0,
+          spansPerSec: s.traces?.spansPerSec ?? 0,
         }
       })
   })
@@ -164,6 +165,10 @@ function build(tel) {
           const k = shape(i, 0.35)
           return k == null || !s.linesPerSec ? (k == null ? null : 0) : s.linesPerSec * k
         }),
+        spans: Array.from({ length: p.points }, (_, i) => {
+          const k = shape(i, 0.25)
+          return k == null || !s.spansPerSec ? (k == null ? null : 0) : s.spansPerSec * k
+        }),
       }
     }
     return out
@@ -183,6 +188,7 @@ function build(tel) {
     return {
       points: live.reduce((a, s) => a + s.pointsPerSec, 0),
       lines: live.reduce((a, s) => a + s.linesPerSec, 0),
+      spans: live.reduce((a, s) => a + s.spansPerSec, 0),
       series: sources.value.filter((s) => s.status !== 'paused').reduce((a, s) => a + s.series, 0),
     }
   })
@@ -347,8 +353,8 @@ export function useSources() {
       const r = seeded(`${kind}${Date.now()}`)
       const source = {
         id: uid('src-'), name: kind === 'otlp' ? 'otel-collector' : 'prometheus', protocol: kind === 'otlp' ? 'otlp' : 'prometheus', addr: `10.0.${4 + Math.floor(r() * 4)}.${10 + Math.floor(r() * 200)}`,
-        project, signals: kind === 'otlp' ? ['metrics', 'logs'] : ['metrics'], lastMin: 0, tags: [], kind, transport: 'HTTP', interval: tpl.interval, version: tpl.version,
-        firstSeen: new Date().toISOString().slice(0, 10), token: key, logs: kind === 'otlp' ? { services: [], linesPerSec: 6 } : undefined, resource: tpl.resource, families: tpl.families,
+        project, signals: kind === 'otlp' ? ['metrics', 'logs', 'traces'] : ['metrics'], lastMin: 0, tags: [], kind, transport: 'HTTP', interval: tpl.interval, version: tpl.version,
+        firstSeen: new Date().toISOString().slice(0, 10), token: key, logs: kind === 'otlp' ? { services: [], linesPerSec: 6 } : undefined, traces: kind === 'otlp' ? { services: [], spansPerSec: 4 } : undefined, resource: tpl.resource, families: tpl.families,
       }
       state.added.push({ ...source, addedAt: Date.now() })
       return source

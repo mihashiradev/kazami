@@ -7,6 +7,7 @@ import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { incidentOf, pagePoints } from '@/data/laneMock'
 import { eventsOf, frequentLines, lanesOf, statesOf } from '@/data/serviceDetailMock'
+import { hasTraces } from '@/data/tracesMock'
 import { CONNECTED, EXTRA_SERVICES, RULES_ON, requestMetrics, rowsByExpr, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
 import { SERVICE_STATE, classify, neighboursOf } from '@/lib/services'
@@ -16,6 +17,7 @@ import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
 import { addServiceSource, useSources } from './sources'
+import { tracesOn } from './traces'
 
 // Services on demo data. Connected, added and linked services live until the page is reloaded
 
@@ -290,6 +292,8 @@ export function useServicePage(id) {
     neighbours: of((x) => neighboursOf(rows.value, x)),
     /** Filters of this service in "Logs" */
     logQuery: of((x) => ({ name: x.name, project: x.project.id }), {}),
+    /** Filters of this service in "Traces"; null — it does not send them */
+    traceQuery: of((x) => (tracesOn.value && hasTraces(x.name) ? { service: x.name, project: x.project.id } : null), null),
     rules,
     canRule: canSet,
     setRules: set,

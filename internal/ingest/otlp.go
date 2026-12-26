@@ -236,18 +236,12 @@ func answerStatus(w http.ResponseWriter, kind string, st *status.Status, err err
 	_, _ = w.Write(body) //nolint:gosec // protobuf or JSON, never HTML
 }
 
-// Traces answers programs that send traces: the hub does not store them.
-func (s *Service) Traces(w http.ResponseWriter, _ *http.Request) {
-	s.refusals.WithLabelValues(string(NoTracesHere)).Inc()
-	http.Error(w, "the hub does not accept traces", http.StatusNotFound)
-}
-
 // Handler serves OTLP/HTTP on its own port.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/metrics", s.OTLPMetrics)
 	mux.HandleFunc("POST /v1/logs", s.OTLPLogs)
-	mux.HandleFunc("/v1/traces", s.Traces)
+	mux.HandleFunc("POST /v1/traces", s.Traces)
 	return mux
 }
 
@@ -368,15 +362,13 @@ func (s *Service) GRPC() *grpc.Server {
 		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionIdle: 15 * time.Minute}),
 		grpc.UnknownServiceHandler(func(_ any, stream grpc.ServerStream) error {
 			method, _ := grpc.MethodFromServerStream(stream)
-			if strings.Contains(method, "TraceService") {
-				s.refusals.WithLabelValues(string(NoTracesHere)).Inc()
-			}
 			return status.Error(codes.Unimplemented, "the hub does not accept "+method)
 		}),
 	)
 	for name, serve := range map[string]grpc.StreamHandler{
 		"opentelemetry.proto.collector.metrics.v1.MetricsService": s.grpcMetrics,
 		"opentelemetry.proto.collector.logs.v1.LogsService":       s.grpcLogs,
+		"opentelemetry.proto.collector.trace.v1.TraceService":     s.grpcTraces,
 	} {
 		srv.RegisterService(&grpc.ServiceDesc{ServiceName: name, HandlerType: (*any)(nil), Streams: []grpc.StreamDesc{{StreamName: "Export", Handler: serve, ClientStreams: true}}}, nil)
 	}

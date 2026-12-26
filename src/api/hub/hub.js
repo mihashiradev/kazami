@@ -1,8 +1,10 @@
 // @ts-check
-import { computed, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
+import { savedAt } from './autosave'
 import { INSTANCE } from './instance'
+import { tracesOn } from './traces'
 import { bytesText } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -17,7 +19,7 @@ export function useHub() {
     sizes: computed(() => {
       const s = status.value
       if (!s) return ''
-      return t('settings.general.hubSizes', { metrics: bytesText(s.metricsBytes), logs: bytesText(s.logsBytes), settings: bytesText(s.settingsBytes), free: bytesText(s.diskFree), total: bytesText(s.diskTotal) })
+      return t('settings.general.hubSizes', { metrics: bytesText(s.metricsBytes), logs: bytesText(s.logsBytes), traces: bytesText(s.tracesBytes), settings: bytesText(s.settingsBytes), free: bytesText(s.diskFree), total: bytesText(s.diskTotal) })
     }),
     // Updates and log: for hub owners only, empty for others
     updates: computed(() => status.value?.updates ?? null),
@@ -32,6 +34,30 @@ export function useHub() {
     },
     async load() {
       if (hubOwner.value) status.value = await api('get', '/instance/status')
+    },
+  }
+}
+
+/** Trace intake on the whole hub */
+export function useTracesModule() {
+  const auth = useAuth()
+  const bytes = ref(0)
+  const load = async () => {
+    if (auth.hubOwner.value) bytes.value = (await api('get', '/instance/status')).tracesBytes
+  }
+  return {
+    hubOwner: auth.hubOwner,
+    on: tracesOn,
+    bytes,
+    load,
+    async set(on) {
+      await api('patch', '/instance/modules', { body: { traces: on } })
+      await auth.reload() // the section appears in the menu and disappears from it
+      savedAt.value = Date.now()
+    },
+    async drop() {
+      await api('delete', '/instance/traces')
+      await load()
     },
   }
 }

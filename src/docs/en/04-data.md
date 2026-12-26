@@ -1,6 +1,6 @@
 ---
-title: Metrics, logs and dashboards
-description: Where to find your data, how to filter logs and how to build a dashboard.
+title: Metrics, logs, traces and dashboards
+description: Where to find your data, how to filter logs, look into a slow request and build a dashboard.
 ---
 
 ## Metrics
@@ -95,9 +95,45 @@ An agent sends the logs of containers and the system journal of the server from 
 
 Programs without an agent send logs over OTLP with a key from **Sources**.
 
-When the hub has less than 1 GB of free disk space, it stops taking logs and goes on writing metrics. Agents keep their lines and send them when there is space.
+When the hub has less than 1 GB of free disk space, it stops taking logs and traces and goes on writing metrics. Agents keep their lines and send them when there is space.
 
 > **Tip.** Log errors from the last hour are shown right on the Overview. Click the counter to open this section with the right filter applied.
+
+## Traces
+
+A **trace** is the path of one request through your programs. It is made of steps called **spans**: take the request, ask the database, call another service. A trace shows which step was slow or failed.
+
+Traces come from programs with OpenTelemetry, see [Data sources](sources#traces) for how to connect them. If traces are off on the hub, the section is not in the menu.
+
+### Finding a request
+
+The map at the top shows requests over time: the higher a cell, the longer they took, the darker it is, the more there are, red ones have errors. Drag over the map, and the list narrows to that time and duration.
+
+- **Requests** are only the start of work in every program. **All spans** adds the steps inside: queries to a database, calls of other services.
+- **Slowest** puts the longest ones first.
+- **Operations** is a summary: how many times each one ran, the share of errors and the response time.
+
+| Search | What it finds |
+| --- | --- |
+| `orders` | Operations with this word in the name |
+| `http.route:/cart` | A value of an attribute. `*` at the end is any continuation, `db.query.text:*` means that the attribute is there |
+| `duration:>500ms` | Spans longer than half a second |
+| `http.response.status_code:>=500` | Responses with the code 500 and above |
+| `status:error -service:auth` | With an error, but not in the service auth |
+
+### Reading a trace
+
+Every row is a step, its bar shows when it began and how long it took. Steps inside of a step are shifted to the right, the color is the service. The bar **Own work** tells where the time went: waiting for other services is not in it.
+
+Click a step to see its error, the text of the database query and all attributes. The button **Go to error** leads to the first broken step. Drag over the scale at the top to zoom into a part of the request.
+
+If a request went through a project that you have no access to, its steps are not shown and there is a mark in that place.
+
+### From a trace to logs and back
+
+Below the steps are the log lines of this request, if the program writes `trace_id` into them. OpenTelemetry does it by itself when logs go through it too. In the **Logs** section such a line has the button **Trace**.
+
+On the page of a service, drag over a part of a chart and click **Traces** to open the requests of that time.
 
 ## Dashboards
 

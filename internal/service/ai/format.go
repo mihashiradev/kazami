@@ -254,6 +254,10 @@ func (k linker) of(ref string) *Link {
 		if host, name, ok := strings.Cut(rest, "/"); ok && host != "" && name != "" && !strings.Contains(name, "/") {
 			return containerLink(host, name)
 		}
+	case "trace":
+		if reTrace.MatchString(rest) {
+			return &Link{Path: "/traces/" + rest}
+		}
 	case "metrics":
 		if rest != "" {
 			return metricsLink(rest, time.Time{}, time.Time{})
@@ -284,6 +288,8 @@ func (k linker) of(ref string) *Link {
 	}
 	return nil
 }
+
+var reTrace = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 var reAgo = regexp.MustCompile(`^(?:now)?\s*-\s*(\d{1,6})\s*([smhdw])$`)
 

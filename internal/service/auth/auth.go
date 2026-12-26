@@ -102,7 +102,7 @@ func (s *Service) Login(ctx context.Context, c core.Client, email, password stri
 	if err != nil {
 		return LoginResult{}, err
 	}
-	orgs, err := core.Memberships(ctx, s.Store.Read(), user, c.IP)
+	orgs, err := s.Memberships(ctx, s.Store.Read(), user, c.IP)
 	if err != nil {
 		return LoginResult{}, err
 	}
@@ -189,7 +189,7 @@ func (s *Service) VerifyMFA(ctx context.Context, c core.Client, challenge, code,
 	if err != nil {
 		return nil, err
 	}
-	orgs, err := core.Memberships(ctx, s.Store.Read(), user, c.IP)
+	orgs, err := s.Memberships(ctx, s.Store.Read(), user, c.IP)
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +291,7 @@ func (s *Service) enter(ctx context.Context, c core.Client, user db.User, rememb
 // begin stores a new session. A sign-in through the provider of an organization makes that
 // organization current.
 func (s *Service) begin(ctx context.Context, q *db.Queries, c core.Client, user db.User, remember bool, method, orgID string) (*NewSession, error) {
-	orgs, err := core.Memberships(ctx, q, user, c.IP)
+	orgs, err := s.Memberships(ctx, q, user, c.IP)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +347,7 @@ func (s *Service) Session(ctx context.Context, c core.Client, token string) (*co
 		return nil, err
 	}
 	who := &core.Identity{Client: c, User: user, Session: &row}
-	if who.Orgs, err = core.Memberships(ctx, q, user, c.IP); err != nil {
+	if who.Orgs, err = s.Memberships(ctx, q, user, c.IP); err != nil {
 		return nil, err
 	}
 	policy := core.PolicyOf(who.Orgs)
@@ -406,7 +406,7 @@ func (s *Service) Token(ctx context.Context, c core.Client, token string) (*core
 	if err != nil {
 		return nil, err
 	}
-	orgs, err := core.Memberships(ctx, q, user, c.IP)
+	orgs, err := s.Memberships(ctx, q, user, c.IP)
 	if err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import { useAuth } from './auth'
 import { loadMembers, useMembers } from './members'
 import { useOrganizations } from './organizations'
 import { useSources } from './sources'
+import { tracesOn } from './traces'
 import { bytesText } from '@/lib/format'
 import { isNetwork } from '@/lib/network'
 import { t } from '@/i18n'
@@ -73,14 +74,14 @@ export const apiExample = (base) => ({
 
 /** Retention periods of the organization */
 export function useRetention() {
-  const days = reactive({ metrics: 30, logs: 14 })
-  const bytes = reactive({ metrics: 0, logs: 0 })
+  const days = reactive({ metrics: 30, logs: 14, traces: 7 })
+  const bytes = reactive({ metrics: 0, logs: 0, traces: 0 })
   const downsample = reactive({ enabled: false, afterDays: 7, step: '5m' })
   let version = 0
   const show = (r) => {
     version = r.version
-    Object.assign(bytes, { metrics: r.metricsBytes, logs: r.logsBytes })
-    Object.assign(days, { metrics: r.metrics, logs: r.logs })
+    Object.assign(bytes, { metrics: r.metricsBytes, logs: r.logsBytes, traces: r.tracesBytes })
+    Object.assign(days, { metrics: r.metrics, logs: r.logs, traces: r.traces })
     Object.assign(downsample, r.downsample)
   }
   const load = async () => show(await api('get', '/orgs/{org}/settings/retention', { params: { org: org() } }))
@@ -100,8 +101,10 @@ export function useRetention() {
     downsample,
     load,
     canEdit: computed(() => auth.allowed('org', 'write')),
-    hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsHint') })),
-    summary: computed(() => t('settings.data.used', { metrics: bytesText(bytes.metrics), logs: bytesText(bytes.logs) })),
+    /** A trace retention period is pointless if the hub does not accept traces and no old ones are left */
+    signals: computed(() => ['metrics', 'logs', ...(tracesOn.value || bytes.traces ? ['traces'] : [])]),
+    hints: computed(() => ({ metrics: t('settings.data.metricsHint'), logs: t('settings.data.logsHint'), traces: t('settings.data.tracesHint') })),
+    summary: computed(() => t('settings.data.used', { metrics: bytesText(bytes.metrics), logs: bytesText(bytes.logs), traces: bytesText(bytes.traces) })),
     save: (key, value, confirm) => send({ [key]: value }, confirm),
     saveDownsample: (patch, confirm) => send({ downsample: patch }, confirm),
   }

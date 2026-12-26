@@ -38,6 +38,7 @@ type BackupSettings struct {
 	Timezone string       `json:"timezone"`
 	Keep     int64        `json:"keep" description:"How many backups to keep"`
 	Contents string       `json:"contents" enum:"all,no_logs,settings"`
+	Traces   bool         `json:"traces" description:"Whether backups with data have traces too"`
 	Storage  Storage      `json:"storage"`
 	LastTest *StorageTest `json:"lastTest" description:"Null after a change of the storage"`
 	NextAt   *time.Time   `json:"nextAt" description:"Null when backups are off"`
@@ -91,6 +92,7 @@ type BackupPatch struct {
 	Timezone *string `json:"timezone,omitempty"`
 	Keep     *int64  `json:"keep,omitempty" minimum:"1" maximum:"365"`
 	Contents *string `json:"contents,omitempty" enum:"all,no_logs,settings"`
+	Traces   *bool   `json:"traces,omitempty"`
 	// The storage changes as a whole. Without a secret the stored one stays.
 	Storage *objstore.StorageInput `json:"storage,omitempty" description:"Replaces the storage. Leave the secret out to keep the stored one"`
 }
@@ -124,7 +126,7 @@ func (s *Service) settingsOf(row db.BackupSetting) (BackupSettings, error) {
 		return BackupSettings{}, err
 	}
 	out := BackupSettings{
-		Version: row.Version, Enabled: row.Enabled, Schedule: row.Schedule, Time: row.Time, Timezone: row.Timezone, Keep: row.Keep, Contents: row.Contents,
+		Version: row.Version, Enabled: row.Enabled, Schedule: row.Schedule, Time: row.Time, Timezone: row.Timezone, Keep: row.Keep, Contents: row.Contents, Traces: row.Traces,
 		Storage: Storage{
 			Provider: row.Provider, Region: t.Region, Bucket: t.Bucket, Prefix: t.Prefix, StorageClass: t.StorageClass, SSE: t.SSE, KMSKeyID: t.KMSKeyID,
 			Auth: t.Auth, AccountID: t.AccountID, Jurisdiction: t.Jurisdiction, Preset: t.Preset, Endpoint: t.Endpoint, PathStyle: t.PathStyle,
@@ -226,6 +228,7 @@ func (s *Service) SetBackupSettings(ctx context.Context, who *core.Identity, m *
 		set(diff, "timezone", &row.Timezone, in.Timezone)
 		set(diff, "keep", &row.Keep, in.Keep)
 		set(diff, "contents", &row.Contents, in.Contents)
+		set(diff, "traces", &row.Traces, in.Traces)
 		if in.Storage != nil {
 			t, err := s.draft(row, *in.Storage, "storage.")
 			if err != nil {
@@ -250,7 +253,7 @@ func (s *Service) SetBackupSettings(ctx context.Context, who *core.Identity, m *
 			return err
 		}
 		if err := q.UpdateBackupSettings(ctx, db.UpdateBackupSettingsParams{
-			Enabled: row.Enabled, Schedule: row.Schedule, Time: row.Time, Timezone: row.Timezone, Keep: row.Keep, Contents: row.Contents,
+			Enabled: row.Enabled, Schedule: row.Schedule, Time: row.Time, Timezone: row.Timezone, Keep: row.Keep, Contents: row.Contents, Traces: row.Traces,
 			Provider: row.Provider, Config: row.Config, Secret: row.Secret, SecretLast4: row.SecretLast4, SecretSetAt: row.SecretSetAt,
 			LastTest: row.LastTest, UpdatedAt: s.Now().UnixMilli(),
 		}); err != nil {

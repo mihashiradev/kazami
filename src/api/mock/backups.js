@@ -34,6 +34,7 @@ function formOf({ lastTest: _, ...s }) {
 export function useBackups() {
   const b = st.state.data.backups
   b.contents ??= 'all'
+  b.traces ??= false
   const storage = useDraft(formOf(b.storage))
   const at = (time) => {
     const d = new Date()

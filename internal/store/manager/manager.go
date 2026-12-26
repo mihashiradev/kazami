@@ -18,6 +18,8 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/internal/store/traces"
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 const (
@@ -33,6 +35,7 @@ const (
 
 	metricsDir = "metrics"
 	logsDir    = "logs"
+	tracesDir  = "traces"
 )
 
 // Unbound is the store of an organization for data that belongs to no project.
@@ -57,8 +60,8 @@ func (k Key) String() string { return k.Org + "/" + k.Store }
 
 // Keep is how long the data of a store lives.
 type Keep struct {
-	Metrics metrics.Keep
-	Logs    time.Duration
+	Metrics      metrics.Keep
+	Logs, Traces time.Duration
 }
 
 // Options configure a manager.
@@ -72,11 +75,12 @@ type Options struct {
 	ProjectSeries, OrgSeries int
 }
 
-// Manager owns all stores of the hub. The metrics and the logs of a project are two stores.
+// Manager owns all stores of the hub. The metrics, the logs and the traces of a project are three stores.
 type Manager struct {
 	o       Options
 	metrics *pool[*metrics.Store]
 	logs    *pool[*logs.Store]
+	traces  *pool[*traces.Store]
 
 	mu   sync.Mutex
 	orgs map[string]*metrics.Counter
@@ -88,6 +92,7 @@ func New(o Options) *Manager {
 	opening := make(chan struct{}, runtime.GOMAXPROCS(0))
 	m.metrics = &pool[*metrics.Store]{kind: metricsDir, log: o.Log, now: o.Now, path: m.path, engine: m.openMetrics, opening: opening, stores: map[Key]*entry[*metrics.Store]{}}
 	m.logs = &pool[*logs.Store]{kind: logsDir, log: o.Log, now: o.Now, path: m.path, engine: m.openLogs, opening: opening, stores: map[Key]*entry[*logs.Store]{}}
+	m.traces = &pool[*traces.Store]{kind: tracesDir, log: o.Log, now: o.Now, path: m.path, engine: m.openTraces, opening: opening, stores: map[Key]*entry[*traces.Store]{}}
 	return m
 }
 
@@ -109,6 +114,12 @@ type LogRef struct {
 	*lease
 }
 
+// TraceRef is a store of traces in use.
+type TraceRef struct {
+	*traces.Store
+	*lease
+}
+
 func (m *Manager) ref(ctx context.Context, k Key, why use) (*Ref, error) {
 	s, l, err := m.metrics.acquire(ctx, k, why)
 	if err != nil {
@@ -123,6 +134,14 @@ func (m *Manager) logRef(ctx context.Context, k Key, why use) (*LogRef, error) {
 		return nil, err
 	}
 	return &LogRef{s, l}, nil
+}
+
+func (m *Manager) traceRef(ctx context.Context, k Key, why use) (*TraceRef, error) {
+	s, l, err := m.traces.acquire(ctx, k, why)
+	if err != nil {
+		return nil, err
+	}
+	return &TraceRef{s, l}, nil
 }
 
 // Write opens the metrics of a project for new data and creates the store if needed.
@@ -163,7 +182,7 @@ func (m *Manager) End(ctx context.Context, k Key, name, value string) error {
 // Broken is a store that could not be opened.
 type Broken struct {
 	Key
-	Kind string // metrics or logs
+	Kind string // metrics, logs or traces
 }
 
 // Broken lists the stores that could not be opened.
@@ -173,6 +192,9 @@ func (m *Manager) Broken() (out []Broken) {
 	}
 	for _, k := range m.logs.broken() {
 		out = append(out, Broken{k, logsDir})
+	}
+	for _, k := range m.traces.broken() {
+		out = append(out, Broken{k, tracesDir})
 	}
 	return out
 }
@@ -185,6 +207,16 @@ func (m *Manager) WriteLogs(ctx context.Context, k Key) (*LogRef, error) {
 // ReadLogs is Read for logs.
 func (m *Manager) ReadLogs(ctx context.Context, k Key) (*LogRef, error) {
 	return m.logRef(ctx, k, reading)
+}
+
+// WriteTraces is Write for traces.
+func (m *Manager) WriteTraces(ctx context.Context, k Key) (*TraceRef, error) {
+	return m.traceRef(ctx, k, writing)
+}
+
+// ReadTraces is Read for traces.
+func (m *Manager) ReadTraces(ctx context.Context, k Key) (*TraceRef, error) {
+	return m.traceRef(ctx, k, reading)
 }
 
 func (m *Manager) openMetrics(ctx context.Context, k Key, dir string) (*metrics.Store, error) {
@@ -215,11 +247,37 @@ func (m *Manager) openLogs(ctx context.Context, k Key, dir string) (*logs.Store,
 	return logs.Open(dir, logs.Options{Now: m.o.Now, Retention: keep.Logs})
 }
 
+func (m *Manager) openTraces(ctx context.Context, k Key, dir string) (*traces.Store, error) {
+	keep, err := m.o.Retention(ctx, k)
+	if err != nil {
+		return nil, err
+	}
+	return traces.Open(dir, traces.Options{Now: m.o.Now, Retention: keep.Traces})
+}
+
 // Drop takes the data of a deleted project away. The files stay in the trash for a day.
 func (m *Manager) Drop(ctx context.Context, k Key) error {
 	return m.metrics.shut(ctx, k, nil, func() error {
-		return m.logs.shut(ctx, k, nil, func() error { return m.discard(k) })
+		return m.logs.shut(ctx, k, nil, func() error {
+			return m.traces.shut(ctx, k, nil, func() error { return m.discard(k) })
+		})
 	})
+}
+
+// DropTraces deletes the traces of all projects at once.
+func (m *Manager) DropTraces(ctx context.Context) error {
+	keys, err := m.onDisk()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, k := range keys {
+		if dir := m.traces.dir(k); exists(dir) {
+			errs = append(errs, m.traces.shut(ctx, k, nil, func() error { return os.RemoveAll(dir) }))
+		}
+		_ = os.Remove(m.path(k)) // only if it is empty
+	}
+	return errors.Join(errs...)
 }
 
 // DropOrg does the same with all data of a deleted organization.
@@ -315,6 +373,7 @@ func (m *Manager) Sync(ctx context.Context) {
 func (m *Manager) CloseIdle(ctx context.Context) {
 	m.metrics.closeIdle(ctx)
 	m.logs.closeIdle(ctx)
+	m.traces.closeIdle(ctx)
 }
 
 // Maintain applies retention to every store of an organization, or to all if org is empty. Files
@@ -348,7 +407,7 @@ func (m *Manager) maintain(ctx context.Context, k Key) error {
 	if err != nil {
 		return err
 	}
-	err = errors.Join(m.maintainMetrics(ctx, k, keep.Metrics), m.maintainLogs(ctx, k, keep.Logs))
+	err = errors.Join(m.maintainMetrics(ctx, k, keep.Metrics), maintainDays(ctx, m.logs, k, keep.Logs), maintainDays(ctx, m.traces, k, keep.Traces))
 	m.CloseIdle(ctx)         // some were opened only for this
 	_ = os.Remove(m.path(k)) // only if it is empty
 	_ = os.Remove(filepath.Join(m.root(), k.Org))
@@ -374,23 +433,29 @@ func (m *Manager) maintainMetrics(ctx context.Context, k Key, keep metrics.Keep)
 	return m.metrics.shut(ctx, k, expired, func() error { return os.RemoveAll(m.metrics.dir(k)) })
 }
 
-// maintainLogs deletes old days. An open store does it by itself, but it has to be opened again
+// daily is a store with a directory for every day.
+type daily interface {
+	Close() error
+	Retention() time.Duration
+}
+
+// maintainDays deletes old days. An open store does it by itself, but it has to be opened again
 // to learn another term.
-func (m *Manager) maintainLogs(ctx context.Context, k Key, keep time.Duration) error {
-	if !exists(m.logs.dir(k)) {
+func maintainDays[S daily](ctx context.Context, p *pool[S], k Key, keep time.Duration) error {
+	if !exists(p.dir(k)) {
 		return nil
 	}
 	same := false
-	m.logs.each(func(s *logs.Store) bool { return s.Retention() == keep }, func(one Key, _ *logs.Store) { same = same || one == k })
+	p.each(func(s S) bool { return s.Retention() == keep }, func(one Key, _ S) { same = same || one == k })
 	if same {
 		return nil
 	}
-	return m.logs.shut(ctx, k, nil, func() error {
-		dir := m.logs.dir(k)
-		if err := logs.DropOld(dir, m.o.Now(), keep); err != nil {
+	return p.shut(ctx, k, nil, func() error {
+		dir := p.dir(k)
+		if err := vlog.DropOld(dir, p.now(), keep); err != nil {
 			return err
 		}
-		days, err := logs.Days(dir)
+		days, err := vlog.Days(dir)
 		if err == nil && len(days) == 0 {
 			err = os.RemoveAll(dir)
 		}
@@ -422,11 +487,14 @@ func (m *Manager) onDisk() ([]Key, error) {
 // Keys lists the stores that have data.
 func (m *Manager) Keys() ([]Key, error) { return m.onDisk() }
 
+// Parts tells what to copy beside metrics.
+type Parts struct{ Logs, Traces bool }
+
 // Snapshot makes a copy of the data of a store in a directory on the same disk, while it is being
 // written. The files that do not change are links, so it is quick and takes little space.
-func (m *Manager) Snapshot(ctx context.Context, k Key, dir string, withLogs bool) (err error) {
+func (m *Manager) Snapshot(ctx context.Context, k Key, dir string, with Parts) (err error) {
 	defer func() {
-		if r := recover(); r != nil { // the engine of logs does not return errors
+		if r := recover(); r != nil { // the engine of logs and traces does not return errors
 			err = fmt.Errorf("panic: %v", r)
 		}
 	}()
@@ -439,18 +507,27 @@ func (m *Manager) Snapshot(ctx context.Context, k Key, dir string, withLogs bool
 	if err != nil && !errors.Is(err, ErrNoData) {
 		return err
 	}
-	if !withLogs {
-		return nil
+	if with.Logs {
+		lines, err := m.logRef(ctx, k, keeping)
+		if err == nil {
+			err = lines.Snapshot(filepath.Join(dir, logsDir))
+			lines.Release()
+		}
+		if err != nil && !errors.Is(err, ErrNoData) {
+			return err
+		}
 	}
-	lines, err := m.logRef(ctx, k, keeping)
-	if errors.Is(err, ErrNoData) {
-		return nil
+	if with.Traces {
+		spans, err := m.traceRef(ctx, k, keeping)
+		if err == nil {
+			err = spans.Snapshot(filepath.Join(dir, tracesDir))
+			spans.Release()
+		}
+		if err != nil && !errors.Is(err, ErrNoData) {
+			return err
+		}
 	}
-	if err != nil {
-		return err
-	}
-	defer lines.Release()
-	return lines.Snapshot(filepath.Join(dir, logsDir))
+	return nil
 }
 
 func (m *Manager) emptyTrash() error {
@@ -469,15 +546,18 @@ func (m *Manager) emptyTrash() error {
 	return errors.Join(errs...)
 }
 
-// Size is the space that a store takes on disk, or a whole organization if k has no store.
-func (m *Manager) Size(k Key) (metrics, logs int64, err error) {
+// Sizes is the space that data takes on disk.
+type Sizes struct{ Metrics, Logs, Traces int64 }
+
+// Size measures a store, or a whole organization if k has no store.
+func (m *Manager) Size(k Key) (Sizes, error) {
 	total := map[string]int64{}
 	depth := 1 // of the name of the kind in the path
 	if k.Store == "" {
 		depth = 2
 	}
 	root := m.path(k)
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			var info fs.FileInfo
 			// d.Info() is out of date on Windows while the file is open.
@@ -493,7 +573,7 @@ func (m *Manager) Size(k Key) (metrics, logs int64, err error) {
 		}
 		return err
 	})
-	return total[metricsDir], total[logsDir], err
+	return Sizes{total[metricsDir], total[logsDir], total[tracesDir]}, err
 }
 
 // Kind describes stores of one kind.
@@ -504,13 +584,13 @@ type Kind struct {
 
 // Stats describes the stores that are open now.
 type Stats struct {
-	Metrics, Logs Kind
-	Series        int
+	Metrics, Logs, Traces Kind
+	Series                int
 }
 
 // Stats counts open stores and their active series.
 func (m *Manager) Stats() Stats {
-	out := Stats{Metrics: m.metrics.count(), Logs: m.logs.count()}
+	out := Stats{Metrics: m.metrics.count(), Logs: m.logs.count(), Traces: m.traces.count()}
 	m.metrics.each(func(*metrics.Store) bool { return true }, func(_ Key, s *metrics.Store) { out.Series += s.Series() })
 	return out
 }
@@ -519,12 +599,13 @@ func (m *Manager) Stats() Stats {
 func (m *Manager) Close(ctx context.Context) error {
 	done := make(chan error, 1)
 	go func() {
-		var logsErr error
+		var logsErr, tracesErr error
 		var wg sync.WaitGroup
 		wg.Go(func() { logsErr = m.logs.close(ctx) })
+		wg.Go(func() { tracesErr = m.traces.close(ctx) })
 		err := m.metrics.close(ctx)
 		wg.Wait()
-		done <- errors.Join(err, logsErr)
+		done <- errors.Join(err, logsErr, tracesErr)
 	}()
 	select {
 	case err := <-done:

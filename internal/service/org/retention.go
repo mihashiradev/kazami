@@ -14,13 +14,18 @@ import (
 // MaxRetentionDays is the longest retention.
 const MaxRetentionDays = 3650
 
+// MaxTracesDays is the longest term of traces: they are large and soon out of date.
+const MaxTracesDays = 90
+
 // Retention is how long an organization keeps its data. A project may have its own term.
 type Retention struct {
 	Version      int64 `json:"version"`
 	Metrics      int64 `json:"metrics" description:"Days"`
 	Logs         int64 `json:"logs" description:"Days"`
+	Traces       int64 `json:"traces" description:"Days. Projects have no term of their own for traces"`
 	MetricsBytes int64 `json:"metricsBytes" description:"Space that the metrics of the organization take now"`
 	LogsBytes    int64 `json:"logsBytes"`
+	TracesBytes  int64 `json:"tracesBytes"`
 
 	Downsample Downsample `json:"downsample"`
 }
@@ -42,14 +47,15 @@ func (s *Service) Retention(ctx context.Context, m *core.Membership) (Retention,
 	if err != nil {
 		return Retention{}, err
 	}
-	metrics, logs, err := s.Stores.Size(manager.Key{Org: m.Org.ID})
-	return Retention{r.Version, r.MetricsDays, r.LogsDays, metrics, logs, Downsample{r.DownsampleEnabled, r.DownsampleAfterDays, r.DownsampleStep}}, err
+	size, err := s.Stores.Size(manager.Key{Org: m.Org.ID})
+	return Retention{r.Version, r.MetricsDays, r.LogsDays, r.TracesDays, size.Metrics, size.Logs, size.Traces, Downsample{r.DownsampleEnabled, r.DownsampleAfterDays, r.DownsampleStep}}, err
 }
 
 // RetentionPatch changes the terms.
 type RetentionPatch struct {
 	Metrics *int64 `json:"metrics,omitempty" minimum:"1" maximum:"3650"`
 	Logs    *int64 `json:"logs,omitempty" minimum:"1" maximum:"3650"`
+	Traces  *int64 `json:"traces,omitempty" minimum:"1" maximum:"90"`
 	Confirm bool   `json:"confirm,omitempty" description:"Required when a term becomes shorter or downsampling begins: older data is deleted"`
 
 	Downsample *DownsamplePatch `json:"downsample,omitempty"`
@@ -62,9 +68,14 @@ type DownsamplePatch struct {
 	Step      *string `json:"step,omitempty" enum:"5m,1h"`
 }
 
+// shorter tells whether a term is shorter than it was.
+func shorter(old, next db.OrgRetention) bool {
+	return next.MetricsDays < old.MetricsDays || next.LogsDays < old.LogsDays || next.TracesDays < old.TracesDays
+}
+
 // losesPoints tells whether original points that exist now may be deleted.
 func losesPoints(old, next db.OrgRetention) bool {
-	if next.MetricsDays < old.MetricsDays || next.LogsDays < old.LogsDays {
+	if shorter(old, next) {
 		return true
 	}
 	return next.DownsampleEnabled && next.DownsampleAfterDays < next.MetricsDays &&
@@ -78,6 +89,9 @@ func (s *Service) SetRetention(ctx context.Context, who *core.Identity, m *core.
 		if v != nil && (*v < 1 || *v > MaxRetentionDays) {
 			f.Add(name, "err.range", "min", 1, "max", MaxRetentionDays)
 		}
+	}
+	if in.Traces != nil && (*in.Traces < 1 || *in.Traces > MaxTracesDays) {
+		f.Add("traces", "err.range", "min", 1, "max", MaxTracesDays)
 	}
 	d := DownsamplePatch{}
 	if in.Downsample != nil {
@@ -105,6 +119,7 @@ func (s *Service) SetRetention(ctx context.Context, who *core.Identity, m *core.
 		diff := map[string]audit.Change{}
 		change(diff, "metricsDays", &row.MetricsDays, in.Metrics)
 		change(diff, "logsDays", &row.LogsDays, in.Logs)
+		change(diff, "tracesDays", &row.TracesDays, in.Traces)
 		change(diff, "downsample", &row.DownsampleEnabled, d.Enabled)
 		change(diff, "downsampleAfterDays", &row.DownsampleAfterDays, d.AfterDays)
 		change(diff, "downsampleStep", &row.DownsampleStep, d.Step)
@@ -112,14 +127,14 @@ func (s *Service) SetRetention(ctx context.Context, who *core.Identity, m *core.
 			return nil
 		}
 		if losesPoints(old, row) && !in.Confirm {
-			if row.MetricsDays >= old.MetricsDays && row.LogsDays >= old.LogsDays {
+			if !shorter(old, row) {
 				return apperr.New(http.StatusUnprocessableEntity, "confirm_required", "err.confirmDownsample")
 			}
 			return confirmRetention()
 		}
 		changed = true
 		if err := q.UpdateRetention(ctx, db.UpdateRetentionParams{
-			MetricsDays: row.MetricsDays, LogsDays: row.LogsDays, DownsampleEnabled: row.DownsampleEnabled,
+			MetricsDays: row.MetricsDays, LogsDays: row.LogsDays, TracesDays: row.TracesDays, DownsampleEnabled: row.DownsampleEnabled,
 			DownsampleAfterDays: row.DownsampleAfterDays, DownsampleStep: row.DownsampleStep, UpdatedAt: s.Now().UnixMilli(), OrgID: m.Org.ID,
 		}); err != nil {
 			return err

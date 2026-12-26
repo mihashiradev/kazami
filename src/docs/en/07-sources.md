@@ -11,7 +11,7 @@ The agent isn't the only way to send data to Kazami. Anything that sends telemet
 
 | Method | When to use it |
 | --- | --- |
-| **OTLP** | An OpenTelemetry Collector or SDK in your service sends metrics and logs to the hub. |
+| **OTLP** | An OpenTelemetry Collector or SDK in your service sends metrics, logs and traces to the hub. |
 | **Prometheus scrape** | The hub or the agent on a host scrapes `/metrics` of a program or an exporter. |
 | **remote_write** | Prometheus, VictoriaMetrics or Grafana Alloy forward metrics to Kazami. |
 | **Syslog** | Network gear and legacy systems send logs over UDP or TCP. |
@@ -56,6 +56,40 @@ The metric `up` is 1 if the scrape worked and 0 if it did not. The ready rule **
 - Metadata addresses of clouds (`169.254.169.254`) are always closed, and the agent does not follow redirects.
 - An answer is at most 5 MB and 20,000 series, a host has at most 200 sources.
 - The hub gets only metrics. If the answer does not look like metrics, its text goes nowhere.
+
+## Traces
+
+Traces go to the same place as metrics and logs over OTLP, there is no separate address. A program that is already connected with an SDK most likely sends them: check that its environment does not have `OTEL_TRACES_EXPORTER=none`. In a Collector add the line `traces` to `pipelines`, the wizard already has it.
+
+The hub counts requests, errors and the response time of every service from its traces. So the charts on its page appear even if the program sends no HTTP metrics.
+
+### If there are very many requests
+
+The hub keeps everything it gets. To save the disk from successful requests that are all alike, keep only the useful ones in the Collector. This example keeps all errors, all requests longer than a second and every tenth of the rest:
+
+```yaml
+processors:
+  tail_sampling:
+    decision_wait: 10s
+    policies:
+      - name: errors # everything with an error
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: slow # longer than a second
+        type: latency
+        latency: { threshold_ms: 1000 }
+      - name: rest # every tenth of the rest
+        type: probabilistic
+        probabilistic: { sampling_percentage: 10 }
+
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [tail_sampling], exporters: [otlphttp/kazami] }
+```
+
+It needs `otelcol-contrib`. The charts of requests are then counted from what has arrived. To count everything, add `spanmetrics` to the Collector: the hub takes its numbers instead of its own.
+
+The limit is 20,000 spans per second for a project. The hub drops what is over it and tells the program about it.
 
 ## What counts as a source
 

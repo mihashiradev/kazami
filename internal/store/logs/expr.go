@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 // The language of the search: words, "phrases", prefix*, *part, -without, field:a,b, field:>=5 and
@@ -308,15 +309,9 @@ func yo(s string) []string {
 
 // quote makes a literal of the language of the engine. Nothing that people type gets there in
 // any other way.
-func quote(s string) string { return strconv.Quote(s) }
+func quote(s string) string { return vlog.Quote(s) }
 
-func quoteAll(list []string) string {
-	out := make([]string, len(list))
-	for i, v := range list {
-		out[i] = quote(v)
-	}
-	return strings.Join(out, ",")
-}
+func quoteAll(list []string) string { return vlog.QuoteAll(list) }
 
 // logsQL translates a term into the language of the engine.
 func (t Term) logsQL() string {

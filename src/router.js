@@ -44,6 +44,8 @@ export const router = createRouter({
     { path: '/status/:slug', component: view('status'), meta: { title: t('nav.page.status'), bare: true, public: true, mfa: true } },
     { path: '/metrics', component: view('metrics'), meta: { title: t('nav.metrics') } },
     { path: '/logs', component: view('logs'), meta: { title: t('nav.logs') } },
+    { path: '/traces', component: view('traces'), meta: { title: t('nav.traces') } },
+    { path: '/traces/:id', component: view('trace'), meta: { title: t('nav.page.trace') } },
     { path: '/dashboards', component: view('dashboards'), meta: { title: t('nav.dashboards') } },
     { path: '/dashboards/:id', component: view('dashboard'), meta: { title: t('nav.page.dashboard') } },
     { path: '/alerts', component: view('alerts'), meta: { title: t('nav.alerts') } },

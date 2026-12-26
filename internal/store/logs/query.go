@@ -3,28 +3,20 @@ package logs
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
-)
 
-// Errors of queries.
-var (
-	ErrTimeout = errors.New("the query took too long")
-	ErrHeavy   = errors.New("the query needs too much memory")
-	ErrBusy    = errors.New("too many queries at once")
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 const (
 	queryTimeout = 30 * time.Second
-	slotWait     = 10 * time.Second
 	maxGroups    = 100_000
 	// nearby is how far from a line its neighbours are looked for.
 	nearby = 24 * time.Hour
@@ -108,7 +100,7 @@ func (l Line) before(o Line) int {
 
 // Engine runs queries. One heavy query must not take all processors.
 type Engine struct {
-	slots   chan struct{}
+	slots   vlog.Slots
 	workers int
 	// Counting may take long. It has a place of its own, so it does not hold up the search, and at
 	// most half of the processors, so alerts are checked in time.
@@ -123,56 +115,19 @@ type Engine struct {
 func NewEngine() *Engine {
 	cpus := runtime.GOMAXPROCS(0)
 	workers := max(2, cpus/4)
-	return &Engine{slots: make(chan struct{}, max(2, cpus/workers)), workers: workers, counting: make(chan struct{}, 1), counters: max(2, cpus/2),
+	return &Engine{slots: make(vlog.Slots, max(2, cpus/workers)), workers: workers, counting: make(chan struct{}, 1), counters: max(2, cpus/2),
 		watching: make(chan struct{}, 1), watchers: max(1, cpus/4)}
 }
 
 // run calls each for every block of the answer. Values are not valid after it returns.
 func (e *Engine) run(ctx context.Context, s *Store, query string, from, to time.Time, each func(rows int, column func(string) []string, all []logstorage.BlockColumn)) error {
-	wait := time.NewTimer(slotWait)
-	defer wait.Stop()
-	select {
-	case e.slots <- struct{}{}:
-		defer func() { <-e.slots }()
-	case <-ctx.Done():
-		return stopped(ctx)
-	case <-wait.C:
-		return ErrBusy
-	}
-	q, err := logstorage.ParseQuery(fmt.Sprintf("options(concurrency=%d) %s", e.workers, query))
+	release, err := e.slots.Take(ctx)
 	if err != nil {
-		return fmt.Errorf("query of logs %q: %w", query, err) // a mistake of the hub
+		return err
 	}
-	q.AddTimeFilter(from.UnixNano(), to.UnixNano())
-	var stats logstorage.QueryStats
-	qctx := logstorage.NewQueryContext(ctx, &stats, []logstorage.TenantID{{}}, q, false, nil)
-	var mu sync.Mutex
-	err = s.db.RunQuery(qctx, func(_ uint, block *logstorage.DataBlock) {
-		mu.Lock()
-		defer mu.Unlock()
-		n := block.RowsCount()
-		none := make([]string, n)
-		each(n, func(name string) []string {
-			if c := block.GetColumnByName(name); c != nil {
-				return c.Values
-			}
-			return none
-		}, block.GetColumns(false))
-	})
-	if ctx.Err() != nil {
-		return stopped(ctx) // the engine returns a part of the answer without an error
-	}
-	if err != nil && strings.Contains(err.Error(), "not enough memory") {
-		return ErrHeavy
-	}
+	defer release()
+	_, err = s.Run(ctx, e.workers, query, from, to, func(b vlog.Block) { each(b.Rows, b.Column, b.All) })
 	return err
-}
-
-func stopped(ctx context.Context) error {
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return ErrTimeout
-	}
-	return ctx.Err()
 }
 
 func (e *Engine) lines(ctx context.Context, s *Store, query string, from, to time.Time, limit int, order string) ([]Line, error) {

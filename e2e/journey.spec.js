@@ -191,11 +191,11 @@ test('log lines are counted by fields from the text', async () => {
   await expect(async () => {
     await search.fill('GET cart')
     await search.press('Enter')
-    await expect(page.locator('.logs-list').getByText('/cart').first()).toBeVisible({ timeout: 2000 })
+    await expect(page.locator('.exp-list').getByText('/cart').first()).toBeVisible({ timeout: 2000 })
   }).toPass()
 
   // Pattern: parts of a line are picked by clicking a word
-  await page.locator('.logs-list').getByText('502 in 40ms').click()
+  await page.locator('.exp-list').getByText('502 in 40ms').click()
   await button('Fields from the line').click()
   const editor = page.getByRole('dialog', { name: 'Fields from the line' })
   for (const [word, name] of [['/cart', 'path'], ['502', 'status'], ['40ms', 'took']]) {
@@ -228,7 +228,7 @@ test('log lines are counted by fields from the text', async () => {
   await expect(bars).toHaveText([/\/pay\s*900 ms/, /\/cart\s*40 ms/])
   await bars.first().getByRole('button').click()
   await expect(search).toHaveValue('status:>=500 path:=/pay')
-  await expect(page.locator('.logs-list').getByText('10.0.0.3')).toBeVisible()
+  await expect(page.locator('.exp-list').getByText('10.0.0.3')).toBeVisible()
 })
 
 test('a count is saved, put on a dashboard, watched and kept as a metric', async () => {

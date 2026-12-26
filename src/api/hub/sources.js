@@ -24,7 +24,7 @@ const at = (id) => ({ ...params(), id })
 const MIN = 60_000
 
 // Ingest rate for the selected period: the hub itself counts points and lines of each source
-const rateData = shallowRef({ times: /** @type {number[]} */ ([]), points: /** @type {Record<string, (number | null)[]>} */ ({}), lines: /** @type {Record<string, (number | null)[]>} */ ({}) })
+const rateData = shallowRef({ times: /** @type {number[]} */ ([]), points: /** @type {Record<string, (number | null)[]>} */ ({}), lines: /** @type {Record<string, (number | null)[]>} */ ({}), spans: /** @type {Record<string, (number | null)[]>} */ ({}) })
 let rateUsers = 0
 let rateRound = 0
 async function loadRates() {
@@ -35,19 +35,19 @@ async function loadRates() {
     const res = await metrics.run(`sum by (source_id) (rate(${metric}[${window}]))`, r).catch(() => null)
     return { times: res?.times ?? [], by: Object.fromEntries((res?.series ?? []).map((s) => [s.labels.source_id, s.values])) }
   }
-  const [points, lines] = await Promise.all([of('source_points_total'), of('source_lines_total')])
-  if (mine === rateRound) rateData.value = { times: points.times.length ? points.times : lines.times, points: points.by, lines: lines.by }
+  const [points, lines, spans] = await Promise.all([of('source_points_total'), of('source_lines_total'), of('source_spans_total')])
+  if (mine === rateRound) rateData.value = { times: [points, lines, spans].find((x) => x.times.length)?.times ?? [], points: points.by, lines: lines.by, spans: spans.by }
 }
 watch([() => time.range.value.id, () => time.state.now, () => auth.org.value?.id], () => rateUsers && loadRates())
 
 const last = (values) => values?.findLast((v) => v != null) ?? 0
-const SIGNALS = { metrics: 'metrics', logs: 'logs' }
 
 /** A source in the form the screens show it */
 function sourceOf(s) {
   const seen = s.lastSeen ? Date.parse(s.lastSeen) : null
   const points = rateData.value.points[s.id]
   const lines = rateData.value.lines[s.id]
+  const spans = rateData.value.spans[s.id]
   const service = s.resource['service.name']
   return {
     ...s,
@@ -57,14 +57,15 @@ function sourceOf(s) {
     lastMin: seen == null ? 1e6 : Math.max(0, Math.round((Date.now() - seen) / MIN)),
     firstSeen: s.firstSeen ?? s.createdAt,
     paused: s.state === 'paused',
-    signals: s.signals.map((x) => SIGNALS[x]),
     rawSeries: s.series,
     pointsPerSec: last(points),
     linesPerSec: last(lines),
+    spansPerSec: last(spans),
     via: s.scrape?.host ? [s.scrape.host] : undefined,
     interval: s.scrape?.intervalS ?? null,
     scrape: s.scrape && { ...s.scrape, timeout: s.scrape.timeoutS, durationMs: s.scrape.lastMs },
     logs: s.signals.includes('logs') ? { services: service ? [service] : [], linesPerSec: last(lines) } : undefined,
+    traces: s.signals.includes('traces') ? { services: service ? [service] : [] } : undefined,
     families: [],
   }
 }
@@ -136,7 +137,7 @@ export function useSources({ rates = false } = {}) {
     rates: computed(() => {
       const n = rateData.value.times.length
       const empty = Array(n).fill(null)
-      return Object.fromEntries(sources.value.map((s) => [s.id, { points: rateData.value.points[s.id] ?? empty, lines: rateData.value.lines[s.id] ?? empty }]))
+      return Object.fromEntries(sources.value.map((s) => [s.id, { points: rateData.value.points[s.id] ?? empty, lines: rateData.value.lines[s.id] ?? empty, spans: rateData.value.spans[s.id] ?? empty }]))
     }),
     timeline: computed(() => ({ points: rateData.value.times.length, axis: axisLabels(rateData.value.times) })),
     counts: computed(() => {
@@ -148,6 +149,7 @@ export function useSources({ rates = false } = {}) {
     totals: computed(() => ({
       points: sources.value.reduce((a, s) => a + s.pointsPerSec, 0),
       lines: sources.value.reduce((a, s) => a + s.linesPerSec, 0),
+      spans: sources.value.reduce((a, s) => a + s.spansPerSec, 0),
       series: sources.value.reduce((a, s) => a + s.series, 0),
     })),
     agents: computed(() => ({ total: hosts.value.length, online: hosts.value.filter((h) => h.online).length })),

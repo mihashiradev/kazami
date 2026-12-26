@@ -9,6 +9,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/ingest"
+	"github.com/mihashiradev/kazami/internal/platform/selftrace"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
@@ -99,7 +100,7 @@ func New(d Deps) http.Handler {
 	// Programs that send data have their own keys and formats of errors.
 	for path, take := range map[string]http.HandlerFunc{
 		agentproto.PathMetrics: d.Ingest.RemoteWrite, agentproto.PathReport: d.Ingest.Report, agentproto.PathActions: d.Ingest.Actions,
-		"/otlp/v1/metrics": d.Ingest.OTLPMetrics, agentproto.PathLogs: d.Ingest.OTLPLogs,
+		"/otlp/v1/metrics": d.Ingest.OTLPMetrics, agentproto.PathLogs: d.Ingest.OTLPLogs, "/otlp/v1/traces": d.Ingest.Traces,
 	} {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 			if !d.Setup.Configured() {
@@ -111,7 +112,6 @@ func New(d Deps) http.Handler {
 			take(w, r)
 		})
 	}
-	mux.HandleFunc("/otlp/v1/traces", d.Ingest.Traces)
 	mux.Handle(pathMCP, a.mcp())
 	// Machine clients must never receive the UI page instead of an error. Under /.well-known/ they look
 	// for OAuth, which the hub does not have.
@@ -140,6 +140,13 @@ func New(d Deps) http.Handler {
 
 func (a *api) handler(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r, end := selftrace.Request(r, apiPrefix+rt.path)
+		defer func() {
+			// A stream of events lasts as long as somebody looks at the page.
+			if rec, ok := w.(*recorder); ok && w.Header().Get("Content-Type") != typeEvents {
+				end(rec.status)
+			}
+		}()
 		c := &call{w: w, r: r, client: a.clientOf(r)}
 		if err := a.admit(rt, c); err != nil {
 			a.fail(w, r, err)

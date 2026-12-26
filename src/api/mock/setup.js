@@ -45,6 +45,8 @@ async function applyToDemo(d) {
   s.security.passwordLogin = true
   for (const part of [s.sso, s.mail, s.ai, s.data.backups]) part.enabled = false
 
+  s.data.traces = d.traces
+
   st.log('settings.audit.setupDone')
   startSession(owner, { method: 'password', remember: true })
   return owner.name

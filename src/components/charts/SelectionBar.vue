@@ -1,6 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue'
-import { ScrollText, X, ZoomIn } from 'lucide-vue-next'
+import { ScrollText, Workflow, X, ZoomIn } from 'lucide-vue-next'
 import { useTimeSelection } from '@/composables/useTimeSelection'
 import { duration } from '@/lib/format'
 import { clock } from '@/lib/time'
@@ -8,10 +8,12 @@ import { t } from '@/i18n'
 
 // Callout of the window selected on charts: zoom into it or open the logs for it, and reset.
 // Without a selection, a quiet hint that you can drag across the charts with the mouse.
-// points is the time of the chart points (@backend/hostPage), query the log filters of this page.
+// points is the time of the chart points (@backend/hostPage), query the log filters of this page,
+// traces the filters of its traces, null if it has no traces.
 const props = defineProps({
   points: { type: Object, required: true },
   query: { type: Object, default: () => ({}) },
+  traces: { type: Object, default: null },
 })
 
 const selection = useTimeSelection()
@@ -33,11 +35,9 @@ const range = computed(() => {
   return { from, to, minutes: Math.round((to - from) / 60000) }
 })
 
-const link = computed(() =>
-  range.value
-    ? { path: '/logs', query: { ...props.query, from: String(range.value.from), to: String(range.value.to) } }
-    : { path: '/logs', query: props.query },
-)
+const inWindow = (path, query) => ({ path, query: range.value ? { ...query, from: String(range.value.from), to: String(range.value.to) } : query })
+const link = computed(() => inWindow('/logs', props.query))
+const traceLink = computed(() => props.traces && inWindow('/traces', props.traces))
 </script>
 
 <template>
@@ -55,6 +55,10 @@ const link = computed(() =>
         <ScrollText :size="14" aria-hidden="true" />
         {{ t('charts.selection.logs') }}
       </RouterLink>
+      <RouterLink v-if="traceLink" :to="traceLink" class="sel-bar__go">
+        <Workflow :size="14" aria-hidden="true" />
+        {{ t('charts.selection.traces') }}
+      </RouterLink>
       <button type="button" class="sel-bar__x" :aria-label="t('charts.selection.clear')" @click="selection = null">
         <X :size="14" />
       </button>
@@ -63,6 +67,7 @@ const link = computed(() =>
       {{ t(points.logs ? 'charts.selection.hint' : 'charts.selection.hintZoom') }}
       <template v-if="points.logs">·&nbsp;</template>
       <RouterLink v-if="points.logs" :to="link">{{ t('charts.selection.allLogs') }}</RouterLink>
+      <template v-if="traceLink">&nbsp;·&nbsp;<RouterLink :to="traceLink">{{ t('charts.selection.allTraces') }}</RouterLink></template>
     </p>
   </Transition>
 </template>

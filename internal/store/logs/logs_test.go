@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -14,11 +13,13 @@ import (
 
 	"github.com/VictoriaMetrics/VictoriaLogs/lib/logstorage"
 	"github.com/stretchr/testify/require"
+
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 func TestMain(m *testing.M) {
 	flag.Parse() // before the settings of the engine, which are flags too
-	if err := Setup(slog.New(slog.DiscardHandler), 0); err != nil {
+	if err := vlog.Setup(slog.New(slog.DiscardHandler), 0); err != nil {
 		panic(err)
 	}
 	os.Exit(m.Run())
@@ -217,7 +218,7 @@ func TestStoreKeepsLines(t *testing.T) {
 		{Source: api, Number: 1, Time: now.Add(-3 * 24 * time.Hour), Level: "info", Message: "old"},
 	}))
 	require.NoError(t, s.Close())
-	days, err := Days(dir)
+	days, err := vlog.Days(dir)
 	require.NoError(t, err)
 	require.Len(t, days, 2)
 
@@ -226,24 +227,6 @@ func TestStoreKeepsLines(t *testing.T) {
 	lines, _, err := e.Search(ctx, s, Filter{From: now.Add(-100 * time.Hour), To: now.Add(time.Hour)}, 10)
 	require.NoError(t, err)
 	require.Equal(t, []string{"new"}, texts(lines), "a shorter term deletes old days")
-	require.NoError(t, s.Close())
-}
-
-func TestStoreThatCrashesTheHub(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, guardFile)
-	require.NoError(t, os.WriteFile(path, []byte("2"), 0o600))
-	s := open(t, dir)
-	require.NoError(t, s.Close())
-	require.NoFileExists(t, path)
-
-	require.NoError(t, os.WriteFile(path, []byte("3"), 0o600))
-	o := Options{Now: time.Now, Retention: 24 * time.Hour}
-	_, err := Open(dir, o)
-	require.ErrorIs(t, err, ErrCrashes)
-	o.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
-	s, err = Open(dir, o)
-	require.NoError(t, err)
 	require.NoError(t, s.Close())
 }
 

@@ -47,6 +47,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 )
 
 const (
@@ -106,7 +107,7 @@ func page(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ui
 
 func TestMain(m *testing.M) {
 	flag.Parse() // before the settings of the engine, which are flags too
-	if err := logs.Setup(slog.New(slog.DiscardHandler), 0); err != nil {
+	if err := vlog.Setup(slog.New(slog.DiscardHandler), 0); err != nil {
 		panic(err)
 	}
 	os.Exit(m.Run())

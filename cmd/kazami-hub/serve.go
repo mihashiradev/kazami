@@ -18,6 +18,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/autotls"
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
+	"github.com/mihashiradev/kazami/internal/platform/selftrace"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
 	"github.com/mihashiradev/kazami/internal/service/account"
 	"github.com/mihashiradev/kazami/internal/service/ai"
@@ -38,6 +39,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
+	"github.com/mihashiradev/kazami/internal/store/vlog"
 	"github.com/mihashiradev/kazami/internal/version"
 	"github.com/mihashiradev/kazami/web"
 )
@@ -70,6 +72,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		return err
 	}
 	defer func() { err = errors.Join(err, dir.Close()) }()
+
+	untrace, err := selftrace.Start(ctx, os.Getenv, version.Version, log)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// The receiver may be the hub itself, which has stopped by now, so there is no long waiting.
+		last, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+		defer cancel()
+		_ = untrace(last)
+	}()
 
 	db, err := meta.Open(ctx, dir.MetaDB())
 	if err != nil {
@@ -119,7 +132,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	if err := setupSvc.Start(ctx); err != nil {
 		return err
 	}
-	if err := logs.Setup(log, memory); err != nil {
+	if err := vlog.Setup(log, memory); err != nil {
 		return err
 	}
 	logEngine := logs.NewEngine()

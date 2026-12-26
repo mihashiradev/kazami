@@ -138,11 +138,13 @@ func (s *Service) Metadata(ctx context.Context, m *core.Membership, metric strin
 type Usage struct {
 	MetricsBytes  int64 `json:"metricsBytes"`
 	LogsBytes     int64 `json:"logsBytes"`
+	TracesBytes   int64 `json:"tracesBytes"`
 	Series        int   `json:"series" description:"Active series"`
 	Keys          int64 `json:"keys" description:"Working ingest keys"`
 	Hosts         int64 `json:"hosts"`
 	RetentionDays int64 `json:"retentionDays" description:"How long metrics live now, with the setting of the organization"`
 	LogsDays      int64 `json:"logsRetentionDays" description:"The same for logs"`
+	TracesDays    int64 `json:"tracesRetentionDays" description:"The same for traces, a project has no term of its own for them"`
 }
 
 // Usage measures the data of a project.
@@ -159,7 +161,7 @@ func (s *Service) Usage(ctx context.Context, m *core.Membership, projectID strin
 	if err != nil {
 		return out, err
 	}
-	out.RetentionDays, out.LogsDays = keep.MetricsDays, keep.LogsDays
+	out.RetentionDays, out.LogsDays, out.TracesDays = keep.MetricsDays, keep.LogsDays, keep.TracesDays
 	if out.Keys, err = q.CountProjectIngestKeys(ctx, db.CountProjectIngestKeysParams{OrgID: m.Org.ID, ProjectID: &p.ID}); err != nil {
 		return out, err
 	}
@@ -167,9 +169,11 @@ func (s *Service) Usage(ctx context.Context, m *core.Membership, projectID strin
 		return out, err
 	}
 	key := manager.Key{Org: m.Org.ID, Store: p.StoreID}
-	if out.MetricsBytes, out.LogsBytes, err = s.Stores.Size(key); err != nil {
+	size, err := s.Stores.Size(key)
+	if err != nil {
 		return out, err
 	}
+	out.MetricsBytes, out.LogsBytes, out.TracesBytes = size.Metrics, size.Logs, size.Traces
 	ref, err := s.Stores.Read(ctx, key)
 	if errors.Is(err, manager.ErrNoData) || errors.Is(err, manager.ErrBroken) {
 		return out, nil

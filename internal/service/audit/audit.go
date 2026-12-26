@@ -113,6 +113,8 @@ const (
 	BackupsChanged        = "backupsChanged"
 	BackupNow             = "backupNow"
 	LogLevelChanged       = "logLevelChanged"
+	ModulesChanged        = "modulesChanged"
+	TracesDeleted         = "tracesDeleted"
 	StorageSecret         = "storageSecret"
 	StorageTested         = "storageTested"
 	StorageFailed         = "storageFailed"

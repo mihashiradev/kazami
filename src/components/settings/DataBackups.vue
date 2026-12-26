@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { CircleAlert, CircleCheck, DatabaseBackup, KeyRound, LoaderCircle } from 'lucide-vue-next'
 import { useBackups } from '@backend/backups'
+import { tracesOn } from '@backend/traces'
 import BackupStorage from '@/components/settings/BackupStorage.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
@@ -70,6 +71,9 @@ const titleOf = (h) => {
         <template v-if="info.configured">
           <SettingRow :label="t('settings.data.contents')" :hint="t('settings.data.contentsHint')">
             <UiSegmented v-model="plan.contents" :options="contentsOptions" size="sm" :label="t('settings.data.contents')" />
+          </SettingRow>
+          <SettingRow v-if="plan.contents !== 'settings' && (tracesOn || plan.traces)" :label="t('settings.data.backupTraces')" :hint="t('settings.data.backupTracesHint')">
+            <UiSwitch v-model="plan.traces" />
           </SettingRow>
           <SettingRow :label="t('settings.data.where')" :hint="providerName">
             <button type="button" class="data__where" @click="toStorage">

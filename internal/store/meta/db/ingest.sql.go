@@ -181,6 +181,7 @@ func (q *Queries) GetIngestKey(ctx context.Context, arg GetIngestKeyParams) (Ing
 const getProjectRetention = `-- name: GetProjectRetention :one
 SELECT CAST(COALESCE(projects.retention_days, org_retention.metrics_days) AS INTEGER) AS metrics_days,
        CAST(COALESCE(projects.retention_days, org_retention.logs_days) AS INTEGER) AS logs_days,
+       org_retention.traces_days,
        org_retention.downsample_enabled, org_retention.downsample_after_days, org_retention.downsample_step
 FROM projects
 JOIN org_retention ON org_retention.org_id = projects.org_id
@@ -195,6 +196,7 @@ type GetProjectRetentionParams struct {
 type GetProjectRetentionRow struct {
 	MetricsDays         int64
 	LogsDays            int64
+	TracesDays          int64
 	DownsampleEnabled   bool
 	DownsampleAfterDays int64
 	DownsampleStep      string
@@ -206,6 +208,7 @@ func (q *Queries) GetProjectRetention(ctx context.Context, arg GetProjectRetenti
 	err := row.Scan(
 		&i.MetricsDays,
 		&i.LogsDays,
+		&i.TracesDays,
 		&i.DownsampleEnabled,
 		&i.DownsampleAfterDays,
 		&i.DownsampleStep,

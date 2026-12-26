@@ -294,7 +294,6 @@ func TestOTLP(t *testing.T) {
 	require.Equal(t, 400, h.request(path, key, "application/json", raw).code)
 	require.Equal(t, 200, h.request(path, key, "application/x-protobuf", raw).code)
 	require.Equal(t, map[string]string{"api": "42"}, values(owner, "queue_size", "job"))
-	require.Equal(t, 404, h.request("/otlp/v1/traces", key, "application/x-protobuf", raw).code)
 
 	raw, err = otlpRequest(h.now().Add(-48 * time.Hour)).MarshalJSON()
 	require.NoError(t, err)

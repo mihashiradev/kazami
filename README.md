@@ -33,16 +33,16 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Hardware** | Health of disks (SMART), RAID arrays and ZFS pools, temperatures, fans, battery and graphics cards of NVIDIA, AMD and Intel | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
 | **Logs** | Containers, system journals, files and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
+| **Traces** | The path of a request through services with OpenTelemetry: which step was slow or failed, with its logs next to it. A map of durations, search by any attribute, charts of requests and errors without metrics of your own | ✅ |
 | **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
 | **Uptime checks** | Sites, ports, ping, DNS and the end of certificates, asked by the hub or by an agent inside your network. Ready-made alerts and an open status page | ✅ |
 | **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
 | **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
 | **Kazami AI** | An assistant that looks at the same data, shows what it has looked at and changes nothing. Works with your key from Anthropic, OpenAI or Google, or with your own model server | ✅ |
-| **MCP server** | Claude, Cursor and other assistants look at metrics, logs and alerts with a token. They only read | ✅ |
-| **Other sources** | OTLP, Prometheus remote write and syslog. The hub can also read Prometheus targets itself | ✅ |
+| **MCP server** | Claude, Cursor and other assistants look at metrics, logs, traces and alerts with a token. They only read | ✅ |
+| **Other sources** | OTLP with metrics, logs and traces, Prometheus remote write and syslog. The hub can also read Prometheus targets itself | ✅ |
 | **Teams** | Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML | ✅ |
 | **Backups** | The whole hub to any S3-compatible storage, every day | ✅ |
-| **Traces** | The path of a request through services, with its logs next to it | 🗓️ 1.1 |
 | **Top processes** | What takes the processor and memory of a host | 🗓️ 1.1 |
 | **Import and export of dashboards** | Dashboards as JSON files | 🗓️ 1.1 |
 | **Kubernetes** | The agent on every node, workloads and their pods, events of the cluster and a Helm chart | 🗓️ later |

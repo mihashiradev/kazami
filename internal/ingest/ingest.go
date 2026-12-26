@@ -1,4 +1,4 @@
-// Package ingest accepts metrics and logs from agents and other programs: Prometheus remote write
+// Package ingest accepts metrics, logs and traces from agents and other programs: Prometheus remote write
 // and OTLP.
 package ingest
 
@@ -61,7 +61,8 @@ const (
 	TooManyBuckets metrics.Reason = "too_many_buckets"
 	NativeHist     metrics.Reason = "native_histogram"
 	Delta          metrics.Reason = "delta"
-	NoTracesHere   metrics.Reason = "traces_unsupported"
+	// NoTracesHere means that traces are turned off.
+	NoTracesHere metrics.Reason = "traces_unsupported"
 )
 
 // ErrKey means that the ingest key is wrong or has been revoked.
@@ -147,11 +148,14 @@ type Service struct {
 	places     map[hostKey]*place
 	batches    map[batchKey]*batchState
 	counts     map[manager.Key]*lineCounts
+	requests   map[manager.Key]*spanCounts
+	counted    map[countedKey]time.Time // programs whose requests somebody else counts
 	batchSweep time.Time
 	sweepAt    time.Time
 
 	samples  *prometheus.CounterVec
 	lines    *prometheus.CounterVec
+	spans    *prometheus.CounterVec
 	refusals *prometheus.CounterVec
 }
 
@@ -208,6 +212,7 @@ func New(c *core.Core, o Options) *Service {
 	}
 	s := &Service{
 		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), Watch: logwatch.New(), Meter: o.Meter, batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
+		requests: map[manager.Key]*spanCounts{}, counted: map[countedKey]time.Time{},
 		Core: c, hosts: o.Hosts, checks: o.Checks, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
@@ -217,11 +222,14 @@ func New(c *core.Core, o Options) *Service {
 		lines: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "kazami_ingest_log_lines_total", Help: "Lines of logs written, by protocol.",
 		}, []string{"proto"}),
+		spans: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "kazami_ingest_spans_total", Help: "Spans of traces written, by protocol.",
+		}, []string{"proto"}),
 		refusals: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "kazami_ingest_rejected_total", Help: "Points and lines refused, by reason.",
+			Name: "kazami_ingest_rejected_total", Help: "Points, lines and spans refused, by reason.",
 		}, []string{"reason"}),
 	}
-	o.Registry.MustRegister(s.samples, s.lines, s.refusals)
+	o.Registry.MustRegister(s.samples, s.lines, s.spans, s.refusals)
 	return s
 }
 
@@ -449,6 +457,9 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 		if !ok {
 			b.reject(BadLabels, len(one.Points))
 			continue
+		}
+		if ls.Get(model.MetricNameLabel) == MetricSpanCalls {
+			s.foreign(k.store, ls)
 		}
 		points := one.Points[:0]
 		for _, p := range one.Points {

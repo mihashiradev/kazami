@@ -26,6 +26,7 @@ const (
 	orgSlugMax  = 40
 	metricsDays = 30
 	logsDays    = 14
+	tracesDays  = 7
 )
 
 var tints = []string{"blue", "green", "orange", "ink"}
@@ -217,7 +218,7 @@ func newSettings(ctx context.Context, q *db.Queries, orgID string, from *core.Me
 		return err
 	}
 	if from == nil {
-		if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: metricsDays, LogsDays: logsDays, UpdatedAt: now}); err != nil {
+		if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: metricsDays, LogsDays: logsDays, TracesDays: tracesDays, UpdatedAt: now}); err != nil {
 			return err
 		}
 		return q.CreateSSOSettings(ctx, db.CreateSSOSettingsParams{
@@ -233,7 +234,7 @@ func copySettings(ctx context.Context, q *db.Queries, orgID string, from *core.M
 	if err != nil {
 		return err
 	}
-	if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: keep.MetricsDays, LogsDays: keep.LogsDays, UpdatedAt: now}); err != nil {
+	if err := q.CreateRetention(ctx, db.CreateRetentionParams{OrgID: orgID, MetricsDays: keep.MetricsDays, LogsDays: keep.LogsDays, TracesDays: keep.TracesDays, UpdatedAt: now}); err != nil {
 		return err
 	}
 	sec := from.Security

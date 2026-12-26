@@ -1,6 +1,8 @@
 <script setup>
+import { computed } from 'vue'
 import { useRetention } from '@backend/settings'
 import DataBackups from '@/components/settings/DataBackups.vue'
+import DataTraces from '@/components/settings/DataTraces.vue'
 import DataDownsample from '@/components/settings/DataDownsample.vue'
 import RetentionPicker from '@/components/settings/RetentionPicker.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
@@ -9,14 +11,16 @@ import { useLoad } from '@/composables/useAction'
 import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 
-// Data: how long to keep metrics and logs, downsampling of old metrics and hub backups
+// Data: how long to keep metrics, logs and traces, downsampling of old metrics, trace ingest and hub backups
 const store = useRetention()
 const { ready, failed } = useLoad(store.load)
 
-const SIGNALS = [
+const ALL = [
   { key: 'metrics', label: t('settings.data.metrics'), options: [7, 14, 30, 90, 180, 365] },
   { key: 'logs', label: t('settings.data.logs'), options: [3, 7, 14, 30, 90] },
+  { key: 'traces', label: t('settings.data.traces'), options: [1, 3, 7, 14] },
 ]
+const signals = computed(() => ALL.filter((s) => store.signals.value.includes(s.key)))
 </script>
 
 <template>
@@ -24,7 +28,7 @@ const SIGNALS = [
   <div v-else-if="ready" v-columns="1240" class="spage">
     <SettingsSection :title="t('settings.data.retentionTitle')" :description="t('settings.data.retentionDescription')">
       <div>
-        <SettingRow v-for="s in SIGNALS" :key="s.key" :label="s.label" :hint="store.hints.value[s.key]">
+        <SettingRow v-for="s in signals" :key="s.key" :label="s.label" :hint="store.hints.value[s.key]">
           <RetentionPicker
             :value="store.days[s.key]"
             :options="s.options"
@@ -37,6 +41,8 @@ const SIGNALS = [
       </div>
       <p class="data__total tnum">{{ store.summary.value }}</p>
     </SettingsSection>
+
+    <DataTraces />
 
     <DataBackups />
   </div>

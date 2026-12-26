@@ -33,6 +33,8 @@ func (a *api) routes() []route {
 		{"GET", "/instance/status", hubOwner, "", 0, "instance", "Version, sizes and the disk of the hub", on(a.hubStatus)},
 		{"POST", "/instance/update-check", hubOwner, "", 0, "instance", "Look for a new version of the hub now", on(a.checkUpdates)},
 		{"PATCH", "/instance/log-level", hubOwner, "", 0, "instance", "Change the level of the log until the hub is restarted", on(a.setLogLevel)},
+		{"PATCH", "/instance/modules", hubOwner, "", 0, "instance", "Turn parts of the hub on and off", on(a.setModules)},
+		{"DELETE", "/instance/traces", hubOwner, "", 0, "instance", "Delete the traces of all organizations now", on(a.deleteTraces)},
 		{"GET", "/instance/backups/settings", hubOwner, "", 0, "instance", "When and where the hub makes backups", on(a.backupSettings)},
 		{"PATCH", "/instance/backups/settings", hubOwner, "", 0, "instance", "Change when and where the hub makes backups", on(a.setBackupSettings)},
 		{"POST", "/instance/backups/test", hubOwner, "", 0, "instance", "Check a bucket; without a secret the stored one is used", on(a.testBackupStorage)},
@@ -197,6 +199,10 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/logs/metrics", inOrg, "", 0, "logs", "Metrics that are made of new lines", on(a.logMetrics)},
 		{"POST", "/orgs/{org}/logs/metrics", inOrg, "", 0, "logs", "Make a metric of new lines", on(a.createLogMetric)},
 		{"DELETE", "/orgs/{org}/logs/metrics/{id}", inOrg, "", 0, "logs", "Stop making a metric, its points stay", on(a.deleteLogMetric)},
+		{"POST", "/orgs/{org}/traces/search", inOrg, "", 0, "traces", "Find traces by their spans", on(a.searchTraces)},
+		{"POST", "/orgs/{org}/traces/histogram", inOrg, "", 0, "traces", "Count spans by time and duration", on(a.traceHistogram)},
+		{"POST", "/orgs/{org}/traces/operations", inOrg, "", 0, "traces", "Count spans by service and name", on(a.traceOperations)},
+		{"GET", "/orgs/{org}/traces/{trace}", inOrg, "", 0, "traces", "A trace with all its spans", on(a.trace)},
 		{"GET", "/orgs/{org}/logs/context", inOrg, "", 0, "logs", "Neighbours of a line in its source", on(a.logContext)},
 		{"GET", "/orgs/{org}/logs/tail", inOrg, "", 0, "logs", "New lines of a source as they come", stream[logSourceIn, tailEvent](a.tailLogs)},
 
@@ -276,7 +282,7 @@ type instanceOut struct {
 
 type endpoints struct {
 	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
-	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics and /v1/logs to it"`
+	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it"`
 	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
 	Syslog      string `json:"syslog" description:"Host and port of syslog over UDP and TCP, empty if it is off"`
 	AgentImage  string `json:"agentImage" description:"Container image of the agent"`

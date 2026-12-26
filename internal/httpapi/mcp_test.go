@@ -8,9 +8,11 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/pdata/ptrace"
 )
 
 type bearer string
@@ -83,6 +85,9 @@ func TestMCP(t *testing.T) {
 	h, b := ready(t)
 	broken(h, b)
 	b.do("POST", "/orgs/acme/ai/messages", m{"text": "hello"}).fails(409, "ai_off") // it works without a provider
+	_, traced := newKey(b, "traces", nil)
+	require.Equal(t, 200, h.spans(traced, 1, h.now().Add(-time.Minute), "api", nil, testSpan{id: 1, name: "GET /cart", kind: ptrace.SpanKindServer, took: 100 * ms, failed: true, more: m{"db": "postgres://app:hunter2@10.1.2.3/shop"}}).code)
+	h.flushTraces()
 	s := h.assistant(newAPIToken(b, "admin"))
 	require.Contains(t, s.InitializeResult().Instructions, "container_events first")
 
@@ -92,7 +97,7 @@ func TestMCP(t *testing.T) {
 		"promql_query": {"query": `container_memory_rss_bytes{container="api"}`}, "promql_range": {"query": "container_memory_rss_bytes", "from": "-10m"},
 		"find_metrics": {}, "logs_search": {"name": []string{"api"}}, "logs_histogram": {"name": "api"}, "logs_count": {"query": "| count, uniq(host) by name every auto"}, "list_hosts": {}, "get_host": {"host": "worker-01"},
 		"list_containers": {"failing": true}, "get_container": {"host": "worker-01", "name": "api"}, "container_events": {"host": "worker-01", "name": "api"},
-		"list_alerts": {}, "alert_history": {}, "list_checks": {}, "search": {"text": "worker"},
+		"search_traces": {"service": []string{"api"}, "order": "slow"}, "get_trace": {"id": traceID(1)}, "list_alerts": {}, "alert_history": {}, "list_checks": {}, "search": {"text": "worker"},
 	}
 	before, answers := h.contents(), map[string]string{}
 	for _, tool := range list.Tools {
@@ -112,6 +117,11 @@ func TestMCP(t *testing.T) {
 	require.Contains(t, answers["logs_search"], "postgres://app:***@addr-worker-01/shop", "secrets and addresses are hidden")
 	require.Contains(t, answers["logs_search"], "Page for the person: https://hub.example.com/logs?from=")
 	require.Contains(t, answers["logs_search"], "(Europe/Kyiv)")
+	require.Contains(t, answers["search_traces"], traceID(1)+" 100ms, 1, 1; api: GET /cart 100ms; api 100ms")
+	require.Contains(t, answers["search_traces"], "Page for the person: https://hub.example.com/traces?from=")
+	require.Contains(t, answers["get_trace"], "+0s 100ms own 100ms api [server] GET /cart ERROR no stock")
+	require.Contains(t, answers["get_trace"], "exception.type=StockError")
+	require.Contains(t, answers["get_trace"], "db=postgres://app:***@", "attributes are hidden like texts of logs")
 	require.Contains(t, answers["logs_count"], "api count every 30s:")
 	require.Contains(t, answers["logs_count"], "q=%7C+count", "the page shows the same count")
 
@@ -134,6 +144,7 @@ func TestMCP(t *testing.T) {
 	require.ErrorContains(t, err, "unknown tool")
 	for _, tool := range list.Tools {
 		require.NotContains(t, tool.Name, "logs_")
+		require.NotContains(t, tool.Name, "trace")
 	}
 }
 

@@ -42,7 +42,7 @@ SELECT * FROM mail_settings WHERE org_id = (SELECT orgs.id FROM orgs WHERE orgs.
 SELECT * FROM org_retention WHERE org_id = ?;
 
 -- name: CreateRetention :exec
-INSERT INTO org_retention (org_id, metrics_days, logs_days, updated_at) VALUES (?, ?, ?, ?);
+INSERT INTO org_retention (org_id, metrics_days, logs_days, traces_days, updated_at) VALUES (?, ?, ?, ?, ?);
 
 -- name: CreateAISettings :exec
 INSERT INTO ai_settings (org_id, enabled, model_provider, model_id, fast_provider, fast_model_id, updated_at)
@@ -54,7 +54,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpdateRetention :exec
 UPDATE org_retention
-SET metrics_days = ?, logs_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
+SET metrics_days = ?, logs_days = ?, traces_days = ?, downsample_enabled = ?, downsample_after_days = ?, downsample_step = ?, updated_at = ?, version = version + 1
 WHERE org_id = ?;
 
 -- name: UpdateMailSettings :exec

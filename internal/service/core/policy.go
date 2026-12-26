@@ -21,7 +21,7 @@ const (
 )
 
 // Memberships loads active organizations of a person.
-func Memberships(ctx context.Context, q *db.Queries, user db.User, ip netip.Addr) ([]Membership, error) {
+func (c *Core) Memberships(ctx context.Context, q *db.Queries, user db.User, ip netip.Addr) ([]Membership, error) {
 	rows, err := q.ListMemberships(ctx, user.ID)
 	if err != nil {
 		return nil, err
@@ -57,7 +57,7 @@ func Memberships(ctx context.Context, q *db.Queries, user db.User, ip netip.Addr
 		}
 		out = append(out, Membership{
 			Org: r.Org, Role: r.Role, Security: r.SecuritySetting, Perms: perms, Projects: byOrg[r.Org.ID],
-			IPAllowed: InAllowlist(list, ip), AI: r.AiEnabled,
+			IPAllowed: InAllowlist(list, ip), AI: r.AiEnabled, Traces: c.Traces.On(),
 			// The owner always has a way in, even when the identity provider is down.
 			PasswordBlocked: blocked && r.Role.ID != authz.Owner,
 		})

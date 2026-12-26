@@ -20,6 +20,8 @@ sql:
           - { column: "sso_settings.enforce", go_type: bool }
           - { column: "sso_identities.confirmed", go_type: bool }
           - { column: "org_retention.downsample_enabled", go_type: bool }
+          - { column: "instance.traces", go_type: bool }
+          - { column: "backup_settings.traces", go_type: bool }
           - { column: "hosts.insecure_tls", go_type: bool }
           - { column: "hosts.actions", go_type: bool }
           - { column: "hosts.online", go_type: bool }

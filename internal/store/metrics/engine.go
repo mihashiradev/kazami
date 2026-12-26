@@ -16,6 +16,8 @@ import (
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/tsdb/chunks"
 	"github.com/prometheus/prometheus/util/annotations"
+
+	"github.com/mihashiradev/kazami/internal/platform/selftrace"
 )
 
 const (
@@ -240,7 +242,9 @@ func (e *Engine) run(ctx context.Context, prepare func(context.Context) (promql.
 		return Result{}, &ParseError{Text: err.Error()} // a range query of a string and the like
 	}
 	defer q.Close()
+	ctx, end := selftrace.Step(ctx, "promql", q.String())
 	res := q.Exec(ctx)
+	end(res.Err)
 	if res.Err != nil {
 		return Result{}, queryError(res.Err)
 	}

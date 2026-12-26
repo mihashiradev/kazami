@@ -139,6 +139,7 @@ func newRegistry(stores *manager.Manager) *prometheus.Registry {
 	for name, of := range map[string]func(manager.Stats) manager.Kind{
 		"metrics": func(s manager.Stats) manager.Kind { return s.Metrics },
 		"logs":    func(s manager.Stats) manager.Kind { return s.Logs },
+		"traces":  func(s manager.Stats) manager.Kind { return s.Traces },
 	} {
 		kind := prometheus.Labels{"kind": name}
 		reg.MustRegister(

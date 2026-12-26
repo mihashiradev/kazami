@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronDown, LayoutDashboard, Plug, ScrollText } from 'lucide-vue-next'
+import { ChevronDown, LayoutDashboard, Plug, ScrollText, Workflow } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useDashboards } from '@backend/dashboards'
 import { join, setType, split, unlink, useServicePage } from '@backend/services'
@@ -40,7 +40,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, s, twins, canJoin, canLink, hosts, sources, drawn, lanes, states, incident, events, frequent, logQuery, neighbours, rules, canRule, setRules, filter, trouble, early, points } = useServicePage(() => route.params.id)
+const { state, failed, renamed, s, twins, canJoin, canLink, hosts, sources, drawn, lanes, states, incident, events, frequent, logQuery, traceQuery, neighbours, rules, canRule, setRules, filter, trouble, early, points } = useServicePage(() => route.params.id)
 // Merged or split while the page was closed: old links lead to the new address
 watch(renamed, (id) => id && router.replace({ params: { id }, query: route.query }))
 const crumbs = [{ label: t('services.list.title'), to: '/services' }]
@@ -165,6 +165,7 @@ async function regroup() {
 
     <div class="svc__tabs">
       <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" />
+      <UiButton v-if="tab === 'summary' && traceQuery" as="RouterLink" variant="quiet" size="sm" :to="{ path: '/traces', query: traceQuery }"><Workflow />{{ t('nav.traces') }}</UiButton>
       <UiButton v-if="tab === 'summary' && filter && dashboards.canCreate.value" variant="quiet" size="sm" :disabled="busy" @click="copy"><LayoutDashboard />{{ t('services.copy.action') }}</UiButton>
     </div>
     <p v-if="error" class="svc__error" role="alert">{{ error }}</p>
@@ -197,7 +198,7 @@ async function regroup() {
           </ServiceAside>
         </template>
       </PageSplit>
-      <SelectionBar :points="points" :query="logQuery" />
+      <SelectionBar :points="points" :query="logQuery" :traces="traceQuery" />
     </template>
 
     <section v-else-if="tab === 'containers'">
