@@ -60,14 +60,22 @@ function addVariable() {
 }
 function onSource(v) {
   const src = VARIABLE_SOURCES.find((s) => s.value === v.source)
-  v.name = v.source
-  v.label = src.label
-  v.default = v.source === 'host' ? '' : 'all'
+  const label = v.source === 'label'
+  v.name = label ? '' : v.source
+  v.label = label ? '' : src.label
+  v.default = v.source === 'host' || label ? '' : 'all'
+  v.labelName = v.match = label ? '' : undefined
 }
 const DEFAULTS = [
   { value: '', label: t('dashboards.form.firstOption') },
   { value: 'all', label: t('common.all') },
 ]
+const defaultsOf = (v) => (DEFAULTS.some((x) => x.value === v.default) ? DEFAULTS : [...DEFAULTS, { value: v.default, label: v.default }])
+/** The variable name follows the label until it is edited */
+function onLabel(v, name) {
+  if (!v.name || v.name === v.labelName) v.name = name
+  v.labelName = name
+}
 // A project dashboard without write access cannot be moved anywhere
 const scopeOptions = computed(() => props.scopes.map((s) => ({ ...s, value: s.value ?? '' })))
 
@@ -169,8 +177,13 @@ async function submit() {
           <div v-for="(v, i) in form.variables" :key="i" class="dform__var">
             <UiSelect v-model="v.source" :options="VARIABLE_SOURCES" size="sm" @update:model-value="onSource(v)" />
             <input v-model="v.name" class="input sm mono" :placeholder="t('dashboards.form.varName')" spellcheck="false" />
-            <OptionSelect :key="v.source" v-model="v.default" :kind="v.source" :before="DEFAULTS" size="sm" />
+            <UiSelect v-if="v.source === 'label'" v-model="v.default" :options="defaultsOf(v)" size="sm" />
+            <OptionSelect v-else :key="v.source" v-model="v.default" :kind="v.source" :before="DEFAULTS" size="sm" />
             <button type="button" class="dform__icon" :aria-label="t('dashboards.form.removeVar')" @click="form.variables.splice(i, 1)"><Trash2 :size="14" /></button>
+            <div v-if="v.source === 'label'" class="dform__from">
+              <input :value="v.labelName" class="input sm mono" :placeholder="t('dashboards.form.varLabel')" spellcheck="false" @input="onLabel(v, $event.target.value.trim())" />
+              <input v-model="v.match" class="input sm mono" :placeholder="t('dashboards.form.varMatch')" spellcheck="false" />
+            </div>
           </div>
           <button type="button" class="dform__add" @click="addVariable"><Plus :size="14" />{{ t('dashboards.form.addVar') }}</button>
         </div>
@@ -384,6 +397,7 @@ async function submit() {
 
 .dform__fav {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   align-self: flex-start;
@@ -411,6 +425,14 @@ async function submit() {
   grid-template-columns: 140px minmax(0, 1fr) 160px 32px;
   gap: 8px;
   align-items: center;
+}
+
+.dform__from {
+  display: grid;
+  grid-column: 1 / -2;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .dform__add {

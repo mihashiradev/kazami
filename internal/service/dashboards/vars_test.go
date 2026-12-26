@@ -39,12 +39,12 @@ func TestSubstitute(t *testing.T) {
 		{`up{a="\"$host"}`, `up{a="\"web-01"}`},
 		{`up{a="`, `up{a="`},
 	} {
-		got, err := substitute(c.query, vars, 5*time.Minute)
+		got, err := substitute(c.query, withPeriod(vars, 5*time.Minute, time.Hour))
 		require.NoError(t, err, c.query)
 		require.Equal(t, c.want, got)
 	}
 	for _, query := range []string{`$evil`, `sum by ($dot) (up)`, "up{host=~`$tick`}"} {
-		_, err := substitute(query, vars, time.Minute)
+		_, err := substitute(query, withPeriod(vars, time.Minute, time.Hour))
 		var e *apperr.Error
 		require.ErrorAs(t, err, &e, query)
 		require.Equal(t, 422, e.Status)
@@ -59,7 +59,7 @@ func FuzzSubstitute(f *testing.F) {
 	e := metrics.NewEngine(slog.New(slog.DiscardHandler), 1, 0)
 	f.Fuzz(func(t *testing.T, value string) {
 		for _, query := range []string{`up{host="$v"}`, `up{host=~"$v"}`, `up{host!~'$v'}`, "up{host=`$v`}"} {
-			text, err := substitute(query, map[string]string{"v": value}, time.Minute)
+			text, err := substitute(query, map[string]string{"v": value})
 			if err != nil {
 				continue
 			}
@@ -93,7 +93,7 @@ func TestStartersAreValid(t *testing.T) {
 					queries = []Query{{Expr: w.Data.Preset.Expr()}}
 				}
 				for _, q := range queries {
-					text, err := substitute(q.Expr, map[string]string{"host": "web-01"}, time.Minute)
+					text, err := substitute(q.Expr, withPeriod(map[string]string{"host": "web-01"}, time.Minute, time.Hour))
 					require.NoError(t, err)
 					_, err = e.Parse(text)
 					require.NoError(t, err, text)

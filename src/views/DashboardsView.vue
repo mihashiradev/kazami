@@ -23,7 +23,7 @@ import { t } from '@/i18n'
 
 // Dashboard list: favorites on top, search by name and tags.
 const router = useRouter()
-const { list: every, ready, failed, canCreate, scopes, create, setFavorite, exportFile, importFile } = useDashboards()
+const { list: every, ready, failed, canCreate, scopes, create, setFavorite, exportFile, importFile, sample } = useDashboards()
 const { projects } = useProjects()
 const { inScope } = useProjectScope()
 // Shared dashboards show any project, so they are always visible
@@ -165,7 +165,7 @@ async function save(fields) {
   </div>
 
   <DashboardForm v-model:open="formOpen" :all-tags="allTags" :scopes="scopes" :save="save" />
-  <DashboardImport ref="importer" v-model:open="importOpen" :scopes="scopes" :send="importFile" @done="arrived" />
+  <DashboardImport ref="importer" v-model:open="importOpen" :scopes="scopes" :send="importFile" :sample="sample" @done="arrived" />
 </template>
 
 <style scoped>

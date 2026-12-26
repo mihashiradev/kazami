@@ -73,6 +73,10 @@ func (fn rename) option(at int, kind string, options map[string]any, all string)
 func (fn rename) dashboard(in *DashboardInput) {
 	for i := range in.Variables {
 		v := &in.Variables[i]
+		if v.Source == sourceLabel {
+			v.Match = fn.query(-1, v.Match)
+			continue
+		}
 		fn.one(-1, v.Source, &v.Default)
 	}
 	for at := range in.Widgets {

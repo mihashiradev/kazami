@@ -3,7 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { ChartSpline, Copy, EllipsisVertical, FileText, GripVertical, Info, Maximize2, Pencil, Trash2 } from 'lucide-vue-next'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import WidgetBody from './WidgetBody.vue'
-import { typeInfo } from '@/lib/dashboards/widgets'
+import { titleWith, typeInfo } from '@/lib/dashboards/widgets'
 import { t } from '@/i18n'
 
 // A widget card on a dashboard: title, menu and content.
@@ -17,6 +17,9 @@ const props = defineProps({
   rowHeight: { type: Number, default: 84 }, // height of a row with the gap
 })
 const emit = defineEmits(['edit', 'duplicate', 'remove', 'expand', 'resize', 'resized'])
+
+const heading = computed(() => props.widget.type === 'heading')
+const title = computed(() => titleWith(props.widget.title, props.vars) || typeInfo(props.widget.type).label)
 
 const data = shallowRef(null)
 const metricsLink = computed(() => {
@@ -47,10 +50,10 @@ function endResize() {
 </script>
 
 <template>
-  <article class="wframe" :class="{ 'is-editing': editing, 'is-resizing': resizing }" :draggable="editing && !resizing">
+  <article class="wframe" :class="{ 'is-editing': editing, 'is-resizing': resizing, 'is-heading': heading }" :draggable="editing && !resizing">
     <header class="wframe__head">
       <GripVertical v-if="editing" :size="14" class="wframe__grip" aria-hidden="true" />
-      <h3 :title="widget.title">{{ widget.title || typeInfo(widget.type).label }}</h3>
+      <h3 :title="title">{{ title }}</h3>
       <span v-if="widget.description" class="wframe__info" :title="widget.description"><Info :size="13" /></span>
 
       <UiPopover :width="210" align="end" class="wframe__menu">
@@ -62,7 +65,7 @@ function endResize() {
         <template #default="{ close }">
           <div class="wmenu">
             <button v-if="canEdit" type="button" @click="(emit('edit'), close())"><Pencil :size="14" />{{ t('dashboards.frame.configure') }}</button>
-            <button type="button" @click="(emit('expand'), close())"><Maximize2 :size="14" />{{ t('dashboards.frame.expand') }}</button>
+            <button v-if="!heading" type="button" @click="(emit('expand'), close())"><Maximize2 :size="14" />{{ t('dashboards.frame.expand') }}</button>
             <button v-if="canEdit" type="button" @click="(emit('duplicate'), close())"><Copy :size="14" />{{ t('dashboards.frame.duplicate') }}</button>
             <RouterLink v-if="metricsLink" :to="metricsLink" @click="close"><component :is="data.link ? FileText : ChartSpline" :size="14" />{{ t(data.link ? 'dashboards.frame.openLogs' : 'dashboards.frame.openMetrics') }}</RouterLink>
             <button v-if="canEdit" type="button" class="is-danger" @click="(emit('remove'), close())"><Trash2 :size="14" />{{ t('common.delete') }}</button>
@@ -71,10 +74,10 @@ function endResize() {
       </UiPopover>
     </header>
 
-    <WidgetBody class="wframe__body" :widget="widget" :vars="vars" @data="data = $event" />
+    <WidgetBody v-if="!heading" class="wframe__body" :widget="widget" :vars="vars" @data="data = $event" />
 
     <span
-      v-if="editing"
+      v-if="editing && !heading"
       class="wframe__resize"
       :title="t('dashboards.frame.resize')"
       @mousedown.prevent
@@ -141,6 +144,23 @@ function endResize() {
 .wframe__grip {
   flex: none;
   color: var(--color-smoke-gray);
+}
+
+/* Section heading: no card, pressed close to the widgets below it */
+.wframe.is-heading {
+  justify-content: flex-end;
+  padding: 0 4px 2px;
+  border-color: transparent;
+  background: none;
+}
+
+.wframe.is-heading.is-editing {
+  padding: 0 12px 6px;
+  border-color: var(--line-strong);
+}
+
+.wframe.is-heading h3 {
+  font-size: 16px;
 }
 
 .wframe__info {

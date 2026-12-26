@@ -32,11 +32,18 @@ const (
 	modePreset = "preset"
 	modePromQL = "promql"
 	modeCount  = "count"
+	modeText   = "text"
 )
+
+// typeHeading is a title over the widgets below it, a low one without a card.
+const typeHeading = "heading"
+
+// sourceLabel is a variable with the values of a label.
+const sourceLabel = "label"
 
 var types = map[string]string{
 	"timeseries": "metrics", "stat": "metrics", "gauge": "metrics", "bargauge": "metrics", "table": "metrics", "pie": "metrics", "statusgrid": "metrics",
-	"alerts": "alerts", "logs": "logs", "text": "text",
+	"alerts": "alerts", "logs": "logs", "text": modeText, typeHeading: modeText,
 }
 
 // Query is a PromQL query of a widget.
@@ -58,27 +65,31 @@ type Data struct {
 // Widget is a part of a dashboard.
 type Widget struct {
 	ID          string         `json:"id"`
-	Type        string         `json:"type" enum:"timeseries,stat,gauge,bargauge,table,pie,statusgrid,alerts,logs,text"`
+	Type        string         `json:"type" enum:"timeseries,stat,gauge,bargauge,table,pie,statusgrid,alerts,logs,text,heading"`
 	Title       string         `json:"title" maxLength:"120"`
 	Description string         `json:"description" maxLength:"300"`
 	W           int64          `json:"w" minimum:"2" maximum:"12" description:"Width in columns, there are 12 of them"`
-	H           int64          `json:"h" minimum:"2" maximum:"12" description:"Height in rows"`
+	H           int64          `json:"h" minimum:"1" maximum:"12" description:"Height in rows, at least 2 except for a heading"`
 	Data        Data           `json:"data"`
 	Options     map[string]any `json:"options" description:"How it looks: units, thresholds, limits; depends on the type"`
 }
 
 // Variable is a choice above a dashboard, whose value goes to the queries as $name.
 type Variable struct {
-	Name    string `json:"name"`
-	Label   string `json:"label" maxLength:"120"`
-	Source  string `json:"source" enum:"host,project,container,service" description:"Where the values come from"`
-	Default string `json:"default" description:"\"all\", a value, or empty for the first one"`
+	Name   string `json:"name"`
+	Label  string `json:"label" maxLength:"120"`
+	Source string `json:"source" enum:"host,project,container,service,label" description:"Where the values come from; label: the values of any label of metrics"`
+	// These two are only for the source label.
+	LabelName string `json:"labelName,omitempty" description:"The label whose values to offer, like instance"`
+	Match     string `json:"match,omitempty" description:"Metrics to look at, like node_uname_info{job=\"$job\"}; it may use the variables before it. Empty for all metrics"`
+	Default   string `json:"default" description:"\"all\", a value, or empty for the first one"`
 }
 
 var (
 	reID      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 	reVarName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]{0,30}$`)
-	sources   = []string{"host", "project", "container", "service"}
+	sources   = []string{kindHost, kindProject, kindContainer, kindService, sourceLabel}
+	reLabel   = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 )
 
 func (d *Data) check(kind string) bool {
@@ -136,7 +147,7 @@ func checkWidgets(f apperr.Fields, list []Widget) {
 		if !valid.Text(w.Description, 0, textMax) {
 			f.Add(at+"description", "err.long", "n", textMax)
 		}
-		if min(w.W, w.H) < minSide || max(w.W, w.H) > maxSide {
+		if low := w.Type == typeHeading && w.H == 1; min(w.W, w.H) < minSide && !low || w.W < minSide || max(w.W, w.H) > maxSide {
 			f.Add(at+"w", "err.value")
 		}
 		if !w.Data.check(kind) {
@@ -156,7 +167,13 @@ func checkVariables(f apperr.Fields, list []Variable) {
 		f.Add("variables", "err.tooMany", "n", maxVariables)
 	}
 	seen := map[string]bool{varWindow: true}
-	for _, v := range list {
+	for i := range list {
+		v := &list[i]
+		if v.Source != sourceLabel {
+			v.LabelName, v.Match = "", ""
+		} else if !reLabel.MatchString(v.LabelName) || len(v.LabelName) > titleMax || len(v.Match) > maxQuery || !utf8.ValidString(v.Match) {
+			f.Add("variables", "err.dashVars")
+		}
 		if !reVarName.MatchString(v.Name) || seen[v.Name] || !slices.Contains(sources, v.Source) || !valid.Text(v.Label, 0, titleMax) || !valid.Text(v.Default, 0, maxValue) {
 			f.Add("variables", "err.dashVars")
 		}

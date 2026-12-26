@@ -297,6 +297,35 @@ test('a count is saved, put on a dashboard, watched and kept as a metric', async
   }).toPass({ timeout: 120_000 })
 })
 
+test('a dashboard of Grafana is imported, and a value of a label is picked on it', async () => {
+  const target = (expr) => [{ refId: 'A', expr, legendFormat: '{{host}}' }]
+  const grafana = {
+    title: 'From Grafana', schemaVersion: 41,
+    templating: { list: [{ name: 'machine', label: 'Machine', type: 'query', query: 'label_values(host_memory_usage_percent, host)' }] },
+    panels: [
+      { type: 'row', title: 'Memory of $machine', gridPos: { x: 0, y: 0, w: 24, h: 1 } },
+      { type: 'gauge', title: 'Memory', gridPos: { x: 0, y: 1, w: 12, h: 8 }, targets: target('host_memory_usage_percent{host="$machine"}'), fieldConfig: { defaults: { unit: 'percent' } } },
+      { type: 'heatmap', title: 'Latency', gridPos: { x: 12, y: 1, w: 12, h: 8 }, targets: target('up') },
+    ],
+  }
+  await open('/dashboards')
+  await button('Import').first().click()
+  const dialog = page.getByRole('dialog', { name: 'Import dashboards' })
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'grafana.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(grafana)) })
+  await expect(dialog.getByText('Kazami has no heatmap widget')).toBeVisible()
+  await expect(dialog.locator('.wframe', { hasText: '%' })).toBeVisible()
+  await button('Import', dialog).click()
+  await expect(dialog).toBeHidden() // it has the same list and the same widgets
+
+  // The default value is the first in the list, the list came from the hub
+  await expect(page.getByRole('heading', { name: `Memory of ${HOST}` })).toBeVisible()
+  const machine = page.getByLabel('Machine')
+  await expect(machine).toHaveValue(HOST)
+  await machine.selectOption('all')
+  await expect(page).toHaveURL(/var-machine=all/)
+  await expect(page.locator('.wframe', { hasText: '%' })).toBeVisible()
+})
+
 test('the log of a container goes in real time', async () => {
   test.skip(!docker, 'needs Docker: E2E_DOCKER=1')
   await open('/containers')

@@ -6,6 +6,7 @@ import {
   ChartSpline,
   Gauge,
   Hash,
+  Heading,
   LayoutGrid,
   ScrollText,
   Table,
@@ -27,6 +28,7 @@ export const WIDGET_TYPES = [
   { type: 'alerts', label: t('dashboards.type.alerts.label'), desc: t('dashboards.type.alerts.desc'), icon: Bell, data: 'alerts', w: 4, h: 4 },
   { type: 'logs', label: t('dashboards.type.logs.label'), desc: t('dashboards.type.logs.desc'), icon: ScrollText, data: 'logs', w: 6, h: 4 },
   { type: 'text', label: t('dashboards.type.text.label'), desc: t('dashboards.type.text.desc'), icon: Type, data: 'text', w: 4, h: 2 },
+  { type: 'heading', label: t('dashboards.type.heading.label'), desc: t('dashboards.type.heading.desc'), icon: Heading, data: 'text', w: 12, h: 1 },
 ]
 export const typeInfo = (type) => WIDGET_TYPES.find((x) => x.type === type) ?? WIDGET_TYPES[0]
 
@@ -84,14 +86,22 @@ export const VARIABLE_SOURCES = [
   { value: 'project', label: t('dashboards.varSource.project') },
   { value: 'container', label: t('dashboards.varSource.container') },
   { value: 'service', label: t('dashboards.varSource.service') },
+  { value: 'label', label: t('dashboards.varSource.label') },
 ]
+
+// $host, or ${host} if a letter follows right away
+const VARIABLE = /\$(?:([a-zA-Z_]\w*)|\{([a-zA-Z_]\w*)\})/g
+export const usesVariable = (text, name) => [...(text ?? '').matchAll(VARIABLE)].some((m) => (m[1] ?? m[2]) === name)
+/** The widget title with the selected values */
+export const titleWith = (title, vars) => title.replace(VARIABLE, (all, a, b) => (!vars || !((a ?? b) in vars) ? all : vars[a ?? b] === 'all' ? t('dashboards.wiz.allLower') : vars[a ?? b]))
 
 /**
  * For captions and links: $host → the variable value; "all" → .* (so queries have =~"$host").
  * In queries to the hub, the hub substitutes the variables itself.
  */
 export function substitute(text, vars) {
-  return text.replace(/\$([a-zA-Z_]\w*)/g, (all, name) => {
+  return text.replace(VARIABLE, (all, a, b) => {
+    const name = a ?? b
     if (!(name in vars)) return all
     const v = vars[name]
     return v === 'all' || v == null ? '.*' : v
@@ -184,7 +194,9 @@ export function shapeWidget(widget, answers, vars = {}) {
   let maxAbs = 0
   for (const s of raw) for (const v of s.values) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v))
   const format = unitFormat(own && own !== 'auto' ? own : answers[0].unit, maxAbs)
-  format.decimals = answers[0].decimals ?? format.decimals
+  // Countable things are counted in whole numbers: 12, not 12.0
+  const whole = !format.suffix && raw.every((s) => s.values.every((v) => v == null || Number.isInteger(v)))
+  format.decimals = answers[0].decimals ?? (whole ? 0 : format.decimals)
   if (widget.options?.decimals != null && widget.options.decimals !== '') format.decimals = Number(widget.options.decimals)
   return {
     series: raw.map((s, k) => ({ ...s, color: PALETTE[k % PALETTE.length], values: s.values.map((v) => (v == null ? null : v / format.scale)) })),
@@ -254,5 +266,5 @@ export function autoTitle(widget, projectName) {
     const e = widget.data.mode === 'count' ? widget.data.count.query.replace(/^\s*\|\s*/, '') : (widget.data.queries.find((q) => q.expr.trim())?.expr ?? '')
     return e.length > 48 ? `${e.slice(0, 46)}…` : e || typeInfo(widget.type).label
   }
-  return { alerts: t('dashboards.type.alerts.label'), logs: t('dashboards.type.logs.label'), text: t('dashboards.autoTitle.note') }[widget.type] ?? typeInfo(widget.type).label
+  return { alerts: t('dashboards.type.alerts.label'), logs: t('dashboards.type.logs.label'), text: t('dashboards.autoTitle.note'), heading: t('dashboards.type.heading.label') }[widget.type] ?? typeInfo(widget.type).label
 }

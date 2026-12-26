@@ -23,7 +23,7 @@ const knownFor = 7 * 24 * time.Hour
 
 // ImportInput is a file with answers to what this organization does not have.
 type ImportInput struct {
-	File   DashboardFile                `json:"file"`
+	File   DashboardFile                `json:"file" description:"A file of Kazami, or a dashboard of Grafana as it exports it"`
 	DryRun bool                         `json:"dryRun,omitempty" description:"Only tell what would be there, save nothing"`
 	Names  map[string]map[string]string `json:"names,omitempty" description:"What to put instead of names by their kind: {\"host\": {\"db-01\": \"pg-1\"}}, \"all\" to show everything. Kinds are project, host, container, service and source. Other names stay as they are"`
 	To     []ImportPlace                `json:"to,omitempty" description:"What to do with every dashboard of the file, in its order"`
@@ -49,6 +49,8 @@ type ImportedDashboard struct {
 	DashboardInput
 	ID   string         `json:"id" description:"Empty in a dry run and for a dashboard that is left out"`
 	Same *SameDashboard `json:"same" description:"A dashboard with this title that the caller may replace, null if there is none"`
+	// Grafana is there for a file of Grafana only.
+	Grafana *GrafanaReport `json:"grafana,omitempty" description:"What has become of every panel, for a file of Grafana"`
 }
 
 // SameDashboard is a dashboard with the same title.
@@ -134,12 +136,18 @@ func (s *Service) namesOf(ctx context.Context, m *core.Membership, kind string) 
 	return slices.DeleteFunc(slices.Compact(out), func(name string) bool { return name == "" }), nil
 }
 
-// metricsOf lists the metrics that a widget reads. A query with a mistake is shown on the widget.
-func (s *Service) metricsOf(w Widget, variables []Variable) (out []string) {
+// allOf are the variables of a dashboard when nothing is chosen in them.
+func allOf(variables []Variable) map[string]string {
 	vars := map[string]string{}
 	for _, v := range variables {
 		vars[v.Name] = varAll
 	}
+	return withPeriod(vars, minWindow, time.Hour)
+}
+
+// metricsOf lists the metrics that a widget reads. A query with a mistake is shown on the widget.
+func (s *Service) metricsOf(w Widget, variables []Variable) (out []string) {
+	vars := allOf(variables)
 	var queries []Query
 	switch w.Data.Mode {
 	case modePreset:
@@ -148,7 +156,7 @@ func (s *Service) metricsOf(w Widget, variables []Variable) (out []string) {
 		queries = w.Data.Queries
 	}
 	for _, q := range queries {
-		if expr, err := substitute(q.Expr, vars, minWindow); err == nil {
+		if expr, err := substitute(q.Expr, vars); err == nil {
 			out = append(out, s.telemetry.MetricsOf(expr)...)
 		}
 	}
@@ -218,7 +226,12 @@ func (s *Service) Import(ctx context.Context, who *core.Identity, m *core.Member
 		if err := s.settle(&d, to, places, i); err != nil {
 			return out, err
 		}
-		out.Dashboards = append(out.Dashboards, ImportedDashboard{DashboardInput: d, Same: sameAs(m, rows, d)})
+		one := ImportedDashboard{DashboardInput: d, Same: sameAs(m, rows, d)}
+		if i < len(in.File.reports) {
+			one.Grafana = in.File.reports[i]
+			s.checkQueries(d, one.Grafana)
+		}
+		out.Dashboards = append(out.Dashboards, one)
 	}
 	if have.err != nil {
 		return out, have.err
@@ -242,6 +255,27 @@ func (s *Service) Import(ctx context.Context, who *core.Identity, m *core.Member
 		return cmp.Or(cmp.Compare(slices.Index(kinds, a.Kind), slices.Index(kinds, b.Kind)), strings.Compare(a.Name, b.Name))
 	})
 	return out, s.put(ctx, who, m, in, &out)
+}
+
+// checkQueries tells about queries that are not PromQL: Grafana does not always know it itself.
+func (s *Service) checkQueries(d DashboardInput, report *GrafanaReport) {
+	vars := allOf(d.Variables)
+	for i := range report.Panels {
+		p := &report.Panels[i]
+		at := slices.IndexFunc(d.Widgets, func(w Widget) bool { return p.Widget != "" && w.ID == p.Widget })
+		if at < 0 {
+			continue
+		}
+		for k, q := range d.Widgets[at].Data.Queries {
+			expr, err := substitute(q.Expr, vars)
+			if err == nil {
+				_, err = s.telemetry.Check(expr)
+			}
+			if err != nil {
+				p.Notes, p.Result = append(p.Notes, GrafanaNote{Code: "query", Name: string(rune('A' + k))}), "partial"
+			}
+		}
+	}
 }
 
 // settle decides whose dashboard it will be: the one of the project that was asked for, or of the

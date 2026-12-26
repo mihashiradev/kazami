@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ArrowLeft, Check, FileUp, LayoutDashboard, X } from 'lucide-vue-next'
 import DashboardPreview from './DashboardPreview.vue'
+import GrafanaReport from './GrafanaReport.vue'
+import MissingMetrics from './MissingMetrics.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -19,6 +21,7 @@ const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({
   scopes: { type: Array, required: true }, // where one can be created: null means a shared one
   send: { type: Function, required: true },
+  sample: { type: Function, default: null }, // a sample Grafana file, only in the demo
 })
 const emit = defineEmits(['done'])
 const { projects } = useProjects()
@@ -106,7 +109,10 @@ async function ask() {
   try {
     let res = await props.send({ file, names: chosen(), to: to.value, dryRun: true })
     if (mine === round && suggest(res.missing)) res = await props.send({ file, names: chosen(), to: to.value, dryRun: true })
-    if (mine === round) answer.value = res
+    if (mine !== round) return
+    answer.value = res
+    // Only the hub knows how many dashboards a Grafana file will give
+    if (to.value.length !== res.dashboards.length) to.value = res.dashboards.map((_, i) => to.value[i] ?? {})
   } catch (e) {
     if (mine === round) error.value = e.text ?? String(e)
   } finally {
@@ -140,6 +146,8 @@ const list = computed(() => answer.value?.dashboards ?? [])
 const now = computed(() => list.value[at.value])
 const place = computed(() => to.value[at.value] ?? {})
 const picked = computed(() => to.value.filter((p) => !p.skip).length)
+// Possibly nothing was carried over from a Grafana dashboard
+const nothing = computed(() => list.value.every((d) => d.grafana && !d.widgets.length))
 function set(i, fields) {
   to.value = to.value.map((p, k) => (k === i ? Object.fromEntries(Object.entries({ ...p, ...fields }).filter(([, v]) => v !== undefined)) : p))
   ask()
@@ -150,7 +158,7 @@ const scopeOptions = computed(() => props.scopes.map((s) => ({ ...s, value: s.va
 const placeName = (project) => (project ? projectName(project) : t('dashboards.form.everyone'))
 
 const foreign = computed(() => (answer.value?.missing ?? []).filter((m) => m.kind !== 'metric'))
-const metrics = computed(() => (answer.value?.missing ?? []).filter((m) => m.kind === 'metric'))
+const metrics = computed(() => (answer.value?.missing ?? []).filter((m) => m.kind === 'metric').map((m) => m.name))
 const options = (m) => [
   { value: 'all', label: t(`dashboards.transfer.all.${m.kind}`) },
   ...(answer.value.known[m.kind] ?? []).map((v) => ({ value: v, label: m.kind === 'project' ? projectName(v) : v })),
@@ -195,6 +203,7 @@ defineExpose({ start })
         </label>
       </div>
       <footer class="imp__foot">
+        <UiButton v-if="sample && !error" class="imp__sample" variant="ghost" @click="load(sample())">{{ t('dashboards.transfer.sample') }}</UiButton>
         <p v-if="error" class="imp__error" role="alert">{{ error }}</p>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
         <UiButton variant="primary" type="submit" :disabled="!text.trim() || busy">{{ t('common.next') }}</UiButton>
@@ -226,7 +235,7 @@ defineExpose({ start })
             </ul>
           </section>
 
-          <section v-if="!place.skip">
+          <section v-if="!place.skip && !nothing">
             <h3>{{ list.length > 1 ? now.title : t('dashboards.transfer.where') }}</h3>
             <template v-if="now.same">
               <UiSegmented
@@ -249,6 +258,8 @@ defineExpose({ start })
             </label>
           </section>
 
+          <GrafanaReport v-if="now.grafana && !place.skip" :report="now.grafana" />
+
           <section v-if="foreign.length">
             <h3>{{ t('dashboards.transfer.missing') }}</h3>
             <p class="imp__hint">{{ t('dashboards.transfer.missingHint') }}</p>
@@ -266,10 +277,10 @@ defineExpose({ start })
           <section v-if="metrics.length">
             <h3>{{ t('dashboards.transfer.metrics') }}</h3>
             <p class="imp__hint">{{ t('dashboards.transfer.metricsHint') }}</p>
-            <div class="imp__chips"><code v-for="m in metrics" :key="m.name">{{ m.name }}</code></div>
+            <MissingMetrics :names="metrics" />
           </section>
 
-          <p v-if="!foreign.length && !metrics.length && picked" class="imp__ok"><Check :size="15" />{{ t('dashboards.transfer.allHere') }}</p>
+          <p v-if="!foreign.length && !metrics.length && picked && !nothing" class="imp__ok"><Check :size="15" />{{ t('dashboards.transfer.allHere') }}</p>
         </div>
 
         <aside class="imp__preview" :class="{ 'is-off': place.skip }">
@@ -281,7 +292,7 @@ defineExpose({ start })
             </div>
           </header>
           <DashboardPreview v-if="now.widgets.length" :key="`${at}:${JSON.stringify(now.variables)}`" :dashboard="now" />
-          <p v-else class="imp__hint">{{ t('dashboards.view.empty') }}</p>
+          <p v-else class="imp__hint">{{ t(nothing ? 'dashboards.grafana.nothing' : 'dashboards.view.empty') }}</p>
         </aside>
       </div>
 
@@ -290,7 +301,7 @@ defineExpose({ start })
         <p v-if="error" class="imp__error" role="alert">{{ error }}</p>
         <span v-else class="imp__spacer" />
         <UiButton variant="ghost" class="hide-sm" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="busy || !picked" @click="save">
+        <UiButton variant="primary" :disabled="busy || !picked || nothing" @click="save">
           {{ list.length > 1 ? t('dashboards.transfer.saveMany', picked) : replacing ? t('dashboards.transfer.replace') : t('dashboards.transfer.save') }}
         </UiButton>
       </footer>
@@ -594,22 +605,8 @@ textarea:focus {
   color: var(--color-slate-gray);
 }
 
-.imp__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.imp__chips code {
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background: var(--surface-card-mist);
+.imp__sample {
+  margin-right: auto;
 }
 
 .imp__ok {

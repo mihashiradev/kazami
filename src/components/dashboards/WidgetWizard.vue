@@ -43,7 +43,9 @@ const { projects } = useProjects()
 const projectName = (id) => projects.value.find((p) => p.id === id)?.name ?? id
 const emit = defineEmits(['save'])
 
-const STEPS = [t('dashboards.wiz.stepType'), t('dashboards.wiz.stepData'), t('dashboards.wiz.stepLook')]
+const heading = computed(() => draft.value?.type === 'heading') // a heading has only text
+const steps = computed(() => [t('dashboards.wiz.stepType'), t('dashboards.wiz.stepData'), t('dashboards.wiz.stepLook')].slice(0, heading.value ? 2 : 3))
+const last = computed(() => steps.value.length - 1)
 const step = ref(0)
 const draft = ref(null)
 const isNew = computed(() => !props.widget)
@@ -68,8 +70,8 @@ function pickType(type) {
     ...fresh,
     title: d.title,
     description: d.description,
-    w: isNew.value ? next.w : d.w,
-    h: isNew.value ? next.h : d.h,
+    w: isNew.value || 'heading' === type || 'heading' === d.type ? next.w : d.w,
+    h: isNew.value || 'heading' === type || 'heading' === d.type ? next.h : d.h,
     data: keepData ? d.data : fresh.data,
     // Units and thresholds survive a type change: they are usually set for the metric
     options: { ...defaultOptions(type), ...(keepData ? pick(d.options, ['unit', 'decimals', 'thresholds', 'reducer']) : {}) },
@@ -202,7 +204,7 @@ function save() {
     <div v-if="draft" class="wiz">
       <header class="wiz__head">
         <h2>{{ isNew ? t('dashboards.wiz.new') : t('dashboards.wiz.configure') }}</h2>
-        <UiStepper class="wiz__stepper" :steps="STEPS" :current="step" />
+        <UiStepper class="wiz__stepper" :steps="steps" :current="step" />
         <button type="button" class="wiz__x" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
       </header>
 
@@ -399,6 +401,14 @@ function save() {
             <p class="wiz__hint">{{ t('dashboards.wiz.markupHint') }}</p>
           </section>
 
+          <!-- Step 2: heading -->
+          <section v-else-if="step === 1 && heading" class="wiz__section">
+            <label class="f">
+              <span>{{ t('dashboards.wiz.title') }}</span>
+              <input v-model="draft.title" class="input" maxlength="120" :placeholder="autoTitle(draft, projectName)" />
+            </label>
+          </section>
+
           <!-- Step 3 -->
           <section v-else-if="step === 2" class="wiz__section">
             <div class="wiz__grid2">
@@ -541,8 +551,8 @@ function save() {
       <footer class="wiz__foot">
         <UiButton v-if="step > 0" variant="ghost" @click="step--"><ArrowLeft />{{ t('common.back') }}</UiButton>
         <span class="wiz__spacer" />
-        <UiButton v-if="!isNew && step < 2" variant="ghost" @click="save">{{ t('common.save') }}</UiButton>
-        <UiButton v-if="step < 2" variant="primary" :disabled="!canNext" @click="step++">{{ t('common.next') }}<ArrowRight /></UiButton>
+        <UiButton v-if="!isNew && step < last" variant="ghost" @click="save">{{ t('common.save') }}</UiButton>
+        <UiButton v-if="step < last" variant="primary" :disabled="!canNext" @click="step++">{{ t('common.next') }}<ArrowRight /></UiButton>
         <UiButton v-else variant="primary" @click="save"><Check />{{ isNew ? t('dashboards.wiz.addToDashboard') : t('common.save') }}</UiButton>
       </footer>
     </div>

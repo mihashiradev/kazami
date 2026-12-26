@@ -2,6 +2,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { allContainers } from '@/data/containerRowsMock'
 import { presetExpr, seeds, widgetQueries } from '@/data/dashboardsMock'
+import grafanaSample from '../../../internal/service/dashboards/testdata/grafana/classic.json?raw'
 import { amountKey } from '@/data/amountMock'
 import { metricStore } from '@/data/metricsMock'
 import { HOSTS, PROJECTS } from '@/data/mock'
@@ -16,7 +17,7 @@ import { unitOf } from '@/lib/promql/format'
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { t } from '@/i18n'
 import { countChoice, countedProject } from './logCounts'
-import { fileOf, readFile } from './dashboardFile'
+import { fileOf, inQuery, readFile } from './dashboardFile'
 import { typeAnswer } from './services'
 
 // The same dashboards as in hub/dashboards.js, on demo data: stored in this browser's localStorage
@@ -85,6 +86,8 @@ export function useDashboards() {
     },
     /** File contents: one dashboard or, without a number, all visible ones */
     exportFile: async (id) => fileOf(id ? [find(id)] : state.list),
+    /** Example Grafana file */
+    sample: () => grafanaSample,
     /** Import; dryRun — only show what will come out */
     async importFile({ dryRun, ...asked }) {
       const answer = readFile(asked, state.list, tel)
@@ -93,7 +96,7 @@ export function useDashboards() {
       answer.dashboards.forEach((one, i) => {
         const place = asked.to?.[i] ?? {}
         if (place.skip) return
-        const { same, id, project, ...fields } = one
+        const { same, id, project, grafana, ...fields } = one
         const old = place.replace && find(place.replace)
         if (old) Object.assign(old, fields, { updatedAt: now })
         else state.list.unshift({ ...fields, project, id: uid('d'), favorite: false, createdAt: now, updatedAt: now })
@@ -132,6 +135,22 @@ export function useWidgetOptions() {
   }
 }
 
+/** Label values for variables: of({ label, match, vars }) → list */
+export function useLabelValues() {
+  const tel = useTelemetry()
+  return {
+    of({ label, match, vars }) {
+      const store = metricStore(tel)
+      try {
+        const series = match ? evaluate(parse(inQuery(match, vars)), store).series : store.names().flatMap((name) => store.series(name))
+        return [...new Set(series.map((s) => s.labels[label]).filter(Boolean))].sort()
+      } catch {
+        return []
+      }
+    },
+  }
+}
+
 function count(widget, tel, vars) {
   const choice = choiceOf(widget, vars)
   if (!choice) return { queries: [], ...shapeWidget(widget, []) }
@@ -147,9 +166,9 @@ function count(widget, tel, vars) {
 
 function run(widget, tel, vars) {
   if (widget.data.mode === 'count') return count(widget, tel, vars)
-  const store = metricStore(tel)
+  const store = { ...metricStore(tel), has: () => true } // as on the hub: no metric simply means no data
   const answers = []
-  const queries = widgetQueries(widget).map((q) => ({ ...q, resolved: substitute(q.expr, vars) }))
+  const queries = widgetQueries(widget).map((q) => ({ ...q, resolved: inQuery(q.expr, { window: '5m', range: '1h', ...vars }) }))
   for (const [k, q] of queries.entries()) {
     const own = typeAnswer(q.resolved)
     if (own) {

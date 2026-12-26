@@ -101,6 +101,16 @@ func ParseTime(field, text string, fallback time.Time) (time.Time, error) {
 	return parseTime(field, text, fallback)
 }
 
+// Period is the time between the ends of a request.
+func Period(start, end string, now time.Time) (time.Duration, error) {
+	from, err := parseTime("start", start, now)
+	if err != nil {
+		return 0, err
+	}
+	to, err := parseTime("end", end, now)
+	return max(0, to.Sub(from)), err
+}
+
 // parseTime reads Unix seconds or RFC 3339.
 func parseTime(field, text string, fallback time.Time) (time.Time, error) {
 	if text == "" {

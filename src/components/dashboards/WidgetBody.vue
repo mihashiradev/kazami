@@ -61,6 +61,7 @@ watch(data, (v) => emit('data', v), { immediate: true })
   padding: 0 12px;
   font-size: 12.5px;
   text-align: center;
+  overflow-wrap: anywhere;
   color: var(--color-slate-gray);
 }
 

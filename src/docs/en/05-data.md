@@ -149,9 +149,17 @@ The star adds a dashboard to **Favorites** — it then appears in the left menu.
 
 Every organization already has three dashboards built on agent data: **All hosts**, **Host** and **Containers**. You can change or delete them, and deleted ones do not come back. The setup wizard and the new organization form let you go without them.
 
+### Sections
+
+The widget **Heading** is the name of a section over the full width, with other widgets below it. It helps when there are many widgets.
+
 ### Choosing a host above a dashboard
 
 In **Properties and variables**, add a variable such as **Host**. A list appears above the dashboard, and widget queries use it as `host=~"$host"`, counts in logs as `host:$host`. The chosen value goes into the page address, so you can send the link to a colleague.
+
+You can choose by any other label too. Take **Values of a label**, enter the label, like `instance`, and the metric to look at: `node_uname_info`. The conditions of the metric may use the variables above it: `node_uname_info{job="$job"}` offers only the machines of the chosen `job`.
+
+Two more variables are always there: `$window` is a suitable window for `rate`, and `$range` is the whole period on the screen.
 
 ### Who sees a dashboard
 
@@ -168,6 +176,27 @@ A dashboard without a project is visible to everyone who may see dashboards in t
 - **A type of widget or a field that this version does not know.** The file is refused, and you see why. Updating the hub usually helps.
 
 If there is a dashboard with this name already, you can replace it. Its project and favorites stay the same, and the audit log shows what has changed.
+
+### Moving a dashboard from Grafana
+
+**Import** recognizes a Grafana file by itself, both the older and the new format. Export the dashboard from Grafana as JSON, or take a file from grafana.com. The hub itself never connects to grafana.com.
+
+Before anything is saved, you see what happened to every panel: it is imported in full, in part, or left out, and why.
+
+| In Grafana | In Kazami |
+| --- | --- |
+| Time series, Graph | Chart |
+| Stat, Gauge, Bar gauge, Pie chart, Table | Number, gauge, bars, ring, table |
+| State timeline, Status history | Status grid |
+| Text | Text without HTML |
+| Rows and tabs | Headings |
+| Variables from `label_values` and `query_result` | Variables **Values of a label** |
+| `$__rate_interval`, `$__interval`, `$__range` | `$window` and `$range` |
+
+- **Not imported:** panels of Loki, SQL and other sources, heatmaps, plugins, transformations, repeated panels, annotations and alerts.
+- **In a list above the dashboard** you choose one value or all of them, not several.
+- **More than 60 widgets** do not fit on a dashboard, so a large one is divided into several by its own sections.
+- **Metrics.** A dashboard shows what Kazami has. For example, a dashboard for `node_exporter` needs the metrics `node_*`, while the Kazami agent writes `host_*`. You see which metrics are missing and what writes them before you save. Connect them in **Settings → Data sources**.
 
 ### Keeping dashboards in Git
 

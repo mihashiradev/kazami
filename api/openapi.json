@@ -4465,7 +4465,7 @@
         "tags": [
           "dashboards"
         ],
-        "summary": "Add dashboards from a file or replace with them; a dry run tells what would be there",
+        "summary": "Add dashboards from a file of Kazami or of Grafana, or replace with them; a dry run tells what would be there",
         "parameters": [
           {
             "name": "org",
@@ -4563,6 +4563,65 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Rendered"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/dashboards/values": {
+      "post": {
+        "tags": [
+          "dashboards"
+        ],
+        "summary": "What a variable with the values of a label can be",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardValuesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Values"
                 }
               }
             }
@@ -15301,6 +15360,29 @@
         ],
         "type": "object"
       },
+      "DashboardValuesIn": {
+        "properties": {
+          "label": {
+            "description": "A label of metrics",
+            "type": "string"
+          },
+          "match": {
+            "description": "Metrics to look at, like node_uname_info{job=\"$job\"}; empty for all",
+            "type": "string"
+          },
+          "vars": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the variables that match has, \"all\" for everything",
+            "type": "object"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "Data": {
         "properties": {
           "count": {
@@ -16379,6 +16461,117 @@
         ],
         "type": "object"
       },
+      "GrafanaNote": {
+        "properties": {
+          "code": {
+            "description": "type: there is no such widget; source: other data than metrics of Prometheus; empty: no queries; library: the panel itself is not in the file; html: only the text is left; transform: the data is shown as it is, without transformations; repeat: one widget instead of one for every value; unit: a number without a unit; bits: bytes instead; overrides: some series looked different; mapping: numbers instead of words; thresholds: too many colors; queries: only the first ones are left; query: it is not PromQL; math: no expressions of Grafana; reducer: the last value instead; period: the panel had its own time; alert: no alert; fixed: the variable has become its value; interval: Kazami chooses it; dropped: the variable shows everything; filter: all values are offered; multi: one value or all; annotations, links: none; parts: the dashboard is divided",
+            "enum": [
+              "type",
+              "source",
+              "empty",
+              "library",
+              "html",
+              "transform",
+              "repeat",
+              "unit",
+              "bits",
+              "overrides",
+              "mapping",
+              "thresholds",
+              "queries",
+              "query",
+              "math",
+              "reducer",
+              "period",
+              "alert",
+              "fixed",
+              "interval",
+              "dropped",
+              "filter",
+              "multi",
+              "annotations",
+              "links",
+              "parts"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "What it is about: a type, a variable, a unit",
+            "type": "string"
+          },
+          "text": {
+            "description": "The value of a variable, a number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "text"
+        ],
+        "type": "object"
+      },
+      "GrafanaPanel": {
+        "properties": {
+          "notes": {
+            "description": "Why it is not full",
+            "items": {
+              "$ref": "#/components/schemas/GrafanaNote"
+            },
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "full",
+              "partial",
+              "none"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "description": "The type of the panel in Grafana",
+            "type": "string"
+          },
+          "widget": {
+            "description": "Id of the widget, empty if there is none",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "type",
+          "widget",
+          "result",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "GrafanaReport": {
+        "properties": {
+          "notes": {
+            "description": "What is about the whole dashboard",
+            "items": {
+              "$ref": "#/components/schemas/GrafanaNote"
+            },
+            "type": "array"
+          },
+          "panels": {
+            "description": "In the order of the dashboard",
+            "items": {
+              "$ref": "#/components/schemas/GrafanaPanel"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "panels",
+          "notes"
+        ],
+        "type": "object"
+      },
       "GroupMapping": {
         "properties": {
           "group": {
@@ -16722,7 +16915,8 @@
             "type": "boolean"
           },
           "file": {
-            "$ref": "#/components/schemas/DashboardFile"
+            "$ref": "#/components/schemas/DashboardFile",
+            "description": "A file of Kazami, or a dashboard of Grafana as it exports it"
           },
           "names": {
             "additionalProperties": {
@@ -16781,6 +16975,10 @@
           "description": {
             "maxLength": 300,
             "type": "string"
+          },
+          "grafana": {
+            "$ref": "#/components/schemas/GrafanaReport",
+            "description": "What has become of every panel, for a file of Grafana"
           },
           "icon": {
             "description": "A word that the UI knows, like server",
@@ -25865,6 +26063,21 @@
         ],
         "type": "object"
       },
+      "Values": {
+        "properties": {
+          "values": {
+            "description": "In the order of the alphabet, a thousand at most",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "type": "object"
+      },
       "Variable": {
         "properties": {
           "default": {
@@ -25875,16 +26088,25 @@
             "maxLength": 120,
             "type": "string"
           },
+          "labelName": {
+            "description": "The label whose values to offer, like instance",
+            "type": "string"
+          },
+          "match": {
+            "description": "Metrics to look at, like node_uname_info{job=\"$job\"}; it may use the variables before it. Empty for all metrics",
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
           "source": {
-            "description": "Where the values come from",
+            "description": "Where the values come from; label: the values of any label of metrics",
             "enum": [
               "host",
               "project",
               "container",
-              "service"
+              "service",
+              "label"
             ],
             "type": "string"
           }
@@ -25963,10 +26185,10 @@
             "type": "string"
           },
           "h": {
-            "description": "Height in rows",
+            "description": "Height in rows, at least 2 except for a heading",
             "format": "int64",
             "maximum": 12,
-            "minimum": 2,
+            "minimum": 1,
             "type": "integer"
           },
           "id": {
@@ -25992,7 +26214,8 @@
               "statusgrid",
               "alerts",
               "logs",
-              "text"
+              "text",
+              "heading"
             ],
             "type": "string"
           },

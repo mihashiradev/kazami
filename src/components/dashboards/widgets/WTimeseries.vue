@@ -16,6 +16,8 @@ const props = defineProps({
 })
 
 const hover = provideCrosshair()
+const box = ref(null)
+const { width } = useElementSize(box)
 const style = computed(() => props.options.style ?? 'line')
 const showLegend = computed(() => props.options.legend !== false && props.data.series.length > 0)
 // The chart holds twenty series, the most prominent ones
@@ -30,7 +32,19 @@ const series = computed(() => {
 
 const axis = computed(() => axisLabels(props.data.times))
 
-const legendH = computed(() => (showLegend.value ? Math.min(Math.ceil(series.value.length / 3) * 20 + 6, props.height * 0.32) : 0))
+// How many lines the legend will take: marker, name, value and padding, by the width of each series
+const legendRows = computed(() => {
+  const wide = Math.max(200, width.value)
+  let rows = 1
+  let x = 0
+  for (const s of series.value) {
+    const w = Math.min(wide, s.name.length * 6.6 + 76)
+    if (x && x + w > wide) (rows++, (x = 0))
+    x += w
+  }
+  return rows
+})
+const legendH = computed(() => (showLegend.value ? Math.min(legendRows.value * 20 + 6, props.height * 0.32) : 0))
 const chartH = computed(() => Math.max(60, props.height - 26 - legendH.value))
 const thr = computed(() => {
   const th = props.options.thresholds
@@ -46,8 +60,6 @@ const percentMax = computed(() => {
 
 // ——— Bars: our own, stacked by series ———
 const tickDecimals = (v) => (v === 0 ? 0 : v < 0.1 ? 3 : v < 1 ? 2 : v < 10 && !Number.isInteger(v) ? 1 : 0)
-const box = ref(null)
-const { width } = useElementSize(box)
 const bars = computed(() => {
   if (style.value !== 'bars') return null
   const n = props.data.times.length

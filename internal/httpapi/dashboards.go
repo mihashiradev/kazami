@@ -90,6 +90,15 @@ func (a *api) exportDashboard(ctx context.Context, c *call, in orgItemPath) erro
 	return a.sendDashboards(ctx, c, in.ID)
 }
 
+type dashboardValuesIn struct {
+	orgPath
+	dashboards.ValuesInput
+}
+
+func (a *api) dashboardValues(ctx context.Context, c *call, in dashboardValuesIn) (dashboards.Values, error) {
+	return a.Dashboards.Values(ctx, c.org, in.ValuesInput)
+}
+
 type importDashboardsIn struct {
 	orgPath
 	dashboards.ImportInput

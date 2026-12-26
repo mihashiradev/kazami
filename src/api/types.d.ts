@@ -4102,7 +4102,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add dashboards from a file or replace with them; a dry run tells what would be there */
+        /** Add dashboards from a file of Kazami or of Grafana, or replace with them; a dry run tells what would be there */
         post: {
             parameters: {
                 query?: never;
@@ -4177,6 +4177,57 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Rendered"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What a variable with the values of a label can be */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["DashboardValuesIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Values"];
                     };
                 };
                 default: {
@@ -11161,6 +11212,16 @@ export interface components {
             variables: components["schemas"]["Variable"][];
             widgets: components["schemas"]["Widget"][];
         };
+        DashboardValuesIn: {
+            /** @description A label of metrics */
+            label: string;
+            /** @description Metrics to look at, like node_uname_info{job="$job"}; empty for all */
+            match?: string;
+            /** @description Values of the variables that match has, "all" for everything */
+            vars?: {
+                [key: string]: string;
+            };
+        };
         Data: {
             count?: components["schemas"]["LogChoice"];
             /** @enum {string} */
@@ -11500,6 +11561,34 @@ export interface components {
             /** @enum {string} */
             status: "success";
         };
+        GrafanaNote: {
+            /**
+             * @description type: there is no such widget; source: other data than metrics of Prometheus; empty: no queries; library: the panel itself is not in the file; html: only the text is left; transform: the data is shown as it is, without transformations; repeat: one widget instead of one for every value; unit: a number without a unit; bits: bytes instead; overrides: some series looked different; mapping: numbers instead of words; thresholds: too many colors; queries: only the first ones are left; query: it is not PromQL; math: no expressions of Grafana; reducer: the last value instead; period: the panel had its own time; alert: no alert; fixed: the variable has become its value; interval: Kazami chooses it; dropped: the variable shows everything; filter: all values are offered; multi: one value or all; annotations, links: none; parts: the dashboard is divided
+             * @enum {string}
+             */
+            code: "type" | "source" | "empty" | "library" | "html" | "transform" | "repeat" | "unit" | "bits" | "overrides" | "mapping" | "thresholds" | "queries" | "query" | "math" | "reducer" | "period" | "alert" | "fixed" | "interval" | "dropped" | "filter" | "multi" | "annotations" | "links" | "parts";
+            /** @description What it is about: a type, a variable, a unit */
+            name: string;
+            /** @description The value of a variable, a number */
+            text: string;
+        };
+        GrafanaPanel: {
+            /** @description Why it is not full */
+            notes: components["schemas"]["GrafanaNote"][];
+            /** @enum {string} */
+            result: "full" | "partial" | "none";
+            title: string;
+            /** @description The type of the panel in Grafana */
+            type: string;
+            /** @description Id of the widget, empty if there is none */
+            widget: string;
+        };
+        GrafanaReport: {
+            /** @description What is about the whole dashboard */
+            notes: components["schemas"]["GrafanaNote"][];
+            /** @description In the order of the dashboard */
+            panels: components["schemas"]["GrafanaPanel"][];
+        };
         GroupMapping: {
             group: string;
             role: string;
@@ -11631,6 +11720,7 @@ export interface components {
         ImportDashboardsIn: {
             /** @description Only tell what would be there, save nothing */
             dryRun?: boolean;
+            /** @description A file of Kazami, or a dashboard of Grafana as it exports it */
             file: components["schemas"]["DashboardFile"];
             /** @description What to put instead of names by their kind: {"host": {"db-01": "pg-1"}}, "all" to show everything. Kinds are project, host, container, service and source. Other names stay as they are */
             names?: {
@@ -11658,6 +11748,8 @@ export interface components {
             /** @description A word that the UI knows, like navy */
             color: string;
             description: string;
+            /** @description What has become of every panel, for a file of Grafana */
+            grafana?: components["schemas"]["GrafanaReport"];
             /** @description A word that the UI knows, like server */
             icon: string;
             /** @description Empty in a dry run and for a dashboard that is left out */
@@ -14412,16 +14504,24 @@ export interface components {
         UserList: {
             items: components["schemas"]["User"][];
         };
+        Values: {
+            /** @description In the order of the alphabet, a thousand at most */
+            values: string[];
+        };
         Variable: {
             /** @description "all", a value, or empty for the first one */
             default: string;
             label: string;
+            /** @description The label whose values to offer, like instance */
+            labelName?: string;
+            /** @description Metrics to look at, like node_uname_info{job="$job"}; it may use the variables before it. Empty for all metrics */
+            match?: string;
             name: string;
             /**
-             * @description Where the values come from
+             * @description Where the values come from; label: the values of any label of metrics
              * @enum {string}
              */
-            source: "host" | "project" | "container" | "service";
+            source: "host" | "project" | "container" | "service" | "label";
         };
         Verify: {
             /** Format: date-time */
@@ -14442,7 +14542,7 @@ export interface components {
             description: string;
             /**
              * Format: int64
-             * @description Height in rows
+             * @description Height in rows, at least 2 except for a heading
              */
             h: number;
             id: string;
@@ -14452,7 +14552,7 @@ export interface components {
             };
             title: string;
             /** @enum {string} */
-            type: "timeseries" | "stat" | "gauge" | "bargauge" | "table" | "pie" | "statusgrid" | "alerts" | "logs" | "text";
+            type: "timeseries" | "stat" | "gauge" | "bargauge" | "table" | "pie" | "statusgrid" | "alerts" | "logs" | "text" | "heading";
             /**
              * Format: int64
              * @description Width in columns, there are 12 of them

@@ -2,6 +2,7 @@ package dashboards
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"strings"
 	"time"
@@ -13,21 +14,32 @@ import (
 const (
 	varAll    = "all"
 	varWindow = "window" // the window of rate, for every query
+	varRange  = "range"  // the whole period on the screen; a variable of the dashboard may have this name
 	maxValue  = 300
 	minWindow = 5 * time.Minute
 )
 
 var (
-	reVar  = regexp.MustCompile(`^\$([a-zA-Z_][a-zA-Z0-9_]*)`)
+	// $name, or ${name} before a letter
+	reVar  = regexp.MustCompile(`^\$(?:([a-zA-Z_][a-zA-Z0-9_]*)|\{([a-zA-Z_][a-zA-Z0-9_]*)\})`)
 	reWord = regexp.MustCompile(`^([a-zA-Z_:][a-zA-Z0-9_:]*|[0-9]+(\.[0-9]+)?(ms|[smhdwy])?)$`)
 )
 
 func badValue(name string) error { return apperr.Field("vars."+name, "err.value") }
 
+// withPeriod adds the variables that every query has.
+func withPeriod(vars map[string]string, window, period time.Duration) map[string]string {
+	text := func(d time.Duration) string { return fmt.Sprintf("%ds", int64(d.Seconds())) }
+	out := map[string]string{varRange: text(period)}
+	maps.Copy(out, vars)
+	out[varWindow] = text(window)
+	return out
+}
+
 // substitute puts the values of variables into a query. A value comes from the address of a page,
 // so it can never leave the string where the variable is: in =~"$host" it is matched as it is, not
 // as a regular expression. "all" matches everything. Names that are not known stay as they are.
-func substitute(query string, vars map[string]string, window time.Duration) (string, error) {
+func substitute(query string, vars map[string]string) (string, error) {
 	var out strings.Builder
 	for i := 0; i < len(query); {
 		switch c := query[i]; c {
@@ -58,14 +70,13 @@ func substitute(query string, vars map[string]string, window time.Duration) (str
 				i++
 				continue
 			}
-			value, ok := vars[found[1]]
+			name := found[1] + found[2]
+			value, ok := vars[name]
 			switch {
-			case found[1] == varWindow:
-				value = fmt.Sprintf("%ds", int64(window.Seconds()))
 			case !ok:
 				value = found[0]
 			case !reWord.MatchString(value):
-				return "", badValue(found[1])
+				return "", badValue(name)
 			}
 			out.WriteString(value)
 			i += len(found[0])
@@ -110,7 +121,7 @@ func inString(text, op string, vars map[string]string) (out, newOp string, err e
 		body = body[:len(body)-1]
 	}
 	pattern := op == "=~" || op == "!~"
-	if name := strings.TrimPrefix(body, "$"); name != body && vars[name] == varAll && !pattern && op != "" {
+	if found := reVar.FindStringSubmatch(body); found != nil && found[0] == body && vars[found[1]+found[2]] == varAll && !pattern && op != "" {
 		return `".*"`, map[string]string{"=": "=~", "!=": "!~"}[op], nil
 	}
 	var b strings.Builder
@@ -121,14 +132,15 @@ func inString(text, op string, vars map[string]string) (out, newOp string, err e
 			i++
 			continue
 		}
-		value, ok := vars[found[1]]
+		name := found[1] + found[2]
+		value, ok := vars[name]
 		i += len(found[0])
 		switch {
 		case !ok:
 			b.WriteString(found[0])
 			continue
 		case !valid.Text(value, 0, maxValue) || quote == "`" && strings.Contains(value, "`"):
-			return "", "", badValue(found[1])
+			return "", "", badValue(name)
 		case pattern && value == varAll:
 			b.WriteString(".*")
 			continue

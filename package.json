@@ -13,7 +13,8 @@
     "types:check": "tsc",
     "i18n:check": "node tools/i18n-check.mjs",
     "docs:check": "node tools/docs-check.mjs",
-    "steps:check": "node tools/steps-check.mjs"
+    "steps:check": "node tools/steps-check.mjs",
+    "grafana:check": "node tools/grafana-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

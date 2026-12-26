@@ -91,6 +91,8 @@ export function useDashboards() {
     /** File contents: one dashboard or, without a number, all visible ones */
     exportFile: (id) =>
       id ? api('get', '/orgs/{org}/dashboards/{id}/export', { params: at(id) }) : api('get', '/orgs/{org}/dashboards/export', { params: params() }),
+    /** An example Grafana file — demo only */
+    sample: null,
     /** Import; dryRun — only show what will come out */
     async importFile(asked) {
       const answer = await api('post', '/orgs/{org}/dashboards/import', { params: params(), body: asked })
@@ -201,6 +203,33 @@ export function useWidgetOptions(kinds) {
     container: computed(() => named([...new Set(containerList.items.value.map((c) => c.name))].sort())),
     service: computed(() => named([...new Set(sourceList.items.value.map((s) => s.resource['service.name']).filter(Boolean))].sort())),
   }
+}
+
+/**
+ * Label values for variables; questions is a function, a list of { label, match, vars }.
+ * of(question) is a list, and undefined while there is no answer.
+ */
+export function useLabelValues(questions) {
+  const found = shallowRef(/** @type {Record<string, string[]>} */ ({}))
+  const asked = new Set()
+  const keyOf = (q) => JSON.stringify([params().org, q])
+  let gone = false
+  onScopeDispose(() => (gone = true))
+  watch(
+    () => (params().org ? questions().map(keyOf) : []),
+    (keys) => {
+      for (const key of keys) {
+        if (asked.has(key)) continue
+        asked.add(key)
+        const [org, body] = JSON.parse(key)
+        api('post', '/orgs/{org}/dashboards/values', { params: { org }, body })
+          .then((res) => res.values, () => []) // without the list "all" remains; widgets will show the query error
+          .then((values) => !gone && (found.value = { ...found.value, [key]: values }))
+      }
+    },
+    { immediate: true },
+  )
+  return { of: (q) => found.value[keyOf(q)] }
 }
 
 // ——— Widget data ———

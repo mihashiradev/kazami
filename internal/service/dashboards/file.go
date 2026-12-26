@@ -31,7 +31,8 @@ type DashboardFile struct {
 	Version    int              `json:"version" description:"Version of the format, 1 now"`
 	Dashboards []DashboardInput `json:"dashboards"`
 
-	bad error // why the file cannot be read
+	bad     error            // why the file cannot be read
+	reports []*GrafanaReport // for a file of Grafana, one for every dashboard
 }
 
 func refuse(key string, kv ...any) error {
@@ -56,6 +57,11 @@ func (f *DashboardFile) UnmarshalJSON(raw []byte) error {
 func (f *DashboardFile) read(raw []byte) error {
 	if len(raw) > maxFile {
 		return refuse("fileBig")
+	}
+	if found, ok := grafanaOf(raw); ok {
+		f.Kazami, f.Version = fileKind, fileVersion
+		f.Dashboards, f.reports = fromGrafana(found)
+		return nil
 	}
 	var head struct {
 		Kazami     string            `json:"kazami"`

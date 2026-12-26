@@ -38,6 +38,7 @@ jobs:
       - run: npm run i18n:check
       - run: npm run docs:check
       - run: npm run steps:check
+      - run: npm run grafana:check
       - run: npm run types:check
       - run: npm run build
       - name: Helm charts, and the manifest that is made of one of them

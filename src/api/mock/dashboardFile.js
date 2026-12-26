@@ -2,6 +2,7 @@ import { allContainers } from '@/data/containerRowsMock'
 import { widgetQueries } from '@/data/dashboardsMock'
 import { metricStore } from '@/data/metricsMock'
 import { HOSTS, PROJECTS } from '@/data/mock'
+import { findGrafana, fromGrafana } from '@/lib/dashboards/grafana'
 import { WIDGET_TYPES, PRESETS, substitute } from '@/lib/dashboards/widgets'
 import { joinSteps, splitSteps } from '@/lib/logSteps'
 import { LOG_SOURCES } from '@/lib/logStore'
@@ -19,7 +20,7 @@ const FIELDS = {
   dashboard: ['title', 'description', 'project', 'tags', 'icon', 'color', 'variables', 'widgets'],
   widget: ['id', 'type', 'title', 'description', 'w', 'h', 'data', 'options'],
   data: ['mode', 'preset', 'queries', 'count'],
-  variable: ['name', 'label', 'source', 'default'],
+  variable: ['name', 'label', 'source', 'default', 'labelName', 'match'],
 }
 const copyOf = (x) => JSON.parse(JSON.stringify(x))
 
@@ -100,7 +101,7 @@ function inSearch(query, rename) {
 function renamed(dashboard, rename) {
   const d = copyOf(dashboard)
   const one = (object, key, kind, at) => object && !plain(object[key]) && (object[key] = rename(kind, object[key], undefined, at))
-  for (const v of d.variables) one(v, 'default', v.source)
+  for (const v of d.variables) v.source === 'label' ? (v.match = inExpr(v.match ?? '', (kind, name, pattern) => rename(kind, name, pattern))) : one(v, 'default', v.source)
   for (const [at, w] of d.widgets.entries()) {
     const here = (kind, name, pattern) => rename(kind, name, pattern, at)
     const { mode, preset, queries, count } = w.data
@@ -120,19 +121,23 @@ function renamed(dashboard, rename) {
   return d
 }
 
+/** A query with the selected values: "all" works only with a pattern comparison */
+export const inQuery = (expr, vars) =>
+  substitute(expr.replace(/(!?)=(\s*)"\$\{?(\w+)\}?"/g, (all, not, space, name) => (name in vars && (vars[name] ?? 'all') === 'all' ? `${not || '='}~${space}".*"` : all)), vars)
+
 function selectors(node, out = []) {
   if (!node || typeof node !== 'object') return out
   if (node.type === 'sel' && node.name) out.push(node.name)
   for (const v of Object.values(node)) if (typeof v === 'object') selectors(v, out)
   return out
 }
+const allOf = (d) => ({ window: '5m', range: '1h', ...Object.fromEntries(d.variables.map((v) => [v.name, 'all'])) })
 function metricsOf(d) {
-  const all = Object.fromEntries(d.variables.map((v) => [v.name, 'all']))
   return d.widgets.map((w) => {
     if (!['preset', 'promql'].includes(w.data.mode)) return []
     return widgetQueries(w).flatMap((q) => {
       try {
-        return selectors(parse(substitute(q.expr, { window: '5m', ...all })))
+        return selectors(parse(inQuery(q.expr, allOf(d))))
       } catch {
         return []
       }
@@ -145,6 +150,9 @@ const KINDS = ['project', 'host', 'container', 'service', 'source', 'metric']
 
 /** What the hub replies to a trial import: dashboards with replaced names, what is missing and what to choose from */
 export function readFile({ file, names = {}, to = [] }, existing, tel) {
+  const grafana = findGrafana(file)
+  const pages = grafana && fromGrafana(grafana)
+  if (pages) file = { kazami: FORMAT, version: VERSION, dashboards: pages.map((x) => x.dashboard) }
   checkFile(file)
   const have = {
     project: PROJECTS.map((p) => p.id),
@@ -176,6 +184,7 @@ export function readFile({ file, names = {}, to = [] }, existing, tel) {
     return {
       ...out,
       id: '',
+      ...(pages && { grafana: pages[i].report }),
       project: place.project === undefined ? project : place.project || null,
       same: same ? { id: same.id, version: 1, project: same.project ?? null, updatedAt: same.updatedAt } : null,
     }

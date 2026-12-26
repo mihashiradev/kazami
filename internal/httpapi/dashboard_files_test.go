@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/prometheus/prometheus/prompb"
 	"github.com/stretchr/testify/require"
 )
 
@@ -125,7 +126,7 @@ func TestDashboardFiles(t *testing.T) {
 	// The reason why a file is refused is in the language of the person.
 	refused := b.do("POST", path, m{"file": m{"panels": []any{}}}, "Accept-Language", "en")
 	refused.fails(422, "bad_file")
-	require.Equal(t, "This is not a file with Kazami dashboards", refused.at("error", "message"))
+	require.Equal(t, "This is not a file with Kazami or Grafana dashboards", refused.at("error", "message"))
 	b.do("POST", path, m{}).fails(422, "bad_file")
 }
 
@@ -163,4 +164,54 @@ func TestDashboardFileRights(t *testing.T) {
 	member.do("POST", path, in).fails(404, "not_found")
 	in["to"] = []m{{"project": ""}}
 	member.do("POST", path, in).fails(422, "validation_failed")
+}
+
+func first(r result, list string) m { return r.at(list).([]any)[0].(m) }
+
+// A dashboard of Grafana comes through the same import, with a word about every panel.
+func TestGrafanaImport(t *testing.T) {
+	h, b := ready(t)
+	noDashboards(b)
+	_, key := newKey(b, "all", nil)
+	h.write(key, []prompb.TimeSeries{
+		sample(h.now(), 5, "__name__", "node_uname_info", "job", "node", "instance", "web-1:9100"),
+		sample(h.now(), 5, "__name__", "node_uname_info", "job", "node", "instance", "db-1:9100"),
+		sample(h.now(), 5, "__name__", "node_uname_info", "job", "edge", "instance", "pi:9100"),
+		sample(h.now(), 5, "__name__", "node_load1", "job", "node", "instance", "web-1:9100"),
+	}...)
+	file := m{
+		"title": "Node", "schemaVersion": 41, "links": []any{},
+		"templating": m{"list": []m{
+			{"name": "job", "type": "query", "query": m{"query": "label_values(node_uname_info, job)"}},
+			{"name": "node", "type": "query", "query": `label_values(node_uname_info{job="$job"}, instance)`, "includeAll": true},
+		}},
+		"panels": []m{
+			{"type": "timeseries", "title": "Load of $node", "gridPos": m{"x": 0, "y": 0, "w": 12, "h": 8}, "targets": []m{{"expr": `node_load1{instance="$node"}`, "legendFormat": "{{instance}}"}, {"expr": "not a query"}}},
+			{"type": "timeseries", "title": "Memory", "gridPos": m{"x": 12, "y": 0, "w": 12, "h": 8}, "targets": []m{{"expr": `node_memory_Active_bytes{instance="$node"}`}}},
+			{"type": "logs", "title": "Logs", "datasource": m{"type": "loki"}, "gridPos": m{"x": 0, "y": 8, "w": 24, "h": 8}, "targets": []m{{"expr": `{job="x"}`}}},
+		},
+	}
+	const path = "/orgs/acme/dashboards/import"
+	dry := b.ok("POST", path, m{"file": file, "dryRun": true})
+	require.Equal(t, []any{
+		m{"title": "Load of $node", "type": "timeseries", "widget": "w1", "result": "partial", "notes": []any{m{"code": "query", "name": "B", "text": ""}}},
+		m{"title": "Memory", "type": "timeseries", "widget": "w2", "result": "full", "notes": []any{}},
+		m{"title": "Logs", "type": "logs", "widget": "", "result": "none", "notes": []any{m{"code": "type", "name": "logs", "text": ""}}},
+	}, first(dry, "dashboards")["grafana"].(m)["panels"])
+	require.Equal(t, map[string]float64{"metric node_memory_Active_bytes": 1}, missingOf(dry))
+	require.Empty(t, b.ok("GET", "/orgs/acme/dashboards", nil).at("items"))
+
+	id := first(b.ok("POST", path, m{"file": file}), "dashboards")["id"].(string)
+	d := b.ok("GET", "/orgs/acme/dashboards/"+id, nil)
+	require.Equal(t, m{"name": "node", "label": "", "source": "label", "default": "all", "labelName": "instance", "match": `node_uname_info{job="$job"}`}, d.at("variables").([]any)[1])
+
+	values := func(label, match string, vars m) any {
+		return b.ok("POST", "/orgs/acme/dashboards/values", m{"label": label, "match": match, "vars": vars}).at("values")
+	}
+	require.Equal(t, []any{"edge", "node"}, values("job", "node_uname_info", nil))
+	require.Equal(t, []any{"db-1:9100", "web-1:9100"}, values("instance", `node_uname_info{job="$job"}`, m{"job": "node"}))
+	require.Equal(t, []any{"db-1:9100", "pi:9100", "web-1:9100"}, values("instance", `node_uname_info{job="$job"}`, m{"job": "all"}))
+	require.Equal(t, []any{}, values("instance", `node_uname_info{job="$job"}`, m{"job": `"} or up{x="`}), "a value stays inside its string")
+	b.do("POST", "/orgs/acme/dashboards/values", m{"label": "a-b"}).fails(422, "validation_failed")
+	require.Equal(t, 400, b.do("POST", "/orgs/acme/dashboards/values", m{"label": "job", "match": "rate("}).code)
 }

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 
 const (
 	maxDashboards = 300
+	mostValues    = 1000 // of a variable
 	maxTags       = 10
 	tagMax        = 30
 )
@@ -509,6 +511,35 @@ type RenderedQuery struct {
 	Answer   telemetry.Answer `json:"answer"`
 }
 
+// ValuesInput asks what a variable of the source label can be.
+type ValuesInput struct {
+	Label string            `json:"label" description:"A label of metrics"`
+	Match string            `json:"match,omitempty" description:"Metrics to look at, like node_uname_info{job=\"$job\"}; empty for all"`
+	Vars  map[string]string `json:"vars,omitempty" description:"Values of the variables that match has, \"all\" for everything"`
+}
+
+// Values are the values of a variable, only from the data that the caller may see.
+type Values struct {
+	Values []string `json:"values" description:"In the order of the alphabet, a thousand at most"`
+}
+
+// Values lists the values of a label for the last days.
+func (s *Service) Values(ctx context.Context, m *core.Membership, in ValuesInput) (Values, error) {
+	if !reLabel.MatchString(in.Label) {
+		return Values{}, apperr.Field("label", "err.value")
+	}
+	list := telemetry.List{Start: strconv.FormatInt(s.Now().Add(-knownFor).Unix(), 10), Limit: mostValues}
+	match, err := substitute(in.Match, withPeriod(in.Vars, minWindow, time.Hour))
+	if err != nil {
+		return Values{}, err
+	}
+	if strings.TrimSpace(match) != "" {
+		list.Match = []string{match}
+	}
+	found, _, err := s.telemetry.LabelValues(ctx, m, in.Label, list)
+	return Values{slices.DeleteFunc(found, func(v string) bool { return v == "" })}, err
+}
+
 // Render reads the data of a widget. It shows only what the caller may see anyway.
 func (s *Service) Render(ctx context.Context, m *core.Membership, in RenderInput) (Rendered, error) {
 	if !in.Data.check("metrics") {
@@ -519,12 +550,16 @@ func (s *Service) Render(ctx context.Context, m *core.Membership, in RenderInput
 		queries = []Query{{in.Data.Preset.Expr(), in.Data.Preset.Legend}}
 	}
 	out := Rendered{Queries: []RenderedQuery{}}
-	window := max(minWindow, telemetry.ParseStep(in.Step))
+	period, err := telemetry.Period(in.Start, in.End, s.Now())
+	if err != nil {
+		return Rendered{}, err
+	}
+	vars := withPeriod(in.Vars, max(minWindow, telemetry.ParseStep(in.Step)), period)
 	for i, q := range queries {
 		if strings.TrimSpace(q.Expr) == "" {
 			continue
 		}
-		expr, err := substitute(q.Expr, in.Vars, window)
+		expr, err := substitute(q.Expr, vars)
 		if err != nil {
 			return out, err
 		}

@@ -1,0 +1,478 @@
+{
+  "dashboards": [
+    {
+      "title": "Production overview",
+      "description": "Hosts and containers of the shop",
+      "project": null,
+      "tags": [
+        "production",
+        "hosts"
+      ],
+      "icon": "dashboard",
+      "color": "navy",
+      "variables": [
+        {
+          "name": "host",
+          "label": "Host",
+          "source": "label",
+          "labelName": "host",
+          "match": "host_up",
+          "default": "all"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "w1",
+          "type": "stat",
+          "title": "Hosts online",
+          "description": "",
+          "w": 4,
+          "h": 2,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "sum(host_up)",
+                "legend": ""
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "reducer": "last",
+            "sparkline": false,
+            "thresholds": {
+              "crit": 0,
+              "mode": "below",
+              "warn": ""
+            },
+            "unit": "none"
+          }
+        },
+        {
+          "id": "w2",
+          "type": "stat",
+          "title": "Containers running",
+          "description": "",
+          "w": 4,
+          "h": 2,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "sum(container_up)",
+                "legend": ""
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "reducer": "last",
+            "sparkline": true,
+            "thresholds": {
+              "crit": "",
+              "mode": "above",
+              "warn": ""
+            },
+            "unit": "none"
+          }
+        },
+        {
+          "id": "w3",
+          "type": "gauge",
+          "title": "Memory",
+          "description": "",
+          "w": 4,
+          "h": 2,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "(avg(host_memory_usage_percent{host=~\"$host\"}) / 100) * 100",
+                "legend": ""
+              }
+            ]
+          },
+          "options": {
+            "decimals": "",
+            "max": 100,
+            "min": 0,
+            "reducer": "avg",
+            "thresholds": {
+              "crit": 90,
+              "mode": "above",
+              "warn": 80
+            },
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "w4",
+          "type": "timeseries",
+          "title": "CPU of $host",
+          "description": "How busy the machines are",
+          "w": 12,
+          "h": 4,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "host_cpu_usage_percent{host=~\"$host\"}",
+                "legend": "{{host}}"
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "legend": true,
+            "style": "line",
+            "thresholds": {
+              "crit": 95,
+              "mode": "above",
+              "warn": 80
+            },
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "w5",
+          "type": "heading",
+          "title": "Network and disks",
+          "description": "",
+          "w": 12,
+          "h": 1,
+          "data": {
+            "mode": "text"
+          },
+          "options": {}
+        },
+        {
+          "id": "w6",
+          "type": "timeseries",
+          "title": "Received",
+          "description": "",
+          "w": 6,
+          "h": 4,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "(rate(host_network_receive_bytes_total{host=~\"$host\"}[$window]) * 8) / 8",
+                "legend": "{{host}} {{device}}"
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "legend": false,
+            "style": "stacked",
+            "thresholds": {
+              "crit": "",
+              "mode": "above",
+              "warn": ""
+            },
+            "unit": "bytes_rate"
+          }
+        },
+        {
+          "id": "w7",
+          "type": "bargauge",
+          "title": "Disks",
+          "description": "",
+          "w": 6,
+          "h": 4,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "host_disk_usage_percent{host=~\"$host\"}",
+                "legend": "{{host}} {{mount}}"
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "limit": 20,
+            "reducer": "max",
+            "sort": "desc",
+            "thresholds": {
+              "crit": 85,
+              "mode": "above",
+              "warn": ""
+            },
+            "unit": "percent"
+          }
+        },
+        {
+          "id": "w8",
+          "type": "table",
+          "title": "Containers",
+          "description": "",
+          "w": 12,
+          "h": 3,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "topk(10, container_memory_rss_bytes{host=~\"$host\"})",
+                "legend": ""
+              }
+            ]
+          },
+          "options": {
+            "decimals": "",
+            "limit": 50,
+            "reducer": "last",
+            "sparkline": false,
+            "thresholds": {
+              "crit": "",
+              "mode": "above",
+              "warn": ""
+            },
+            "unit": "bytes"
+          }
+        },
+        {
+          "id": "w9",
+          "type": "heading",
+          "title": "Load of $host",
+          "description": "",
+          "w": 12,
+          "h": 1,
+          "data": {
+            "mode": "text"
+          },
+          "options": {}
+        },
+        {
+          "id": "w10",
+          "type": "timeseries",
+          "title": "Load",
+          "description": "",
+          "w": 6,
+          "h": 4,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "node_load1{instance=\"$host\"}",
+                "legend": "load"
+              }
+            ]
+          },
+          "options": {
+            "color": null,
+            "decimals": "",
+            "legend": true,
+            "style": "line",
+            "thresholds": {
+              "crit": "",
+              "mode": "above",
+              "warn": ""
+            },
+            "unit": "auto"
+          }
+        },
+        {
+          "id": "w11",
+          "type": "statusgrid",
+          "title": "State",
+          "description": "",
+          "w": 6,
+          "h": 4,
+          "data": {
+            "mode": "promql",
+            "queries": [
+              {
+                "expr": "host_up",
+                "legend": "{{host}}"
+              }
+            ]
+          },
+          "options": {
+            "decimals": "",
+            "reducer": "last",
+            "thresholds": {
+              "crit": 0,
+              "mode": "below",
+              "warn": ""
+            },
+            "unit": "auto"
+          }
+        },
+        {
+          "id": "w12",
+          "type": "text",
+          "title": "What to do",
+          "description": "",
+          "w": 12,
+          "h": 2,
+          "data": {
+            "mode": "text"
+          },
+          "options": {
+            "text": "## If a host is silent\n\n- Look at its console\n- Read the guide (https://example.com/guide)"
+          }
+        }
+      ]
+    }
+  ],
+  "reports": [
+    {
+      "panels": [
+        {
+          "title": "Hosts online",
+          "type": "stat",
+          "widget": "w1",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "Containers running",
+          "type": "stat",
+          "widget": "w2",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "Memory",
+          "type": "gauge",
+          "widget": "w3",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "Errors in logs",
+          "type": "stat",
+          "widget": "",
+          "result": "none",
+          "notes": [
+            {
+              "code": "source",
+              "name": "loki",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "title": "CPU of $host",
+          "type": "timeseries",
+          "widget": "w4",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "Latency",
+          "type": "heatmap",
+          "widget": "",
+          "result": "none",
+          "notes": [
+            {
+              "code": "type",
+              "name": "heatmap",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "title": "Received",
+          "type": "timeseries",
+          "widget": "w6",
+          "result": "partial",
+          "notes": [
+            {
+              "code": "bits",
+              "name": "",
+              "text": ""
+            },
+            {
+              "code": "overrides",
+              "name": "",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "title": "Disks",
+          "type": "bargauge",
+          "widget": "w7",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "Containers",
+          "type": "table",
+          "widget": "w8",
+          "result": "partial",
+          "notes": [
+            {
+              "code": "transform",
+              "name": "organize",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "title": "Load",
+          "type": "timeseries",
+          "widget": "w10",
+          "result": "full",
+          "notes": []
+        },
+        {
+          "title": "State",
+          "type": "state-timeline",
+          "widget": "w11",
+          "result": "partial",
+          "notes": [
+            {
+              "code": "mapping",
+              "name": "",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "title": "What to do",
+          "type": "text",
+          "widget": "w12",
+          "result": "partial",
+          "notes": [
+            {
+              "code": "html",
+              "name": "",
+              "text": ""
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "code": "multi",
+          "name": "host",
+          "text": ""
+        },
+        {
+          "code": "interval",
+          "name": "interval",
+          "text": ""
+        },
+        {
+          "code": "repeat",
+          "name": "host",
+          "text": ""
+        },
+        {
+          "code": "annotations",
+          "name": "",
+          "text": "1"
+        }
+      ]
+    }
+  ]
+}

@@ -108,3 +108,4 @@ check: lint test
 	npm run types:check
 	npm run docs:check
 	npm run steps:check
+	npm run grafana:check

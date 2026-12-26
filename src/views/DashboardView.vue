@@ -17,7 +17,7 @@ import DashboardForm from '@/components/dashboards/DashboardForm.vue'
 import { saveDashboards } from '@/lib/dashboards/file'
 import { DASH_ICONS, colorValue, uid } from '@/lib/dashboards/look'
 import { useElementSize } from '@/composables/useElementSize'
-import { WIDGET_TYPES } from '@/lib/dashboards/widgets'
+import { WIDGET_TYPES, titleWith } from '@/lib/dashboards/widgets'
 import { timeAgo } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -297,7 +297,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
   <UiModal :open="!!expanded" :width="1180" :max-height="760" :label="t('dashboards.view.expanded')" @update:open="(v) => !v && (expanded = null)">
     <div v-if="expanded" class="dexpand">
       <header>
-        <h2>{{ expanded.title }}</h2>
+        <h2>{{ titleWith(expanded.title, vars) }}</h2>
         <button type="button" :aria-label="t('common.close')" @click="expanded = null"><X :size="18" /></button>
       </header>
       <WidgetBody class="dexpand__body" :widget="expanded" :vars="vars" />

@@ -39,7 +39,7 @@ const multi = computed(() => items.value.length > 1)
 </script>
 
 <template>
-  <div class="wstat" :class="{ 'is-multi': multi }">
+  <div class="wstat" :class="{ 'is-multi': multi, 'has-spark': options.sparkline && items.some((x) => x.line) }">
     <div v-for="it in items" :key="it.id" class="wstat__item" :style="{ '--c': it.color }">
       <span v-if="multi" class="wstat__name" :title="it.name">{{ it.name }}</span>
       <span class="wstat__value tnum">
@@ -69,6 +69,15 @@ const multi = computed(() => items.value.length > 1)
   justify-content: center;
   min-width: 0;
   overflow: hidden;
+}
+
+/* The trend goes below the number, not behind it */
+.has-spark:not(.is-multi) .wstat__item {
+  justify-content: flex-start;
+}
+
+.has-spark:not(.is-multi) .wstat__spark {
+  height: calc(100% - clamp(22px, 34cqh, 56px) * 1.05 - 10px);
 }
 
 .wstat__name {

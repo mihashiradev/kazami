@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Dashboards from Grafana
+
+- **Dashboards → Import** takes files of Grafana, both the older format and the new one (V2). Before anything is saved, you see what happened to every panel: it is imported in full, in part, or left out, and why.
+- A dashboard with more than 60 widgets is divided into several by its own sections.
+- Metrics from a file that Kazami does not have yet are listed with the exporter that writes them.
+- A variable of a dashboard can offer the values of any label, and depend on the variables before it.
+- The widget **Heading** names a section of a dashboard. Titles of widgets may have variables in them.
+- `$range` in a query is the whole period on the screen. A name before a letter is written as `${name}`.
+- Whole numbers are shown without a fraction: 12, not 12.0.
+- The API: `POST /dashboards/values`, and the import tells about panels in the field `grafana`.
+
 ### Clusters: Kubernetes
 
 - Kubernetes in the section **Clusters**: the plain one, k3s, RKE2 and those of clouds. Nodes, programs with the needed and the running number of pods, what does not start and why, volumes and how full they are, scheduled jobs and their last run.
