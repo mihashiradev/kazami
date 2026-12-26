@@ -100,7 +100,7 @@ The limit is 20,000 spans per second for a project. The hub drops what is over i
 
 ## Unknown sources
 
-If data arrives from a source that isn't assigned to a project, it goes to **Unknown**. The data is stored, but project alerts won't fire on it.
+If data arrives from a source that isn't assigned to a project, it is marked **Unassigned**. The data is stored, but project alerts won't fire on it.
 
 Assign the source to a project from the list or from its page. The left menu shows the number of unknown sources next to **Settings**.
 

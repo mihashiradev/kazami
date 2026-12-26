@@ -1,5 +1,7 @@
 // The "Documentation" section: page labels. The articles themselves are in src/docs/<language>/*.md
+// important — the word that starts a warning in the articles: "> **Важно.** …"
 export default {
+  important: 'Важно',
   title: 'Документация',
   lead: 'Как устроен Kazami и как им пользоваться: от первого хоста до алертов и настроек.',
   search: 'Поиск по документации',
@@ -8,7 +10,6 @@ export default {
   onThisPage: 'На этой странице',
   prev: 'Назад',
   next: 'Далее',
-  fallback: 'Эта статья ещё не переведена — показана русская версия.',
   source: 'Текст статьи: {file}',
   zoom: 'Открыть скриншот крупнее',
   allArticles: 'Все статьи',

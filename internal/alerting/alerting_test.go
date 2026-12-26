@@ -205,7 +205,7 @@ func TestText(t *testing.T) {
 		unit, lang, want string
 	}{
 		{93.44, "percent", "ru", "93,4 %"}, {93.44, "percent", "en", "93.4%"}, {0, "none", "uk", "0"}, {0.128, "none", "en", "0.13"}, {1234.5, "none", "en", "1234"},
-		{1536, "bytes", "en", "1.5 KB"}, {3 << 30, "bytes", "ru", "3 ГБ"}, {2048, "bytes_rate", "uk", "2 КБ/с"}, {81, "celsius", "ru", "81 °C"}, {1.5, "seconds", "en", "1.5 s"}, {12.25, "per_sec", "xx", "12.2/s"},
+		{1536, "bytes", "en", "1.5 KB"}, {3 << 30, "bytes", "ru", "3 ГБ"}, {2048, "bytes_rate", "uk", "2 КБ/с"}, {81, "celsius", "ru", "81 °C"}, {1.5, "seconds", "en", "1.5 s"}, {12.25, "per_sec", "de", "12,2/s"}, {93.44, "percent", "pl", "93,4%"}, {1536, "bytes_rate", "fr", "1,5 Ko/s"},
 	} {
 		require.Equal(t, c.want, FormatValue(c.v, c.unit, c.lang))
 	}

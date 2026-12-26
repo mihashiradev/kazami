@@ -1,7 +1,7 @@
 export default {
   today: 'today',
   notSaved: 'Not saved: {error}',
-  monthsAgo: '{n} mo ago',
+  monthsAgo: '{n} mo ago | {n} mo ago',
   hero: {
     metaSso: 'in {org} since {since} · signs in with SSO',
     noOrg: 'Not a member of any organization yet',

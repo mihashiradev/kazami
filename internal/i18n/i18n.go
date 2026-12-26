@@ -21,13 +21,25 @@ const (
 	RU Lang = "ru"
 	UK Lang = "uk"
 	EN Lang = "en"
+	CS Lang = "cs"
+	DE Lang = "de"
+	ES Lang = "es"
+	FR Lang = "fr"
+	HU Lang = "hu"
+	IT Lang = "it"
+	NL Lang = "nl"
+	PL Lang = "pl"
+	PT Lang = "pt" // of Portugal
+	RO Lang = "ro"
+	SK Lang = "sk"
+	SV Lang = "sv"
 
 	// Default is used when a client does not ask for a language, as scripts do.
 	Default = EN
 )
 
 // Langs lists the supported languages.
-var Langs = []Lang{RU, UK, EN}
+var Langs = []Lang{RU, UK, EN, CS, DE, ES, FR, HU, IT, NL, PL, PT, RO, SK, SV}
 
 //go:embed *.toml
 var files embed.FS

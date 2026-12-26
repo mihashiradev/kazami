@@ -148,7 +148,7 @@ func (q *Queries) GetProjectMember(ctx context.Context, arg GetProjectMemberPara
 }
 
 const listProjectMembers = `-- name: ListProjectMembers :many
-SELECT project_members.org_id, project_members.project_id, project_members.user_id, project_members.role, project_members.created_at, users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version FROM project_members
+SELECT project_members.org_id, project_members.project_id, project_members.user_id, project_members.role, project_members.created_at, users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, users.lang FROM project_members
 JOIN users ON users.id = project_members.user_id
 JOIN org_members ON org_members.org_id = project_members.org_id AND org_members.user_id = project_members.user_id
 WHERE project_members.org_id = ? AND org_members.status = 'active'
@@ -181,7 +181,6 @@ func (q *Queries) ListProjectMembers(ctx context.Context, orgID string) ([]ListP
 			&i.User.Title,
 			&i.User.Telegram,
 			&i.User.Avatar,
-			&i.User.Lang,
 			&i.User.Auth,
 			&i.User.PasswordHash,
 			&i.User.PasswordChangedAt,
@@ -197,6 +196,7 @@ func (q *Queries) ListProjectMembers(ctx context.Context, orgID string) ([]ListP
 			&i.User.CreatedAt,
 			&i.User.UpdatedAt,
 			&i.User.Version,
+			&i.User.Lang,
 		); err != nil {
 			return nil, err
 		}

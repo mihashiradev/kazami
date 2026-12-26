@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "Organisationen har använt ${usd} på Kazami AI den här månaden. Nu kan bara ägare och administratörer ställa frågor."
+busy = "Dina andra frågor besvaras fortfarande: högst {n} åt gången"
+daily = "Inga frågor kvar för i dag: högst {n} per dag"
+empty = "Modellen svarade ingenting. Försök igen."
+failed = "Det gick inte på grund av ett fel i hubben. Detaljerna finns i dess logg."
+interrupted = "Hubben startade om och svaret avbröts. Ställ frågan igen."
+keyAgain = "Adressen har ändrats, ange nyckeln igen"
+noModel = "Ingen modell är vald för Kazami AI. En administratör kan välja en i inställningarna."
+notConnected = "Anslut leverantören först"
+off = "Kazami AI är avstängt. En administratör kan slå på det i inställningarna."
+refused = "Modellen avböjde att svara på frågan. Prova att formulera den på ett annat sätt."
+slow = "Modellen tog för lång tid. Försök igen eller gör frågan snävare."
+tooLong = "Svaret fick inte plats. Gör frågan snävare."
+
+[alerts.builtin.backup]
+name = "Det finns ingen färsk backup av hubben"
+summary = "Den senaste backupen misslyckades eller gjordes inte i tid. Orsaken står under Inställningar → Data."
+
+[alerts.builtin.cert]
+name = "Hubbens certifikat förnyas inte"
+summary = "Dagar kvar: {{value}}. Därefter litar webbläsare och agenter inte på hubben. Portarna 80 och 443 måste vara öppna mot internet, orsaken står i hubbens logg."
+
+[alerts.builtin.channel]
+name = "En kanal levererar inte"
+summary = "Det senaste meddelandet till kanalen ”{{channel}}” kom inte fram."
+
+[alerts.builtin.disk]
+name = "Hubbens diskutrymme tar slut"
+summary = "Disken med Kazamis data är full till {{value}}. När mindre än 1 GB återstår slutar hubben ta emot loggar."
+
+[alerts.builtin.ingest]
+name = "Hubben nekar en del data"
+summary = "Hubben tar inte emot alla data med nyckeln ”{{key}}”. Orsaken står vid nyckeln under Källor."
+
+[alerts.builtin.rule]
+name = "En larmregel fungerar inte"
+summary = "Regeln ”{{rule}}” kan inte beräknas. Öppna den för att se felet."
+
+[alerts.builtin.store]
+name = "Ett projekts data går inte att öppna"
+summary = "Lagret {{store}} går inte att öppna, så nya data skrivs inte. Orsaken står i hubbens logg."
+
+[alerts.cause]
+no_place = "Ingen lämplig server"
+image = "Imagen går inte att hämta"
+exit = "Programmet avslutades med ett fel"
+oom = "Minnet tog slut och systemet stoppade programmet"
+start = "Containern startar inte"
+health = "Hälsokontrollen misslyckas"
+node = "Servern svarar inte"
+other = "Orsaken"
+code = ", kod {n}"
+
+[alerts.starter.disk]
+name = "Disken är nästan full"
+summary = "{{mount}} på {{host}} är full till {{value}}"
+
+[alerts.starter.health]
+name = "Hälsokontrollen misslyckas"
+summary = "{{container}} på {{host}} klarar inte sin hälsokontroll"
+
+[alerts.starter.host]
+name = "Värden är nere"
+summary = "Agenten på {{host}} är tyst"
+
+[alerts.starter.memory]
+name = "Containerns minne tar slut"
+summary = "{{container}} på {{host}} använder {{value}} av sin minnesgräns"
+
+[alerts.starter.restarts]
+name = "Containern startar om hela tiden"
+summary = "{{container}} på {{host}}: {{value}} omstarter på 15 minuter"
+
+[alerts.starter.storage]
+name = "Disk eller array är trasig"
+summary = "{{device}} på {{host}} är trasig eller har förlorat sitt skydd"
+
+[alerts.starter.target]
+name = "Programmet lämnar inga mätvärden"
+summary = "{{job}} ({{instance}}) svarar inte"
+
+[alerts.type.check.cert]
+name = "Certifikatet går snart ut"
+summary = "{{check}}: dagar kvar – {{value}}"
+
+[alerts.type.check.down]
+name = "Adressen svarar inte"
+summary = "{{check}}: {{target}} svarar inte"
+
+[alerts.type.cluster.crash]
+name = "En container kraschar om och om igen"
+summary = "{{service}} i {{cluster}}: {{value}} krascher på 10 minuter"
+
+[alerts.type.cluster.image]
+name = "En image går inte att hämta"
+summary = "{{service}} i {{cluster}}: startar inte utan den – {{value}}"
+
+[alerts.type.cluster.job]
+name = "Ett jobb har misslyckats"
+summary = "{{service}} i {{cluster}}: den senaste körningen slutade med ett fel"
+
+[alerts.type.cluster.update]
+name = "En uppdatering har fastnat"
+summary = "{{service}} i {{cluster}}: den nya versionen startar inte, den gamla är igång"
+
+[alerts.type.cluster.volume]
+name = "En volym håller på att bli full"
+summary = "{{volume}} i {{cluster}}: {{value}} % används"
+
+[alerts.type.cluster.node]
+name = "En server i ett kluster svarar inte"
+summary = "{{node}} i {{cluster}} svarar inte"
+
+[alerts.type.cluster.place]
+name = "Ingen server för en tjänst"
+summary = "{{service}} i {{cluster}}: {{value}} väntar på plats"
+
+[alerts.type.cluster.service]
+name = "En tjänst körs inte i full skala"
+summary = "{{service}} i {{cluster}}: antal containrar som saknas – {{value}}"
+
+[alerts.type.mysql.cacheLow]
+name = "MySQL läser ofta från disk"
+summary = "{{job}}: bara {{value}} % lästes från minnet"
+
+[alerts.type.mysql.connections]
+name = "MySQL har ont om anslutningar"
+summary = "{{job}}: {{value}} % av anslutningarna används"
+
+[alerts.type.mysql.down]
+name = "MySQL svarar inte"
+summary = "{{job}} på {{host}} svarar inte eller släpper inte in Kazami"
+
+[alerts.type.mysql.slow]
+name = "MySQL har många långsamma frågor"
+summary = "{{job}}: {{value}} per sekund"
+
+[alerts.type.nginx.down]
+name = "nginx svarar inte"
+summary = "{{job}} på {{host}} lämnar inte sin statussida"
+
+[alerts.type.nginx.dropped]
+name = "nginx tappar anslutningar"
+summary = "{{job}}: {{value}} på 5 minuter"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres läser ofta från disk"
+summary = "{{job}}: bara {{value}} % lästes från minnet"
+
+[alerts.type.postgres.connections]
+name = "Postgres har ont om anslutningar"
+summary = "{{job}}: {{value}} % av anslutningarna används"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres har deadlocks"
+summary = "{{job}}: {{value}} på 10 minuter"
+
+[alerts.type.postgres.down]
+name = "Postgres svarar inte"
+summary = "{{job}} på {{host}} svarar inte eller släpper inte in Kazami"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres har en för lång transaktion"
+summary = "{{job}}: en transaktion har pågått i {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis hittar ofta inte nycklar"
+summary = "{{job}}: bara {{value}} % av nycklarna hittades"
+
+[alerts.type.redis.down]
+name = "Redis svarar inte"
+summary = "{{job}} på {{host}} svarar inte eller släpper inte in Kazami"
+
+[alerts.type.redis.evicted]
+name = "Redis rensar ut nycklar: minnet räcker inte"
+summary = "{{job}}: {{value}} nycklar rensades ut på 10 minuter"
+
+[alerts.type.redis.memory]
+name = "Redis har ont om minne"
+summary = "{{job}}: {{value}} % av minnet används"
+
+[auth.err]
+disabled = "Åtkomsten är avstängd. Kontakta organisationens administratör."
+passwordDisabled = "Inloggning med lösenord är avstängd – logga in med SSO."
+ssoAccount = "Det här kontot loggar in med SSO."
+
+[auth.login]
+errEmail = "Ange din jobbmejl"
+
+[auth.sso]
+notFound = "SSO är inte inställt för den här domänen."
+
+[auth.sso.err]
+denied = "Identitetsleverantören släppte inte in dig i Kazami."
+disabled = "Åtkomsten är avstängd. Kontakta organisationens administratör."
+domain = "E-postadresser från den här domänen kan inte användas i organisationen."
+email = "Leverantören skickade inte din e-postadress. Administratören bör kontrollera tokenens fält."
+expired = "Inloggningen tog för lång tid eller påbörjades i en annan webbläsare. Försök igen."
+internal = "Det gick inte att logga in. Försök igen."
+ip = "Organisationen tillåter inte inloggning från den här adressen."
+noAccount = "Det finns ingen med den här e-postadressen i organisationen. Be administratören om en inbjudan."
+off = "SSO är inte inställt här."
+otherAccount = "E-postadressen har redan ett konto i en annan organisation. Logga in där som vanligt och acceptera inbjudan."
+provider = "Identitetsleverantören svarade inte eller gav ett felaktigt svar. Försök igen; om det inte hjälper kontaktar du administratören."
+tooMany = "För många försök. Vänta några minuter."
+unverified = "Leverantören bekräftar inte att e-postadressen är din. Verifiera den där eller be administratören lägga till domänen bland de tillåtna."
+
+[backup]
+skipped = "De här projektens data går inte att öppna och saknas: {projects}. Gamla backuper har inte raderats."
+
+[backup.fail]
+local = "Hubben kunde inte samla in data till backupen. Detaljerna finns i dess logg."
+stopped = "Hubben stoppades under backupen"
+
+[dashboards.starter]
+alerts = "Aktiva larm"
+containerLogs = "Fel i containrarnas loggar"
+containersCpu = "Containrarnas CPU"
+containersMemory = "Containrarnas minne"
+containersUp = "Containrar igång"
+cores = "CPU-kärnor"
+cpu = "CPU"
+cpuNow = "CPU per värd nu"
+disks = "Diskanvändning"
+errors = "Fel per minut"
+hostLogs = "Fel och varningar"
+load = "Load average"
+maxCpu = "Högsta CPU"
+memory = "Minne"
+network = "Inkommande trafik"
+ofLimit = "Minne mot gräns"
+online = "Värdar online"
+restarts = "Omstarter på en timme"
+unhealthy = "Misslyckade hälsokontroller"
+
+[dashboards.starter.containers]
+description = "Containrarnas belastning, omstarter och fel"
+title = "Containrar"
+
+[dashboards.starter.host]
+description = "En maskin i detalj: välj den högst upp"
+title = "Värd"
+
+[dashboards.starter.hosts]
+description = "Vad som händer på alla maskiner"
+title = "Alla värdar"
+
+[err]
+badRequest = "Anropet har fel format"
+challenge = "Tiden för att ange koden har gått ut. Logga in igen."
+clock = "En tid som 22:00"
+code = "Koden stämmer inte. Kontrollera klockan i telefonen."
+configured = "Hubben är redan inställd"
+confirmDownsample = "Punkter som är äldre än den valda tiden ersätts med medelvärden, och originalen går inte att få tillbaka. Bekräfta ändringen."
+confirmName = "Namnet stämmer inte"
+confirmRetention = "Data som är äldre än den nya lagringstiden raderas. Bekräfta ändringen."
+credentials = "Fel e-postadress eller lösenord"
+csrf = "Anropet nekades: det kom inte från en sida i Kazami. Ladda om sidan."
+dashVars = "Kontrollera variablerna: ett namn består av a–z, siffror och ”_” och är unikt; ”window” är upptaget"
+domains = "Ange domäner som company.com"
+emails = "Kontrollera de här adresserna: {list}"
+fileOther = "Det här är inte en fil med dashboards från Kazami eller Grafana"
+fileNewer = "Filen kommer från en nyare version av Kazami: dess format är {version}, den här hubben läser {known}. Uppdatera hubben"
+fileBig = "Filen är större än 1 MB. Ladda ner en dashboard i taget"
+fileTop = "Den här versionen av Kazami känner inte till fältet {field}"
+fileField = "Dashboarden ”{title}”: den här versionen av Kazami känner inte till fältet {field}"
+fileWrong = "Dashboarden ”{title}”: fältet {field} är fel"
+fileType = "Dashboarden ”{title}”: widgeten ”{widget}” har typen {type}, som den här versionen av Kazami inte känner till"
+filePreset = "Dashboarden ”{title}”: widgeten ”{widget}” visar det färdiga mätvärdet {id}, som den här versionen av Kazami inte känner till"
+fileWidgets = "Dashboarden ”{title}”: högst {n} widgetar"
+forbidden = "Du har inte behörighet att göra det här"
+internal = "Något gick fel i hubben. Detaljerna finns i dess logg."
+inviteLogin = "Det finns redan ett konto för {email}. Logga in på det och öppna länken igen."
+ip = "Organisationen tillåter inte anslutningar från den här adressen"
+ipSelf = "Din egen adress {ip} finns inte med i listan, så du skulle förlora åtkomsten"
+logPath = "Ange en fullständig sökväg, som /var/log/nginx/access.log. Jokertecknen * och ? får finnas i högst tre av dess delar"
+logPathTwice = "Sökvägen finns redan i listan"
+patternFields = "Namnge mellan 1 och 20 delar av raden, så här: <ip> - <status>"
+patternName = "Ett namn förekommer två gånger eller hör till ett vanligt fält som level eller host. Välj ett annat"
+patternNear = "Lämna lite text mellan två delar: annars går det inte att veta var den första slutar"
+ssoRequired = "Organisationen släpper bara in personer via sin egen SSO. Logga in med den"
+inviteViewer = "Den inbjudna skulle bli läsare i hela organisationen, och den åtkomsten har du inte själv. Be en administratör i organisationen"
+keyActive = "Återkalla nyckeln först"
+lastOwner = "Den enda ägaren kan inte få en lägre roll, stängas av eller tas bort"
+link = "Länken fungerar inte: den har gått ut eller redan använts"
+logGroups = "Det är för många grupper att visa över tid. Välj en kortare period eller ett längre steg, eller räkna utan every"
+logHeavy = "Frågan kräver för mycket minne. Välj en kortare period eller lägg till ett filter"
+logRegexp = "Det finns ett fel i det reguljära uttrycket /{text}/"
+logTerms = "Frågan är för lång: högst 50 delar"
+logWithout = "Ange högst {n} ord eller fraser, högst {len} tecken i varje"
+logWords = "Ange 1 till {n} ord eller fraser, högst {len} tecken i varje"
+logTimeout = "Sökningen tog mer än 30 sekunder. Välj en kortare period eller ett helt ord utan * framför"
+traceConds = "Frågan är för lång: högst 20 villkor"
+traceValue = "Bara tal och tidslängder kan jämföras med > och <, till exempel duration:>500ms"
+traceTimeout = "Sökningen efter spårningar tog mer än 30 sekunder. Välj en kortare period eller lägg till en tjänst"
+traceHeavy = "Frågan kräver för mycket minne. Välj en kortare period eller lägg till en tjänst"
+traceNotFound = "Det finns ingen spårning med det här id:t. Lagringstiden kan ha gått ut, eller så hör den till ett projekt som du inte får se"
+long = "Högst {n} tecken"
+mailOff = "E-post är inte inställt på den här hubben. En administratör kan ange ett nytt lösenord åt dig."
+matcher = "Kontrollera villkoren: etikettens namn, jämförelsen och det reguljära uttrycket"
+members = "Redan med i organisationen: {list}"
+mfaOff = "Tvåfaktorsautentisering är inte på"
+mfaOn = "Tvåfaktorsautentisering är redan på"
+mfaOtherOrgs = "Personen är också med i organisationer där du inte får hantera användare. Bara en administratör i alla dessa kan återställa 2FA."
+mfaPolicy = "Organisationen kräver tvåfaktorsautentisering, så den går inte att stänga av"
+mfaSetup = "Organisationen kräver tvåfaktorsautentisering. Ställ in den för att fortsätta."
+mfaStart = "Börja om: koden för appen har gått ut"
+metricName = "Bokstäverna a–z, siffror och _ är tillåtna, och det första tecknet får inte vara en siffra"
+metricTaken = "Namnet används redan av ett annat mätvärde"
+name = "Namnet måste ha 1 till {n} tecken"
+notFound = "Hittades inte"
+password = "Fel lösenord"
+passwordLong = "Lösenordet är längre än {n} tecken"
+passwordSame = "Det nya lösenordet är samma som det gamla"
+projectHosts = "Projektet har värdar. Flytta eller ta bort dem först."
+query = "Frågan är fel: {text}"
+queryBusy = "Hubben är upptagen med andra frågor. Försök igen om några sekunder."
+queryHeavy = "Frågan läser för många punkter. Välj en kortare period eller lägg till ett filter."
+queryTimeout = "Frågan tog längre än 30 sekunder. Välj en kortare period eller lägg till ett filter."
+range = "Från {min} till {max}"
+rateLimited = "För många försök. Vänta {minutes} min."
+raw = "{text}"
+required = "Fyll i fältet"
+ruleLabels = "En etikett består av a–z, siffror och _ och får inte vara alertname, severity eller project; högst {n}"
+self = "Du kan inte göra det här med dig själv: be en annan administratör"
+session = "Bara en inloggad person kan göra det här, inte en API-token"
+setupCode = "Koden stämmer inte. Använd den senaste från hubbens logg."
+setupCodeOld = "Koden har gått ut. Hämta en ny: kazami-hub setup-code"
+setupRequired = "Hubben är inte inställd än"
+setupToken = "Ange installationskoden igen"
+stale = "Någon annan har ändrat det här. Ladda om sidan och försök igen."
+stepSmall = "Steget är för kort: en serie skulle få fler än {n} punkter"
+systemRole = "Inbyggda roller går inte att ändra"
+telegram = "Telegram är inte kopplat än"
+tooLarge = "Anropet är för stort"
+tooMany = "Högst {n} är tillåtet"
+unauthorized = "Logga in för att fortsätta"
+validation = "Kontrollera formulärets fält"
+value = "Värdet är inte tillåtet"
+
+[err.actions]
+agent = "Styrning av containrar är avstängd på den här servern. Den kan bara slås på där: KAZAMI_ACTIONS=true för agenten."
+busy = "Något görs redan med containern. Vänta lite."
+failed = "Det gick inte: {reason}"
+label = "Containerns ägare tillåter inte att den styrs: etiketten kazami.actions=false"
+offline = "Agenten på servern är inte ansluten, eller så finns containern inte längre"
+silent = "Agenten tog inte emot kommandot inom 10 sekunder. Det är avbrutet, inget har hänt med containern."
+slow = "Agenten behöver mer tid än vanligt. Följ containerns tillstånd."
+swarm = "Containern skapades av Swarm, som genast skulle starta en ny i stället för den stoppade. Ändra själva tjänsten."
+
+[err.logStep]
+count = "Ange efter | vad som ska räknas: count, avg(fält), p95(fält), top 10 fält"
+field = "Ett fältnamn saknas eller passar inte här: ”{text}”"
+live = "Ett mätvärde kan inte använda ”{text}”: det läser varje ny rad en gång och hör till ett projekt"
+many = "För mycket i en beräkning: högst 5 funktioner och högst 4 fält efter by. ”{text}” är en för mycket"
+one = "”{text}” passar inte här: ett mätvärde och ett larm behöver en funktion efter |, utan every, top, sort och limit"
+short = "Steget {text} är för kort för perioden: högst 1 000 steg"
+twice = "”{text}” finns redan i frågan. Det får bara finnas en gång"
+unknown = "Det finns inget steg ”{text}”. Efter | kan du skriva count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort och limit"
+value = "Värdet ”{text}” passar inte här. Tal går från 1 till 1 000, perioder ser ut som 30s, 5m, 1h, 1d eller auto"
+
+[llm.fail]
+api = "Det finns inget OpenAI-kompatibelt API på adressen"
+busy = "Leverantören är överbelastad. Försök igen om en minut."
+credits = "Kontot hos leverantören har slut på kredit"
+cut = "Modellens svar klipptes av. Försök igen."
+key = "Leverantören godkände inte nyckeln"
+limit = "Leverantören begränsar antalet anrop. Försök igen senare."
+long = "Chatten har blivit för lång för modellen. Starta en ny."
+model = "Modellen {model} är inte tillgänglig med den här nyckeln"
+rejected = "Leverantören nekade anropet: {text}"
+retention = "Modellen {model} fungerar inte med inställningarna för datalagring hos leverantören. Välj en annan modell."
+status = "Leverantören svarade med fel {status}"
+
+[mail]
+footer = "Skickat av Kazami på {hub}"
+linkHint = "Om knappen inte fungerar kopierar du länken till webbläsaren:"
+raw = "{text}"
+
+[mail.backup]
+button = "Öppna inställningarna"
+next = "Hubben försöker igen enligt schemat. Äldre backuper ligger kvar där de är."
+subject = "Backupen av {hub} misslyckades"
+text = "Hubben försökte ta en backup två gånger och misslyckades båda gångerna. Den senaste orsaken:"
+title = "Backupen misslyckades"
+
+[mail.invite]
+button = "Acceptera inbjudan"
+expires = "Länken fungerar i {days} dagar och bara en gång."
+subject = "Inbjudan till {org}"
+text = "{name} bjuder in dig till organisationen {org} i Kazami, där servrar och program övervakas."
+title = "Du är inbjuden till {org}"
+
+[mail.reset]
+button = "Välj lösenord"
+ignore = "Om det inte var du behöver du inte göra något: det gamla lösenordet fungerar fortfarande."
+subject = "Nytt lösenord till Kazami"
+text = "Någon har bett om att få byta lösenord för {email}. Länken fungerar i en timme och bara en gång."
+title = "Välj ett nytt lösenord"
+
+[mail.test]
+subject = "Kazami: e-posten fungerar"
+text = "Det här är ett testmejl. Inbjudningar och lösenordslänkar kommer från den här adressen."
+title = "E-posten fungerar"
+
+[net]
+blocked = "Hubben får inte ansluta till adressen: den leder till själva servern eller till ett reserverat nätverk"
+cert = "Serverns certifikat klarade inte kontrollen"
+dns = "Kunde inte hitta {host}. Kontrollera namnet."
+failed = "Kunde inte ansluta"
+refused = "Servern nekade anslutningen. Kontrollera adressen och porten."
+timeout = "Servern svarade inte i tid"
+tls = "Kunde inte upprätta en säker anslutning. Kontrollera porten och krypteringen."
+
+[notify]
+day = "{n} dygn"
+hour = "{n} h {m} min"
+lasted = "Varade i {time}"
+lines = "Hittade rader: {n}"
+linked = "Klart: larm från Kazami kommer hit. Du kan stänga av dem i din profil."
+min = "{n} min"
+more = "Och {n} till"
+open = "Öppna i Kazami"
+
+[notify.err]
+bot = "Tokenen ser annorlunda ut: 123456789:AAH…"
+chat = "Ange ett kanalnamn med @ eller ett chattnummer som -1001234567890"
+key = "Nyckeln ser inte rätt ut"
+mailOff = "Organisationens e-post är inte inställd"
+noBot = "Organisationen har ingen aktiv Telegram-kanal, och det är dess bot som skickar personliga meddelanden"
+pushover = "En Pushover-nyckel har 30 bokstäver och siffror"
+room = "Ange rummets id: det börjar med !"
+source = "Ange källans id från dess adress i incident.io"
+to = "Ange 1 till 20 adresser åtskilda med komma"
+topic = "Bokstäver, siffror, _ och -, högst 64 tecken"
+url = "Ange hela adressen, med https:// i början"
+
+[notify.fired]
+many = "Aktiva larm: {n}"
+one = "Larmar · {name}"
+
+[notify.repeated]
+many = "Fortfarande aktiva larm: {n}"
+one = "Larmar fortfarande · {name}"
+
+[notify.resolved]
+many = "Återställda larm: {n}"
+one = "Återställt · {name}"
+
+[notify.sample]
+name = "Kanaltest"
+summary = "Om du kan läsa det här kommer notiserna från Kazami fram hit."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Det finns redan en organisation med det namnet"
+slugTaken = "Adressen är redan upptagen"
+
+[profile.photo]
+broken = "Kunde inte öppna bilden"
+notImage = "Måste vara en bild: JPG, PNG eller WebP"
+tooBig = "Filen är större än 10 MB"
+
+[projects.create]
+nameTaken = "Det finns redan ett projekt med det namnet"
+
+[projects.settings]
+alreadyMember = "Personen är redan med i projektet"
+lastOwnerRole = "Den enda ägaren kan inte få en lägre roll eller tas bort"
+
+[s3.errors]
+awsKeyId = "Access Key ID har 20 tecken och börjar med AKIA"
+awsSecret = "AWS Secret Access Key har 40 tecken"
+bucketChars = "Små bokstäver a–z, siffror, punkter och bindestreck; måste börja och sluta med bokstav eller siffra"
+bucketLength = "Bucketens namn måste ha 3 till 63 tecken"
+bucketRequired = "Ange en bucket"
+doubleDot = "Inga punkter i följd"
+endpoint = "Adress som https://s3.example.com eller http://minio:9000, utan sökväg"
+ipLike = "Namnet får inte se ut som en IP-adress"
+keyIdRequired = "Ange ett Access Key ID"
+kmsKeyId = "Nyckelns ARN, nyckel-id eller alias/namn"
+prefix = "Ingen inledande ”/” och inga ”..”"
+r2AccountId = "Account ID har 32 tecken (0–9, a–f) och visas på R2:s översiktssida"
+r2BucketChars = "R2 tillåter små bokstäver a–z, siffror och bindestreck"
+r2KeyId = "Access Key ID för en R2-token har 32 tecken (0–9, a–f)"
+r2Secret = "Hemligheten för en R2-token har 64 tecken (0–9, a–f)"
+region = "Ange en region; om leverantören inte bryr sig använder du us-east-1"
+secretRequired = "Lägg till en Secret Access Key"
+secretShort = "Hemligheten är för kort"
+
+[s3.fail]
+clock = "Hubbens och lagringens klockor går olika. Kontrollera serverns tid."
+content = "Det som lästes skiljer sig från det som skrevs"
+credentials = "Nycklarna är inte giltiga"
+denied = "Nycklarna saknar behörigheter: skriva, läsa och radera krävs"
+noBucket = "Bucketen {bucket} hittades inte"
+region = "Bucketen finns i en annan region"
+status = "Lagringen svarade med {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Klistra in nyckeln"
+keyPrefix = "Nycklar från {provider} börjar med ”{prefix}”"
+keyShort = "Nyckeln är för kort – kom hela med vid kopieringen?"
+keySpaces = "Nyckeln får inte innehålla mellanslag"
+
+[settings.data]
+alreadyRunning = "En backup pågår redan"
+noStorage = "Ställ in lagringen för backuper först"
+
+[settings.orgs]
+onlyOne = "Det här är din enda organisation."
+ownerCantLeave = "Ägaren kan inte lämna – överlåt ägarskapet först."
+
+[settings.roles]
+taken = "Rollen finns redan"
+
+[settings.security]
+badIps = "Inte en adress eller ett subnät: {list}"
+lockout = "SSO är inte inställt eller testat – utan inloggning med lösenord kommer ingen in i Kazami."
+
+[settings.sso]
+errFingerprint = "Ange ett SHA-256-fingeravtryck: 64 hexadecimala tecken"
+errGroup = "Ange gruppens namn"
+errGroupTwice = "Gruppen ”{group}” finns med två gånger"
+errIssuer = "Issuer måste börja med https://"
+errMetadata = "Ange adressen till IdP:ns metadata (https://…)"
+errSecret = "Client secret är inte angiven"
+incomplete = "Fyll i anslutningen innan du testar den"
+needsTest = "Testa anslutningen först, annars kan bara ägarna logga in"
+noOwner = "Ägarrollen kan inte ges via SSO"
+onlyWay = "Lösenord är avstängda under Säkerhet, så SSO är enda vägen in. Slå på lösenord först."
+secretAgain = "Leverantörens adress har ändrats, ange hemligheten igen"
+samlHttps = "SAML fungerar bara med en publik adress på https://"
+
+[setup]
+agentKey = "Hubbens server"
+
+[setup.ai]
+baseUrlErr = "Adressen måste börja med http:// eller https://"
+
+[setup.org]
+nameErr = "Namnet måste ha 2 till 60 tecken"
+slugErr = "Bokstäverna a–z, siffror och bindestreck, 2 till 40 tecken"
+
+[setup.owner]
+emailErr = "Kontrollera e-postadressen"
+nameErr = "Ange ett namn"
+passwordErr = "Lösenordet är kortare än {n} tecken"
+
+[setup.signin]
+clientIdErr = "Ange Client ID"
+issuerErr = "Adressen måste börja med https://"
+secretErr = "Hemligheten är kortare än 8 tecken"
+
+[smtp]
+hubOwner = "Servern skickar också länkar för lösenordsåterställning till alla på hubben, så bara ägare av den första organisationen kan ändra den"
+failAuth = "Servern godkände inte användarnamnet och lösenordet"
+failFrom = "Servern tillåter inte att mejl skickas från den här adressen"
+failNoAuth = "Servern stöder inte inloggning med lösenord"
+failSend = "Servern tog inte emot mejlet"
+failStartTLS = "Servern stöder inte STARTTLS på den här porten"
+failTo = "Servern godkände inte mottagaren"
+fromErr = "Kontrollera avsändaradressen"
+hostErr = "Ange serverns adress, till exempel smtp.company.com"
+passwordAgain = "Serverns adress har ändrats, ange lösenordet igen"
+passwordErr = "Ange lösenordet för användarnamnet"
+portErr = "Porten måste vara mellan 1 och 65535"
+testOff = "Slå på e-post först"
+
+[sources.err]
+address = "Ange en adress som {example}"
+noExporter = "Agenten kan inte ansluta till ett sådant program: den har ingen exporter för det"
+secretFile = "Ange namnet på en fil i /etc/kazami/secrets utan mappar, som shop-db"
+hostOff = "Avläsning av program är förbjuden på den här värden: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "Agenten på den här värden är för gammal för det, uppdatera den"
+secretAgain = "Serverns adress har ändrats, ange lösenordet eller tokenen igen"
+sendersHub = "Alla organisationer delar syslog-porten, så bara ägare av den första organisationen tilldelar enheternas adresser här"
+sendersWide = "Bara den som hanterar hela organisationens källor kan ange ett nätverk som är större än /24 (/64 för IPv6)"
+sendersTaken = "Adresser i {net} hör redan till en källa som du inte har åtkomst till"
+senders = "Ange avsändarnas IP-adresser eller nätverk, som 10.0.4.12 eller 10.0.4.0/24"
+url = "Ange en adress som http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "Leverantören tar inte emot inloggningar via HTTP-Redirect"
+certificate = "Metadata saknar signeringscertifikat"
+client = "Leverantören godkände inte klient-id:t eller hemligheten"
+discovery = "Leverantören lämnade inte sin OpenID Connect-beskrivning (status {status}). Kontrollera issuer."
+endpoints = "Leverantörens beskrivning saknar adresser som krävs"
+fingerprint = "Certifikatet i metadata stämmer inte med fingeravtrycket"
+issuer = "Leverantören kallar sig något annat: {issuer}"
+keys = "Kunde inte läsa leverantörens signeringsnycklar"
+metadata = "Kunde inte läsa leverantörens metadata. Kontrollera adressen."
+
+[updates]
+off = "Uppdateringskontrollen är avstängd med --no-update-check"
+
+[checks]
+off = "Kontroller är avstängda på den här hubben"
+
+[checks.err]
+off = "Kontroller är avstängda: hubbens ägare kan slå på dem i datainställningarna"
+pageOff = "Statussidan är avstängd"
+hostOff = "Kontroller är förbjudna på den här värden: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "Agenten på den här värden är för gammal för det, uppdatera den"
+name = "Det finns redan en kontroll med det namnet"
+slug = "Bokstäverna a–z, siffror och bindestreck, till exempel shop"
+slugTaken = "Adressen är upptagen"
+status = "Koder åtskilda med komma, till exempel 200,301 eller 200-399"
+
+[clusters]
+off = "Kluster är avstängda på den här hubben"
+
+[clusters.err]
+off = "Kluster är avstängda: hubbens ägare kan slå på dem i datainställningarna"
+name = "Det finns redan ett kluster med det namnet"
+
+[checks.err.target]
+http = "Ange en adress som https://shop.example.com"
+tcp = "Ange adress och port, som db.example.com:5432"
+ping = "Ange ett namn eller en IP-adress, som 10.0.2.15"
+dns = "Ange ett domännamn, som example.com"

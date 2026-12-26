@@ -34,7 +34,7 @@ type OwnerInput struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Password string `json:"password" minLength:"12"`
-	Lang     string `json:"lang" enum:"ru,uk,en"`
+	Lang     string `json:"lang" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv"`
 }
 
 // normalize repeats every check of the UI. Field names are "<step>.<field>".

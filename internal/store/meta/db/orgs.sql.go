@@ -290,7 +290,7 @@ func (q *Queries) GetInviteByHash(ctx context.Context, arg GetInviteByHashParams
 }
 
 const getMember = `-- name: GetMember :one
-SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description,
+SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, users.lang, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description,
        EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = org_members.org_id AND sso_identities.user_id = users.id) AS linked
 FROM org_members
 JOIN users ON users.id = org_members.user_id
@@ -320,7 +320,6 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.User.Title,
 		&i.User.Telegram,
 		&i.User.Avatar,
-		&i.User.Lang,
 		&i.User.Auth,
 		&i.User.PasswordHash,
 		&i.User.PasswordChangedAt,
@@ -336,6 +335,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.User.CreatedAt,
 		&i.User.UpdatedAt,
 		&i.User.Version,
+		&i.User.Lang,
 		&i.OrgMember.OrgID,
 		&i.OrgMember.UserID,
 		&i.OrgMember.RoleID,
@@ -650,7 +650,7 @@ func (q *Queries) ListMemberOrgIDs(ctx context.Context, userID string) ([]string
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, coalesce(inviter.name, '') AS inviter_name,
+SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, users.lang, org_members.org_id, org_members.user_id, org_members.role_id, org_members.status, org_members.invited_by, org_members.invited_at, org_members.joined_at, org_members.disabled_at, coalesce(inviter.name, '') AS inviter_name,
        EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = org_members.org_id AND sso_identities.user_id = users.id) AS linked
 FROM org_members
 JOIN users ON users.id = org_members.user_id
@@ -682,7 +682,6 @@ func (q *Queries) ListMembers(ctx context.Context, orgID string) ([]ListMembersR
 			&i.User.Title,
 			&i.User.Telegram,
 			&i.User.Avatar,
-			&i.User.Lang,
 			&i.User.Auth,
 			&i.User.PasswordHash,
 			&i.User.PasswordChangedAt,
@@ -698,6 +697,7 @@ func (q *Queries) ListMembers(ctx context.Context, orgID string) ([]ListMembersR
 			&i.User.CreatedAt,
 			&i.User.UpdatedAt,
 			&i.User.Version,
+			&i.User.Lang,
 			&i.OrgMember.OrgID,
 			&i.OrgMember.UserID,
 			&i.OrgMember.RoleID,
@@ -850,7 +850,7 @@ func (q *Queries) ListOrgSizes(ctx context.Context, userID string) ([]ListOrgSiz
 }
 
 const listOwners = `-- name: ListOwners :many
-SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users
+SELECT id, email, name, title, telegram, avatar, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version, lang FROM users
 WHERE status = 'active' AND id IN (SELECT user_id FROM org_members WHERE role_id = 'owner' AND org_members.status = 'active')
 ORDER BY created_at, id
 `
@@ -871,7 +871,6 @@ func (q *Queries) ListOwners(ctx context.Context) ([]User, error) {
 			&i.Title,
 			&i.Telegram,
 			&i.Avatar,
-			&i.Lang,
 			&i.Auth,
 			&i.PasswordHash,
 			&i.PasswordChangedAt,
@@ -887,6 +886,7 @@ func (q *Queries) ListOwners(ctx context.Context) ([]User, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
+			&i.Lang,
 		); err != nil {
 			return nil, err
 		}

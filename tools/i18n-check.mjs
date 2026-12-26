@@ -1,16 +1,19 @@
-// Dictionary check: node tools/i18n-check.mjs [namespace ...]
-// 1) uk and en have the same keys as ru; 2) messages compile (no bare @ { } |);
-// 3) hub texts (internal/i18n/*.toml): complete in three languages and match the interface if the key exists there too;
+// Dictionary check: node tools/i18n-check.mjs [--lang=de] [namespace ...]
+// 1) all languages have the same keys, placeholders and required number of forms as ru; 2) messages compile (no bare @ { } |);
+// 3) hub texts (internal/i18n/*.toml): complete in all languages and match the interface if the key exists there too;
 // 4) all t('ns.key') from src exist in ru; 5) hub audit actions are named and grouped by topic; 6) how many lines with Cyrillic are left in files (a hint).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { baseCompile } from '@intlify/message-compiler'
+import { pluralForms } from '../src/i18n/plural.js'
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-const only = process.argv.slice(2)
-const LANGS = ['ru', 'uk', 'en']
+const args = process.argv.slice(2)
+const one = args.find((x) => x.startsWith('--lang='))?.slice(7)
+const only = args.filter((x) => !x.startsWith('--'))
 const dir = join(root, 'src/i18n/locales')
+const LANGS = one ? [...new Set(['ru', 'en', one])] : readdirSync(dir)
 let problems = 0
 const report = (msg) => (problems++, console.log(msg))
 
@@ -34,9 +37,20 @@ for (const lang of LANGS) {
   }
 }
 
-for (const lang of ['uk', 'en']) {
+// "{n} of {total}" → {n},{total}: placeholders must not be lost, translated or invented
+const places = (v) => [...new Set(v.match(/\{\{?[\w.]+\}?\}/g))].sort().join()
+const CYRILLIC = ['ru', 'uk']
+for (const lang of LANGS.filter((l) => l !== 'ru')) {
   for (const k of Object.keys(dicts.ru)) if (!(k in dicts[lang])) report(`[${lang}] no key ${k}`)
   for (const k of Object.keys(dicts[lang])) if (!(k in dicts.ru)) report(`[${lang}] extra key ${k}`)
+  for (const [k, v] of Object.entries(dicts[lang])) {
+    const base = dicts.ru[k]
+    if (typeof v !== 'string' || typeof base !== 'string') continue
+    if (places(v) !== places(base)) report(`[${lang}] ${k}: placeholders ${places(v) || 'none'}, want ${places(base) || 'none'}`)
+    const forms = v.split(' | ').length
+    if (base.includes(' | ') ? forms !== pluralForms(lang) : forms > 1) report(`[${lang}] ${k}: ${forms} plural forms, want ${base.includes(' | ') ? pluralForms(lang) : 1}`)
+    if (!CYRILLIC.includes(lang) && /[А-Яа-яЁёІіЇїЄє]/.test(v) && !/[А-Яа-яЁёІіЇїЄє]/.test(dicts.en[k] ?? '')) report(`[${lang}] ${k}: Cyrillic in "${v}"`)
+  }
 }
 for (const lang of LANGS) {
   for (const [k, v] of Object.entries(dicts[lang])) {
@@ -66,6 +80,7 @@ if (!only.length) {
     for (const k of Object.keys(hub.ru)) if (!(k in hub[lang])) report(`[${lang}.toml] no key ${k}`)
     for (const [k, v] of Object.entries(hub[lang])) {
       if (!(k in hub.ru)) report(`[${lang}.toml] extra key ${k}`)
+      else if (places(v) !== places(hub.ru[k])) report(`[${lang}.toml] ${k}: placeholders ${places(v) || 'none'}, want ${places(hub.ru[k]) || 'none'}`)
       if (k in dicts[lang] && plain(dicts[lang][k]) !== v) report(`[${lang}] ${k}: "${dicts[lang][k]}" in the interface, "${v}" in the hub`)
     }
   }
@@ -105,6 +120,7 @@ for (const file of walk(join(root, 'src'))) {
   if (lines.length) left.push([lines.length, relative(root, file)])
 }
 console.log(problems ? `\nProblems: ${problems}` : 'The dictionaries are in order')
+process.exitCode = problems ? 1 : 0
 if (process.env.LEFT) {
   console.log('\nLines with Cyrillic (without comments):')
   for (const [n, f] of left.sort((a, b) => b[0] - a[0])) console.log(String(n).padStart(4), f)

@@ -29,7 +29,7 @@ The hub tells about a new version in **Settings → General**. What to do next i
 
 ### How long is data kept?
 
-As long as set in **Settings → Data and backups → Retention**. A project can have its own retention period. If old metrics are downsampled, a chart for months shows averages instead of every point: a warning under the chart says so.
+As long as set in **Settings → Data & backups → Retention**. A project can have its own retention period. If old metrics are downsampled, a chart for months shows averages instead of every point: a warning under the chart says so.
 
 ### How do I change the interface language?
 

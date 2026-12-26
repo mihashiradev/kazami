@@ -48,7 +48,7 @@ type Channel struct {
 	SecretLast4  string      `json:"secretLast4" description:"The end of the secret; empty if it is short"`
 	Enabled      bool        `json:"enabled"`
 	SendResolved bool        `json:"sendResolved"`
-	Lang         string      `json:"lang" enum:"ru,uk,en"`
+	Lang         string      `json:"lang" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv"`
 	CreatedAt    time.Time   `json:"createdAt"`
 	Version      int64       `json:"version"`
 	LastAt       *time.Time  `json:"lastAt" description:"The last attempt to deliver"`
@@ -125,7 +125,7 @@ type ChannelInput struct {
 	Secret       string      `json:"secret,omitempty" description:"Token, key or address of the service. Without a value the saved one stays"`
 	Enabled      bool        `json:"enabled"`
 	SendResolved bool        `json:"sendResolved" description:"Tell when an alert is over"`
-	Lang         string      `json:"lang" enum:"ru,uk,en" description:"Language of the messages"`
+	Lang         string      `json:"lang" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv" description:"Language of the messages"`
 }
 
 // check validates the form. old is the saved channel, if any.
@@ -311,7 +311,7 @@ type TestInput struct {
 	Type   string      `json:"type" enum:"telegram,slack,discord,teams,mattermost,matrix,ntfy,gotify,pushover,email,webhook,pagerduty,incidentio"`
 	Config send.Config `json:"config"`
 	Secret string      `json:"secret,omitempty"`
-	Lang   string      `json:"lang" enum:"ru,uk,en"`
+	Lang   string      `json:"lang" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv"`
 }
 
 // TestResult tells whether a test message has arrived.

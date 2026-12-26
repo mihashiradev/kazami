@@ -74,7 +74,7 @@ The address of the page is `/status/` and the name you have set. A hidden page d
 
 ## Turning checks off completely
 
-If you do not need checks, the owner of the hub turns them off in **Settings → Data and backups → Features**, for all organizations at once. Then:
+If you do not need checks, the owner of the hub turns them off in **Settings → Data & backups → Features**, for all organizations at once. Then:
 
 - the hub and the agents do not ask the addresses any more;
 - the section **Checks**, the ready rules and the search results are gone;

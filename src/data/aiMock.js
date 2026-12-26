@@ -378,7 +378,8 @@ function fallbackScenario(_tel, text) {
   }
 }
 
-// Keywords in Russian, Ukrainian and English: the suggestions are translated, and questions come in any of them too
+const READY = { attention: triageScenario, restarts: oomScenario, containers: oomScenario, disk: diskScenario, disks: diskScenario }
+// Question keywords in Russian, Ukrainian and English
 const MATCHERS = [
   { test: /queue|consumer|oom|рестарт|перезапус|restart|worker-01|память|памят|пам['ʼ’]?ят|memory/i, build: oomScenario },
   { test: /диск|disk|db-01|мест[оа]|місц|space|storage|postgres|wal/i, build: diskScenario },
@@ -391,8 +392,11 @@ const MATCHERS = [
 /** Answer to a question: a fitting scenario or an honest "I can't do that yet" */
 export function answerFor(text, tel) {
   // The scenarios are about the full fleet: without its hosts there is nothing to talk about
-  const m = hostById('worker-01') && MATCHERS.find((x) => x.test.test(text))
-  return m ? m.build(tel) : fallbackScenario(tel, text)
+  if (!hostById('worker-01')) return fallbackScenario(tel, text)
+  // The suggestion is recognized in any language, other words in those that are in MATCHERS
+  const ready = Object.entries(READY).find(([key]) => t(`ai.suggest.${key}`) === text.trim())?.[1]
+  const build = ready ?? MATCHERS.find((x) => x.test.test(text))?.build
+  return (build ?? ((all) => fallbackScenario(all, text)))(tel)
 }
 
 /** Options for @ mentions: hosts, containers, services */

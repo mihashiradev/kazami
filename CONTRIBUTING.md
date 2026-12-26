@@ -62,8 +62,9 @@ A push runs only the quick checks (`ci.yml`). The race detector, `make e2e`, `ma
 ### Code and texts
 
 - Comments, logs and errors in Go are in English.
-- A text people see must exist in English, Ukrainian and Russian. `npm run i18n:check` and `npm run docs:check` show what is missing.
-- To add a language, open an issue first. The texts are in `src/i18n/locales/`, `src/docs/` and `internal/i18n/`; take English as the original.
+- A text people see must exist in all languages. `npm run i18n:check` and `npm run docs:check` show what is missing; `--lang=de` checks one language: `node tools/i18n-check.mjs --lang=de`. Write the languages you know, and say in the pull request which ones need help.
+- Corrections of a translation are welcome, also of a single word. The texts are in `src/i18n/locales/`, `src/docs/` and `internal/i18n/`; take English as the original.
+- To add a language, open an issue first. What it needs is written at the top of [src/i18n/index.js](src/i18n/index.js).
 - A change that users notice needs a line in [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
 
 ## License of contributions

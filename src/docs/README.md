@@ -9,12 +9,13 @@ src/docs/
     01-start.md
     02-overview.md
     …
-  uk/                 ← the same file names
-  en/
+  en/                 ← the other languages are translated from it
+  uk/ de/ fr/ …       ← the same file names
+  <language>/index.js ← puts the articles of the language into one file
 public/docs/img/
-  ru/overview.jpg     ← screenshots of the interface in every language
+  en/overview.jpg     ← screenshots; a language without its own folder shows the English ones
+  ru/overview.jpg
   uk/overview.jpg
-  en/overview.jpg
 ```
 
 ## What a file looks like
@@ -48,13 +49,14 @@ The text of the article…
 | A link to a page of the application | `[Sources](/settings/sources)` |
 | A screenshot | `![Caption](file-name.jpg)`, a file from `public/docs/img/<language>/` |
 | A tip (blue callout) | `> **Tip.** Text…` |
-| A warning (orange) | `> **Important.** Text…` (every language has its own word) |
+| A warning (orange) | `> **Important.** Text…` (the word in each language is `important` in `src/i18n/locales/<language>/docs.js`) |
 | A table | a plain Markdown table `\| … \| … \|` |
 
 ## How to translate an article
 
-1. Copy the file from `ru/` to the folder of the language under the same name.
+1. Copy the file from `en/` to the folder of the language under the same name.
 2. Translate the text, `title` and `description`. Do not change names of pictures, addresses of links and code.
+   A link to a section (`hosts#adding-a-host`) leads to a heading of the translation: use the words of that heading.
 3. Write the names of buttons and sections as the interface has them in this language.
 4. Run the check:
 
@@ -63,10 +65,10 @@ The text of the article…
    ```
 
    It tells when the translation has another number of sections, tables or callouts, when a picture is lost,
-   or when a link leads to an article that does not exist.
+   or when a link leads to an article or a section that does not exist. One language: `node tools/docs-check.mjs --lang=de`.
 
-If there is no translation, the Russian article is shown with a note about it. If a language has no screenshot,
-the Russian one is shown.
+Every article must be in all languages: without one of them the check fails. If a language has no screenshot,
+the English one is shown.
 
 ## A new article
 

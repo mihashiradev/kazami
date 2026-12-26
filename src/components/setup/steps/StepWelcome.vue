@@ -5,7 +5,7 @@ import KazamiMarkDraw from '@/components/brand/KazamiMarkDraw.vue'
 import SetupField from '@/components/setup/SetupField.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
-import UiSegmented from '@/components/ui/UiSegmented.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import { useSetup } from '@/composables/useSetup'
 import { setupBackend } from '@backend/setup'
 import { DEMO, ENV, INSTANCE, SETUP_LOG_CMD } from '@/data/instance'
@@ -119,7 +119,7 @@ const envFile = `${ENV.key}=•••••••••••••••••�
 
     <div class="lang">
       <span class="su-muted">{{ t('setup.welcome.language') }}</span>
-      <UiSegmented :model-value="locale" :options="LOCALES" size="sm" :label="t('setup.welcome.language')" @update:model-value="setLocale" />
+      <UiSelect :model-value="locale" :options="LOCALES" size="sm" :aria-label="t('setup.welcome.language')" @update:model-value="setLocale" />
     </div>
   </section>
 </template>

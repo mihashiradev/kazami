@@ -48,7 +48,7 @@ type Me struct {
 	Title     string    `json:"title"`
 	Telegram  string    `json:"telegram"`
 	Avatar    string    `json:"avatar" description:"data URL of a 160×160 JPEG, or an empty string"`
-	Lang      string    `json:"lang" enum:"ru,uk,en"`
+	Lang      string    `json:"lang" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv"`
 	Auth      string    `json:"auth" enum:"password,sso"`
 	CreatedAt time.Time `json:"createdAt"`
 
@@ -128,7 +128,7 @@ type ProfilePatch struct {
 	Name     *string `json:"name,omitempty"`
 	Title    *string `json:"title,omitempty"`
 	Telegram *string `json:"telegram,omitempty"`
-	Lang     *string `json:"lang,omitempty" enum:"ru,uk,en"`
+	Lang     *string `json:"lang,omitempty" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv"`
 	Avatar   *string `json:"avatar,omitempty" description:"Data URL of a picture up to 10 MB, an empty string removes it"`
 }
 

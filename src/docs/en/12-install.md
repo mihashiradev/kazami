@@ -161,7 +161,7 @@ After a restart the service `kazami-hub` appears in **Traces**. The hub does not
 Once a day the hub asks GitHub about a new version and shows it to the hub owners in **Settings → General → Hub**. It says nothing about your hub and does not update itself.
 
 1. Read the list of changes.
-2. Check that there is a fresh backup: **Settings → Data and backups**.
+2. Check that there is a fresh backup: **Settings → Data & backups**.
 3. Run the install script again: the key, the address and the data stay. If you installed by hand, run `docker compose pull && docker compose up -d`.
 
 The break is usually shorter than a minute. Agents keep their data meanwhile and send it afterwards.

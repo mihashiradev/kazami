@@ -1,7 +1,7 @@
 import { computed, reactive, watch } from 'vue'
 import { HOSTS, PROJECTS } from '@/data/mock'
 import { amountKey, byAmount } from '@/data/amountMock'
-import { LOCALES, t } from '@/i18n'
+import { LOADED, t } from '@/i18n'
 import { slugify as slug } from '@/lib/slug'
 
 export { RETENTION, ROLES, TINTS, roleLabel } from '@/lib/projectOptions'
@@ -28,7 +28,7 @@ const SEED_PEOPLE = {
   'oleg@kazami.local': 'oleg',
   'pavel@contractor.io': 'pavel',
 }
-const inAnyLocale = (key, text) => LOCALES.some((l) => t(key, {}, { locale: l.value }) === text)
+const inAnyLocale = (key, text) => LOADED.some((lang) => t(key, {}, { locale: lang }) === text)
 function relocalize(meta) {
   for (const [id, m] of Object.entries(meta)) {
     const dk = SEED_DESC[id]

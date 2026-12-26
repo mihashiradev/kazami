@@ -40,7 +40,7 @@ const people = (n) => t('settings.orgs.people', n)
 // "since November 2025": ru and uk need the genitive case, so format with the day and remove it
 const since = (ms) => {
   const d = new Date(ms)
-  if (locale === 'en') return d.toLocaleDateString(localeTag(), { month: 'long', year: 'numeric' })
+  if (!['ru', 'uk'].includes(locale)) return d.toLocaleDateString(localeTag(), { month: 'long', year: 'numeric' })
   return d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^\d+\s/, '').replace(/\s?(г|р)\.$/, '')
 }
 

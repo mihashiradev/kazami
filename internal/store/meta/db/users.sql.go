@@ -119,7 +119,7 @@ func (q *Queries) ForgetCurrentOrg(ctx context.Context, arg ForgetCurrentOrgPara
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE id = ?
+SELECT id, email, name, title, telegram, avatar, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version, lang FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
@@ -132,7 +132,6 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.Title,
 		&i.Telegram,
 		&i.Avatar,
-		&i.Lang,
 		&i.Auth,
 		&i.PasswordHash,
 		&i.PasswordChangedAt,
@@ -148,12 +147,13 @@ func (q *Queries) GetUser(ctx context.Context, id string) (User, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.Lang,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users WHERE email = ?
+SELECT id, email, name, title, telegram, avatar, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version, lang FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -166,7 +166,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Title,
 		&i.Telegram,
 		&i.Avatar,
-		&i.Lang,
 		&i.Auth,
 		&i.PasswordHash,
 		&i.PasswordChangedAt,
@@ -182,6 +181,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.Lang,
 	)
 	return i, err
 }

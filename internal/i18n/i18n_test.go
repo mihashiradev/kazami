@@ -23,7 +23,7 @@ func TestTranslate(t *testing.T) {
 
 func TestFromHeader(t *testing.T) {
 	for header, want := range map[string]Lang{
-		"": EN, "*": EN, "de": EN, "ru": RU, "uk-UA,uk;q=0.9,en;q=0.8": UK, "de, en;q=0.5, ru;q=0.7": RU, "ru;q=0, uk;q=0.1": UK, "ru;q=x": EN,
+		"": EN, "*": EN, "de": DE, "pt-BR,pt;q=0.9": PT, "sq": EN, "ru": RU, "uk-UA,uk;q=0.9,en;q=0.8": UK, "sq, en;q=0.5, ru;q=0.7": RU, "ru;q=0, uk;q=0.1": UK, "ru;q=x": EN,
 	} {
 		require.Equal(t, want, FromHeader(header), header)
 	}

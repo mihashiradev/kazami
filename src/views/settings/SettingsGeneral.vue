@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ArrowRight, Check } from 'lucide-vue-next'
+import { ArrowRight } from 'lucide-vue-next'
 import { pages } from '@backend/pages'
 import OverviewMode from '@/components/settings/OverviewMode.vue'
 import WorkloadsMode from '@/components/settings/WorkloadsMode.vue'
@@ -16,7 +16,7 @@ import { useLoad } from '@/composables/useAction'
 import { useAuth } from '@/composables/useAuth'
 import { ENV, INSTANCE } from '@/data/instance'
 import { vColumns } from '@/lib/columns'
-import { LOCALES, locale, t } from '@/i18n'
+import { LOCALES, languageName, locale, t } from '@/i18n'
 import { tzOptions } from '@/lib/timezones'
 
 // General: organization name and email, time, interface language
@@ -41,6 +41,8 @@ const LINKS = [
   { to: '/projects', page: 'projects', label: t('settings.general.linkProjects') },
   { to: '/settings/sources?tab=tokens', page: 'sources', label: t('settings.general.linkTokens') },
 ].filter((l) => pages[l.page])
+// "Deutsch · German": the language's own name is recognized by whoever is looking for it
+const languages = LOCALES.map((l) => ({ value: l.value, label: l.value === locale ? l.label : `${l.label} · ${languageName(l.value)}` }))
 </script>
 
 <template>
@@ -69,23 +71,10 @@ const LINKS = [
     <GeneralMail v-if="auth.allowed('org')" />
 
     <SettingsSection :title="t('lang.title')" :description="t('lang.description')">
-      <div class="modes" role="radiogroup" :aria-label="t('lang.title')">
-        <button
-          v-for="l in LOCALES"
-          :key="l.value"
-          type="button"
-          role="radio"
-          class="mode"
-          :class="{ 'is-on': locale === l.value }"
-          :aria-checked="locale === l.value"
-          :lang="l.value"
-          :title="locale === l.value ? '' : t('lang.reload')"
-          @click="auth.setLanguage(l.value)"
-        >
-          <span class="mode__check"><Check v-if="locale === l.value" :size="12" :stroke-width="2.6" /></span>
-          <b>{{ l.label }}</b>
-          <small>{{ t(`lang.${l.value}`) === l.label ? l.tag : t(`lang.${l.value}`) }}</small>
-        </button>
+      <div>
+        <SettingRow :label="t('lang.title')" :hint="t('lang.reload')">
+          <UiSelect :model-value="locale" :options="languages" @update:model-value="auth.setLanguage" />
+        </SettingRow>
       </div>
     </SettingsSection>
 

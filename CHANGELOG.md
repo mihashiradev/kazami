@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Languages
+
+- The interface, letters, alerts and the help are also in Czech, Dutch, French, German, Hungarian, Italian, Polish, Portuguese, Romanian, Slovak, Spanish and Swedish, 15 languages in all. Choose yours in the profile, in "Settings → General" or in the setup wizard; a new browser starts with its own language.
+- A channel of notifications can write in any of them.
+- A page loads only the texts and the help of its own language.
+
 ### Dashboards from Grafana
 
 - **Dashboards → Import** takes files of Grafana, both the older format and the new one (V2). Before anything is saved, you see what happened to every panel: it is imported in full, in part, or left out, and why.

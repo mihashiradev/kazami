@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "Organizația a cheltuit ${usd} pe Kazami AI luna aceasta. De acum pot întreba numai proprietarii și administratorii."
+busy = "Se răspunde încă la celelalte întrebări ale dvs.: cel mult {n} deodată"
+daily = "Întrebările pentru azi s-au terminat: cel mult {n} pe zi"
+empty = "Modelul nu a răspuns nimic. Încercați din nou."
+failed = "Nu a mers din cauza unei erori în hub. Detaliile sunt în logul lui."
+interrupted = "Hubul a repornit și răspunsul s-a întrerupt. Întrebați din nou."
+keyAgain = "Adresa s-a schimbat, introduceți din nou cheia"
+noModel = "Pentru Kazami AI nu este ales niciun model. Un administrator îl poate alege în setări."
+notConnected = "Conectați mai întâi acest furnizor"
+off = "Kazami AI este dezactivat. Un administrator îl poate activa în setări."
+refused = "Modelul a refuzat să răspundă la această întrebare. Încercați să o reformulați."
+slow = "Modelul a răspuns prea greu. Încercați din nou sau puneți o întrebare mai precisă."
+tooLong = "Răspunsul nu a încăput. Puneți o întrebare mai precisă."
+
+[alerts.builtin.backup]
+name = "Nu există un backup recent al hubului"
+summary = "Ultimul backup a eșuat sau nu a fost făcut la timp. Cauza este în Setări → Date."
+
+[alerts.builtin.cert]
+name = "Certificatul hubului nu se reînnoiește"
+summary = "Zile rămase: {{value}}. După aceea browserele și agenții nu vor mai avea încredere în hub. Porturile 80 și 443 trebuie să fie deschise spre internet, iar cauza este în logul hubului."
+
+[alerts.builtin.channel]
+name = "Un canal nu livrează"
+summary = "Ultimul mesaj către canalul „{{channel}}” nu a fost livrat."
+
+[alerts.builtin.disk]
+name = "Hubul rămâne fără spațiu pe disc"
+summary = "Discul cu datele Kazami este plin în proporție de {{value}}. Când rămâne mai puțin de 1 GB, hubul nu mai primește loguri."
+
+[alerts.builtin.ingest]
+name = "Hubul refuză o parte din date"
+summary = "Hubul nu primește toate datele cu cheia „{{key}}”. Cauza este în Surse, lângă această cheie."
+
+[alerts.builtin.rule]
+name = "O regulă de alertă nu funcționează"
+summary = "Regula „{{rule}}” nu poate fi evaluată. Deschideți-o pentru a vedea eroarea."
+
+[alerts.builtin.store]
+name = "Datele unui proiect nu pot fi deschise"
+summary = "Depozitul de date {{store}} nu poate fi deschis, datele noi nu se scriu. Cauza este în logul hubului."
+
+[alerts.cause]
+no_place = "Niciun server potrivit"
+image = "Imaginea nu poate fi descărcată"
+exit = "Programul s-a încheiat cu eroare"
+oom = "Memoria s-a terminat, sistemul a oprit programul"
+start = "Containerul nu pornește"
+health = "Healthcheckul eșuează"
+node = "Serverul nu răspunde"
+other = "Cauza"
+code = ", cod {n}"
+
+[alerts.starter.disk]
+name = "Discul este aproape plin"
+summary = "{{mount}} de pe {{host}} este plin în proporție de {{value}}"
+
+[alerts.starter.health]
+name = "Healthcheckul eșuează"
+summary = "{{container}} de pe {{host}} nu trece healthcheckul"
+
+[alerts.starter.host]
+name = "Hostul nu răspunde"
+summary = "Agentul de pe {{host}} nu răspunde"
+
+[alerts.starter.memory]
+name = "Containerul rămâne fără memorie"
+summary = "{{container}} de pe {{host}} folosește {{value}} din limita lui de memorie"
+
+[alerts.starter.restarts]
+name = "Containerul repornește mereu"
+summary = "{{container}} de pe {{host}}, reporniri în 15 minute: {{value}}"
+
+[alerts.starter.storage]
+name = "Un disc sau o matrice RAID s-a defectat"
+summary = "{{device}} de pe {{host}} s-a defectat sau și-a pierdut redundanța"
+
+[alerts.starter.target]
+name = "Programul nu oferă metrici"
+summary = "{{job}} ({{instance}}) nu răspunde"
+
+[alerts.type.check.cert]
+name = "Certificatul expiră în curând"
+summary = "{{check}}, zile rămase: {{value}}"
+
+[alerts.type.check.down]
+name = "Adresa nu răspunde"
+summary = "{{check}}: {{target}} nu răspunde"
+
+[alerts.type.cluster.crash]
+name = "Un container cade mereu"
+summary = "{{service}} din {{cluster}}, căderi în 10 minute: {{value}}"
+
+[alerts.type.cluster.image]
+name = "O imagine nu poate fi descărcată"
+summary = "{{service}} din {{cluster}}, containere care nu pornesc fără ea: {{value}}"
+
+[alerts.type.cluster.job]
+name = "Un job a eșuat"
+summary = "{{service}} din {{cluster}}: ultima rulare s-a încheiat cu eroare"
+
+[alerts.type.cluster.update]
+name = "O actualizare s-a blocat"
+summary = "{{service}} din {{cluster}}: versiunea nouă nu pornește, funcționează cea veche"
+
+[alerts.type.cluster.volume]
+name = "Un volum se umple"
+summary = "{{volume}} din {{cluster}}: ocupat {{value}}%"
+
+[alerts.type.cluster.node]
+name = "Un server din cluster nu răspunde"
+summary = "{{node}} din {{cluster}} nu răspunde"
+
+[alerts.type.cluster.place]
+name = "Niciun server pentru un serviciu"
+summary = "{{service}} din {{cluster}}, containere care așteaptă loc: {{value}}"
+
+[alerts.type.cluster.service]
+name = "Un serviciu este incomplet"
+summary = "{{service}} din {{cluster}}, containere lipsă: {{value}}"
+
+[alerts.type.mysql.cacheLow]
+name = "MySQL citește des de pe disc"
+summary = "{{job}}: numai {{value}}% s-a citit din memorie"
+
+[alerts.type.mysql.connections]
+name = "MySQL rămâne fără conexiuni"
+summary = "{{job}}: {{value}}% din conexiuni sunt ocupate"
+
+[alerts.type.mysql.down]
+name = "MySQL nu răspunde"
+summary = "{{job}} de pe {{host}} nu răspunde sau nu permite accesul Kazami"
+
+[alerts.type.mysql.slow]
+name = "MySQL are multe interogări lente"
+summary = "{{job}}: {{value}} pe secundă"
+
+[alerts.type.nginx.down]
+name = "nginx nu răspunde"
+summary = "{{job}} de pe {{host}} nu oferă pagina de stare"
+
+[alerts.type.nginx.dropped]
+name = "nginx respinge conexiuni"
+summary = "{{job}}: {{value}} în 5 minute"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres citește des de pe disc"
+summary = "{{job}}: numai {{value}}% s-a citit din memorie"
+
+[alerts.type.postgres.connections]
+name = "Postgres rămâne fără conexiuni"
+summary = "{{job}}: {{value}}% din conexiuni sunt ocupate"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres are deadlockuri"
+summary = "{{job}}: {{value}} în 10 minute"
+
+[alerts.type.postgres.down]
+name = "Postgres nu răspunde"
+summary = "{{job}} de pe {{host}} nu răspunde sau nu permite accesul Kazami"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres are o tranzacție prea lungă"
+summary = "{{job}}: o tranzacție rulează de {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis nu găsește multe dintre chei"
+summary = "{{job}}: au fost găsite numai {{value}}% din chei"
+
+[alerts.type.redis.down]
+name = "Redis nu răspunde"
+summary = "{{job}} de pe {{host}} nu răspunde sau nu permite accesul Kazami"
+
+[alerts.type.redis.evicted]
+name = "Redis evacuează chei: memorie insuficientă"
+summary = "{{job}}, chei evacuate în 10 minute: {{value}}"
+
+[alerts.type.redis.memory]
+name = "Redis rămâne fără memorie"
+summary = "{{job}}: {{value}}% din memorie este ocupată"
+
+[auth.err]
+disabled = "Accesul este dezactivat. Contactați administratorul organizației."
+passwordDisabled = "Autentificarea cu parolă este dezactivată. Folosiți SSO."
+ssoAccount = "Acest cont se autentifică prin SSO."
+
+[auth.login]
+errEmail = "Introduceți emailul de serviciu"
+
+[auth.sso]
+notFound = "SSO nu este configurat pentru acest domeniu."
+
+[auth.sso.err]
+denied = "Furnizorul de identitate nu a permis accesul în Kazami."
+disabled = "Accesul este dezactivat. Contactați administratorul organizației."
+domain = "Adresele de email din acest domeniu nu pot fi folosite în organizație."
+email = "Furnizorul nu a trimis adresa de email. Administratorul ar trebui să verifice câmpurile tokenului."
+expired = "Autentificarea a durat prea mult sau a fost începută în alt browser. Încercați din nou."
+internal = "Autentificarea nu a reușit. Încercați din nou."
+ip = "Organizația nu permite autentificarea de la această adresă."
+noAccount = "În organizație nu există nimeni cu acest email. Cereți administratorului o invitație."
+off = "SSO nu este configurat aici."
+otherAccount = "Acest email are deja un cont în altă organizație. Autentificați-vă acolo ca de obicei și acceptați invitația."
+provider = "Furnizorul de identitate nu a răspuns sau a dat un răspuns greșit. Încercați din nou; dacă nu ajută, contactați administratorul."
+tooMany = "Prea multe încercări. Așteptați câteva minute."
+unverified = "Furnizorul nu confirmă că acest email vă aparține. Confirmați-l acolo sau cereți administratorului să adauge domeniul la cele permise."
+
+[backup]
+skipped = "Datele acestor proiecte nu pot fi deschise și lipsesc: {projects}. Backupurile vechi nu au fost șterse."
+
+[backup.fail]
+local = "Hubul nu a putut aduna datele pentru backup. Detaliile sunt în logul lui."
+stopped = "Hubul a fost oprit în timpul backupului"
+
+[dashboards.starter]
+alerts = "Alerte active"
+containerLogs = "Erori în logurile containerelor"
+containersCpu = "CPU containere"
+containersMemory = "Memorie containere"
+containersUp = "Containere pornite"
+cores = "Nuclee CPU"
+cpu = "CPU"
+cpuNow = "CPU pe hosturi acum"
+disks = "Ocuparea discurilor"
+errors = "Erori pe minut"
+hostLogs = "Erori și avertismente"
+load = "Load average"
+maxCpu = "Cel mai încărcat CPU"
+memory = "Memorie"
+network = "Trafic primit"
+ofLimit = "Memorie față de limită"
+online = "Hosturi online"
+restarts = "Reporniri într-o oră"
+unhealthy = "Healthcheckuri eșuate"
+
+[dashboards.starter.containers]
+description = "Încărcarea, repornirile și erorile containerelor"
+title = "Containere"
+
+[dashboards.starter.host]
+description = "O singură mașină în detaliu: alegeți-o sus"
+title = "Host"
+
+[dashboards.starter.hosts]
+description = "Ce se întâmplă pe toate mașinile"
+title = "Toate hosturile"
+
+[err]
+badRequest = "Cererea este formulată greșit"
+challenge = "Timpul pentru introducerea codului a expirat. Autentificați-vă din nou."
+clock = "O oră de forma 22:00"
+code = "Codul nu se potrivește. Verificați ora de pe telefon."
+configured = "Hubul este deja configurat"
+confirmDownsample = "Punctele mai vechi decât perioada aleasă vor fi înlocuite cu medii, iar cele inițiale nu mai pot fi recuperate. Confirmați modificarea."
+confirmName = "Numele nu se potrivește"
+confirmRetention = "Datele mai vechi decât noua perioadă vor fi șterse. Confirmați modificarea."
+credentials = "Email sau parolă greșită"
+csrf = "Cererea a fost refuzată: nu a venit de pe o pagină Kazami. Reîncărcați pagina."
+dashVars = "Verificați variabilele: numele are litere latine, cifre și „_” și este unic; „window” este rezervat"
+domains = "Introduceți domenii de forma company.com"
+emails = "Verificați aceste adrese: {list}"
+fileOther = "Acesta nu este un fișier cu dashboarduri Kazami sau Grafana"
+fileNewer = "Fișierul este dintr-o versiune Kazami mai nouă: are formatul {version}, iar acest hub citește formatul {known}. Actualizați hubul"
+fileBig = "Fișierul depășește 1 MB. Descărcați dashboardurile pe rând"
+fileTop = "Această versiune Kazami nu cunoaște câmpul {field}"
+fileField = "Dashboardul „{title}”: această versiune Kazami nu cunoaște câmpul {field}"
+fileWrong = "Dashboardul „{title}”: câmpul {field} este greșit"
+fileType = "Dashboardul „{title}”: widgetul „{widget}” este de tipul {type}, pe care această versiune Kazami nu îl cunoaște"
+filePreset = "Dashboardul „{title}”: widgetul „{widget}” arată metrica predefinită {id}, pe care această versiune Kazami nu o cunoaște"
+fileWidgets = "Dashboardul „{title}”: numărul maxim de widgeturi este {n}"
+forbidden = "Nu aveți permisiunea pentru această acțiune"
+internal = "A apărut o eroare în hub. Detaliile sunt în logul lui."
+inviteLogin = "Există deja un cont pentru {email}. Autentificați-vă cu el și deschideți din nou linkul."
+ip = "Organizația nu acceptă conexiuni de la această adresă"
+ipSelf = "Adresa dvs. {ip} nu este în listă, așa că ați pierde accesul"
+logPath = "Este nevoie de o cale completă, ca /var/log/nginx/access.log. Măștile * și ? pot apărea în cel mult trei dintre părțile ei"
+logPathTwice = "Această cale este deja în listă"
+patternFields = "Dați nume pentru 1 până la 20 de părți ale liniei, de exemplu: <ip> - <status>"
+patternName = "Un nume apare de două ori sau aparține unui câmp obișnuit, ca level sau host. Alegeți altul"
+patternNear = "Lăsați un text între două părți: fără el nu se știe unde se termină prima"
+ssoRequired = "În această organizație se intră numai prin propriul SSO. Autentificați-vă prin el"
+inviteViewer = "Persoana invitată ar deveni observator al întregii organizații, iar dvs. nu aveți acest acces. Cereți ajutorul unui administrator al organizației"
+keyActive = "Revocați mai întâi cheia"
+lastOwner = "Singurul proprietar nu poate fi retrogradat, dezactivat sau eliminat"
+link = "Linkul nu funcționează: a expirat sau a fost deja folosit"
+logGroups = "Sunt prea multe grupuri pentru a fi afișate în timp. Alegeți o perioadă mai scurtă sau un pas mai mare ori numărați fără every"
+logHeavy = "Interogarea are nevoie de prea multă memorie. Alegeți o perioadă mai scurtă sau adăugați un filtru"
+logRegexp = "Există o greșeală în expresia regulată /{text}/"
+logTerms = "Interogarea este prea lungă: cel mult 50 de părți"
+logWithout = "Introduceți cel mult {n} de cuvinte sau expresii, fiecare de cel mult {len} de caractere"
+logWords = "Introduceți între 1 și {n} de cuvinte sau expresii, fiecare de cel mult {len} de caractere"
+logTimeout = "Căutarea a durat peste 30 de secunde. Alegeți o perioadă mai scurtă sau un cuvânt întreg, fără * înaintea lui"
+traceConds = "Interogarea este prea lungă: cel mult 20 de condiții"
+traceValue = "Cu > și < se pot compara numai numere și durate, de exemplu duration:>500ms"
+traceTimeout = "Căutarea de trace-uri a durat peste 30 de secunde. Alegeți o perioadă mai scurtă sau adăugați un serviciu"
+traceHeavy = "Interogarea are nevoie de prea multă memorie. Alegeți o perioadă mai scurtă sau adăugați un serviciu"
+traceNotFound = "Nu există un trace cu acest ID. Poate că i s-a încheiat perioada de retenție sau aparține unui proiect la care nu aveți acces"
+long = "Cel mult {n} de caractere"
+mailOff = "Emailul nu este configurat pe acest hub. Un administrator vă poate seta o parolă nouă."
+matcher = "Verificați condițiile: numele etichetei, comparația și expresia regulată"
+members = "Există deja în organizație: {list}"
+mfaOff = "Al doilea factor nu este activat"
+mfaOn = "Al doilea factor este deja activat"
+mfaOtherOrgs = "Această persoană face parte și din organizații în care nu puteți administra utilizatorii. Al doilea factor poate fi resetat numai de un administrator al tuturor acestora."
+mfaPolicy = "Organizația cere al doilea factor, așa că nu poate fi dezactivat"
+mfaSetup = "Organizația cere al doilea factor. Configurați-l pentru a continua."
+mfaStart = "Luați-o de la capăt: codul pentru aplicație a expirat"
+metricName = "Sunt permise litere latine, cifre și _, iar primul caracter nu poate fi o cifră"
+metricTaken = "Acest nume este folosit de altă metrică"
+name = "Numele trebuie să aibă între 1 și {n} de caractere"
+notFound = "Nu a fost găsit"
+password = "Parolă greșită"
+passwordLong = "Parola are peste {n} de caractere"
+passwordSame = "Parola nouă este identică cu cea veche"
+projectHosts = "Proiectul are hosturi. Mutați-le sau eliminați-le mai întâi."
+query = "Interogarea este greșită: {text}"
+queryBusy = "Hubul este ocupat cu alte interogări. Încercați din nou peste câteva secunde."
+queryHeavy = "Interogarea citește prea multe puncte. Alegeți o perioadă mai scurtă sau adăugați un filtru."
+queryTimeout = "Interogarea a durat peste 30 de secunde. Alegeți o perioadă mai scurtă sau adăugați un filtru."
+range = "De la {min} la {max}"
+rateLimited = "Prea multe încercări. Așteptați {minutes} min."
+raw = "{text}"
+required = "Completați acest câmp"
+ruleLabels = "O etichetă are litere latine, cifre și _ și nu poate fi alertname, severity sau project; cel mult {n}"
+self = "Nu puteți face acest lucru pentru propriul cont: cereți altui administrator"
+session = "Acțiunea poate fi făcută numai de o persoană autentificată, nu cu un token API"
+setupCode = "Codul nu se potrivește. Folosiți-l pe cel mai recent din logul hubului."
+setupCodeOld = "Codul a expirat. Obțineți altul: kazami-hub setup-code"
+setupRequired = "Hubul nu este configurat încă"
+setupToken = "Introduceți din nou codul de instalare"
+stale = "Altcineva a modificat între timp aceste date. Reîncărcați pagina și încercați din nou."
+stepSmall = "Pasul este prea mic: o serie ar avea peste {n} de puncte"
+systemRole = "Rolurile predefinite nu pot fi modificate"
+telegram = "Telegram nu este legat încă"
+tooLarge = "Cererea este prea mare"
+tooMany = "Sunt permise cel mult {n}"
+unauthorized = "Autentificați-vă pentru a continua"
+validation = "Verificați câmpurile formularului"
+value = "Această valoare nu este permisă"
+
+[err.actions]
+agent = "Controlul containerelor este dezactivat pe acest server. Poate fi activat numai acolo: KAZAMI_ACTIONS=true pentru agent."
+busy = "Este deja în curs o acțiune asupra acestui container. Așteptați puțin."
+failed = "Nu a mers: {reason}"
+label = "Proprietarul containerului a interzis controlul lui: eticheta kazami.actions=false"
+offline = "Agentul acestui server nu este conectat sau containerul nu mai există"
+silent = "Agentul nu a preluat comanda în 10 secunde. A fost anulată, containerul nu a fost afectat."
+slow = "Agentul are nevoie de mai mult timp ca de obicei. Urmăriți starea containerului."
+swarm = "Acest container a fost creat de Swarm: în locul celui oprit ar porni imediat altul. Modificați serviciul."
+
+[err.logStep]
+count = "Scrieți după | ce se numără: count, avg(câmp), p95(câmp), top 10 câmp"
+field = "Numele unui câmp lipsește sau nu se potrivește aici: „{text}”"
+live = "O metrică nu poate folosi „{text}”: se uită o singură dată la fiecare linie nouă și aparține unui singur proiect"
+many = "Prea mult pentru o singură numărare: cel mult 5 funcții și cel mult 4 câmpuri după by. „{text}” este în plus"
+one = "„{text}” nu se potrivește aici: o metrică și o alertă au nevoie de o singură funcție după |, fără every, top, sort și limit"
+short = "Pasul {text} este prea mic pentru această perioadă: maximum 1000 de pași"
+twice = "„{text}” există deja în interogare. Poate apărea o singură dată"
+unknown = "Nu există pasul „{text}”. După | puteți scrie count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort și limit"
+value = "Valoarea „{text}” nu se potrivește aici. Numerele sunt de la 1 la 1000, perioadele arată ca 30s, 5m, 1h, 1d sau auto"
+
+[llm.fail]
+api = "La această adresă nu există un API compatibil cu OpenAI"
+busy = "Furnizorul este supraîncărcat. Încercați din nou într-un minut."
+credits = "Contul de la furnizor a rămas fără credit"
+cut = "Răspunsul modelului s-a întrerupt. Încercați din nou."
+key = "Furnizorul nu a acceptat cheia"
+limit = "Furnizorul limitează cererile. Încercați mai târziu."
+long = "Chatul a devenit prea lung pentru acest model. Începeți altul."
+model = "Modelul {model} nu este disponibil cu această cheie"
+rejected = "Furnizorul a respins cererea: {text}"
+retention = "Modelul {model} nu funcționează cu setările de retenție a datelor de la furnizor. Alegeți alt model."
+status = "Furnizorul a răspuns cu eroarea {status}"
+
+[mail]
+footer = "Trimis de Kazami de la {hub}"
+linkHint = "Dacă butonul nu funcționează, copiați acest link în browser:"
+raw = "{text}"
+
+[mail.backup]
+button = "Deschide setările"
+next = "Hubul va încerca din nou conform programului. Backupurile mai vechi rămân la locul lor."
+subject = "Backupul {hub} a eșuat"
+text = "Hubul a încercat de două ori să facă un backup și nu a reușit. Cauza ultimei erori:"
+title = "Backupul a eșuat"
+
+[mail.invite]
+button = "Acceptă invitația"
+expires = "Linkul este valabil {days} zile și poate fi folosit o singură dată."
+subject = "Invitație în {org}"
+text = "{name} vă invită în organizația {org} din Kazami, unde sunt monitorizate servere și aplicații."
+title = "Aveți o invitație în {org}"
+
+[mail.reset]
+button = "Setează parola"
+ignore = "Dacă nu ați cerut dvs. acest lucru, nu trebuie să faceți nimic: parola veche funcționează în continuare."
+subject = "Parolă nouă pentru Kazami"
+text = "Cineva a cerut schimbarea parolei pentru {email}. Linkul este valabil o oră și poate fi folosit o singură dată."
+title = "Setați o parolă nouă"
+
+[mail.test]
+subject = "Kazami: emailul funcționează"
+text = "Acesta este un email de test. Invitațiile și linkurile pentru parolă vor veni de la această adresă."
+title = "Emailul funcționează"
+
+[net]
+blocked = "Hubul nu are voie să se conecteze la această adresă: duce la serverul însuși sau într-o rețea rezervată"
+cert = "Certificatul serverului nu a trecut verificarea"
+dns = "{host} nu a fost găsit. Verificați numele."
+failed = "Conectarea nu a reușit"
+refused = "Serverul a refuzat conexiunea. Verificați adresa și portul."
+timeout = "Serverul nu a răspuns la timp"
+tls = "Nu s-a putut stabili o conexiune securizată. Verificați portul și criptarea."
+
+[notify]
+day = "{n} z"
+hour = "{n} h {m} min"
+lasted = "A durat {time}"
+lines = "Linii găsite: {n}"
+linked = "Gata: alertele Kazami vor sosi aici. Le puteți dezactiva în profil."
+min = "{n} min"
+more = "Și încă {n}"
+open = "Deschide în Kazami"
+
+[notify.err]
+bot = "Tokenul arată altfel: 123456789:AAH…"
+chat = "Introduceți numele unui canal cu @ sau numărul unui chat, ca -1001234567890"
+key = "Cheia nu pare corectă"
+mailOff = "Emailul organizației nu este configurat"
+noBot = "Organizația nu are niciun canal Telegram activ, iar mesajele personale sunt trimise de botul lui"
+pushover = "O cheie Pushover are 30 de litere și cifre"
+room = "Introduceți ID-ul camerei: începe cu !"
+source = "Introduceți ID-ul sursei din adresa ei incident.io"
+to = "Introduceți de la 1 la 20 de adrese, separate prin virgulă"
+topic = "Litere, cifre, _ și -, cel mult 64 de caractere"
+url = "Introduceți adresa completă, începând cu https://"
+
+[notify.fired]
+many = "Alerte declanșate: {n}"
+one = "Declanșată · {name}"
+
+[notify.repeated]
+many = "Alerte încă active: {n}"
+one = "Încă activă · {name}"
+
+[notify.resolved]
+many = "Alerte rezolvate: {n}"
+one = "Rezolvată · {name}"
+
+[notify.sample]
+name = "Verificarea canalului"
+summary = "Dacă puteți citi acest mesaj, notificările Kazami ajung aici."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Există deja o organizație cu acest nume"
+slugTaken = "Această adresă este deja ocupată"
+
+[profile.photo]
+broken = "Imaginea nu a putut fi deschisă"
+notImage = "Trebuie să fie o imagine: JPG, PNG sau WebP"
+tooBig = "Fișierul depășește 10 MB"
+
+[projects.create]
+nameTaken = "Există deja un proiect cu acest nume"
+
+[projects.settings]
+alreadyMember = "Această persoană este deja în proiect"
+lastOwnerRole = "Singurul proprietar nu poate fi retrogradat sau eliminat"
+
+[s3.errors]
+awsKeyId = "Access Key ID are 20 de caractere și începe cu AKIA"
+awsSecret = "AWS Secret Access Key are 40 de caractere"
+bucketChars = "Litere mici, cifre, puncte și cratime; începe și se termină cu o literă sau o cifră"
+bucketLength = "Numele bucketului trebuie să aibă între 3 și 63 de caractere"
+bucketRequired = "Introduceți un bucket"
+doubleDot = "Fără două puncte la rând"
+endpoint = "O adresă ca https://s3.example.com sau http://minio:9000, fără cale"
+ipLike = "Numele nu poate arăta ca o adresă IP"
+keyIdRequired = "Introduceți un Access Key ID"
+kmsKeyId = "ARN-ul cheii, ID-ul ei sau alias/nume"
+prefix = "Fără „/” la început și fără „..”"
+r2AccountId = "Account ID are 32 de caractere (0–9, a–f) și apare pe pagina principală R2"
+r2BucketChars = "R2 permite litere mici, cifre și cratime"
+r2KeyId = "Access Key ID al tokenului R2 are 32 de caractere (0–9, a–f)"
+r2Secret = "Secretul tokenului R2 are 64 de caractere (0–9, a–f)"
+region = "Introduceți o regiune; dacă furnizorul nu ține cont de ea, folosiți us-east-1"
+secretRequired = "Adăugați un Secret Access Key"
+secretShort = "Secretul este prea scurt"
+
+[s3.fail]
+clock = "Ceasurile hubului și stocării diferă. Verificați ora serverului."
+content = "Ce s-a citit diferă de ce s-a scris"
+credentials = "Cheile nu sunt valabile"
+denied = "Cheilor le lipsesc permisiuni: este nevoie de scriere, citire și ștergere"
+noBucket = "Bucketul {bucket} nu a fost găsit"
+region = "Bucketul este în altă regiune"
+status = "Stocarea a răspuns cu {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Lipiți cheia"
+keyPrefix = "Cheile {provider} încep cu „{prefix}”"
+keyShort = "Cheia este prea scurtă. A fost copiată doar parțial?"
+keySpaces = "Cheia nu trebuie să conțină spații"
+
+[settings.data]
+alreadyRunning = "Un backup este deja în curs"
+noStorage = "Configurați mai întâi stocarea pentru backupuri"
+
+[settings.orgs]
+onlyOne = "Aceasta este singura dvs. organizație."
+ownerCantLeave = "Proprietarul nu poate ieși: transferați mai întâi proprietatea."
+
+[settings.roles]
+taken = "Acest rol există deja"
+
+[settings.security]
+badIps = "Nu este o adresă sau o subrețea: {list}"
+lockout = "SSO nu este configurat sau testat: fără autentificarea cu parolă nimeni nu poate intra în Kazami."
+
+[settings.sso]
+errFingerprint = "Introduceți o amprentă SHA-256: 64 de cifre hexazecimale"
+errGroup = "Introduceți numele grupului"
+errGroupTwice = "Grupul „{group}” apare de două ori"
+errIssuer = "Issuer trebuie să înceapă cu https://"
+errMetadata = "Introduceți adresa metadatelor IdP (https://…)"
+errSecret = "Client secret nu este setat"
+incomplete = "Completați datele conexiunii înainte de a o verifica"
+needsTest = "Verificați mai întâi conexiunea, altfel se vor putea autentifica numai proprietarii"
+noOwner = "Rolul de proprietar nu poate fi dat prin SSO"
+onlyWay = "Parolele sunt dezactivate în Securitate, așa că SSO este singura cale de acces. Activați mai întâi parolele."
+secretAgain = "Adresa furnizorului s-a schimbat, introduceți din nou secretul"
+samlHttps = "SAML funcționează numai cu o adresă publică pe https://"
+
+[setup]
+agentKey = "Serverul hubului"
+
+[setup.ai]
+baseUrlErr = "Adresa trebuie să înceapă cu http:// sau https://"
+
+[setup.org]
+nameErr = "Numele trebuie să aibă între 2 și 60 de caractere"
+slugErr = "Litere latine, cifre și cratime, între 2 și 40 de caractere"
+
+[setup.owner]
+emailErr = "Verificați adresa de email"
+nameErr = "Introduceți un nume"
+passwordErr = "Parola are mai puțin de {n} caractere"
+
+[setup.signin]
+clientIdErr = "Introduceți Client ID"
+issuerErr = "Adresa trebuie să înceapă cu https://"
+secretErr = "Secretul are mai puțin de 8 caractere"
+
+[smtp]
+hubOwner = "Prin acest server se trimit și linkurile de resetare a parolei pentru toți utilizatorii hubului, de aceea îl pot modifica numai proprietarii primei organizații"
+failAuth = "Serverul nu a acceptat utilizatorul și parola"
+failFrom = "Serverul nu permite trimiterea de la această adresă"
+failNoAuth = "Serverul nu acceptă autentificarea cu parolă"
+failSend = "Serverul nu a acceptat emailul"
+failStartTLS = "Serverul nu acceptă STARTTLS pe acest port"
+failTo = "Serverul nu a acceptat destinatarul"
+fromErr = "Verificați adresa expeditorului"
+hostErr = "Introduceți adresa serverului, de exemplu smtp.company.com"
+passwordAgain = "Adresa serverului s-a schimbat, introduceți din nou parola"
+passwordErr = "Introduceți parola acestui utilizator"
+portErr = "Portul trebuie să fie între 1 și 65535"
+testOff = "Activați mai întâi emailul"
+
+[sources.err]
+address = "Este nevoie de o adresă ca {example}"
+noExporter = "Acest agent nu se poate conecta la un astfel de program: nu are exporter pentru el"
+secretFile = "Introduceți numele unui fișier din /etc/kazami/secrets, fără foldere, de exemplu shop-db"
+hostOff = "Citirea programelor este interzisă pe acest host: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "Agentul de pe acest host este prea vechi pentru această funcție, actualizați-l"
+secretAgain = "Adresa serverului s-a schimbat, introduceți din nou parola sau tokenul"
+sendersHub = "Portul syslog este comun tuturor organizațiilor, de aceea adresele dispozitivelor sunt atribuite aici numai de proprietarii primei organizații"
+sendersWide = "O rețea mai largă de /24 (/64 pentru IPv6) poate fi introdusă numai de cine administrează sursele întregii organizații"
+sendersTaken = "Adresele din {net} aparțin deja unei surse la care nu aveți acces"
+senders = "Introduceți adresele IP sau rețelele expeditorilor, de exemplu 10.0.4.12 sau 10.0.4.0/24"
+url = "Este nevoie de o adresă ca http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "Furnizorul nu acceptă autentificarea prin HTTP-Redirect"
+certificate = "Metadatele nu conțin un certificat de semnare"
+client = "Furnizorul nu a acceptat Client ID sau secretul"
+discovery = "Furnizorul nu a returnat descrierea OpenID Connect (status {status}). Verificați Issuer."
+endpoints = "Din descrierea furnizorului lipsesc adresele necesare"
+fingerprint = "Certificatul din metadate nu corespunde amprentei"
+issuer = "Furnizorul se numește altfel: {issuer}"
+keys = "Cheile de semnare ale furnizorului nu au putut fi citite"
+metadata = "Metadatele furnizorului nu au putut fi citite. Verificați adresa."
+
+[updates]
+off = "Verificarea actualizărilor este dezactivată cu --no-update-check"
+
+[checks]
+off = "Verificările sunt dezactivate pe acest hub"
+
+[checks.err]
+off = "Verificările sunt dezactivate: proprietarul hubului le poate activa în setările datelor"
+pageOff = "Această pagină de status este dezactivată"
+hostOff = "Verificările sunt interzise pe acest host: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "Agentul de pe acest host este prea vechi pentru această funcție, actualizați-l"
+name = "Există deja o verificare cu acest nume"
+slug = "Litere latine, cifre și cratime, de exemplu shop"
+slugTaken = "Această adresă este deja ocupată"
+status = "Coduri separate prin virgulă, de exemplu 200,301 sau 200-399"
+
+[clusters]
+off = "Clusterele sunt dezactivate pe acest hub"
+
+[clusters.err]
+off = "Clusterele sunt dezactivate: proprietarul hubului le poate activa în setările datelor"
+name = "Există deja un cluster cu acest nume"
+
+[checks.err.target]
+http = "Introduceți o adresă ca https://shop.example.com"
+tcp = "Introduceți o adresă și un port, de exemplu db.example.com:5432"
+ping = "Introduceți un nume sau o adresă IP, de exemplu 10.0.2.15"
+dns = "Introduceți un nume de domeniu, de exemplu example.com"

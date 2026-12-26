@@ -195,7 +195,7 @@ export default {
 
   sso: {
     otherOidc: 'Other OIDC',
-    monthsAgo: '{n} mo ago',
+    monthsAgo: '{n} mo ago | {n} mo ago',
     title: 'Single sign-on',
     description: 'Employees sign in with their company account and don’t need Kazami passwords.',
     testing: 'Testing: fetching metadata and trying a token exchange…',

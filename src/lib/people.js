@@ -1,6 +1,6 @@
 // People in the interface: initials and avatar color (stable for one address)
 import { hash } from './random'
-import { i18n, LOCALES, t } from '@/i18n'
+import { i18n, LOADED, t } from '@/i18n'
 
 const COLORS = ['#2f5f9e', '#c46d3b', '#3f7d54', '#7a5ea8', '#a0524e', '#4d7f8c']
 
@@ -21,8 +21,8 @@ let byName = null
 function nameIndex() {
   if (byName) return byName
   byName = new Map()
-  for (const { value } of LOCALES) {
-    const people = i18n.global.getLocaleMessage(value)?.projects?.demo?.people ?? {}
+  for (const lang of LOADED) {
+    const people = i18n.global.getLocaleMessage(lang)?.projects?.demo?.people ?? {}
     for (const [key, name] of Object.entries(people)) byName.set(name, key)
   }
   return byName

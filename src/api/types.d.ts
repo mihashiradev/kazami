@@ -10584,7 +10584,7 @@ export interface components {
             hasSecret: boolean;
             id: string;
             /** @enum {string} */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             /**
              * Format: date-time
              * @description The last attempt to deliver
@@ -11013,7 +11013,7 @@ export interface components {
              * @description Language of the messages
              * @enum {string}
              */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             name: string;
             /** @description Token, key or address of the service. Without a value the saved one stays */
             secret?: string;
@@ -11839,7 +11839,7 @@ export interface components {
              * @description Language of the letter, the language of the sender by default
              * @enum {string}
              */
-            lang?: "ru" | "uk" | "en";
+            lang?: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             projects?: components["schemas"]["ProjectGrant"][];
             role: string;
         };
@@ -12287,7 +12287,7 @@ export interface components {
             hubOwner: boolean;
             id: string;
             /** @enum {string} */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             mfa: components["schemas"]["MFAState"];
             name: string;
             notify: components["schemas"]["Notify"];
@@ -12592,7 +12592,7 @@ export interface components {
         OwnerInput: {
             email: string;
             /** @enum {string} */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             name: string;
             password: string;
         };
@@ -13969,7 +13969,7 @@ export interface components {
             /** @description A saved channel; its secret is used if the form has none */
             id?: string;
             /** @enum {string} */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             secret?: string;
             /** @enum {string} */
             type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
@@ -14234,7 +14234,7 @@ export interface components {
              * @description Language of the messages
              * @enum {string}
              */
-            lang: "ru" | "uk" | "en";
+            lang: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv";
             name: string;
             /** @description Token, key or address of the service. Without a value the saved one stays */
             secret?: string;
@@ -14284,7 +14284,7 @@ export interface components {
             /** @description Data URL of a picture up to 10 MB, an empty string removes it */
             avatar?: null | string;
             /** @enum {null|string} */
-            lang?: "ru" | "uk" | "en" | null;
+            lang?: "ru" | "uk" | "en" | "cs" | "de" | "es" | "fr" | "hu" | "it" | "nl" | "pl" | "pt" | "ro" | "sk" | "sv" | null;
             name?: null | string;
             telegram?: null | string;
             title?: null | string;

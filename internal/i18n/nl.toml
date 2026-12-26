@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "De organisatie heeft deze maand ${usd} aan Kazami AI uitgegeven. Vanaf nu kunnen alleen eigenaren en beheerders vragen stellen."
+busy = "Je andere vragen worden nog beantwoord: maximaal {n} tegelijk"
+daily = "Je vragen voor vandaag zijn op: maximaal {n} per dag"
+empty = "Het model gaf geen antwoord. Probeer het opnieuw."
+failed = "Het is niet gelukt door een fout in de hub. Zie het log van de hub voor details."
+interrupted = "De hub is herstart en het antwoord is afgebroken. Stel de vraag opnieuw."
+keyAgain = "Het adres is gewijzigd, vul de sleutel opnieuw in"
+noModel = "Er is geen model gekozen voor Kazami AI. Een beheerder kan er een kiezen in de instellingen."
+notConnected = "Sluit deze provider eerst aan"
+off = "Kazami AI is uitgeschakeld. Een beheerder kan het inschakelen in de instellingen."
+refused = "Het model wilde deze vraag niet beantwoorden. Formuleer de vraag anders."
+slow = "Het model deed er te lang over. Probeer het opnieuw of maak de vraag specifieker."
+tooLong = "Het antwoord paste niet. Maak de vraag specifieker."
+
+[alerts.builtin.backup]
+name = "Er is geen recente back-up van de hub"
+summary = "De laatste back-up is mislukt of niet op tijd gemaakt. De reden staat bij Instellingen → Gegevens en back-ups."
+
+[alerts.builtin.cert]
+name = "Het certificaat van de hub wordt niet verlengd"
+summary = "Resterende dagen: {{value}}. Daarna vertrouwen browsers en agents de hub niet meer. De poorten 80 en 443 moeten vanaf het internet bereikbaar zijn, de reden staat in het log van de hub."
+
+[alerts.builtin.channel]
+name = "Een kanaal bezorgt niets"
+summary = "Het laatste bericht naar het kanaal “{{channel}}” is niet bezorgd."
+
+[alerts.builtin.disk]
+name = "De schijf van de hub raakt vol"
+summary = "De schijf met de gegevens van Kazami is {{value}} vol. Bij minder dan 1 GB vrije ruimte neemt de hub geen logs meer aan."
+
+[alerts.builtin.ingest]
+name = "De hub weigert een deel van de gegevens"
+summary = "De hub neemt niet alle gegevens met de sleutel “{{key}}” aan. De reden staat bij Bronnen naast deze sleutel."
+
+[alerts.builtin.rule]
+name = "Een alertregel werkt niet"
+summary = "De regel “{{rule}}” kan niet worden geëvalueerd. Open hem om de fout te zien."
+
+[alerts.builtin.store]
+name = "De gegevens van een project zijn niet te openen"
+summary = "De opslag {{store}} kan niet worden geopend, nieuwe gegevens worden niet weggeschreven. De reden staat in het log van de hub."
+
+[alerts.cause]
+no_place = "Geen geschikte server"
+image = "Het image kan niet worden gedownload"
+exit = "Het programma is met een fout gestopt"
+oom = "Het geheugen was vol, het systeem heeft het programma gestopt"
+start = "De container start niet"
+health = "De healthcheck mislukt"
+node = "De server reageert niet"
+other = "De oorzaak"
+code = ", code {n}"
+
+[alerts.starter.disk]
+name = "Schijf is bijna vol"
+summary = "{{mount}} op {{host}} is {{value}} vol"
+
+[alerts.starter.health]
+name = "Healthcheck mislukt"
+summary = "De healthcheck van {{container}} op {{host}} mislukt"
+
+[alerts.starter.host]
+name = "Host is offline"
+summary = "De agent op {{host}} zwijgt"
+
+[alerts.starter.memory]
+name = "Geheugen van container raakt vol"
+summary = "{{container}} op {{host}} gebruikt {{value}} van de geheugenlimiet"
+
+[alerts.starter.restarts]
+name = "Container herstart steeds"
+summary = "{{container}} op {{host}}: {{value}} herstarts in 15 minuten"
+
+[alerts.starter.storage]
+name = "Schijf of array is defect"
+summary = "{{device}} op {{host}} is defect of niet meer beveiligd tegen uitval"
+
+[alerts.starter.target]
+name = "Programma geeft geen metrics"
+summary = "{{job}} ({{instance}}) antwoordt niet"
+
+[alerts.type.check.cert]
+name = "Certificaat verloopt binnenkort"
+summary = "{{check}}: resterende dagen – {{value}}"
+
+[alerts.type.check.down]
+name = "Adres antwoordt niet"
+summary = "{{check}}: {{target}} antwoordt niet"
+
+[alerts.type.cluster.crash]
+name = "Een container crasht steeds"
+summary = "{{service}} in {{cluster}}: {{value}} crashes in 10 minuten"
+
+[alerts.type.cluster.image]
+name = "Een image kan niet worden gedownload"
+summary = "{{service}} in {{cluster}}: containers die zonder het image niet starten – {{value}}"
+
+[alerts.type.cluster.job]
+name = "Een taak is mislukt"
+summary = "{{service}} in {{cluster}}: de laatste uitvoering eindigde met een fout"
+
+[alerts.type.cluster.update]
+name = "Een update zit vast"
+summary = "{{service}} in {{cluster}}: de nieuwe versie start niet, de oude werkt"
+
+[alerts.type.cluster.volume]
+name = "Een volume raakt vol"
+summary = "{{volume}} in {{cluster}}: {{value}}% is in gebruik"
+
+[alerts.type.cluster.node]
+name = "Een server van een cluster reageert niet"
+summary = "{{node}} in {{cluster}} reageert niet"
+
+[alerts.type.cluster.place]
+name = "Geen server voor een service"
+summary = "{{service}} in {{cluster}}: containers die op een plek wachten – {{value}}"
+
+[alerts.type.cluster.service]
+name = "Een service is niet op volle sterkte"
+summary = "{{service}} in {{cluster}}: ontbrekende containers – {{value}}"
+
+[alerts.type.mysql.cacheLow]
+name = "MySQL leest vaak van schijf"
+summary = "{{job}}: slechts {{value}}% is uit het geheugen gelezen"
+
+[alerts.type.mysql.connections]
+name = "MySQL heeft bijna geen vrije verbindingen meer"
+summary = "{{job}}: {{value}}% van de verbindingen is in gebruik"
+
+[alerts.type.mysql.down]
+name = "MySQL antwoordt niet"
+summary = "{{job}} op {{host}} antwoordt niet of laat Kazami niet toe"
+
+[alerts.type.mysql.slow]
+name = "MySQL heeft veel trage query’s"
+summary = "{{job}}: {{value}} per seconde"
+
+[alerts.type.nginx.down]
+name = "nginx antwoordt niet"
+summary = "{{job}} op {{host}} geeft zijn statuspagina niet"
+
+[alerts.type.nginx.dropped]
+name = "nginx verbreekt verbindingen"
+summary = "{{job}}: {{value}} in 5 minuten"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres leest vaak van schijf"
+summary = "{{job}}: slechts {{value}}% is uit het geheugen gelezen"
+
+[alerts.type.postgres.connections]
+name = "Postgres heeft bijna geen vrije verbindingen meer"
+summary = "{{job}}: {{value}}% van de verbindingen is in gebruik"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres heeft deadlocks"
+summary = "{{job}}: {{value}} in 10 minuten"
+
+[alerts.type.postgres.down]
+name = "Postgres antwoordt niet"
+summary = "{{job}} op {{host}} antwoordt niet of laat Kazami niet toe"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres heeft een te lange transactie"
+summary = "{{job}}: een transactie loopt al {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis vindt sleutels vaak niet"
+summary = "{{job}}: slechts {{value}}% van de sleutels is gevonden"
+
+[alerts.type.redis.down]
+name = "Redis antwoordt niet"
+summary = "{{job}} op {{host}} antwoordt niet of laat Kazami niet toe"
+
+[alerts.type.redis.evicted]
+name = "Redis verdringt sleutels: te weinig geheugen"
+summary = "{{job}}: {{value}} sleutels verdrongen in 10 minuten"
+
+[alerts.type.redis.memory]
+name = "Geheugen van Redis raakt vol"
+summary = "{{job}}: {{value}}% van het geheugen is in gebruik"
+
+[auth.err]
+disabled = "Je toegang is uitgeschakeld. Neem contact op met de beheerder van je organisatie."
+passwordDisabled = "Inloggen met een wachtwoord is uitgeschakeld, log in met SSO."
+ssoAccount = "Dit account logt in met SSO."
+
+[auth.login]
+errEmail = "Vul je zakelijke e-mailadres in"
+
+[auth.sso]
+notFound = "Voor dit domein is SSO niet ingesteld."
+
+[auth.sso.err]
+denied = "De identityprovider heeft je niet tot Kazami toegelaten."
+disabled = "De toegang is uitgeschakeld. Neem contact op met de beheerder van de organisatie."
+domain = "E-mailadressen van dit domein kunnen in de organisatie niet worden gebruikt."
+email = "De provider heeft je e-mailadres niet meegestuurd. De beheerder moet de velden van het token controleren."
+expired = "Het inloggen duurde te lang of is in een andere browser begonnen. Probeer het opnieuw."
+internal = "Inloggen is mislukt. Probeer het opnieuw."
+ip = "De organisatie staat inloggen vanaf dit adres niet toe."
+noAccount = "Er is niemand met dit e-mailadres in de organisatie. Vraag de beheerder om een uitnodiging."
+off = "SSO is hier niet ingesteld."
+otherAccount = "Dit e-mailadres heeft al een account in een andere organisatie. Log daar in zoals altijd en accepteer de uitnodiging."
+provider = "De identityprovider antwoordde niet of gaf een verkeerd antwoord. Probeer het opnieuw; helpt dat niet, neem dan contact op met je beheerder."
+tooMany = "Te veel pogingen. Wacht een paar minuten."
+unverified = "De provider bevestigt niet dat dit e-mailadres van jou is. Verifieer het daar of vraag de beheerder om het domein aan de toegestane domeinen toe te voegen."
+
+[backup]
+skipped = "De gegevens van deze projecten zijn niet te openen en ontbreken: {projects}. Oude back-ups zijn niet verwijderd."
+
+[backup.fail]
+local = "De hub kon de gegevens voor de back-up niet verzamelen. Details staan in het log van de hub."
+stopped = "De hub is tijdens de back-up gestopt"
+
+[dashboards.starter]
+alerts = "Actieve alerts"
+containerLogs = "Fouten in logs van containers"
+containersCpu = "CPU van containers"
+containersMemory = "Geheugen van containers"
+containersUp = "Actieve containers"
+cores = "CPU-cores"
+cpu = "CPU"
+cpuNow = "CPU per host nu"
+disks = "Schijfgebruik"
+errors = "Fouten per minuut"
+hostLogs = "Fouten en waarschuwingen"
+load = "Load average"
+maxCpu = "Hoogste CPU"
+memory = "Geheugen"
+network = "Inkomend verkeer"
+ofLimit = "Geheugen t.o.v. limiet"
+online = "Hosts online"
+restarts = "Herstarts per uur"
+unhealthy = "Mislukte healthchecks"
+
+[dashboards.starter.containers]
+description = "Belasting, herstarts en fouten van containers"
+title = "Containers"
+
+[dashboards.starter.host]
+description = "Eén machine in detail: kies hem bovenaan"
+title = "Host"
+
+[dashboards.starter.hosts]
+description = "Wat er op alle machines gebeurt"
+title = "Alle hosts"
+
+[err]
+badRequest = "Het verzoek is ongeldig"
+challenge = "De tijd om de code in te vullen is voorbij. Log opnieuw in."
+clock = "Een tijd zoals 22:00"
+code = "De code klopt niet. Controleer de tijd op je telefoon."
+configured = "De hub is al ingesteld"
+confirmDownsample = "Punten die ouder zijn dan de gekozen termijn worden vervangen door gemiddelden, de oorspronkelijke zijn niet terug te halen. Bevestig de wijziging."
+confirmName = "De naam komt niet overeen"
+confirmRetention = "Gegevens die ouder zijn dan de nieuwe termijn worden verwijderd. Bevestig de wijziging."
+credentials = "Verkeerd e-mailadres of wachtwoord"
+csrf = "Het verzoek is geweigerd: het kwam niet van een Kazami-pagina. Laad de pagina opnieuw."
+dashVars = "Controleer de variabelen: een naam bestaat uit Latijnse letters, cijfers en “_” en is uniek; “window” is bezet"
+domains = "Vul domeinen in zoals company.com"
+emails = "Controleer deze adressen: {list}"
+fileOther = "Dit is geen bestand met dashboards van Kazami of Grafana"
+fileNewer = "Het bestand komt uit een nieuwere Kazami: het heeft formaat {version}, deze hub leest {known}. Werk de hub bij"
+fileBig = "Het bestand is groter dan 1 MB. Download de dashboards een voor een"
+fileTop = "Deze versie van Kazami kent het veld {field} niet"
+fileField = "Dashboard “{title}”: deze versie van Kazami kent het veld {field} niet"
+fileWrong = "Dashboard “{title}”: het veld {field} klopt niet"
+fileType = "Dashboard “{title}”: de widget “{widget}” is van het type {type}, dat deze versie van Kazami niet kent"
+filePreset = "Dashboard “{title}”: de widget “{widget}” toont de standaardmetric {id}, die deze versie van Kazami niet kent"
+fileWidgets = "Dashboard “{title}”: maximaal {n} widgets"
+forbidden = "Je hebt hier geen rechten voor"
+internal = "Er ging iets mis in de hub. Zie het log van de hub voor details."
+inviteLogin = "Er is al een account voor {email}. Log daarmee in en open de link opnieuw."
+ip = "De organisatie accepteert geen verbindingen vanaf dit adres"
+ipSelf = "Je eigen adres {ip} staat niet in de lijst, je zou je toegang verliezen"
+logPath = "Er is een volledig pad nodig, zoals /var/log/nginx/access.log. De tekens * en ? mogen in maximaal drie delen ervan staan"
+logPathTwice = "Dit pad staat al in de lijst"
+patternFields = "Geef 1 tot 20 delen van de regel een naam, bijvoorbeeld: <ip> - <status>"
+patternName = "Een naam komt twee keer voor of hoort bij een standaardveld zoals level of host. Kies een andere"
+patternNear = "Laat wat tekst staan tussen twee delen: anders is niet duidelijk waar het eerste eindigt"
+ssoRequired = "Deze organisatie laat alleen mensen toe via haar eigen SSO. Log daarmee in"
+inviteViewer = "De uitgenodigde persoon zou lezer van de hele organisatie worden, en die toegang heb je zelf niet. Vraag een beheerder van de organisatie"
+keyActive = "Trek de sleutel eerst in"
+lastOwner = "De enige eigenaar kan geen lagere rol krijgen, niet worden uitgeschakeld en niet worden verwijderd"
+link = "De link werkt niet: hij is verlopen of al gebruikt"
+logGroups = "Er zijn te veel groepen om in de tijd te tonen. Kies een kortere periode of een grotere stap, of tel zonder every"
+logHeavy = "De query heeft te veel geheugen nodig. Kies een kortere periode of voeg een filter toe"
+logRegexp = "Er zit een fout in de reguliere expressie /{text}/"
+logTerms = "De query is te lang: maximaal 50 delen"
+logWithout = "Vul maximaal {n} woorden of zinsdelen in, elk maximaal {len} tekens"
+logWords = "Vul 1 tot {n} woorden of zinsdelen in, elk maximaal {len} tekens"
+logTimeout = "Het zoeken duurde langer dan 30 seconden. Kies een kortere periode of een heel woord zonder * ervoor"
+traceConds = "De query is te lang: maximaal 20 voorwaarden"
+traceValue = "Met > en < kun je alleen getallen en duren vergelijken, bijvoorbeeld duration:>500ms"
+traceTimeout = "Het zoeken naar traces duurde langer dan 30 seconden. Kies een kortere periode of voeg een service toe"
+traceHeavy = "De query heeft te veel geheugen nodig. Kies een kortere periode of voeg een service toe"
+traceNotFound = "Er is geen trace met deze ID. Misschien is de bewaartermijn voorbij of hoort hij bij een project dat je niet mag zien"
+long = "Niet langer dan {n} tekens"
+mailOff = "Op deze hub is geen e-mail ingesteld. Een beheerder kan een nieuw wachtwoord voor je instellen."
+matcher = "Controleer de voorwaarden: de naam van het label, de vergelijking en de reguliere expressie"
+members = "Al lid van de organisatie: {list}"
+mfaOff = "De tweede factor is niet ingeschakeld"
+mfaOn = "De tweede factor is al ingeschakeld"
+mfaOtherOrgs = "Deze persoon hoort ook bij organisaties waar je geen gebruikers mag beheren. Alleen een beheerder van al die organisaties kan de tweede factor resetten."
+mfaPolicy = "De organisatie verplicht een tweede factor, dus uitschakelen kan niet"
+mfaSetup = "De organisatie verplicht een tweede factor. Stel die in om door te gaan."
+mfaStart = "Begin opnieuw: de code voor de app is verlopen"
+metricName = "Latijnse letters, cijfers en _ zijn toegestaan, het eerste teken mag geen cijfer zijn"
+metricTaken = "Er is al een andere metric met deze naam"
+name = "De naam moet 1 tot {n} tekens lang zijn"
+notFound = "Niet gevonden"
+password = "Verkeerd wachtwoord"
+passwordLong = "Het wachtwoord is langer dan {n} tekens"
+passwordSame = "Het nieuwe wachtwoord is gelijk aan het oude"
+projectHosts = "Het project heeft hosts. Verplaats of verwijder ze eerst."
+query = "De query klopt niet: {text}"
+queryBusy = "De hub is bezig met andere query’s. Probeer het over een paar seconden opnieuw."
+queryHeavy = "De query leest te veel punten. Kies een kortere periode of voeg een filter toe."
+queryTimeout = "De query duurde langer dan 30 seconden. Kies een kortere periode of voeg een filter toe."
+range = "Van {min} tot {max}"
+rateLimited = "Te veel pogingen. Wacht {minutes} min."
+raw = "{text}"
+required = "Vul dit veld in"
+ruleLabels = "Een label bestaat uit Latijnse letters, cijfers en _, en heet niet alertname, severity of project; maximaal {n}"
+self = "Dit kun je niet bij jezelf doen: vraag een andere beheerder"
+session = "Dit kan alleen een ingelogde persoon doen, geen API-token"
+setupCode = "De code klopt niet. Gebruik de nieuwste uit het log van de hub."
+setupCodeOld = "De code is verlopen. Haal een nieuwe op: kazami-hub setup-code"
+setupRequired = "De hub is nog niet ingesteld"
+setupToken = "Vul de configuratiecode opnieuw in"
+stale = "Iemand anders heeft dit gewijzigd. Laad de pagina opnieuw en probeer het nog eens."
+stepSmall = "De stap is te klein: een reeks zou meer dan {n} punten hebben"
+systemRole = "Ingebouwde rollen kunnen niet worden gewijzigd"
+telegram = "Telegram is nog niet gekoppeld"
+tooLarge = "Het verzoek is te groot"
+tooMany = "Niet meer dan {n} toegestaan"
+unauthorized = "Log in om door te gaan"
+validation = "Controleer de velden van het formulier"
+value = "Deze waarde is niet toegestaan"
+
+[err.actions]
+agent = "Het beheer van containers staat uit op deze server. Alleen daar kun je het inschakelen: KAZAMI_ACTIONS=true voor de agent."
+busy = "Er is al iets anders bezig met deze container. Wacht even."
+failed = "Het is niet gelukt: {reason}"
+label = "De eigenaar van de container verbiedt het beheer: het label kazami.actions=false"
+offline = "De agent van deze server is niet verbonden of de container is verdwenen"
+silent = "De agent heeft de opdracht niet binnen 10 seconden opgepakt. De opdracht is geannuleerd, er is niets met de container gebeurd."
+slow = "De agent heeft meer tijd nodig dan normaal. Houd de status van de container in de gaten."
+swarm = "Swarm heeft deze container gemaakt en zou voor een gestopte container meteen een nieuwe starten. Wijzig de service zelf."
+
+[err.logStep]
+count = "Schrijf na | wat je wilt tellen: count, avg(field), p95(field), top 10 field"
+field = "De naam van een veld ontbreekt of past hier niet: “{text}”"
+live = "Een metric kan “{text}” niet gebruiken: hij bekijkt elke nieuwe regel één keer en hoort bij één project"
+many = "Te veel in één telling: maximaal 5 functies en maximaal 4 velden na by. “{text}” is er een te veel"
+one = "“{text}” past hier niet: een metric en een alert hebben één functie na | nodig, zonder every, top, sort en limit"
+short = "De stap {text} is te klein voor deze periode: maximaal 1.000 stappen"
+twice = "“{text}” staat al in de query. Het mag er maar één keer in staan"
+unknown = "De stap “{text}” bestaat niet. Na | kun je count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort en limit schrijven"
+value = "De waarde “{text}” past hier niet. Getallen lopen van 1 tot 1.000, perioden zien eruit als 30s, 5m, 1h, 1d of auto"
+
+[llm.fail]
+api = "Op dit adres is geen OpenAI-compatibele API"
+busy = "De provider is overbelast. Probeer het over een minuut opnieuw."
+credits = "Het tegoed bij de provider is op"
+cut = "Het antwoord van het model is afgebroken. Probeer het opnieuw."
+key = "De provider heeft de sleutel niet geaccepteerd"
+limit = "De provider beperkt het aantal verzoeken. Probeer het later opnieuw."
+long = "De chat is te lang geworden voor dit model. Begin een nieuwe."
+model = "Het model {model} is niet beschikbaar met deze sleutel"
+rejected = "De provider heeft het verzoek afgewezen: {text}"
+retention = "Het model {model} werkt niet met de instellingen voor gegevensbewaring bij de provider. Kies een ander model."
+status = "De provider antwoordde met fout {status}"
+
+[mail]
+footer = "Verstuurd door Kazami op {hub}"
+linkHint = "Werkt de knop niet, kopieer dan deze link naar je browser:"
+raw = "{text}"
+
+[mail.backup]
+button = "Instellingen openen"
+next = "De hub probeert het volgens schema opnieuw. Oudere back-ups blijven waar ze zijn."
+subject = "De back-up van {hub} is mislukt"
+text = "De hub heeft twee keer geprobeerd een back-up te maken en dat is beide keren mislukt. De laatste reden:"
+title = "De back-up is mislukt"
+
+[mail.invite]
+button = "Uitnodiging accepteren"
+expires = "De link werkt {days} dagen en maar één keer."
+subject = "Uitnodiging voor {org}"
+text = "{name} nodigt je uit voor de organisatie {org} in Kazami, waar servers en applicaties worden bewaakt."
+title = "Je bent uitgenodigd voor {org}"
+
+[mail.reset]
+button = "Wachtwoord instellen"
+ignore = "Was jij dit niet, dan hoef je niets te doen: het oude wachtwoord blijft werken."
+subject = "Nieuw wachtwoord voor Kazami"
+text = "Iemand heeft gevraagd om het wachtwoord voor {email} te wijzigen. De link werkt één uur en maar één keer."
+title = "Stel een nieuw wachtwoord in"
+
+[mail.test]
+subject = "Kazami: e-mail werkt"
+text = "Dit is een testbericht. Uitnodigingen en links voor wachtwoorden komen vanaf dit adres."
+title = "E-mail werkt"
+
+[net]
+blocked = "De hub mag geen verbinding maken met dit adres: het verwijst naar de server zelf of naar een gereserveerd netwerk"
+cert = "Het certificaat van de server is afgekeurd"
+dns = "{host} is niet gevonden. Controleer de naam."
+failed = "Verbinding maken is mislukt"
+refused = "De server heeft de verbinding geweigerd. Controleer het adres en de poort."
+timeout = "De server antwoordde niet op tijd"
+tls = "Er kon geen beveiligde verbinding worden gemaakt. Controleer de poort en de versleuteling."
+
+[notify]
+day = "{n} dagen"
+hour = "{n} u {m} min"
+lasted = "Duurde {time}"
+lines = "Gevonden logregels: {n}"
+linked = "Klaar: alerts van Kazami komen hier binnen. Uitschakelen kan in je profiel."
+min = "{n} min"
+more = "En nog {n}"
+open = "Openen in Kazami"
+
+[notify.err]
+bot = "Het token ziet er anders uit: 123456789:AAH…"
+chat = "Vul een kanaalnaam met @ in of een chatnummer zoals -1001234567890"
+key = "De sleutel lijkt niet te kloppen"
+mailOff = "De e-mail van de organisatie is niet ingesteld"
+noBot = "De organisatie heeft geen ingeschakeld Telegram-kanaal, en persoonlijke berichten worden door de bot daarvan verstuurd"
+pushover = "Een sleutel van Pushover bestaat uit 30 letters en cijfers"
+room = "Vul de ID van de ruimte in: die begint met !"
+source = "Vul de ID van de bron in uit het incident.io-adres van die bron"
+to = "Vul 1 tot 20 adressen in, gescheiden door komma’s"
+topic = "Letters, cijfers, _ en -, maximaal 64 tekens"
+url = "Vul het volledige adres in, beginnend met https://"
+
+[notify.fired]
+many = "Afgegane alerts: {n}"
+one = "Afgegaan · {name}"
+
+[notify.repeated]
+many = "Nog niet opgeloste alerts: {n}"
+one = "Nog niet opgelost · {name}"
+
+[notify.resolved]
+many = "Opgeloste alerts: {n}"
+one = "Opgelost · {name}"
+
+[notify.sample]
+name = "Test van het kanaal"
+summary = "Als je dit kunt lezen, komen meldingen van Kazami hier aan."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Er is al een organisatie met deze naam"
+slugTaken = "Dit adres is al in gebruik"
+
+[profile.photo]
+broken = "De afbeelding kon niet worden geopend"
+notImage = "Moet een afbeelding zijn: JPG, PNG of WebP"
+tooBig = "Bestand is groter dan 10 MB"
+
+[projects.create]
+nameTaken = "Er is al een project met deze naam"
+
+[projects.settings]
+alreadyMember = "Deze persoon zit al in het project"
+lastOwnerRole = "De enige eigenaar kan geen lagere rol krijgen en niet worden verwijderd"
+
+[s3.errors]
+awsKeyId = "Een Access Key ID heeft 20 tekens en begint met AKIA"
+awsSecret = "Een AWS Secret Access Key heeft 40 tekens"
+bucketChars = "Kleine letters, cijfers, punten en koppeltekens; begin en eindig met een letter of cijfer"
+bucketLength = "De naam van de bucket moet 3 tot 63 tekens lang zijn"
+bucketRequired = "Vul een bucket in"
+doubleDot = "Geen twee punten achter elkaar"
+endpoint = "Een adres zoals https://s3.example.com of http://minio:9000, zonder pad"
+ipLike = "De naam mag niet op een IP-adres lijken"
+keyIdRequired = "Vul een Access Key ID in"
+kmsKeyId = "Key ARN, key ID of alias/name"
+prefix = "Geen “/” aan het begin en geen “..”"
+r2AccountId = "Een Account ID heeft 32 tekens (0–9, a–f) en staat op de overzichtspagina van R2"
+r2BucketChars = "R2 staat kleine letters, cijfers en koppeltekens toe"
+r2KeyId = "De Access Key ID van een R2-token heeft 32 tekens (0–9, a–f)"
+r2Secret = "Het geheim van een R2-token heeft 64 tekens (0–9, a–f)"
+region = "Vul een regio in; maakt het de provider niet uit, gebruik dan us-east-1"
+secretRequired = "Vul een Secret Access Key in"
+secretShort = "Het geheim is te kort"
+
+[s3.fail]
+clock = "De klokken van de hub en de opslag lopen niet gelijk. Controleer de tijd van de server."
+content = "Wat is gelezen, verschilt van wat is geschreven"
+credentials = "De sleutels zijn niet geldig"
+denied = "De sleutels hebben te weinig rechten: schrijven, lezen en verwijderen zijn nodig"
+noBucket = "De bucket {bucket} is niet gevonden"
+region = "De bucket staat in een andere regio"
+status = "De opslag antwoordde met {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Plak de sleutel"
+keyPrefix = "Sleutels van {provider} beginnen met “{prefix}”"
+keyShort = "De sleutel is te kort. Is hij maar half gekopieerd?"
+keySpaces = "De sleutel mag geen spaties bevatten"
+
+[settings.data]
+alreadyRunning = "Er wordt al een back-up gemaakt"
+noStorage = "Stel eerst de back-upopslag in"
+
+[settings.orgs]
+onlyOne = "Dit is je enige organisatie."
+ownerCantLeave = "De eigenaar kan niet vertrekken: draag eerst het eigendom over."
+
+[settings.roles]
+taken = "Deze rol bestaat al"
+
+[settings.security]
+badIps = "Geen adres of subnet: {list}"
+lockout = "SSO is niet ingesteld of niet getest: zonder wachtwoorden kan niemand in Kazami inloggen."
+
+[settings.sso]
+errFingerprint = "Vul een SHA-256-vingerafdruk in: 64 hexadecimale tekens"
+errGroup = "Vul de naam van de groep in"
+errGroupTwice = "De groep “{group}” staat er twee keer in"
+errIssuer = "Issuer moet beginnen met https://"
+errMetadata = "Vul de URL van de IdP-metadata in (https://…)"
+errSecret = "Client secret is niet ingesteld"
+incomplete = "Vul de gegevens van de verbinding in voordat je test"
+needsTest = "Test eerst de verbinding, anders kunnen alleen eigenaren inloggen"
+noOwner = "De rol van eigenaar kan niet via SSO worden gegeven"
+onlyWay = "Wachtwoorden zijn uitgeschakeld bij Beveiliging, dus SSO is de enige manier om in te loggen. Schakel eerst wachtwoorden in."
+secretAgain = "Het adres van de provider is gewijzigd, vul het geheim opnieuw in"
+samlHttps = "SAML werkt alleen met een openbaar adres op https://"
+
+[setup]
+agentKey = "De server van de hub"
+
+[setup.ai]
+baseUrlErr = "De URL moet beginnen met http:// of https://"
+
+[setup.org]
+nameErr = "De naam moet 2 tot 60 tekens lang zijn"
+slugErr = "Latijnse letters, cijfers en koppeltekens, 2 tot 40 tekens"
+
+[setup.owner]
+emailErr = "Controleer het e-mailadres"
+nameErr = "Vul een naam in"
+passwordErr = "Het wachtwoord is korter dan {n} tekens"
+
+[setup.signin]
+clientIdErr = "Vul de Client ID in"
+issuerErr = "De URL moet beginnen met https://"
+secretErr = "Het geheim is korter dan 8 tekens"
+
+[smtp]
+hubOwner = "Deze server verstuurt ook links voor nieuwe wachtwoorden aan iedereen op de hub, daarom kunnen alleen eigenaren van de eerste organisatie hem wijzigen"
+failAuth = "De server heeft de gebruikersnaam en het wachtwoord niet geaccepteerd"
+failFrom = "De server staat versturen vanaf dit adres niet toe"
+failNoAuth = "De server ondersteunt inloggen met een wachtwoord niet"
+failSend = "De server heeft de e-mail niet geaccepteerd"
+failStartTLS = "De server ondersteunt STARTTLS niet op deze poort"
+failTo = "De server heeft de ontvanger niet geaccepteerd"
+fromErr = "Controleer het afzenderadres"
+hostErr = "Vul het adres van de server in, bijvoorbeeld smtp.company.com"
+passwordAgain = "Het adres van de server is gewijzigd, vul het wachtwoord opnieuw in"
+passwordErr = "Vul het wachtwoord voor deze gebruikersnaam in"
+portErr = "De poort moet tussen 1 en 65535 liggen"
+testOff = "Schakel eerst e-mail in"
+
+[sources.err]
+address = "Vul een adres in zoals {example}"
+noExporter = "Deze agent kan zo’n programma niet uitlezen: hij heeft er geen exporter voor"
+secretFile = "Vul de naam van een bestand in /etc/kazami/secrets in, zonder mappen, zoals shop-db"
+hostOff = "Programma’s uitlezen is op deze host verboden: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "De agent op deze host is hiervoor te oud, werk hem bij"
+secretAgain = "Het adres van de server is gewijzigd, vul het wachtwoord of token opnieuw in"
+sendersHub = "Alle organisaties delen de syslog-poort, daarom wijzen hier alleen eigenaren van de eerste organisatie adressen van apparaten toe"
+sendersWide = "Alleen wie de bronnen van de hele organisatie beheert, kan een netwerk groter dan /24 invullen (/64 voor IPv6)"
+sendersTaken = "Adressen in {net} horen al bij een bron waar je geen toegang toe hebt"
+senders = "Vul IP-adressen of netwerken van de afzenders in, zoals 10.0.4.12 of 10.0.4.0/24"
+url = "Vul een adres in zoals http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "De provider accepteert geen login via HTTP-Redirect"
+certificate = "De metadata bevatten geen certificaat voor ondertekening"
+client = "De provider heeft de client ID of het secret niet geaccepteerd"
+discovery = "De provider gaf zijn OpenID Connect-beschrijving niet terug (status {status}). Controleer de issuer."
+endpoints = "In de beschrijving van de provider ontbreken de vereiste adressen"
+fingerprint = "Het certificaat in de metadata komt niet overeen met de vingerafdruk"
+issuer = "De provider noemt zichzelf anders: {issuer}"
+keys = "De ondertekeningssleutels van de provider zijn niet te lezen"
+metadata = "De metadata van de provider zijn niet te lezen. Controleer het adres."
+
+[updates]
+off = "De controle op updates is uitgeschakeld met --no-update-check"
+
+[checks]
+off = "Checks zijn uitgeschakeld op deze hub"
+
+[checks.err]
+off = "Checks zijn uitgeschakeld: de eigenaar van de hub kan ze inschakelen bij de gegevensinstellingen"
+pageOff = "Deze statuspagina is uitgeschakeld"
+hostOff = "Checks zijn verboden op deze host: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "De agent op deze host is hiervoor te oud, werk hem bij"
+name = "Er is al een check met deze naam"
+slug = "Latijnse letters, cijfers en koppeltekens, bijvoorbeeld shop"
+slugTaken = "Dit adres is al in gebruik"
+status = "Codes gescheiden door komma’s, bijvoorbeeld 200,301 of 200-399"
+
+[clusters]
+off = "Clusters zijn uitgeschakeld op deze hub"
+
+[clusters.err]
+off = "Clusters zijn uitgeschakeld: de eigenaar van de hub kan ze inschakelen bij de gegevensinstellingen"
+name = "Er is al een cluster met deze naam"
+
+[checks.err.target]
+http = "Vul een adres in zoals https://shop.example.com"
+tcp = "Vul een adres en een poort in zoals db.example.com:5432"
+ping = "Vul een naam of een IP-adres in zoals 10.0.2.15"
+dns = "Vul een domeinnaam in zoals example.com"

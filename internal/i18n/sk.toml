@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "Organizácia tento mesiac minula na Kazami AI ${usd}. Odteraz sa môžu pýtať iba vlastníci a správcovia."
+busy = "Na vaše ďalšie otázky sa ešte odpovedá: naraz najviac {n}"
+daily = "Na dnes už nemáte žiadne otázky, denný limit je {n}"
+empty = "Model nič neodpovedal. Skúste to znova."
+failed = "Nepodarilo sa to pre chybu v hube. Podrobnosti nájdete v jeho logu."
+interrupted = "Hub sa reštartoval a odpoveď sa prerušila. Opýtajte sa znova."
+keyAgain = "Adresa sa zmenila, zadajte kľúč znova"
+noModel = "Pre Kazami AI nie je vybraný model. Správca ho môže vybrať v nastaveniach."
+notConnected = "Najprv pripojte tohto poskytovateľa"
+off = "Kazami AI je vypnuté. Správca ho môže zapnúť v nastaveniach."
+refused = "Model na túto otázku odmietol odpovedať. Skúste ju položiť inak."
+slow = "Modelu to trvalo pridlho. Skúste to znova alebo otázku zúžte."
+tooLong = "Odpoveď sa nezmestila. Zúžte otázku."
+
+[alerts.builtin.backup]
+name = "Chýba čerstvá záloha hubu"
+summary = "Posledná záloha zlyhala alebo nevznikla načas. Príčinu nájdete v časti Nastavenia → Dáta a zálohy."
+
+[alerts.builtin.cert]
+name = "Certifikát hubu sa neobnovuje"
+summary = "Zostávajúce dni: {{value}}. Potom prehliadače a agenty prestanú hubu dôverovať. Porty 80 a 443 musia byť otvorené do internetu, príčinu nájdete v logu hubu."
+
+[alerts.builtin.channel]
+name = "Kanál nedoručuje"
+summary = "Posledná správa do kanála „{{channel}}“ nebola doručená."
+
+[alerts.builtin.disk]
+name = "Hubu dochádza miesto na disku"
+summary = "Disk s dátami Kazami je zaplnený na {{value}}. Keď zostane menej ako 1 GB, hub prestane prijímať logy."
+
+[alerts.builtin.ingest]
+name = "Hub odmieta časť dát"
+summary = "Hub neprijíma všetky dáta s kľúčom „{{key}}“. Príčina je v sekcii Zdroje pri tomto kľúči."
+
+[alerts.builtin.rule]
+name = "Pravidlo alertu nefunguje"
+summary = "Pravidlo „{{rule}}“ sa nedá vyhodnotiť. Otvorte ho a uvidíte chybu."
+
+[alerts.builtin.store]
+name = "Dáta projektu sa nedajú otvoriť"
+summary = "Úložisko {{store}} sa nedá otvoriť, nové dáta sa nezapisujú. Príčinu nájdete v logu hubu."
+
+[alerts.cause]
+no_place = "Žiadny vhodný server"
+image = "Image sa nedá stiahnuť"
+exit = "Program skončil s chybou"
+oom = "Došla pamäť, systém program ukončil"
+start = "Kontajner neštartuje"
+health = "Healthcheck zlyháva"
+node = "Server neodpovedá"
+other = "Príčina"
+code = ", kód {n}"
+
+[alerts.starter.disk]
+name = "Disk je takmer plný"
+summary = "{{mount}} na {{host}}: zaplnenie {{value}}"
+
+[alerts.starter.health]
+name = "Healthcheck zlyháva"
+summary = "{{container}} na {{host}}: healthcheck zlyháva"
+
+[alerts.starter.host]
+name = "Host je nedostupný"
+summary = "Agent na {{host}} mlčí"
+
+[alerts.starter.memory]
+name = "Kontajneru dochádza pamäť"
+summary = "{{container}} na {{host}} využíva {{value}} svojho limitu pamäte"
+
+[alerts.starter.restarts]
+name = "Kontajner sa stále reštartuje"
+summary = "{{container}} na {{host}}: reštarty za 15 minút: {{value}}"
+
+[alerts.starter.storage]
+name = "Porucha disku alebo poľa"
+summary = "{{device}} na {{host}} má poruchu alebo je bez redundancie"
+
+[alerts.starter.target]
+name = "Program neposkytuje metriky"
+summary = "{{job}} ({{instance}}) neodpovedá"
+
+[alerts.type.check.cert]
+name = "Certifikát čoskoro vyprší"
+summary = "{{check}}: zostávajúce dni: {{value}}"
+
+[alerts.type.check.down]
+name = "Adresa neodpovedá"
+summary = "{{check}}: {{target}} neodpovedá"
+
+[alerts.type.cluster.crash]
+name = "Kontajner stále padá"
+summary = "{{service}} v {{cluster}}: pády za 10 minút: {{value}}"
+
+[alerts.type.cluster.image]
+name = "Image sa nedá stiahnuť"
+summary = "{{service}} v {{cluster}}: počet kontajnerov, ktoré bez neho neštartujú: {{value}}"
+
+[alerts.type.cluster.job]
+name = "Úloha zlyhala"
+summary = "{{service}} v {{cluster}}: posledný beh sa skončil chybou"
+
+[alerts.type.cluster.update]
+name = "Aktualizácia sa zasekla"
+summary = "{{service}} v {{cluster}}: nová verzia neštartuje, stará funguje"
+
+[alerts.type.cluster.volume]
+name = "Zväzok sa zapĺňa"
+summary = "{{volume}} v {{cluster}}: zaplnený na {{value}} %"
+
+[alerts.type.cluster.node]
+name = "Server klastra neodpovedá"
+summary = "{{node}} v {{cluster}} neodpovedá"
+
+[alerts.type.cluster.place]
+name = "Pre službu nie je server"
+summary = "{{service}} v {{cluster}}: na miesto čaká {{value}}"
+
+[alerts.type.cluster.service]
+name = "Služba nebeží v plnom počte"
+summary = "{{service}} v {{cluster}}: chýbajúce kontajnery: {{value}}"
+
+[alerts.type.mysql.cacheLow]
+name = "MySQL často číta z disku"
+summary = "{{job}}: z pamäte sa prečítalo iba {{value}} %"
+
+[alerts.type.mysql.connections]
+name = "MySQL dochádzajú spojenia"
+summary = "{{job}}: využitých je {{value}} % spojení"
+
+[alerts.type.mysql.down]
+name = "MySQL neodpovedá"
+summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+
+[alerts.type.mysql.slow]
+name = "MySQL má veľa pomalých dopytov"
+summary = "{{job}}: {{value}} za sekundu"
+
+[alerts.type.nginx.down]
+name = "nginx neodpovedá"
+summary = "{{job}} na {{host}} neposkytuje svoju stavovú stránku"
+
+[alerts.type.nginx.dropped]
+name = "nginx zahadzuje spojenia"
+summary = "{{job}}: {{value}} za 5 minút"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres často číta z disku"
+summary = "{{job}}: z pamäte sa prečítalo iba {{value}} %"
+
+[alerts.type.postgres.connections]
+name = "Postgresu dochádzajú spojenia"
+summary = "{{job}}: využitých je {{value}} % spojení"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres má deadlocky"
+summary = "{{job}}: {{value}} za 10 minút"
+
+[alerts.type.postgres.down]
+name = "Postgres neodpovedá"
+summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres má príliš dlhú transakciu"
+summary = "{{job}}: transakcia beží už {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis často nenájde kľúče"
+summary = "{{job}}: našlo sa iba {{value}} % kľúčov"
+
+[alerts.type.redis.down]
+name = "Redis neodpovedá"
+summary = "{{job}} na {{host}} neodpovedá alebo Kazami nepustí"
+
+[alerts.type.redis.evicted]
+name = "Redis vyraďuje kľúče: nemá dosť pamäte"
+summary = "{{job}}: vyradené kľúče za 10 minút: {{value}}"
+
+[alerts.type.redis.memory]
+name = "Redisu dochádza pamäť"
+summary = "{{job}}: využitých je {{value}} % pamäte"
+
+[auth.err]
+disabled = "Prístup je vypnutý. Obráťte sa na správcu organizácie."
+passwordDisabled = "Prihlásenie heslom je vypnuté, prihláste sa cez SSO."
+ssoAccount = "Tento účet sa prihlasuje cez SSO."
+
+[auth.login]
+errEmail = "Zadajte pracovný e-mail"
+
+[auth.sso]
+notFound = "Pre túto doménu nie je SSO nastavené."
+
+[auth.sso.err]
+denied = "Poskytovateľ identity vás do Kazami nepustil."
+disabled = "Prístup je vypnutý. Obráťte sa na správcu organizácie."
+domain = "E-maily z tejto domény sa v organizácii nedajú použiť."
+email = "Poskytovateľ neposlal váš e-mail. Správca by mal skontrolovať polia tokenu."
+expired = "Prihlásenie trvalo pridlho alebo sa začalo v inom prehliadači. Skúste to znova."
+internal = "Prihlásenie sa nepodarilo. Skúste to znova."
+ip = "Organizácia nedovoľuje prihlásenie z tejto adresy."
+noAccount = "V organizácii nie je nikto s týmto e-mailom. Požiadajte správcu o pozvánku."
+off = "SSO tu nie je nastavené."
+otherAccount = "Tento e-mail už má účet v inej organizácii. Prihláste sa doň ako zvyčajne a prijmite pozvánku."
+provider = "Poskytovateľ identity neodpovedal alebo vrátil chybnú odpoveď. Skúste to znova, a ak to nepomôže, obráťte sa na správcu."
+tooMany = "Priveľa pokusov. Počkajte niekoľko minút."
+unverified = "Poskytovateľ nepotvrdzuje, že tento e-mail je váš. Overte ho u neho alebo požiadajte správcu, aby doménu pridal medzi povolené."
+
+[backup]
+skipped = "Dáta týchto projektov sa nedajú otvoriť a v zálohe chýbajú: {projects}. Staré zálohy sa nevymazali."
+
+[backup.fail]
+local = "Hub nedokázal zozbierať dáta na zálohu. Podrobnosti nájdete v jeho logu."
+stopped = "Hub sa počas zálohovania zastavil"
+
+[dashboards.starter]
+alerts = "Aktívne alerty"
+containerLogs = "Chyby v logoch kontajnerov"
+containersCpu = "CPU kontajnerov"
+containersMemory = "Pamäť kontajnerov"
+containersUp = "Bežiace kontajnery"
+cores = "Jadrá CPU"
+cpu = "CPU"
+cpuNow = "CPU podľa hosta teraz"
+disks = "Zaplnenie diskov"
+errors = "Chyby za minútu"
+hostLogs = "Chyby a varovania"
+load = "Load average"
+maxCpu = "Najvyťaženejšie CPU"
+memory = "Pamäť"
+network = "Prichádzajúca prevádzka"
+ofLimit = "Pamäť voči limitu"
+online = "Hosty online"
+restarts = "Reštarty za hodinu"
+unhealthy = "Zlyhávajúce healthchecky"
+
+[dashboards.starter.containers]
+description = "Záťaž, reštarty a chyby kontajnerov"
+title = "Kontajnery"
+
+[dashboards.starter.host]
+description = "Jeden stroj podrobne: vyberte ho hore"
+title = "Host"
+
+[dashboards.starter.hosts]
+description = "Čo sa deje na všetkých strojoch"
+title = "Všetky hosty"
+
+[err]
+badRequest = "Požiadavka má chybný formát"
+challenge = "Čas na zadanie kódu uplynul. Prihláste sa znova."
+clock = "Čas v tvare 22:00"
+code = "Kód nesedí. Skontrolujte čas v telefóne."
+configured = "Hub je už nastavený"
+confirmDownsample = "Body staršie ako zvolená doba sa nahradia priemermi, pôvodné sa už nedajú obnoviť. Potvrďte zmenu."
+confirmName = "Názov sa nezhoduje"
+confirmRetention = "Dáta staršie ako nová doba uchovávania sa vymažú. Potvrďte zmenu."
+credentials = "Nesprávny e-mail alebo heslo"
+csrf = "Požiadavka bola odmietnutá: neprišla zo stránky Kazami. Načítajte stránku znova."
+dashVars = "Skontrolujte premenné: názov tvoria písmená bez diakritiky, číslice a „_“ a nesmie sa opakovať; „window“ je obsadené"
+domains = "Zadajte domény v tvare company.com"
+emails = "Skontrolujte tieto adresy: {list}"
+fileOther = "Toto nie je súbor s dashboardmi Kazami ani Grafany"
+fileNewer = "Súbor je z novšieho Kazami: má formát {version}, tento hub číta {known}. Aktualizujte hub"
+fileBig = "Súbor má viac ako 1 MB. Stiahnite dashboardy po jednom"
+fileTop = "Táto verzia Kazami nepozná pole {field}"
+fileField = "Dashboard „{title}“: táto verzia Kazami nepozná pole {field}"
+fileWrong = "Dashboard „{title}“: pole {field} je chybné"
+fileType = "Dashboard „{title}“: widget „{widget}“ je typu {type}, ktorý táto verzia Kazami nepozná"
+filePreset = "Dashboard „{title}“: widget „{widget}“ zobrazuje hotovú metriku {id}, ktorú táto verzia Kazami nepozná"
+fileWidgets = "Dashboard „{title}“: widgetov môže byť najviac {n}"
+forbidden = "Na túto akciu nemáte oprávnenie"
+internal = "V hube sa niečo pokazilo. Podrobnosti nájdete v jeho logu."
+inviteLogin = "Účet pre {email} už existuje. Prihláste sa doň a otvorte odkaz znova."
+ip = "Organizácia neprijíma spojenia z tejto adresy"
+ipSelf = "Vaša vlastná adresa {ip} nie je v zozname, prišli by ste o prístup"
+logPath = "Treba úplnú cestu, napríklad /var/log/nginx/access.log. Masky * a ? môžu byť najviac v troch jej častiach"
+logPathTwice = "Táto cesta už v zozname je"
+patternFields = "Pomenujte 1 až 20 častí riadka, napríklad takto: <ip> - <status>"
+patternName = "Názov sa opakuje alebo patrí bežnému poľu, ako je level či host. Zvoľte iný"
+patternNear = "Medzi dvoma časťami nechajte nejaký text: bez neho sa nedá určiť, kde sa prvá končí"
+ssoRequired = "Do tejto organizácie sa dá vstúpiť iba cez jej SSO. Prihláste sa cezeň"
+inviteViewer = "Z pozvaného by sa stal čitateľ celej organizácie a taký prístup sami nemáte. Požiadajte správcu organizácie"
+keyActive = "Najprv kľúč zneplatnite"
+lastOwner = "Jedinému vlastníkovi sa nedá zmeniť rola, vypnúť prístup ani ho odstrániť"
+link = "Odkaz nefunguje: vypršal alebo už bol použitý"
+logGroups = "Skupín je na zobrazenie v čase priveľa. Zvoľte kratšie obdobie alebo dlhší krok, prípadne počítajte bez every"
+logHeavy = "Dopyt potrebuje priveľa pamäte. Zvoľte kratšie obdobie alebo pridajte filter"
+logRegexp = "V regulárnom výraze /{text}/ je chyba"
+logTerms = "Dopyt je príliš dlhý: najviac 50 častí"
+logWithout = "Zadajte slová alebo frázy: najviac {n}, dĺžka jednej do {len} znakov"
+logWords = "Zadajte slová alebo frázy: 1 až {n}, dĺžka jednej do {len} znakov"
+logTimeout = "Hľadanie trvalo viac ako 30 sekúnd. Zvoľte kratšie obdobie alebo celé slovo bez * na začiatku"
+traceConds = "Dopyt je príliš dlhý: najviac 20 podmienok"
+traceValue = "Pomocou > a < sa dajú porovnávať iba čísla a trvania, napríklad duration:>500ms"
+traceTimeout = "Hľadanie trás trvalo viac ako 30 sekúnd. Zvoľte kratšie obdobie alebo pridajte službu"
+traceHeavy = "Dopyt potrebuje priveľa pamäte. Zvoľte kratšie obdobie alebo pridajte službu"
+traceNotFound = "Trasa s týmto ID neexistuje. Možno uplynula jej doba uchovávania alebo patrí do projektu, ku ktorému nemáte prístup"
+long = "Najviac {n} znakov"
+mailOff = "Na tomto hube nie je nastavená pošta. Nové heslo vám môže nastaviť správca."
+matcher = "Skontrolujte podmienky: názov štítka, porovnanie a regulárny výraz"
+members = "V organizácii už sú: {list}"
+mfaOff = "Druhý faktor nie je zapnutý"
+mfaOn = "Druhý faktor je už zapnutý"
+mfaOtherOrgs = "Tento človek patrí aj do organizácií, kde používateľov spravovať nemôžete. Druhý faktor mu môže zrušiť iba správca všetkých týchto organizácií."
+mfaPolicy = "Organizácia vyžaduje druhý faktor, preto sa nedá vypnúť"
+mfaSetup = "Organizácia vyžaduje druhý faktor. Ak chcete pokračovať, nastavte si ho."
+mfaStart = "Začnite odznova: kód pre aplikáciu vypršal"
+metricName = "Dovolené sú písmená bez diakritiky, číslice a _, prvý znak nesmie byť číslica"
+metricTaken = "Tento názov už má iná metrika"
+name = "Dĺžka názvu musí byť 1 až {n} znakov"
+notFound = "Nenájdené"
+password = "Nesprávne heslo"
+passwordLong = "Heslo je príliš dlhé, maximálny počet znakov: {n}"
+passwordSame = "Nové heslo je rovnaké ako staré"
+projectHosts = "V projekte sú hosty. Najprv ich presuňte alebo odstráňte."
+query = "Dopyt je chybný: {text}"
+queryBusy = "Hub spracúva iné dopyty. Skúste to znova o pár sekúnd."
+queryHeavy = "Dopyt číta priveľa bodov. Zvoľte kratšie obdobie alebo pridajte filter."
+queryTimeout = "Dopyt trval viac ako 30 sekúnd. Zvoľte kratšie obdobie alebo pridajte filter."
+range = "Od {min} do {max}"
+rateLimited = "Priveľa pokusov. Počkajte {minutes} min."
+raw = "{text}"
+required = "Vyplňte toto pole"
+ruleLabels = "Štítok tvoria písmená bez diakritiky, číslice a _ a nesmie to byť alertname, severity ani project; najviac {n}"
+self = "Sami sebe to urobiť nemôžete: požiadajte iného správcu"
+session = "Môže to urobiť iba prihlásený človek, nie API token"
+setupCode = "Kód nesedí. Použite najnovší z logu hubu."
+setupCodeOld = "Kód vypršal. Vyžiadajte si nový: kazami-hub setup-code"
+setupRequired = "Hub ešte nie je nastavený"
+setupToken = "Zadajte inštalačný kód znova"
+stale = "Medzitým to zmenil niekto iný. Načítajte stránku znova a zopakujte zmenu."
+stepSmall = "Krok je príliš malý: séria by mala viac bodov ako {n}"
+systemRole = "Vstavané roly sa nedajú meniť"
+telegram = "Telegram ešte nie je prepojený"
+tooLarge = "Požiadavka je príliš veľká"
+tooMany = "Povolený počet je najviac {n}"
+unauthorized = "Ak chcete pokračovať, prihláste sa"
+validation = "Skontrolujte polia formulára"
+value = "Táto hodnota nie je dovolená"
+
+[err.actions]
+agent = "Ovládanie kontajnerov je na tomto serveri vypnuté. Zapnúť sa dá iba tam: KAZAMI_ACTIONS=true pre agenta."
+busy = "S týmto kontajnerom už prebieha iná akcia. Chvíľu počkajte."
+failed = "Nepodarilo sa: {reason}"
+label = "Vlastník kontajnera zakázal jeho ovládanie: štítok kazami.actions=false"
+offline = "Agent tohto servera nie je pripojený alebo kontajner už neexistuje"
+silent = "Agent príkaz do 10 sekúnd neprevzal. Príkaz je zrušený, s kontajnerom sa nič nestalo."
+slow = "Agentovi to trvá dlhšie ako zvyčajne. Sledujte stav kontajnera."
+swarm = "Tento kontajner vytvoril Swarm: namiesto zastaveného by hneď spustil nový. Zmeňte samotnú službu."
+
+[err.logStep]
+count = "Za | napíšte, čo počítať: count, avg(pole), p95(pole), top 10 pole"
+field = "Názov poľa chýba alebo sa sem nehodí: „{text}“"
+live = "Metrika nemôže použiť „{text}“: každý nový riadok vidí raz a patrí do jedného projektu"
+many = "V jednom výpočte je toho priveľa: najviac 5 funkcií a za by najviac 4 polia. „{text}“ je už navyše"
+one = "„{text}“ sa sem nehodí: metrika a alert potrebujú za | jednu funkciu, bez every, top, sort a limit"
+short = "Krok {text} je pre toto obdobie prikrátky: krokov môže byť najviac 1 000"
+twice = "„{text}“ už v dopyte je. Môže tam byť iba raz"
+unknown = "Krok „{text}“ neexistuje. Za | môže nasledovať count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort a limit"
+value = "Hodnota „{text}“ sa sem nehodí. Čísla môžu byť od 1 do 1 000, obdobia vyzerajú ako 30s, 5m, 1h, 1d alebo auto"
+
+[llm.fail]
+api = "Na tejto adrese nie je API kompatibilné s OpenAI"
+busy = "Poskytovateľ je preťažený. Skúste to znova o minútu."
+credits = "Na účte u poskytovateľa sa minul kredit"
+cut = "Odpoveď modelu sa prerušila. Skúste to znova."
+key = "Poskytovateľ kľúč neprijal"
+limit = "Poskytovateľ obmedzuje počet požiadaviek. Skúste to znova neskôr."
+long = "Chat je pre tento model už príliš dlhý. Začnite nový."
+model = "Model {model} nie je s týmto kľúčom dostupný"
+rejected = "Poskytovateľ požiadavku odmietol: {text}"
+retention = "Model {model} nefunguje s nastavením uchovávania dát u poskytovateľa. Vyberte iný model."
+status = "Poskytovateľ odpovedal chybou {status}"
+
+[mail]
+footer = "Poslalo Kazami z {hub}"
+linkHint = "Ak tlačidlo nefunguje, skopírujte tento odkaz do prehliadača:"
+raw = "{text}"
+
+[mail.backup]
+button = "Otvoriť nastavenia"
+next = "Hub to skúsi znova podľa plánu. Staršie zálohy zostávajú na svojom mieste."
+subject = "Zálohovanie {hub} zlyhalo"
+text = "Hub sa dvakrát pokúsil vytvoriť zálohu a oba pokusy zlyhali. Posledná príčina:"
+title = "Zálohovanie zlyhalo"
+
+[mail.invite]
+button = "Prijať pozvánku"
+expires = "Odkaz funguje iba raz. Platnosť v dňoch: {days}."
+subject = "Pozvánka do organizácie {org}"
+text = "{name} vás pozýva do organizácie {org} v Kazami, kde sa monitorujú servery a aplikácie."
+title = "Máte pozvánku do organizácie {org}"
+
+[mail.reset]
+button = "Nastaviť heslo"
+ignore = "Ak ste to neboli vy, nemusíte nič robiť: staré heslo platí ďalej."
+subject = "Nové heslo do Kazami"
+text = "Niekto požiadal o zmenu hesla pre {email}. Odkaz platí hodinu a funguje iba raz."
+title = "Nastavte si nové heslo"
+
+[mail.test]
+subject = "Kazami: pošta funguje"
+text = "Toto je skúšobný e-mail. Z tejto adresy budú chodiť pozvánky a odkazy na zmenu hesla."
+title = "Pošta funguje"
+
+[net]
+blocked = "Hub sa k tejto adrese nesmie pripojiť: vedie na samotný server alebo do vyhradenej siete"
+cert = "Certifikát servera neprešiel overením"
+dns = "Adresa {host} sa nenašla. Skontrolujte názov."
+failed = "Pripojenie sa nepodarilo"
+refused = "Server spojenie odmietol. Skontrolujte adresu a port."
+timeout = "Server neodpovedal včas"
+tls = "Zabezpečené spojenie sa nepodarilo nadviazať. Skontrolujte port a šifrovanie."
+
+[notify]
+day = "{n} d"
+hour = "{n} h {m} min"
+lasted = "Trvanie: {time}"
+lines = "Nájdené riadky: {n}"
+linked = "Hotovo: alerty z Kazami budú chodiť sem. Vypnúť ich môžete v profile."
+min = "{n} min"
+more = "A ešte {n}"
+open = "Otvoriť v Kazami"
+
+[notify.err]
+bot = "Token vyzerá inak: 123456789:AAH…"
+chat = "Zadajte názov kanála s @ alebo číslo chatu, napríklad -1001234567890"
+key = "Kľúč nevyzerá správne"
+mailOff = "Organizácia nemá nastavenú poštu"
+noBot = "Organizácia nemá zapnutý žiadny kanál Telegram a osobné správy posiela jeho bot"
+pushover = "Kľúč Pushover má 30 písmen a číslic"
+room = "Zadajte ID miestnosti: začína sa na !"
+source = "Zadajte ID zdroja z jeho adresy v incident.io"
+to = "Zadajte 1 až 20 adries oddelených čiarkou"
+topic = "Písmená, číslice, _ a -, najviac 64 znakov"
+url = "Zadajte úplnú adresu, ktorá sa začína na https://"
+
+[notify.fired]
+many = "Spustené alerty: {n}"
+one = "Spustený · {name}"
+
+[notify.repeated]
+many = "Stále aktívne alerty: {n}"
+one = "Stále aktívny · {name}"
+
+[notify.resolved]
+many = "Vyriešené alerty: {n}"
+one = "Vyriešený · {name}"
+
+[notify.sample]
+name = "Test kanála"
+summary = "Ak toto čítate, notifikácie z Kazami sem prichádzajú."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Organizácia s týmto názvom už existuje"
+slugTaken = "Táto adresa je už obsadená"
+
+[profile.photo]
+broken = "Obrázok sa nepodarilo otvoriť"
+notImage = "Musí to byť obrázok: JPG, PNG alebo WebP"
+tooBig = "Súbor má viac ako 10 MB"
+
+[projects.create]
+nameTaken = "Projekt s týmto názvom už existuje"
+
+[projects.settings]
+alreadyMember = "Tento človek už v projekte je"
+lastOwnerRole = "Jedinému vlastníkovi sa nedá zmeniť rola ani ho odstrániť"
+
+[s3.errors]
+awsKeyId = "Access Key ID má 20 znakov a začína sa na AKIA"
+awsSecret = "AWS Secret Access Key má 40 znakov"
+bucketChars = "Malé písmená, číslice, bodky a spojovníky; na začiatku a na konci písmeno alebo číslica"
+bucketLength = "Názov bucketu musí mať 3 až 63 znakov"
+bucketRequired = "Zadajte bucket"
+doubleDot = "Dve bodky za sebou nie sú dovolené"
+endpoint = "Adresa ako https://s3.example.com alebo http://minio:9000, bez cesty"
+ipLike = "Názov nesmie vyzerať ako IP adresa"
+keyIdRequired = "Zadajte Access Key ID"
+kmsKeyId = "ARN kľúča, ID kľúča alebo alias/názov"
+prefix = "Bez „/“ na začiatku a bez „..“"
+r2AccountId = "Account ID má 32 znakov (0–9, a–f), nájdete ho na úvodnej stránke R2"
+r2BucketChars = "R2 dovoľuje malé písmená, číslice a spojovníky"
+r2KeyId = "Access Key ID tokenu R2 má 32 znakov (0–9, a–f)"
+r2Secret = "Tajný kľúč tokenu R2 má 64 znakov (0–9, a–f)"
+region = "Zadajte región; ak na ňom poskytovateľovi nezáleží, použite us-east-1"
+secretRequired = "Doplňte Secret Access Key"
+secretShort = "Tajný kľúč je príliš krátky"
+
+[s3.fail]
+clock = "Hodiny hubu a úložiska sa líšia. Skontrolujte čas na serveri."
+content = "Prečítané dáta sa nezhodujú so zapísanými"
+credentials = "Kľúče nie sú platné"
+denied = "Kľúčom chýbajú oprávnenia: treba zápis, čítanie a mazanie"
+noBucket = "Bucket {bucket} sa nenašiel"
+region = "Bucket je v inom regióne"
+status = "Úložisko odpovedalo {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Vložte kľúč"
+keyPrefix = "Kľúče {provider} sa začínajú na „{prefix}“"
+keyShort = "Kľúč je príliš krátky. Neskopírovala sa iba časť?"
+keySpaces = "Kľúč nesmie obsahovať medzery"
+
+[settings.data]
+alreadyRunning = "Zálohovanie už prebieha"
+noStorage = "Najprv nastavte úložisko záloh"
+
+[settings.orgs]
+onlyOne = "Je to vaša jediná organizácia."
+ownerCantLeave = "Vlastník nemôže odísť, najprv preveďte vlastníctvo."
+
+[settings.roles]
+taken = "Taká rola už existuje"
+
+[settings.security]
+badIps = "Nie je to adresa ani podsieť: {list}"
+lockout = "SSO nie je nastavené alebo otestované: bez prihlásenia heslom sa do Kazami nikto nedostane."
+
+[settings.sso]
+errFingerprint = "Zadajte odtlačok SHA-256: 64 hexadecimálnych číslic"
+errGroup = "Zadajte názov skupiny"
+errGroupTwice = "Skupina „{group}“ je v zozname dvakrát"
+errIssuer = "Issuer sa musí začínať na https://"
+errMetadata = "Zadajte URL metadát IdP (https://…)"
+errSecret = "Client secret nie je nastavený"
+incomplete = "Pred testom vyplňte údaje o spojení"
+needsTest = "Najprv otestujte spojenie, inak sa prihlásia iba vlastníci"
+noOwner = "Rolu vlastníka cez SSO prideliť nemožno"
+onlyWay = "Heslá sú v sekcii Zabezpečenie vypnuté, prihlásiť sa dá teda iba cez SSO. Najprv heslá zapnite."
+secretAgain = "Adresa poskytovateľa sa zmenila, zadajte client secret znova"
+samlHttps = "SAML funguje iba s verejnou adresou na https://"
+
+[setup]
+agentKey = "Server hubu"
+
+[setup.ai]
+baseUrlErr = "URL sa musí začínať na http:// alebo https://"
+
+[setup.org]
+nameErr = "Názov musí mať 2 až 60 znakov"
+slugErr = "Písmená bez diakritiky, číslice a spojovníky, 2 až 40 znakov"
+
+[setup.owner]
+emailErr = "Skontrolujte e-mailovú adresu"
+nameErr = "Zadajte meno"
+passwordErr = "Heslo je príliš krátke, minimálny počet znakov: {n}"
+
+[setup.signin]
+clientIdErr = "Zadajte Client ID"
+issuerErr = "URL sa musí začínať na https://"
+secretErr = "Client secret má menej ako 8 znakov"
+
+[smtp]
+hubOwner = "Tento server posiela odkazy na zmenu hesla všetkým na hube, preto ho môžu meniť iba vlastníci prvej organizácie"
+failAuth = "Server neprijal používateľské meno a heslo"
+failFrom = "Server nedovoľuje posielať z tejto adresy"
+failNoAuth = "Server nepodporuje prihlásenie heslom"
+failSend = "Server e-mail neprijal"
+failStartTLS = "Server na tomto porte nepodporuje STARTTLS"
+failTo = "Server neprijal príjemcu"
+fromErr = "Skontrolujte adresu odosielateľa"
+hostErr = "Zadajte adresu servera, napríklad smtp.company.com"
+passwordAgain = "Adresa servera sa zmenila, zadajte heslo znova"
+passwordErr = "Zadajte heslo k tomuto používateľskému menu"
+portErr = "Port musí byť v rozsahu 1 až 65535"
+testOff = "Najprv zapnite poštu"
+
+[sources.err]
+address = "Zadajte adresu v tvare {example}"
+noExporter = "Tento agent sa k takému programu nevie pripojiť: nemá preň exportér"
+secretFile = "Zadajte názov súboru v /etc/kazami/secrets bez priečinkov, napríklad shop-db"
+hostOff = "Čítanie programov je na tomto hoste zakázané: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "Agent na tomto hoste je na to príliš starý, aktualizujte ho"
+secretAgain = "Adresa servera sa zmenila, zadajte heslo alebo token znova"
+sendersHub = "Port pre syslog je spoločný pre všetky organizácie, adresy zariadení tu preto priraďujú iba vlastníci prvej organizácie"
+sendersWide = "Sieť širšiu ako /24 (/64 pre IPv6) môže zadať iba ten, kto spravuje zdroje celej organizácie"
+sendersTaken = "Adresy v {net} už patria zdroju, ku ktorému nemáte prístup"
+senders = "Zadajte IP adresy alebo siete odosielateľov, napríklad 10.0.4.12 alebo 10.0.4.0/24"
+url = "Zadajte adresu v tvare http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "Poskytovateľ neprijíma prihlásenie cez HTTP-Redirect"
+certificate = "V metadátach nie je podpisový certifikát"
+client = "Poskytovateľ neprijal client ID alebo client secret"
+discovery = "Poskytovateľ nevrátil svoj popis OpenID Connect (stav {status}). Skontrolujte issuer."
+endpoints = "V popise poskytovateľa chýbajú potrebné adresy"
+fingerprint = "Certifikát v metadátach nezodpovedá odtlačku"
+issuer = "Poskytovateľ sa označuje inak: {issuer}"
+keys = "Podpisové kľúče poskytovateľa sa nepodarilo prečítať"
+metadata = "Metadáta poskytovateľa sa nepodarilo prečítať. Skontrolujte adresu."
+
+[updates]
+off = "Kontrola nových verzií je vypnutá parametrom --no-update-check"
+
+[checks]
+off = "Kontroly sú na tomto hube vypnuté"
+
+[checks.err]
+off = "Kontroly sú vypnuté: zapnúť ich môže vlastník hubu v nastaveniach dát"
+pageOff = "Táto stavová stránka je vypnutá"
+hostOff = "Kontroly sú na tomto hoste zakázané: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "Agent na tomto hoste je na to príliš starý, aktualizujte ho"
+name = "Kontrola s týmto názvom už existuje"
+slug = "Písmená bez diakritiky, číslice a spojovníky, napríklad shop"
+slugTaken = "Táto adresa je už obsadená"
+status = "Kódy oddelené čiarkou, napríklad 200,301 alebo 200-399"
+
+[clusters]
+off = "Klastre sú na tomto hube vypnuté"
+
+[clusters.err]
+off = "Klastre sú vypnuté: zapnúť ich môže vlastník hubu v nastaveniach dát"
+name = "Klaster s týmto názvom už existuje"
+
+[checks.err.target]
+http = "Zadajte adresu, napríklad https://shop.example.com"
+tcp = "Zadajte adresu a port, napríklad db.example.com:5432"
+ping = "Zadajte názov alebo IP adresu, napríklad 10.0.2.15"
+dns = "Zadajte názov domény, napríklad example.com"

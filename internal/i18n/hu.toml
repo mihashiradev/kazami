@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "A szervezet ebben a hónapban ${usd} összeget költött a Kazami AI-ra. Mostantól csak a tulajdonosok és az adminisztrátorok kérdezhetnek."
+busy = "A többi kérdésére még készül a válasz: egyszerre legfeljebb {n} lehet"
+daily = "Mára elfogytak a kérdései: naponta legfeljebb {n} lehet"
+empty = "A modell nem válaszolt semmit. Próbálja újra."
+failed = "A hub hibája miatt nem sikerült. A részletek a naplójában vannak."
+interrupted = "A hub újraindult, és a válasz megszakadt. Kérdezze meg újra."
+keyAgain = "A cím megváltozott, adja meg újra a kulcsot"
+noModel = "Nincs modell kiválasztva a Kazami AI-hoz. Egy adminisztrátor a beállításokban választhat."
+notConnected = "Előbb csatlakoztassa ezt a szolgáltatót"
+off = "A Kazami AI ki van kapcsolva. Egy adminisztrátor a beállításokban kapcsolhatja be."
+refused = "A modell nem válaszolt erre a kérdésre. Próbálja másképp megfogalmazni."
+slow = "A modell túl sokáig gondolkodott. Próbálja újra, vagy szűkítse a kérdést."
+tooLong = "A válasz nem fért bele. Szűkítse a kérdést."
+
+[alerts.builtin.backup]
+name = "Nincs friss mentés a hubról"
+summary = "Az utolsó mentés nem sikerült, vagy nem készült el időben. Az ok a Beállítások → Adatok és mentések oldalon látható."
+
+[alerts.builtin.cert]
+name = "A hub tanúsítványa nem újul meg"
+summary = "Hátralévő napok: {{value}}. Utána a böngészők és az ügynökök nem fognak megbízni a hubban. A 80-as és a 443-as portnak nyitva kell lennie az internet felé, az ok a hub naplójában található."
+
+[alerts.builtin.channel]
+name = "Egy csatorna nem kézbesít"
+summary = "Az utolsó üzenet nem jutott el erre a csatornára: „{{channel}}”."
+
+[alerts.builtin.disk]
+name = "Fogy a hub lemezterülete"
+summary = "A Kazami adatait tároló lemez telítettsége: {{value}}. Ha 1 GB-nál kevesebb hely marad, a hub nem fogad több naplót."
+
+[alerts.builtin.ingest]
+name = "A hub elutasít néhány adatot"
+summary = "A hub nem fogad el minden adatot ezzel a kulccsal: „{{key}}”. Az ok a Források oldalon, a kulcs mellett látható."
+
+[alerts.builtin.rule]
+name = "Egy riasztási szabály nem működik"
+summary = "Ez a szabály nem értékelhető ki: „{{rule}}”. Nyissa meg a hiba megtekintéséhez."
+
+[alerts.builtin.store]
+name = "Egy projekt adatai nem nyithatók meg"
+summary = "Ez a tároló nem nyitható meg: {{store}}. Az új adatok nem íródnak ki. Az ok a hub naplójában található."
+
+[alerts.cause]
+no_place = "Nincs megfelelő szerver"
+image = "Az image nem tölthető le"
+exit = "A program hibával leállt"
+oom = "Elfogyott a memória, a rendszer leállította a programot"
+start = "A konténer nem indul el"
+health = "Az állapotellenőrzés sikertelen"
+node = "A szerver nem válaszol"
+other = "Az ok"
+code = ", kód: {n}"
+
+[alerts.starter.disk]
+name = "Majdnem megtelt a lemez"
+summary = "{{host}}: a(z) {{mount}} telítettsége {{value}}"
+
+[alerts.starter.health]
+name = "Sikertelen állapotellenőrzés"
+summary = "{{container}} ({{host}}): az állapotellenőrzés sikertelen"
+
+[alerts.starter.host]
+name = "A gazdagép nem elérhető"
+summary = "Az ügynök nem jelentkezik: {{host}}"
+
+[alerts.starter.memory]
+name = "Fogy a konténer memóriája"
+summary = "{{container}} ({{host}}): a memóriakorlát kihasználtsága {{value}}"
+
+[alerts.starter.restarts]
+name = "Folyton újrainduló konténer"
+summary = "{{container}} ({{host}}): {{value}} újraindulás 15 perc alatt"
+
+[alerts.starter.storage]
+name = "Lemez vagy tömb hibásodott meg"
+summary = "{{device}} ({{host}}) meghibásodott, vagy elvesztette a védelmét"
+
+[alerts.starter.target]
+name = "A program nem ad metrikákat"
+summary = "{{job}} ({{instance}}) nem válaszol"
+
+[alerts.type.check.cert]
+name = "Hamarosan lejár a tanúsítvány"
+summary = "{{check}}: hátralévő napok — {{value}}"
+
+[alerts.type.check.down]
+name = "A cím nem válaszol"
+summary = "{{check}}: {{target}} nem válaszol"
+
+[alerts.type.cluster.crash]
+name = "Folyton összeomló konténer"
+summary = "{{service}} ({{cluster}}): {{value}} összeomlás 10 perc alatt"
+
+[alerts.type.cluster.image]
+name = "Egy image nem tölthető le"
+summary = "{{service}} ({{cluster}}): enélkül nem indul el — {{value}}"
+
+[alerts.type.cluster.job]
+name = "Egy feladat nem sikerült"
+summary = "{{service}} ({{cluster}}): az utolsó futás hibával ért véget"
+
+[alerts.type.cluster.update]
+name = "Elakadt egy frissítés"
+summary = "{{service}} ({{cluster}}): az új verzió nem indul el, a régi működik"
+
+[alerts.type.cluster.volume]
+name = "Megtelik egy kötet"
+summary = "{{volume}} ({{cluster}}): {{value}}% foglalt"
+
+[alerts.type.cluster.node]
+name = "A klaszter egyik szervere nem válaszol"
+summary = "{{node}} ({{cluster}}) nem válaszol"
+
+[alerts.type.cluster.place]
+name = "Nincs szerver egy szolgáltatáshoz"
+summary = "{{service}} ({{cluster}}): helyre vár — {{value}}"
+
+[alerts.type.cluster.service]
+name = "Hiányos szolgáltatás"
+summary = "{{service}} ({{cluster}}): {{value}} konténer hiányzik"
+
+[alerts.type.mysql.cacheLow]
+name = "A MySQL gyakran olvas a lemezről"
+summary = "{{job}}: csak {{value}}% jött a memóriából"
+
+[alerts.type.mysql.connections]
+name = "Fogynak a MySQL kapcsolatai"
+summary = "{{job}}: a kapcsolatok {{value}}%-a foglalt"
+
+[alerts.type.mysql.down]
+name = "A MySQL nem válaszol"
+summary = "{{job}} ({{host}}) nem válaszol, vagy nem engedi be a Kazamit"
+
+[alerts.type.mysql.slow]
+name = "Sok a lassú lekérdezés a MySQL-ben"
+summary = "{{job}}: {{value}} másodpercenként"
+
+[alerts.type.nginx.down]
+name = "Az nginx nem válaszol"
+summary = "{{job}} ({{host}}) nem adja az állapotoldalát"
+
+[alerts.type.nginx.dropped]
+name = "Az nginx kapcsolatokat dob el"
+summary = "{{job}}: {{value}} 5 perc alatt"
+
+[alerts.type.postgres.cacheLow]
+name = "A Postgres gyakran olvas a lemezről"
+summary = "{{job}}: csak {{value}}% jött a memóriából"
+
+[alerts.type.postgres.connections]
+name = "Fogynak a Postgres kapcsolatai"
+summary = "{{job}}: a kapcsolatok {{value}}%-a foglalt"
+
+[alerts.type.postgres.deadlocks]
+name = "Holtpontok a Postgresben"
+summary = "{{job}}: {{value}} 10 perc alatt"
+
+[alerts.type.postgres.down]
+name = "A Postgres nem válaszol"
+summary = "{{job}} ({{host}}) nem válaszol, vagy nem engedi be a Kazamit"
+
+[alerts.type.postgres.longQuery]
+name = "Túl hosszú tranzakció a Postgresben"
+summary = "{{job}}: egy tranzakció {{value}} másodperce fut"
+
+[alerts.type.redis.cacheLow]
+name = "A Redis gyakran nem találja a kulcsokat"
+summary = "{{job}}: a kulcsoknak csak {{value}}%-a volt meg"
+
+[alerts.type.redis.down]
+name = "A Redis nem válaszol"
+summary = "{{job}} ({{host}}) nem válaszol, vagy nem engedi be a Kazamit"
+
+[alerts.type.redis.evicted]
+name = "A Redis kulcsokat dob ki: kevés a memória"
+summary = "{{job}}: {{value}} kidobott kulcs 10 perc alatt"
+
+[alerts.type.redis.memory]
+name = "Fogy a Redis memóriája"
+summary = "{{job}}: a memória {{value}}%-a foglalt"
+
+[auth.err]
+disabled = "A hozzáférés le van tiltva. Forduljon a szervezet adminisztrátorához."
+passwordDisabled = "A jelszavas bejelentkezés ki van kapcsolva: jelentkezzen be SSO-val."
+ssoAccount = "Ezzel a fiókkal SSO-n keresztül lehet bejelentkezni."
+
+[auth.login]
+errEmail = "Adja meg a munkahelyi e-mail-címét"
+
+[auth.sso]
+notFound = "Ehhez a tartományhoz nincs beállítva SSO."
+
+[auth.sso.err]
+denied = "Az identitásszolgáltató nem engedte be a Kazamiba."
+disabled = "A hozzáférés ki van kapcsolva. Forduljon a szervezet adminisztrátorához."
+domain = "A szervezetben nem használhatók ennek a tartománynak az e-mail-címei."
+email = "A szolgáltató nem küldte el az e-mail-címét. Az adminisztrátornak ellenőriznie kell a token mezőit."
+expired = "A bejelentkezés túl sokáig tartott, vagy másik böngészőben kezdődött. Próbálja újra."
+internal = "Nem sikerült bejelentkezni. Próbálja újra."
+ip = "A szervezet erről a címről nem engedi a bejelentkezést."
+noAccount = "A szervezetben senkinek sincs ilyen e-mail-címe. Kérjen meghívót az adminisztrátortól."
+off = "Az SSO itt nincs beállítva."
+otherAccount = "Ehhez az e-mail-címhez már tartozik fiók egy másik szervezetben. Jelentkezzen be oda a szokásos módon, és fogadja el a meghívót."
+provider = "Az identitásszolgáltató nem válaszolt, vagy hibás választ adott. Próbálja újra; ha nem segít, forduljon az adminisztrátorhoz."
+tooMany = "Túl sok próbálkozás. Várjon néhány percet."
+unverified = "A szolgáltató nem igazolja, hogy ez az e-mail-cím az Öné. Erősítse meg nála, vagy kérje meg az adminisztrátort, hogy vegye fel a tartományt az engedélyezettek közé."
+
+[backup]
+skipped = "Ezeknek a projekteknek az adatai nem nyithatók meg, ezért hiányoznak: {projects}. A régi mentéseket nem töröltük."
+
+[backup.fail]
+local = "A hub nem tudta összegyűjteni a mentés adatait. A részletek a naplójában vannak."
+stopped = "A hub a mentés közben leállt"
+
+[dashboards.starter]
+alerts = "Aktív riasztások"
+containerLogs = "Hibák a konténerek naplóiban"
+containersCpu = "Konténerek CPU-ja"
+containersMemory = "Konténerek memóriája"
+containersUp = "Futó konténerek"
+cores = "CPU-magok"
+cpu = "CPU"
+cpuNow = "CPU gazdagépenként, most"
+disks = "Lemezhasználat"
+errors = "Hibák percenként"
+hostLogs = "Hibák és figyelmeztetések"
+load = "Átlagos terhelés (load)"
+maxCpu = "Legterheltebb CPU"
+memory = "Memória"
+network = "Bejövő forgalom"
+ofLimit = "Memória / korlát"
+online = "Online gazdagépek"
+restarts = "Újraindulások egy óra alatt"
+unhealthy = "Sikertelen állapotellenőrzések"
+
+[dashboards.starter.containers]
+description = "A konténerek terhelése, újraindulásai és hibái"
+title = "Konténerek"
+
+[dashboards.starter.host]
+description = "Egy gép részletesen: felül választható ki"
+title = "Gazdagép"
+
+[dashboards.starter.hosts]
+description = "Mi történik az összes gépen"
+title = "Összes gazdagép"
+
+[err]
+badRequest = "Hibás formátumú kérés"
+challenge = "Lejárt a kód beírására szánt idő. Jelentkezzen be újra."
+clock = "Ilyen időpont kell: 22:00"
+code = "A kód nem egyezik. Ellenőrizze az időt a telefonján."
+configured = "A hub már be van állítva"
+confirmDownsample = "A választott időnél régebbi pontok helyére átlagok kerülnek, az eredetiek nem hozhatók vissza. Erősítse meg a módosítást."
+confirmName = "A név nem egyezik"
+confirmRetention = "Az új időnél régebbi adatok törlődnek. Erősítse meg a módosítást."
+credentials = "Hibás e-mail-cím vagy jelszó"
+csrf = "A kérést elutasítottuk: nem a Kazami oldaláról érkezett. Töltse újra az oldalt."
+dashVars = "Ellenőrizze a változókat: a név latin betűkből, számjegyekből és „_” jelből áll, és egyedi; a „window” foglalt"
+domains = "Ilyen tartományokat adjon meg: company.com"
+emails = "Ellenőrizze ezeket a címeket: {list}"
+fileOther = "Ez a fájl nem tartalmaz Kazami- vagy Grafana-irányítópultokat"
+fileNewer = "A fájl újabb Kazamiból származik: a formátuma {version}, ez a hub ezt olvassa: {known}. Frissítse a hubot"
+fileBig = "A fájl nagyobb 1 MB-nál. Töltse le egyenként az irányítópultokat"
+fileTop = "A Kazami ezen verziója nem ismeri ezt a mezőt: {field}"
+fileField = "„{title}” irányítópult: a Kazami ezen verziója nem ismeri ezt a mezőt: {field}"
+fileWrong = "„{title}” irányítópult: hibás mező: {field}"
+fileType = "„{title}” irányítópult: a(z) „{widget}” widget típusát ({type}) a Kazami ezen verziója nem ismeri"
+filePreset = "„{title}” irányítópult: a(z) „{widget}” widget kész metrikáját ({id}) a Kazami ezen verziója nem ismeri"
+fileWidgets = "„{title}” irányítópult: legfeljebb {n} widget lehet"
+forbidden = "Ehhez nincs joga"
+internal = "Valami elromlott a hubban. A részletek a naplójában vannak."
+inviteLogin = "Ehhez a címhez már tartozik fiók: {email}. Jelentkezzen be, és nyissa meg újra a hivatkozást."
+ip = "A szervezet erről a címről nem fogad kapcsolatot"
+ipSelf = "A saját címe ({ip}) nincs a listán, így elveszítené a hozzáférését"
+logPath = "Teljes útvonal kell, például /var/log/nginx/access.log. A * és a ? maszk legfeljebb három részében szerepelhet"
+logPathTwice = "Ez az útvonal már szerepel a listán"
+patternFields = "A sor 1–20 részét nevezze el, például így: <ip> - <status>"
+patternName = "Egy név kétszer szerepel, vagy egy szokásos mezőé, mint a level vagy a host. Válasszon másikat"
+patternNear = "Hagyjon szöveget két rész között: enélkül nem tudni, hol ér véget az első"
+ssoRequired = "Ebbe a szervezetbe csak a saját SSO-ján keresztül lehet belépni. Jelentkezzen be azzal"
+inviteViewer = "A meghívott a teljes szervezet megtekintője lenne, Önnek viszont nincs ilyen hozzáférése. Kérje meg a szervezet egyik adminisztrátorát"
+keyActive = "Előbb vonja vissza a kulcsot"
+lastOwner = "Az egyetlen tulajdonos nem fokozható le, nem tiltható le és nem távolítható el"
+link = "A hivatkozás nem működik: lejárt, vagy már felhasználták"
+logGroups = "Túl sok a csoport az időbeli megjelenítéshez. Válasszon rövidebb időszakot vagy hosszabb lépésközt, vagy számoljon every nélkül"
+logHeavy = "A lekérdezéshez túl sok memória kell. Válasszon rövidebb időszakot, vagy adjon hozzá szűrőt"
+logRegexp = "Hiba van a reguláris kifejezésben: /{text}/"
+logTerms = "A lekérdezés túl hosszú: legfeljebb 50 részből állhat"
+logWithout = "Legfeljebb {n} szót vagy kifejezést adjon meg, egyenként legfeljebb {len} karakterrel"
+logWords = "1–{n} szót vagy kifejezést adjon meg, egyenként legfeljebb {len} karakterrel"
+logTimeout = "A keresés 30 másodpercnél tovább tartott. Válasszon rövidebb időszakot, vagy egész szót, előtte * nélkül"
+traceConds = "A lekérdezés túl hosszú: legfeljebb 20 feltétel lehet"
+traceValue = "A > és a < jellel csak számok és időtartamok hasonlíthatók össze, például duration:>500ms"
+traceTimeout = "A nyomkövetések keresése 30 másodpercnél tovább tartott. Válasszon rövidebb időszakot, vagy adjon meg szolgáltatást"
+traceHeavy = "A lekérdezéshez túl sok memória kell. Válasszon rövidebb időszakot, vagy adjon meg szolgáltatást"
+traceNotFound = "Nincs ilyen azonosítójú nyomkövetés. Lehet, hogy lejárt a megőrzési ideje, vagy olyan projekthez tartozik, amelyet nem láthat"
+long = "Legfeljebb {n} karakter lehet"
+mailOff = "Ezen a hubon nincs beállítva levelezés. Új jelszót egy adminisztrátor adhat meg Önnek."
+matcher = "Ellenőrizze a feltételeket: a címke nevét, az összehasonlítást és a reguláris kifejezést"
+members = "Már a szervezet tagja: {list}"
+mfaOff = "A második faktor nincs bekapcsolva"
+mfaOn = "A második faktor már be van kapcsolva"
+mfaOtherOrgs = "Ez a személy olyan szervezeteknek is tagja, ahol Ön nem kezelheti a felhasználókat. A második faktort csak az összes szervezetének adminisztrátora állíthatja vissza."
+mfaPolicy = "A szervezet megköveteli a második faktort, ezért nem kapcsolható ki"
+mfaSetup = "A szervezet megköveteli a második faktort. A folytatáshoz állítsa be."
+mfaStart = "Kezdje elölről: az alkalmazáshoz való kód lejárt"
+metricName = "Latin betűk, számjegyek és _ megengedett, az első karakter nem lehet számjegy"
+metricTaken = "Ezt a nevet már egy másik metrika használja"
+name = "A név 1–{n} karakter lehet"
+notFound = "Nem található"
+password = "Hibás jelszó"
+passwordLong = "A jelszó hosszabb {n} karakternél"
+passwordSame = "Az új jelszó megegyezik a régivel"
+projectHosts = "A projektben gazdagépek vannak. Előbb helyezze át vagy távolítsa el őket."
+query = "Hibás lekérdezés: {text}"
+queryBusy = "A hub más lekérdezésekkel van elfoglalva. Próbálja újra néhány másodperc múlva."
+queryHeavy = "A lekérdezés túl sok pontot olvas. Válasszon rövidebb időszakot, vagy adjon hozzá szűrőt."
+queryTimeout = "A lekérdezés 30 másodpercnél tovább tartott. Válasszon rövidebb időszakot, vagy adjon hozzá szűrőt."
+range = "{min} és {max} között"
+rateLimited = "Túl sok próbálkozás. Várjon {minutes} percet."
+raw = "{text}"
+required = "Töltse ki ezt a mezőt"
+ruleLabels = "A címke latin betűkből, számjegyekből és _ jelből áll, és nem lehet alertname, severity vagy project; legfeljebb {n} lehet"
+self = "Ezt saját magával nem teheti meg: kérjen meg egy másik adminisztrátort"
+session = "Ezt csak bejelentkezett felhasználó teheti meg, API-token nem"
+setupCode = "A kód nem egyezik. Használja a hub naplójában lévő legutolsót."
+setupCodeOld = "A kód lejárt. Kérjen újat: kazami-hub setup-code"
+setupRequired = "A hub még nincs beállítva"
+setupToken = "Írja be újra a beállítási kódot"
+stale = "Ezt közben valaki más módosította. Töltse újra az oldalt, és próbálja újra."
+stepSmall = "Túl kicsi a lépésköz: egy idősorban több mint {n} pont lenne"
+systemRole = "A beépített szerepkörök nem módosíthatók"
+telegram = "A Telegram még nincs összekapcsolva"
+tooLarge = "A kérés túl nagy"
+tooMany = "Legfeljebb {n} lehet"
+unauthorized = "A folytatáshoz jelentkezzen be"
+validation = "Ellenőrizze az űrlap mezőit"
+value = "Ez az érték nem megengedett"
+
+[err.actions]
+agent = "Ezen a szerveren ki van kapcsolva a konténerek vezérlése. Csak ott kapcsolható be: KAZAMI_ACTIONS=true az ügynöknél."
+busy = "Ezzel a konténerrel már folyamatban van egy művelet. Várjon egy kicsit."
+failed = "Nem sikerült: {reason}"
+label = "A konténer tulajdonosa megtiltotta a vezérlését: kazami.actions=false címke"
+offline = "A szerver ügynöke nincs csatlakozva, vagy a konténer már nem létezik"
+silent = "Az ügynök 10 másodpercen belül nem vette át az utasítást. Visszavontuk, a konténerrel nem történt semmi."
+slow = "Az ügynöknek a szokásosnál több idő kell. Figyelje a konténer állapotát."
+swarm = "Ezt a konténert a Swarm hozta létre: a leállított helyett azonnal újat indítana. Magát a szolgáltatást módosítsa."
+
+[err.logStep]
+count = "A | után írja oda, mit számoljon: count, avg(field), p95(field), top 10 field"
+field = "Itt hiányzik egy mező neve, vagy nem illik ide: „{text}”"
+live = "Metrikában ez nem használható: „{text}”. A metrika minden új sort egyszer néz meg, és egy projekthez tartozik"
+many = "Túl sok egy számláláshoz: legfeljebb 5 függvény és a by után legfeljebb 4 mező lehet. Ez már sok: „{text}”"
+one = "Ez nem illik ide: „{text}”. Metrikához és riasztáshoz egyetlen függvény kell a | után, every, top, sort és limit nélkül"
+short = "A lépésköz ({text}) túl rövid ehhez az időszakhoz: legfeljebb 1000 lépés lehet"
+twice = "Ez már szerepel a lekérdezésben: „{text}”. Csak egyszer állhat benne"
+unknown = "Nincs ilyen lépés: „{text}”. A | után ezek állhatnak: count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort és limit"
+value = "Ez az érték nem illik ide: „{text}”. A számok 1 és 1000 közöttiek, az időközök ilyenek: 30s, 5m, 1h, 1d vagy auto"
+
+[llm.fail]
+api = "Ezen a címen nincs OpenAI-kompatibilis API"
+busy = "A szolgáltató túlterhelt. Próbálja újra egy perc múlva."
+credits = "Elfogyott a keret a szolgáltatónál lévő fiókon"
+cut = "A modell válasza megszakadt. Próbálja újra."
+key = "A szolgáltató nem fogadta el a kulcsot"
+limit = "A szolgáltató korlátozza a kérések számát. Próbálja újra később."
+long = "A csevegés túl hosszú lett ennek a modellnek. Kezdjen újat."
+model = "Ezzel a kulccsal nem érhető el ez a modell: {model}"
+rejected = "A szolgáltató elutasította a kérést: {text}"
+retention = "Ez a modell nem működik a szolgáltatónál megadott adatmegőrzési beállításokkal: {model}. Válasszon másikat."
+status = "A szolgáltató hibával válaszolt, kód: {status}"
+
+[mail]
+footer = "Küldte: Kazami, {hub}"
+linkHint = "Ha a gomb nem működik, másolja ezt a hivatkozást a böngészőbe:"
+raw = "{text}"
+
+[mail.backup]
+button = "Beállítások megnyitása"
+next = "A hub az ütemezés szerint újra próbálkozik. A régebbi mentések a helyükön maradnak."
+subject = "Nem sikerült a mentés: {hub}"
+text = "A hub kétszer próbált mentést készíteni, és egyszer sem sikerült. Az utolsó ok:"
+title = "Nem sikerült a mentés"
+
+[mail.invite]
+button = "Meghívó elfogadása"
+expires = "A hivatkozás {days} napig működik, és csak egyszer."
+subject = "Meghívó ide: {org}"
+text = "{name} meghívja Önt a(z) {org} szervezetbe a Kazamiban, ahol szervereket és alkalmazásokat figyelnek."
+title = "Meghívást kapott ide: {org}"
+
+[mail.reset]
+button = "Jelszó megadása"
+ignore = "Ha nem Ön kérte, nincs teendője: a régi jelszó továbbra is működik."
+subject = "Új jelszó a Kazamihoz"
+text = "Valaki a jelszó módosítását kérte ehhez a fiókhoz: {email}. A hivatkozás egy óráig működik, és csak egyszer."
+title = "Új jelszó megadása"
+
+[mail.test]
+subject = "Kazami: a levelezés működik"
+text = "Ez egy tesztlevél. A meghívók és a jelszóhoz szükséges hivatkozások erről a címről fognak érkezni."
+title = "A levelezés működik"
+
+[net]
+blocked = "A hub nem csatlakozhat ehhez a címhez: magára a szerverre vagy egy fenntartott hálózatba vezet"
+cert = "A szerver tanúsítványának ellenőrzése nem sikerült"
+dns = "Ez a név nem található: {host}. Ellenőrizze."
+failed = "Nem sikerült csatlakozni"
+refused = "A szerver elutasította a kapcsolatot. Ellenőrizze a címet és a portot."
+timeout = "A szerver nem válaszolt időben"
+tls = "Nem sikerült biztonságos kapcsolatot létesíteni. Ellenőrizze a portot és a titkosítást."
+
+[notify]
+day = "{n} nap"
+hour = "{n} óra {m} perc"
+lasted = "Időtartam: {time}"
+lines = "Talált sorok: {n}"
+linked = "Kész: ide fognak érkezni a Kazami riasztásai. A profiljában kapcsolhatja ki őket."
+min = "{n} perc"
+more = "És még {n}"
+open = "Megnyitás a Kazamiban"
+
+[notify.err]
+bot = "A token másképp néz ki: 123456789:AAH…"
+chat = "Adjon meg egy @ jellel kezdődő csatornanevet vagy egy csevegésazonosítót, például -1001234567890"
+key = "A kulcs nem tűnik jónak"
+mailOff = "A szervezet levelezése nincs beállítva"
+noBot = "A szervezetnek nincs bekapcsolt Telegram-csatornája, a személyes üzeneteket pedig annak botja küldi"
+pushover = "A Pushover kulcsa 30 betűből és számjegyből áll"
+room = "Adja meg a szoba azonosítóját: ! jellel kezdődik"
+source = "Adja meg a forrás azonosítóját az incident.io-címéből"
+to = "1–20 címet adjon meg, vesszővel elválasztva"
+topic = "Betűk, számjegyek, _ és -, legfeljebb 64 karakter"
+url = "Adja meg a teljes címet, https:// előtaggal"
+
+[notify.fired]
+many = "Aktív riasztások: {n}"
+one = "Riasztás · {name}"
+
+[notify.repeated]
+many = "Továbbra is aktív riasztások: {n}"
+one = "Továbbra is aktív · {name}"
+
+[notify.resolved]
+many = "Megszűnt riasztások: {n}"
+one = "Megszűnt · {name}"
+
+[notify.sample]
+name = "A csatorna ellenőrzése"
+summary = "Ha ezt olvassa, ide megérkeznek a Kazami értesítései."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Már van ilyen nevű szervezet"
+slugTaken = "Ez a cím már foglalt"
+
+[profile.photo]
+broken = "A kép nem nyitható meg"
+notImage = "Csak kép lehet: JPG, PNG vagy WebP"
+tooBig = "A fájl nagyobb 10 MB-nál"
+
+[projects.create]
+nameTaken = "Már van ilyen nevű projekt"
+
+[projects.settings]
+alreadyMember = "Ez a személy már tagja a projektnek"
+lastOwnerRole = "Az egyetlen tulajdonos nem fokozható le és nem távolítható el"
+
+[s3.errors]
+awsKeyId = "Az Access Key ID 20 karakter, és AKIA az eleje"
+awsSecret = "Az AWS Secret Access Key 40 karakter"
+bucketChars = "Kisbetűk, számjegyek, pontok és kötőjelek; betűvel vagy számjeggyel kell kezdődnie és végződnie"
+bucketLength = "A bucket neve 3–63 karakter lehet"
+bucketRequired = "Adjon meg bucketet"
+doubleDot = "Nem állhat két pont egymás után"
+endpoint = "Ilyen cím kell: https://s3.example.com vagy http://minio:9000, útvonal nélkül"
+ipLike = "A név nem hasonlíthat IP-címre"
+keyIdRequired = "Adja meg az Access Key ID értékét"
+kmsKeyId = "A kulcs ARN-je, azonosítója vagy alias/név"
+prefix = "Nem kezdődhet „/” jellel, és nem lehet benne „..”"
+r2AccountId = "Az Account ID 32 karakter (0–9, a–f), az R2 áttekintő oldalán látható"
+r2BucketChars = "Az R2 kisbetűket, számjegyeket és kötőjelet enged"
+r2KeyId = "Az R2-token Access Key ID értéke 32 karakter (0–9, a–f)"
+r2Secret = "Az R2-token titka 64 karakter (0–9, a–f)"
+region = "Adjon meg régiót; ha a szolgáltatónak mindegy, legyen us-east-1"
+secretRequired = "Adjon meg egy Secret Access Key értéket"
+secretShort = "A titok túl rövid"
+
+[s3.fail]
+clock = "A hub és a tárhely órája eltér. Ellenőrizze a szerver idejét."
+content = "A visszaolvasott adat eltér a kiírttól"
+credentials = "A kulcsok érvénytelenek"
+denied = "A kulcsoknak nincs elég joguk: írás, olvasás és törlés kell"
+noBucket = "A bucket nem található: {bucket}"
+region = "A bucket másik régióban van"
+status = "A tárhely válasza: {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Illessze be a kulcsot"
+keyPrefix = "A(z) {provider} kulcsai így kezdődnek: „{prefix}”"
+keyShort = "A kulcs túl rövid: talán csak egy részét másolta ki?"
+keySpaces = "A kulcsban nem lehet szóköz"
+
+[settings.data]
+alreadyRunning = "Már folyamatban van egy mentés"
+noStorage = "Előbb állítsa be a mentések tárhelyét"
+
+[settings.orgs]
+onlyOne = "Ez az egyetlen szervezete."
+ownerCantLeave = "A tulajdonos nem léphet ki: előbb adja át a tulajdonjogot."
+
+[settings.roles]
+taken = "Már van ilyen szerepkör"
+
+[settings.security]
+badIps = "Nem cím és nem alhálózat: {list}"
+lockout = "Az SSO nincs beállítva vagy tesztelve: jelszavas bejelentkezés nélkül senki sem tud belépni a Kazamiba."
+
+[settings.sso]
+errFingerprint = "SHA-256 ujjlenyomatot adjon meg: 64 hexadecimális számjegy"
+errGroup = "Adja meg a csoport nevét"
+errGroupTwice = "Ez a csoport kétszer szerepel: „{group}”"
+errIssuer = "Az Issuer https:// előtaggal kezdődjön"
+errMetadata = "Adja meg az IdP metaadatainak címét (https://…)"
+errSecret = "Nincs megadva a Client secret"
+incomplete = "Az ellenőrzés előtt töltse ki a kapcsolat adatait"
+needsTest = "Előbb ellenőrizze a kapcsolatot, különben csak a tulajdonosok tudnak majd belépni"
+noOwner = "A tulajdonosi szerepkör nem adható meg SSO-n keresztül"
+onlyWay = "A jelszavak a Biztonság oldalon ki vannak kapcsolva, ezért csak SSO-val lehet belépni. Előbb kapcsolja be a jelszavakat."
+secretAgain = "A szolgáltató címe megváltozott, adja meg újra a titkot"
+samlHttps = "A SAML csak nyilvános https:// címmel működik"
+
+[setup]
+agentKey = "A hub szervere"
+
+[setup.ai]
+baseUrlErr = "A cím http:// vagy https:// előtaggal kezdődjön"
+
+[setup.org]
+nameErr = "A név 2–60 karakter lehet"
+slugErr = "Latin betűk, számjegyek és kötőjelek, 2–40 karakter"
+
+[setup.owner]
+emailErr = "Ellenőrizze az e-mail-címet"
+nameErr = "Adjon meg nevet"
+passwordErr = "A jelszó rövidebb {n} karakternél"
+
+[setup.signin]
+clientIdErr = "Adja meg a Client ID értékét"
+issuerErr = "A cím https:// előtaggal kezdődjön"
+secretErr = "A titok rövidebb 8 karakternél"
+
+[smtp]
+hubOwner = "Ez a szerver küldi a jelszó-visszaállító hivatkozásokat a hub összes felhasználójának, ezért csak az első szervezet tulajdonosai módosíthatják"
+failAuth = "A szerver nem fogadta el a felhasználónevet és a jelszót"
+failFrom = "A szerver nem engedi a küldést erről a címről"
+failNoAuth = "A szerver nem támogatja a jelszavas bejelentkezést"
+failSend = "A szerver nem fogadta el a levelet"
+failStartTLS = "A szerver ezen a porton nem támogatja a STARTTLS-t"
+failTo = "A szerver nem fogadta el a címzettet"
+fromErr = "Ellenőrizze a feladó címét"
+hostErr = "Adja meg a szerver címét, például smtp.company.com"
+passwordAgain = "A szerver címe megváltozott, adja meg újra a jelszót"
+passwordErr = "Adja meg az ehhez a felhasználónévhez tartozó jelszót"
+portErr = "A port 1 és 65535 közötti szám lehet"
+testOff = "Előbb kapcsolja be a levelezést"
+
+[sources.err]
+address = "Ilyen cím kell: {example}"
+noExporter = "Ez az ügynök nem tud ilyen programhoz csatlakozni: nincs hozzá exportere"
+secretFile = "Adja meg egy fájl nevét az /etc/kazami/secrets mappában, mappák nélkül, például shop-db"
+hostOff = "Ezen a gazdagépen tiltott a programok metrikáinak begyűjtése: KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "Ehhez túl régi a gazdagépen futó ügynök, frissítse"
+secretAgain = "A szerver címe megváltozott, adja meg újra a jelszót vagy a tokent"
+sendersHub = "A syslog portját az összes szervezet közösen használja, ezért itt csak az első szervezet tulajdonosai rendelhetnek hozzá eszközcímeket"
+sendersWide = "A /24-nél tágabb hálózatot (IPv6 esetén /64) csak az adhat meg, aki a teljes szervezet forrásait kezeli"
+sendersTaken = "A hálózat ({net}) címei már egy olyan forráshoz tartoznak, amelyhez nincs hozzáférése"
+senders = "Adja meg a feladók IP-címeit vagy hálózatait, például 10.0.4.12 vagy 10.0.4.0/24"
+url = "Ilyen cím kell: http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "A szolgáltató nem fogadja el a HTTP-Redirect bejelentkezéseket"
+certificate = "A metaadatokban nincs aláíró tanúsítvány"
+client = "A szolgáltató nem fogadta el a client ID vagy a client secret értékét"
+discovery = "A szolgáltató nem adta vissza az OpenID Connect leírását (státusz: {status}). Ellenőrizze az Issuer mezőt."
+endpoints = "A szolgáltató leírásából hiányoznak a szükséges címek"
+fingerprint = "A metaadatokban lévő tanúsítvány nem egyezik az ujjlenyomattal"
+issuer = "A szolgáltató másképp nevezi magát: {issuer}"
+keys = "Nem sikerült beolvasni a szolgáltató aláíró kulcsait"
+metadata = "Nem sikerült beolvasni a szolgáltató metaadatait. Ellenőrizze a címet."
+
+[updates]
+off = "A frissítések keresését a --no-update-check kapcsolja ki"
+
+[checks]
+off = "Ezen a hubon ki vannak kapcsolva az ellenőrzések"
+
+[checks.err]
+off = "Az ellenőrzések ki vannak kapcsolva: a hub tulajdonosa az adatbeállításokban kapcsolhatja be őket"
+pageOff = "Ez az állapotoldal ki van kapcsolva"
+hostOff = "Ezen a gazdagépen tiltva vannak az ellenőrzések: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "Ehhez túl régi a gazdagépen futó ügynök, frissítse"
+name = "Már van ilyen nevű ellenőrzés"
+slug = "Latin betűk, számjegyek és kötőjelek, például shop"
+slugTaken = "Ez a cím már foglalt"
+status = "Vesszővel elválasztott kódok, például 200,301 vagy 200-399"
+
+[clusters]
+off = "Ezen a hubon ki vannak kapcsolva a klaszterek"
+
+[clusters.err]
+off = "A klaszterek ki vannak kapcsolva: a hub tulajdonosa az adatbeállításokban kapcsolhatja be őket"
+name = "Már van ilyen nevű klaszter"
+
+[checks.err.target]
+http = "Ilyen címet adjon meg: https://shop.example.com"
+tcp = "Ilyen címet és portot adjon meg: db.example.com:5432"
+ping = "Nevet vagy IP-címet adjon meg, például 10.0.2.15"
+dns = "Tartománynevet adjon meg, például example.com"

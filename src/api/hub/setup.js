@@ -26,7 +26,7 @@ export const setupBackend = {
     const { org, owner } = draft
     const body = {
       org: { name: org.name, slug: org.slug, timezone: org.timezone, timeFormat: org.timeFormat },
-      owner: { name: owner.name, email: owner.email, password: secrets.password, lang: /** @type {'ru' | 'uk' | 'en'} */ (locale) },
+      owner: { name: owner.name, email: owner.email, password: secrets.password, lang: /** @type {any} */ (locale) },
       traces: draft.traces,
       checks: draft.checks,
       clusters: draft.clusters,

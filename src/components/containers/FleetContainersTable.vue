@@ -136,14 +136,14 @@ const groupCount = (g) =>
 .fct-row {
   display: grid;
   grid-template-columns:
-    minmax(200px, 1.4fr) minmax(120px, 0.7fr) minmax(140px, 1fr) 72px 130px 64px 60px 16px;
+    minmax(180px, 1.4fr) minmax(110px, 0.7fr) minmax(140px, 1fr) 72px 124px 92px 60px 16px;
   align-items: center;
   gap: 16px;
   padding: 0 12px;
 }
 
 .fct.no-host .fct-row {
-  grid-template-columns: minmax(200px, 1.4fr) minmax(140px, 1fr) 72px 130px 64px 60px 16px;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(140px, 1fr) 72px 124px 92px 60px 16px;
 }
 
 .fct-head {

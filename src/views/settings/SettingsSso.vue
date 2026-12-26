@@ -43,7 +43,7 @@ async function saveSecret() {
 }
 const monthsAgo = (ms) => {
   const d = Math.round((Date.now() - ms) / 86400000)
-  return d < 1 ? t('settings.today') : d < 31 ? t('settings.daysAgo', { n: d }) : t('settings.sso.monthsAgo', { n: Math.round(d / 30) })
+  return d < 1 ? t('settings.today') : d < 31 ? t('settings.daysAgo', { n: d }) : t('settings.sso.monthsAgo', Math.round(d / 30))
 }
 
 const { busy: testing, error: testError, run: check } = useAction()

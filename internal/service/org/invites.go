@@ -33,7 +33,7 @@ type InviteInput struct {
 	Role   string   `json:"role"`
 	// Projects are given together with the membership.
 	Projects []core.ProjectGrant `json:"projects,omitempty"`
-	Lang     string              `json:"lang,omitempty" enum:"ru,uk,en" description:"Language of the letter, the language of the sender by default"`
+	Lang     string              `json:"lang,omitempty" enum:"ru,uk,en,cs,de,es,fr,hu,it,nl,pl,pt,ro,sk,sv" description:"Language of the letter, the language of the sender by default"`
 }
 
 // Invite is a sent invitation. The link is returned only when it was not mailed:

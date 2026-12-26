@@ -284,7 +284,7 @@ func (q *Queries) DropQueued(ctx context.Context, arg DropQueuedParams) error {
 }
 
 const getChannel = `-- name: GetChannel :one
-SELECT org_id, id, type, name, config, secret, secret_last4, enabled, send_resolved, lang, created_at, updated_at, version, last_at, last_error FROM channels WHERE org_id = ? AND id = ?
+SELECT org_id, id, type, name, config, secret, secret_last4, enabled, send_resolved, created_at, updated_at, version, last_at, last_error, lang FROM channels WHERE org_id = ? AND id = ?
 `
 
 type GetChannelParams struct {
@@ -305,12 +305,12 @@ func (q *Queries) GetChannel(ctx context.Context, arg GetChannelParams) (Channel
 		&i.SecretLast4,
 		&i.Enabled,
 		&i.SendResolved,
-		&i.Lang,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
 		&i.LastAt,
 		&i.LastError,
+		&i.Lang,
 	)
 	return i, err
 }
@@ -385,7 +385,7 @@ func (q *Queries) GetRoute(ctx context.Context, arg GetRouteParams) (Route, erro
 }
 
 const listChannels = `-- name: ListChannels :many
-SELECT org_id, id, type, name, config, secret, secret_last4, enabled, send_resolved, lang, created_at, updated_at, version, last_at, last_error FROM channels WHERE org_id = ? ORDER BY created_at, id
+SELECT org_id, id, type, name, config, secret, secret_last4, enabled, send_resolved, created_at, updated_at, version, last_at, last_error, lang FROM channels WHERE org_id = ? ORDER BY created_at, id
 `
 
 func (q *Queries) ListChannels(ctx context.Context, orgID string) ([]Channel, error) {
@@ -407,12 +407,12 @@ func (q *Queries) ListChannels(ctx context.Context, orgID string) ([]Channel, er
 			&i.SecretLast4,
 			&i.Enabled,
 			&i.SendResolved,
-			&i.Lang,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
 			&i.LastAt,
 			&i.LastError,
+			&i.Lang,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +487,7 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 }
 
 const listPeopleToNotify = `-- name: ListPeopleToNotify :many
-SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.lang, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, user_prefs.value AS notify, user_telegram.chat_id, user_telegram.channel_id
+SELECT users.id, users.email, users.name, users.title, users.telegram, users.avatar, users.auth, users.password_hash, users.password_changed_at, users.mfa_enabled, users.mfa_secret, users.mfa_pending_secret, users.mfa_last_step, users.recovery_hashes, users.status, users.disabled_at, users.last_seen_at, users.current_org_id, users.created_at, users.updated_at, users.version, users.lang, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, user_prefs.value AS notify, user_telegram.chat_id, user_telegram.channel_id
 FROM org_members JOIN users ON users.id = org_members.user_id JOIN roles ON roles.id = org_members.role_id
 LEFT JOIN user_prefs ON user_prefs.user_id = users.id AND user_prefs.key = 'notify'
 LEFT JOIN user_telegram ON user_telegram.org_id = org_members.org_id AND user_telegram.user_id = users.id
@@ -519,7 +519,6 @@ func (q *Queries) ListPeopleToNotify(ctx context.Context, orgID string) ([]ListP
 			&i.User.Title,
 			&i.User.Telegram,
 			&i.User.Avatar,
-			&i.User.Lang,
 			&i.User.Auth,
 			&i.User.PasswordHash,
 			&i.User.PasswordChangedAt,
@@ -535,6 +534,7 @@ func (q *Queries) ListPeopleToNotify(ctx context.Context, orgID string) ([]ListP
 			&i.User.CreatedAt,
 			&i.User.UpdatedAt,
 			&i.User.Version,
+			&i.User.Lang,
 			&i.Role.ID,
 			&i.Role.OrgID,
 			&i.Role.Name,

@@ -14,7 +14,7 @@ import { projectOfLabels } from '@/lib/projects'
 import { labelString } from '@/lib/promql/format'
 import { hash } from '@/lib/random'
 import { sleep } from '@/lib/time'
-import { LOCALES, i18n, locale, t } from '@/i18n'
+import { LOADED, i18n, locale, t } from '@/i18n'
 
 // The same alerts and notifications as in hub/alerting.js, on demo data.
 // Settings are stored in localStorage; active alerts and history
@@ -92,13 +92,13 @@ function demoKeys(obj, prefix, out = []) {
   return out
 }
 function relocalize(saved) {
-  const ru = i18n.global.getLocaleMessage('ru')
-  const keys = DEMO_NS.flatMap((ns) => demoKeys(ns.split('.').reduce((o, k) => o?.[k], ru), ns))
+  const own = i18n.global.getLocaleMessage(locale)
+  const keys = DEMO_NS.flatMap((ns) => demoKeys(ns.split('.').reduce((o, k) => o?.[k], own), ns))
   const map = new Map()
   for (const key of keys) {
     const current = tplText(key)
-    for (const { value } of LOCALES) {
-      const text = tplText(key, { locale: value })
+    for (const lang of LOADED) {
+      const text = tplText(key, { locale: lang })
       if (text !== current) map.set(text, current)
     }
   }

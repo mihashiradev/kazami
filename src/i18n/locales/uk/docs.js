@@ -1,4 +1,6 @@
+// important — the word that starts a warning in the articles: "> **Важливо.** …"
 export default {
+  important: 'Важливо',
   title: 'Документація',
   lead: 'Як влаштований Kazami і як ним користуватися: від першого хоста до алертів і налаштувань.',
   search: 'Пошук у документації',
@@ -7,7 +9,6 @@ export default {
   onThisPage: 'На цій сторінці',
   prev: 'Назад',
   next: 'Далі',
-  fallback: 'Цю статтю ще не перекладено — показано російську версію.',
   source: 'Текст статті: {file}',
   zoom: 'Відкрити скриншот більшим',
   allArticles: 'Усі статті',

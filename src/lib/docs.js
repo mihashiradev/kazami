@@ -1,13 +1,14 @@
 import { Marked } from 'marked'
-import { locale } from '@/i18n'
+import { locale, t } from '@/i18n'
 import { normalize } from '@/lib/format'
 
 // Documentation: Markdown articles, one folder per language: src/docs/<language>/<NN>-<slug>.md.
 // The number sets the order, the slug sets the link /help/<slug>. One file name in all languages = one article.
-// What the current language lacks is shown in Russian with a note. Images: public/docs/img/<language>/<file>.
+// Only the current language is loaded. Images: public/docs/img/<language>/<file>, English where there are none.
 
-const FALLBACK = 'ru'
-const files = import.meta.glob('../docs/*/*.md', { query: '?raw', import: 'default', eager: true })
+const PICTURES = 'en'
+const load = import.meta.glob('../docs/*/index.js', { import: 'default' })
+const files = await load[`../docs/${locale}/index.js`]()
 
 // The article header between --- … ---: simple "key: value" lines
 function frontmatter(raw) {
@@ -21,13 +22,13 @@ function frontmatter(raw) {
   return { meta, body: raw.slice(m[0].length) }
 }
 
-const byLang = {}
+const pages = []
 for (const [path, raw] of Object.entries(files)) {
-  const [, lang, file] = path.match(/\/docs\/([^/]+)\/([^/]+)\.md$/)
+  const file = path.match(/([^/]+)\.md$/)[1]
   const fm = file.match(/^(\d+)-(.+)$/)
   if (!fm) continue
   const { meta, body } = frontmatter(raw)
-  ;(byLang[lang] ??= {})[fm[2]] = { slug: fm[2], order: Number(fm[1]), file: `src/docs/${lang}/${file}.md`, lang, meta, body }
+  pages.push({ slug: fm[2], order: Number(fm[1]), file: `src/docs/${locale}/${file}.md`, meta, body })
 }
 
 export const anchorOf = (text) =>
@@ -41,7 +42,7 @@ export const anchorOf = (text) =>
 // links to other articles are internal, a quote "> **Tip.** …" is a hint callout.
 function render(page) {
   const headings = []
-  const imgBase = (name) => `${import.meta.env.BASE_URL}docs/img/${page.lang}/${name}`
+  const imgBase = (name) => `${import.meta.env.BASE_URL}docs/img/${locale}/${name}`
   const md = new Marked({
     gfm: true,
     renderer: {
@@ -58,7 +59,7 @@ function render(page) {
       },
       image({ href, text }) {
         const src = /^(https?:)?\//.test(href) ? href : imgBase(href)
-        const fallback = /^(https?:)?\//.test(href) ? '' : ` data-fallback="${import.meta.env.BASE_URL}docs/img/${FALLBACK}/${href}"`
+        const fallback = /^(https?:)?\//.test(href) ? '' : ` data-fallback="${import.meta.env.BASE_URL}docs/img/${PICTURES}/${href}"`
         return `<figure class="doc__shot"><img src="${src}" alt="${text}" loading="lazy"${fallback} />${text ? `<figcaption>${text}</figcaption>` : ''}</figure>`
       },
       link({ href, title, tokens }) {
@@ -72,7 +73,7 @@ function render(page) {
       },
       blockquote({ tokens }) {
         const html = this.parser.parse(tokens)
-        const tone = /^<p><strong>(Важно|Важливо|Important)/.test(html) ? 'warn' : 'tip'
+        const tone = html.startsWith(`<p><strong>${t('docs.important')}`) ? 'warn' : 'tip'
         return `<aside class="doc__note is-${tone}">${html}</aside>\n`
       },
     },
@@ -81,21 +82,16 @@ function render(page) {
   return { html, headings }
 }
 
-function build(lang) {
-  const own = byLang[lang] ?? {}
-  const base = byLang[FALLBACK] ?? {}
-  const slugs = new Set([...Object.keys(base), ...Object.keys(own)])
-  return [...slugs]
-    .map((slug) => {
-      const page = own[slug] ?? base[slug]
+function build() {
+  return pages
+    .map((page) => {
       const { html, headings } = render(page)
       return {
-        slug,
+        slug: page.slug,
         order: page.order,
-        title: page.meta.title || slug,
+        title: page.meta.title || page.slug,
         description: page.meta.description || '',
         file: page.file,
-        fallback: page.lang !== lang,
         html,
         headings,
         // For search: the text without markup
@@ -106,7 +102,7 @@ function build(lang) {
     .sort((a, b) => a.order - b.order)
 }
 
-export const DOCS = build(locale)
+export const DOCS = build()
 export const docBySlug = (slug) => DOCS.find((d) => d.slug === slug)
 
 /** Search: title matches rank higher, text matches come with a snippet around the first one */

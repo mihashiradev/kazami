@@ -205,3 +205,24 @@ func TestDownsamplingStaysOffInOldOrganizations(t *testing.T) {
 	require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT uid FROM instance").Scan(&uid))
 	require.Len(t, uid, 16)
 }
+
+// More languages have come: everybody keeps the one they have chosen.
+func TestLanguagesStay(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meta.db")
+	s, err := open(t.Context(), path, before(t, "00030"))
+	require.NoError(t, err)
+	exec := func(stmt string) {
+		_, err := s.write.ExecContext(t.Context(), stmt)
+		require.NoError(t, err)
+	}
+	exec("INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, created_at, updated_at) VALUES ('o', 'o', 'o', 'blue', 'UTC', 1, '24', 1, 1)")
+	exec("INSERT INTO users (id, email, name, lang, created_at, updated_at) VALUES ('a', 'a@example.com', 'A', 'uk', 1, 1), ('b', 'b@example.com', 'B', 'ru', 1, 1)")
+	exec("INSERT INTO channels (org_id, id, type, name, config, enabled, send_resolved, lang, created_at, updated_at) VALUES ('o', 'c', 'webhook', 'C', '{}', 1, 1, 'uk', 1, 1)")
+	require.NoError(t, s.Close(t.Context()))
+	s = openTest(t, path)
+	defer func() { require.NoError(t, s.Close(t.Context())) }()
+	var got string
+	require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT group_concat(lang) || (SELECT lang FROM channels) FROM (SELECT lang FROM users ORDER BY id)").Scan(&got))
+	require.Equal(t, "uk,ruuk", got)
+	exec("UPDATE users SET lang = 'hu'")
+}

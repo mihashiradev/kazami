@@ -120,7 +120,7 @@ function onBodyClick(e) {
     router.push(href)
   }
 }
-// No screenshot in this language: take the Russian one
+// No screenshot in this language: take the English one
 function onBodyError(e) {
   const img = e.target
   if (img.tagName === 'IMG' && img.dataset.fallback && img.src !== new URL(img.dataset.fallback, location.href).href) {
@@ -210,7 +210,6 @@ watch(() => route.fullPath, () => (tocOpen.value = false))
         <h1>{{ page.title }}</h1>
         <p v-if="page.description">{{ page.description }}</p>
       </header>
-      <p v-if="page.fallback" class="doc__fallback">{{ t('docs.fallback') }}</p>
 
       <!-- The articles are our own files from the repository, not user input -->
       <!-- eslint-disable-next-line vue/no-v-html -->
@@ -421,15 +420,6 @@ watch(() => route.fullPath, () => (tocOpen.value = false))
   font-size: 16px;
   line-height: 1.55;
   color: var(--color-slate-gray);
-}
-
-.doc__fallback {
-  margin-top: 18px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 13px;
-  color: var(--orange-ink);
-  background: var(--orange-bg);
 }
 
 .doc__pager {

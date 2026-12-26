@@ -50,20 +50,13 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 
 ## Languages
 
-| Language | Interface | Help |
-| --- | :---: | :---: |
-| English | ✅ | ✅ |
-| Ukrainian · Українська | ✅ | ✅ |
-| Russian · Русский | ✅ | ✅ |
-| German · Deutsch | 🗓️ | 🗓️ |
-| French · Français | 🗓️ | 🗓️ |
-| Spanish · Español | 🗓️ | 🗓️ |
-| Italian · Italiano | 🗓️ | 🗓️ |
-| Portuguese · Português | 🗓️ | 🗓️ |
-| Polish · Polski | 🗓️ | 🗓️ |
-| Dutch · Nederlands | 🗓️ | 🗓️ |
+The interface, the messages of the hub and the help are in 15 languages:
 
-Want to help with a translation? See [CONTRIBUTING.md](CONTRIBUTING.md).
+English · Čeština · Deutsch · Español · Français · Italiano · Magyar · Nederlands · Polski · Português · Română · Slovenčina · Svenska · Русский · Українська
+
+Everybody chooses their own language, and every channel of notifications has one too. Pictures in the help are in English, Ukrainian and Russian.
+
+Have you found a clumsy word? A correction is welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Screenshots
 

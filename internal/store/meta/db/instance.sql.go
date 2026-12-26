@@ -359,7 +359,7 @@ func (q *Queries) ListOrgSlugs(ctx context.Context) ([]ListOrgSlugsRow, error) {
 }
 
 const listOwnersOf = `-- name: ListOwnersOf :many
-SELECT id, email, name, title, telegram, avatar, lang, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version FROM users
+SELECT id, email, name, title, telegram, avatar, auth, password_hash, password_changed_at, mfa_enabled, mfa_secret, mfa_pending_secret, mfa_last_step, recovery_hashes, status, disabled_at, last_seen_at, current_org_id, created_at, updated_at, version, lang FROM users
 WHERE status = 'active' AND id IN (SELECT user_id FROM org_members WHERE org_id = ? AND role_id = 'owner' AND org_members.status = 'active')
 ORDER BY created_at, id
 `
@@ -380,7 +380,6 @@ func (q *Queries) ListOwnersOf(ctx context.Context, orgID string) ([]User, error
 			&i.Title,
 			&i.Telegram,
 			&i.Avatar,
-			&i.Lang,
 			&i.Auth,
 			&i.PasswordHash,
 			&i.PasswordChangedAt,
@@ -396,6 +395,7 @@ func (q *Queries) ListOwnersOf(ctx context.Context, orgID string) ([]User, error
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Version,
+			&i.Lang,
 		); err != nil {
 			return nil, err
 		}

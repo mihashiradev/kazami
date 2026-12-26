@@ -202,12 +202,12 @@ type Channel struct {
 	SecretLast4  string
 	Enabled      bool
 	SendResolved bool
-	Lang         string
 	CreatedAt    int64
 	UpdatedAt    int64
 	Version      int64
 	LastAt       *int64
 	LastError    string
+	Lang         string
 }
 
 type Check struct {
@@ -843,7 +843,6 @@ type User struct {
 	Title             string
 	Telegram          string
 	Avatar            []byte
-	Lang              string
 	Auth              string
 	PasswordHash      *string
 	PasswordChangedAt *int64
@@ -859,6 +858,7 @@ type User struct {
 	CreatedAt         int64
 	UpdatedAt         int64
 	Version           int64
+	Lang              string
 }
 
 type UserPref struct {

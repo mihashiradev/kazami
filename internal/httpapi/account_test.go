@@ -24,7 +24,7 @@ func TestProfile(t *testing.T) {
 	require.Equal(t, "en", res.at("lang"))
 	require.EqualValues(t, 2, res.at("version"))
 	b.do("PATCH", "/me", m{"name": "Other"}, "If-Match", `"1"`).fails(412, "version_mismatch")
-	fields := b.do("PATCH", "/me", m{"name": "  ", "lang": "de", "telegram": "a b"}).fails(422, "validation_failed").at("error", "fields")
+	fields := b.do("PATCH", "/me", m{"name": "  ", "lang": "tlh", "telegram": "a b"}).fails(422, "validation_failed").at("error", "fields")
 	require.Len(t, fields, 3)
 
 	require.Equal(t, "Olha K.", b.signedIn()["name"])

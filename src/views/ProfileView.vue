@@ -126,7 +126,7 @@ async function savePassword() {
 }
 const ago = (ms) => {
   const d = Math.round((Date.now() - ms) / 86400000)
-  return d < 1 ? t('profile.today') : d < 31 ? t('format.dAgo', { n: d }) : t('profile.monthsAgo', { n: Math.round(d / 30) })
+  return d < 1 ? t('profile.today') : d < 31 ? t('format.dAgo', { n: d }) : t('profile.monthsAgo', Math.round(d / 30))
 }
 
 // ——— Second factor ———
@@ -244,7 +244,7 @@ const sessionNote = (s) =>
             <UiSegmented v-model="p.prefs.timeFormat" :options="timeChoices" size="sm" :label="t('profile.prefs.timeFormat')" />
           </SettingRow>
           <SettingRow :label="t('profile.prefs.language')">
-            <UiSegmented :model-value="locale" :options="LOCALES" size="sm" :label="t('profile.prefs.language')" @update:model-value="auth.setLanguage" />
+            <UiSelect :model-value="locale" :options="LOCALES" @update:model-value="auth.setLanguage" />
           </SettingRow>
           <SettingRow :label="t('profile.prefs.startPage')" :hint="t('profile.prefs.startPageHint')">
             <UiSelect v-model="p.prefs.startPage" :options="startChoices" />

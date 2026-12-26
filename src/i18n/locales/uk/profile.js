@@ -1,7 +1,7 @@
 export default {
   today: 'сьогодні',
   notSaved: 'Не збережено: {error}',
-  monthsAgo: '{n} міс тому',
+  monthsAgo: '{n} міс тому | {n} міс тому | {n} міс тому',
   hero: {
     metaSso: 'у {org} з {since} · входить через SSO',
     noOrg: 'Поки не входить до жодної організації',

@@ -10,7 +10,7 @@ Organization settings are available to admins and the owner: **Settings** at the
 ## General
 
 - **Organization** — name, public hub URL, contact email.
-- **Language** — Russian, Ukrainian or English. It's a personal setting and applies in this browser.
+- **Language** — the language of the interface, one of 15. It is a personal setting.
 - **Time** — time zone, first day of the week, time format.
 - **Overview** — which home page layout you see.
 - **Services and containers** — which of the two lists the menu of the whole organization has, see [Hosts, services and containers](hosts).

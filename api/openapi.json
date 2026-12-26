@@ -13291,7 +13291,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -14674,7 +14686,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -17293,7 +17317,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -18838,7 +18874,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -19872,7 +19920,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -24362,7 +24422,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -25143,7 +25215,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": "string"
           },
@@ -25339,7 +25423,19 @@
             "enum": [
               "ru",
               "uk",
-              "en"
+              "en",
+              "cs",
+              "de",
+              "es",
+              "fr",
+              "hu",
+              "it",
+              "nl",
+              "pl",
+              "pt",
+              "ro",
+              "sk",
+              "sv"
             ],
             "type": [
               "null",

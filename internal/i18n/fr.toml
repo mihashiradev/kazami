@@ -1,0 +1,628 @@
+# Texts the hub sends to people. Keys that also exist in the UI have the same text there,
+# npm run i18n:check compares them.
+
+[ai]
+budget = "L’organisation a dépensé {usd} $ pour Kazami AI ce mois-ci. Désormais, seuls les propriétaires et les administrateurs peuvent poser des questions."
+busy = "Vos autres questions sont encore en cours de traitement : {n} à la fois au maximum"
+daily = "Vous n’avez plus de questions pour aujourd’hui : {n} par jour au maximum"
+empty = "Le modèle n’a rien répondu. Réessayez."
+failed = "Échec à cause d’une erreur dans le hub. Son log donne les détails."
+interrupted = "Le hub a redémarré et la réponse a été interrompue. Reposez la question."
+keyAgain = "L’adresse a changé, saisissez de nouveau la clé"
+noModel = "Aucun modèle n’est choisi pour Kazami AI. Un administrateur peut en choisir un dans les paramètres."
+notConnected = "Connectez d’abord ce fournisseur"
+off = "Kazami AI est désactivé. Un administrateur peut l’activer dans les paramètres."
+refused = "Le modèle a refusé de répondre à cette question. Essayez de la formuler autrement."
+slow = "Le modèle a mis trop de temps. Réessayez ou posez une question plus précise."
+tooLong = "La réponse était trop longue. Posez une question plus précise."
+
+[alerts.builtin.backup]
+name = "Aucune sauvegarde récente du hub"
+summary = "La dernière sauvegarde a échoué ou n’a pas été faite à temps. La cause est dans Paramètres → Données."
+
+[alerts.builtin.cert]
+name = "Le certificat du hub n’est pas renouvelé"
+summary = "Jours restants : {{value}}. Ensuite, les navigateurs et les agents ne feront plus confiance au hub. Les ports 80 et 443 doivent être ouverts sur internet, la cause est dans le log du hub."
+
+[alerts.builtin.channel]
+name = "Un canal ne livre plus les messages"
+summary = "Le dernier message vers le canal « {{channel}} » n’a pas été livré."
+
+[alerts.builtin.disk]
+name = "Le hub manque d’espace disque"
+summary = "Le disque qui contient les données de Kazami est plein à {{value}}. À moins de 1 Go libre, le hub n’accepte plus de logs."
+
+[alerts.builtin.ingest]
+name = "Le hub refuse une partie des données"
+summary = "Le hub n’accepte pas toutes les données envoyées avec la clé « {{key}} ». La cause est dans Sources, à côté de cette clé."
+
+[alerts.builtin.rule]
+name = "Une règle d’alerte ne fonctionne pas"
+summary = "La règle « {{rule}} » ne peut pas être évaluée. Ouvrez-la pour voir l’erreur."
+
+[alerts.builtin.store]
+name = "Les données d’un projet ne peuvent pas être ouvertes"
+summary = "Le stockage {{store}} ne peut pas être ouvert, les nouvelles données ne sont pas écrites. La cause est dans le log du hub."
+
+[alerts.cause]
+no_place = "Aucun serveur adapté"
+image = "L’image ne peut pas être téléchargée"
+exit = "Le programme s’est terminé sur une erreur"
+oom = "Mémoire insuffisante, le système a arrêté le programme"
+start = "Le conteneur ne démarre pas"
+health = "Le healthcheck échoue"
+node = "Le serveur ne répond pas"
+other = "La cause"
+code = ", code {n}"
+
+[alerts.starter.disk]
+name = "Disque presque plein"
+summary = "{{mount}} sur {{host}} est plein à {{value}}"
+
+[alerts.starter.health]
+name = "Healthcheck en échec"
+summary = "Le healthcheck de {{container}} sur {{host}} échoue"
+
+[alerts.starter.host]
+name = "Hôte hors ligne"
+summary = "L’agent sur {{host}} est muet"
+
+[alerts.starter.memory]
+name = "Conteneur bientôt à court de mémoire"
+summary = "{{container}} sur {{host}} utilise {{value}} de sa limite de mémoire"
+
+[alerts.starter.restarts]
+name = "Conteneur qui redémarre sans cesse"
+summary = "{{container}} sur {{host}} : {{value}} redémarrages en 15 minutes"
+
+[alerts.starter.storage]
+name = "Disque ou grappe RAID en panne"
+summary = "{{device}} sur {{host}} est en panne ou a perdu sa redondance"
+
+[alerts.starter.target]
+name = "Le programme ne fournit pas de métriques"
+summary = "{{job}} ({{instance}}) ne répond pas"
+
+[alerts.type.check.cert]
+name = "Certificat bientôt expiré"
+summary = "{{check}} : encore {{value}} j"
+
+[alerts.type.check.down]
+name = "L’adresse ne répond pas"
+summary = "{{check}} : {{target}} ne répond pas"
+
+[alerts.type.cluster.crash]
+name = "Un conteneur s’arrête sans cesse sur une erreur"
+summary = "{{service}} dans {{cluster}} : {{value}} arrêts sur erreur en 10 minutes"
+
+[alerts.type.cluster.image]
+name = "Une image ne peut pas être téléchargée"
+summary = "{{service}} dans {{cluster}}, bloqués faute d’image : {{value}}"
+
+[alerts.type.cluster.job]
+name = "Un job a échoué"
+summary = "{{service}} dans {{cluster}} : la dernière exécution s’est terminée sur une erreur"
+
+[alerts.type.cluster.update]
+name = "Une mise à jour est bloquée"
+summary = "{{service}} dans {{cluster}} : la nouvelle version ne démarre pas, l’ancienne fonctionne"
+
+[alerts.type.cluster.volume]
+name = "Un volume se remplit"
+summary = "{{volume}} dans {{cluster}} : occupé à {{value}} %"
+
+[alerts.type.cluster.node]
+name = "Un serveur du cluster ne répond pas"
+summary = "{{node}} dans {{cluster}} ne répond pas"
+
+[alerts.type.cluster.place]
+name = "Aucun serveur pour un service"
+summary = "{{service}} dans {{cluster}}, en attente d’une place : {{value}}"
+
+[alerts.type.cluster.service]
+name = "Un service est incomplet"
+summary = "{{service}} dans {{cluster}}, conteneurs manquants : {{value}}"
+
+[alerts.type.mysql.cacheLow]
+name = "MySQL lit souvent sur le disque"
+summary = "{{job}} : seulement {{value}} % des lectures viennent de la mémoire"
+
+[alerts.type.mysql.connections]
+name = "MySQL manque de connexions"
+summary = "{{job}} : {{value}} % des connexions sont utilisées"
+
+[alerts.type.mysql.down]
+name = "MySQL ne répond pas"
+summary = "{{job}} sur {{host}} ne répond pas ou ne laisse pas entrer Kazami"
+
+[alerts.type.mysql.slow]
+name = "MySQL a beaucoup de requêtes lentes"
+summary = "{{job}} : {{value}} par seconde"
+
+[alerts.type.nginx.down]
+name = "nginx ne répond pas"
+summary = "{{job}} sur {{host}} ne donne pas sa page de statut"
+
+[alerts.type.nginx.dropped]
+name = "nginx rejette des connexions"
+summary = "{{job}} : {{value}} en 5 minutes"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres lit souvent sur le disque"
+summary = "{{job}} : seulement {{value}} % des lectures viennent de la mémoire"
+
+[alerts.type.postgres.connections]
+name = "Postgres manque de connexions"
+summary = "{{job}} : {{value}} % des connexions sont utilisées"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres a des deadlocks"
+summary = "{{job}} : {{value}} en 10 minutes"
+
+[alerts.type.postgres.down]
+name = "Postgres ne répond pas"
+summary = "{{job}} sur {{host}} ne répond pas ou ne laisse pas entrer Kazami"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres a une transaction trop longue"
+summary = "{{job}} : une transaction dure depuis {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis ne trouve souvent pas les clés"
+summary = "{{job}} : seulement {{value}} % des clés ont été trouvées"
+
+[alerts.type.redis.down]
+name = "Redis ne répond pas"
+summary = "{{job}} sur {{host}} ne répond pas ou ne laisse pas entrer Kazami"
+
+[alerts.type.redis.evicted]
+name = "Redis évince des clés : mémoire insuffisante"
+summary = "{{job}} : {{value}} clés évincées en 10 minutes"
+
+[alerts.type.redis.memory]
+name = "Redis manque de mémoire"
+summary = "{{job}} : {{value}} % de la mémoire est utilisée"
+
+[auth.err]
+disabled = "L’accès est désactivé. Contactez l’administrateur de votre organisation."
+passwordDisabled = "La connexion par mot de passe est désactivée : connectez-vous avec le SSO."
+ssoAccount = "Ce compte se connecte avec le SSO."
+
+[auth.login]
+errEmail = "Saisissez votre e-mail professionnel"
+
+[auth.sso]
+notFound = "Le SSO n’est pas configuré pour ce domaine."
+
+[auth.sso.err]
+denied = "Le fournisseur d’identité ne vous a pas laissé entrer dans Kazami."
+disabled = "L’accès est désactivé. Contactez l’administrateur de l’organisation."
+domain = "Les adresses de ce domaine ne sont pas acceptées dans l’organisation."
+email = "Le fournisseur n’a pas transmis votre e-mail. L’administrateur doit vérifier les champs du jeton."
+expired = "La connexion a pris trop de temps ou a été commencée dans un autre navigateur. Réessayez."
+internal = "Connexion impossible. Réessayez."
+ip = "L’organisation n’autorise pas la connexion depuis cette adresse."
+noAccount = "Personne n’a cet e-mail dans l’organisation. Demandez une invitation à l’administrateur."
+off = "Le SSO n’est pas configuré ici."
+otherAccount = "Cet e-mail a déjà un compte dans une autre organisation. Connectez-vous-y comme d’habitude et acceptez l’invitation."
+provider = "Le fournisseur d’identité n’a pas répondu ou a donné une réponse incorrecte. Réessayez ; si cela ne suffit pas, contactez votre administrateur."
+tooMany = "Trop de tentatives. Attendez quelques minutes."
+unverified = "Le fournisseur ne confirme pas que cet e-mail est le vôtre. Vérifiez-le chez lui ou demandez à l’administrateur d’ajouter le domaine à la liste des domaines autorisés."
+
+[backup]
+skipped = "Les données de ces projets ne peuvent pas être ouvertes et manquent : {projects}. Les anciennes sauvegardes n’ont pas été supprimées."
+
+[backup.fail]
+local = "Le hub n’a pas pu réunir les données de la sauvegarde. Son log donne les détails."
+stopped = "Le hub a été arrêté pendant la sauvegarde"
+
+[dashboards.starter]
+alerts = "Alertes actives"
+containerLogs = "Erreurs dans les logs des conteneurs"
+containersCpu = "CPU des conteneurs"
+containersMemory = "Mémoire des conteneurs"
+containersUp = "Conteneurs en marche"
+cores = "Cœurs CPU"
+cpu = "CPU"
+cpuNow = "CPU par hôte en ce moment"
+disks = "Occupation des disques"
+errors = "Erreurs par minute"
+hostLogs = "Erreurs et avertissements"
+load = "Load average"
+maxCpu = "CPU le plus chargé"
+memory = "Mémoire"
+network = "Trafic entrant"
+ofLimit = "Mémoire / limite"
+online = "Hôtes en ligne"
+restarts = "Redémarrages par heure"
+unhealthy = "Healthchecks en échec"
+
+[dashboards.starter.containers]
+description = "Charge, redémarrages et erreurs des conteneurs"
+title = "Conteneurs"
+
+[dashboards.starter.host]
+description = "Une machine en détail : choisissez-la en haut"
+title = "Hôte"
+
+[dashboards.starter.hosts]
+description = "Ce qui se passe sur toutes les machines"
+title = "Tous les hôtes"
+
+[err]
+badRequest = "La requête est mal formée"
+challenge = "Le délai pour saisir le code est écoulé. Reconnectez-vous."
+clock = "Une heure comme 22:00"
+code = "Le code ne correspond pas. Vérifiez l’heure de votre téléphone."
+configured = "Le hub est déjà configuré"
+confirmDownsample = "Les points plus anciens que la durée choisie seront remplacés par des moyennes, les originaux ne pourront pas être récupérés. Confirmez la modification."
+confirmName = "Le nom ne correspond pas"
+confirmRetention = "Les données plus anciennes que la nouvelle durée seront supprimées. Confirmez la modification."
+credentials = "E-mail ou mot de passe incorrect"
+csrf = "La requête a été refusée : elle ne vient pas d’une page de Kazami. Rechargez la page."
+dashVars = "Vérifiez les variables : un nom se compose de lettres sans accent, de chiffres et de « _ » et doit être unique ; « window » est réservé"
+domains = "Saisissez des domaines comme company.com"
+emails = "Vérifiez ces adresses : {list}"
+fileOther = "Ce n’est pas un fichier de tableaux de bord Kazami ou Grafana"
+fileNewer = "Le fichier vient d’un Kazami plus récent : son format est {version}, ce hub lit le format {known}. Mettez le hub à jour"
+fileBig = "Le fichier dépasse 1 Mo. Téléchargez les tableaux de bord un par un"
+fileTop = "Cette version de Kazami ne connaît pas le champ {field}"
+fileField = "Tableau de bord « {title} » : cette version de Kazami ne connaît pas le champ {field}"
+fileWrong = "Tableau de bord « {title} » : le champ {field} est incorrect"
+fileType = "Tableau de bord « {title} » : le widget « {widget} » est de type {type}, inconnu de cette version de Kazami"
+filePreset = "Tableau de bord « {title} » : le widget « {widget} » affiche la métrique prédéfinie {id}, inconnue de cette version de Kazami"
+fileWidgets = "Tableau de bord « {title} » : {n} widgets au maximum"
+forbidden = "Vous n’avez pas le droit de faire cela"
+internal = "Une erreur s’est produite dans le hub. Son log donne les détails."
+inviteLogin = "{email} a déjà un compte. Connectez-vous-y et ouvrez de nouveau le lien."
+ip = "L’organisation n’accepte pas les connexions depuis cette adresse"
+ipSelf = "Votre propre adresse {ip} n’est pas dans la liste, vous perdriez donc l’accès"
+logPath = "Il faut un chemin complet, comme /var/log/nginx/access.log. Les caractères * et ? peuvent figurer dans trois de ses parties au maximum"
+logPathTwice = "Ce chemin est déjà dans la liste"
+patternFields = "Nommez de 1 à 20 parties de la ligne, comme ceci : <ip> - <status>"
+patternName = "Un nom apparaît deux fois ou appartient à un champ courant comme level ou host. Choisissez-en un autre"
+patternNear = "Laissez du texte entre deux parties : sans lui, impossible de savoir où finit la première"
+ssoRequired = "Cette organisation n’accepte que la connexion par son propre SSO. Connectez-vous avec lui"
+inviteViewer = "La personne invitée deviendrait lecteur de toute l’organisation, et vous n’avez pas vous-même cet accès. Demandez à un administrateur de l’organisation"
+keyActive = "Révoquez d’abord la clé"
+lastOwner = "Le seul propriétaire ne peut être ni rétrogradé, ni désactivé, ni retiré"
+link = "Le lien ne fonctionne pas : il a expiré ou a déjà servi"
+logGroups = "Il y a trop de groupes à afficher dans le temps. Choisissez une période plus courte ou un pas plus long, ou comptez sans every"
+logHeavy = "La requête demande trop de mémoire. Choisissez une période plus courte ou ajoutez un filtre"
+logRegexp = "Il y a une erreur dans l’expression régulière /{text}/"
+logTerms = "La requête est trop longue : 50 parties au maximum"
+logWithout = "Saisissez jusqu’à {n} mots ou expressions, de {len} caractères au maximum chacun"
+logWords = "Saisissez de 1 à {n} mots ou expressions, de {len} caractères au maximum chacun"
+logTimeout = "La recherche a pris plus de 30 secondes. Choisissez une période plus courte ou un mot entier sans * au début"
+traceConds = "La requête est trop longue : 20 conditions au maximum"
+traceValue = "Seuls les nombres et les durées se comparent avec > et <, par exemple duration:>500ms"
+traceTimeout = "La recherche de traces a pris plus de 30 secondes. Choisissez une période plus courte ou ajoutez un service"
+traceHeavy = "La requête demande trop de mémoire. Choisissez une période plus courte ou ajoutez un service"
+traceNotFound = "Aucune trace n’a cet ID. Sa durée de conservation est peut-être écoulée, ou elle appartient à un projet auquel vous n’avez pas accès"
+long = "Pas plus de {n} caractères"
+mailOff = "La messagerie n’est pas configurée sur ce hub. Un administrateur peut vous définir un nouveau mot de passe."
+matcher = "Vérifiez les conditions : le nom du label, la comparaison et l’expression régulière"
+members = "Déjà dans l’organisation : {list}"
+mfaOff = "La double authentification n’est pas activée"
+mfaOn = "La double authentification est déjà activée"
+mfaOtherOrgs = "Cette personne appartient aussi à des organisations où vous ne pouvez pas gérer les utilisateurs. Seul un administrateur de toutes ces organisations peut réinitialiser la double authentification."
+mfaPolicy = "L’organisation exige la double authentification, elle ne peut donc pas être désactivée"
+mfaSetup = "L’organisation exige la double authentification. Configurez-la pour continuer."
+mfaStart = "Recommencez depuis le début : le code pour l’application a expiré"
+metricName = "Lettres sans accent, chiffres et _ uniquement, et le premier caractère n’est pas un chiffre"
+metricTaken = "Ce nom est déjà pris par une autre métrique"
+name = "Le nom doit avoir de 1 à {n} caractères"
+notFound = "Introuvable"
+password = "Mot de passe incorrect"
+passwordLong = "Le mot de passe dépasse {n} caractères"
+passwordSame = "Le nouveau mot de passe est identique à l’ancien"
+projectHosts = "Le projet a des hôtes. Déplacez-les ou retirez-les d’abord."
+query = "La requête est incorrecte : {text}"
+queryBusy = "Le hub est occupé par d’autres requêtes. Réessayez dans quelques secondes."
+queryHeavy = "La requête lit trop de points. Choisissez une période plus courte ou ajoutez un filtre."
+queryTimeout = "La requête a pris plus de 30 secondes. Choisissez une période plus courte ou ajoutez un filtre."
+range = "De {min} à {max}"
+rateLimited = "Trop de tentatives. Attendez {minutes} min."
+raw = "{text}"
+required = "Remplissez ce champ"
+ruleLabels = "Un label se compose de lettres sans accent, de chiffres et de _, et n’est ni alertname, ni severity, ni project ; {n} au maximum"
+self = "Vous ne pouvez pas le faire pour vous-même : demandez à un autre administrateur"
+session = "Seule une personne connectée peut faire cela, pas un jeton API"
+setupCode = "Le code ne correspond pas. Utilisez le dernier code du log du hub."
+setupCodeOld = "Le code a expiré. Demandez-en un nouveau : kazami-hub setup-code"
+setupRequired = "Le hub n’est pas encore configuré"
+setupToken = "Saisissez de nouveau le code de configuration"
+stale = "Quelqu’un d’autre a modifié ces données. Rechargez la page et réessayez."
+stepSmall = "Le pas est trop petit : une série aurait plus de {n} points"
+systemRole = "Les rôles intégrés ne peuvent pas être modifiés"
+telegram = "Telegram n’est pas encore associé"
+tooLarge = "La requête est trop volumineuse"
+tooMany = "Pas plus de {n}"
+unauthorized = "Connectez-vous pour continuer"
+validation = "Vérifiez les champs du formulaire"
+value = "Cette valeur n’est pas autorisée"
+
+[err.actions]
+agent = "La gestion des conteneurs est désactivée sur ce serveur. Elle ne peut être activée que là-bas : KAZAMI_ACTIONS=true pour l’agent."
+busy = "Une action est déjà en cours sur ce conteneur. Attendez un peu."
+failed = "Échec : {reason}"
+label = "Le propriétaire du conteneur interdit de le gérer : label kazami.actions=false"
+offline = "L’agent de ce serveur n’est pas connecté, ou le conteneur a disparu"
+silent = "L’agent n’a pas pris l’ordre en compte en 10 secondes. L’ordre est annulé, le conteneur n’a pas été touché."
+slow = "L’agent met plus de temps que d’habitude. Surveillez l’état du conteneur."
+swarm = "Ce conteneur a été créé par Swarm : s’il était arrêté, Swarm en démarrerait aussitôt un nouveau. Modifiez le service lui-même."
+
+[err.logStep]
+count = "Indiquez que compter après | : count, avg(champ), p95(champ), top 10 champ"
+field = "Il manque un nom de champ, ou il ne convient pas ici : « {text} »"
+live = "Une métrique ne peut pas utiliser « {text} » : elle regarde chaque nouvelle ligne une seule fois et appartient à un seul projet"
+many = "C’est trop pour un seul calcul : 5 fonctions et 4 champs après by au maximum. « {text} » est de trop"
+one = "« {text} » ne convient pas ici : une métrique et une alerte demandent une seule fonction après |, sans every, top, sort ni limit"
+short = "Le pas {text} est trop court pour cette période : 1 000 pas au maximum"
+twice = "« {text} » est déjà dans la requête. Il ne peut y figurer qu’une fois"
+unknown = "L’étape « {text} » n’existe pas. Après |, vous pouvez écrire count, uniq, sum, avg, min, max, p50…p99, by, every, top, sort et limit"
+value = "La valeur « {text} » ne convient pas ici. Les nombres vont de 1 à 1 000, les périodes s’écrivent 30s, 5m, 1h, 1d ou auto"
+
+[llm.fail]
+api = "Aucune API compatible OpenAI à cette adresse"
+busy = "Le fournisseur est surchargé. Réessayez dans une minute."
+credits = "Le compte chez le fournisseur n’a plus de crédit"
+cut = "La réponse du modèle a été coupée. Réessayez."
+key = "Le fournisseur n’a pas accepté la clé"
+limit = "Le fournisseur limite les requêtes. Réessayez plus tard."
+long = "Le chat est devenu trop long pour ce modèle. Commencez-en un nouveau."
+model = "Le modèle {model} n’est pas disponible avec cette clé"
+rejected = "Le fournisseur a rejeté la requête : {text}"
+retention = "Le modèle {model} ne fonctionne pas avec les réglages de conservation des données chez le fournisseur. Choisissez un autre modèle."
+status = "Le fournisseur a répondu par l’erreur {status}"
+
+[mail]
+footer = "Envoyé par Kazami depuis {hub}"
+linkHint = "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :"
+raw = "{text}"
+
+[mail.backup]
+button = "Ouvrir les paramètres"
+next = "Le hub réessaiera à l’heure prévue. Les anciennes sauvegardes restent en place."
+subject = "La sauvegarde de {hub} a échoué"
+text = "Le hub a essayé deux fois de faire une sauvegarde et a échoué les deux fois. La dernière cause :"
+title = "La sauvegarde a échoué"
+
+[mail.invite]
+button = "Accepter l’invitation"
+expires = "Le lien est valable {days} jours et ne sert qu’une fois."
+subject = "Invitation à rejoindre {org}"
+text = "{name} vous invite dans l’organisation {org} sur Kazami, où sont supervisés les serveurs et les applications."
+title = "Vous êtes invité à rejoindre {org}"
+
+[mail.reset]
+button = "Définir le mot de passe"
+ignore = "Si ce n’était pas vous, il n’y a rien à faire : l’ancien mot de passe reste valable."
+subject = "Nouveau mot de passe Kazami"
+text = "Quelqu’un a demandé à changer le mot de passe de {email}. Le lien est valable une heure et ne sert qu’une fois."
+title = "Définissez un nouveau mot de passe"
+
+[mail.test]
+subject = "Kazami : la messagerie fonctionne"
+text = "Ceci est un e-mail de test. Les invitations et les liens de mot de passe viendront de cette adresse."
+title = "La messagerie fonctionne"
+
+[net]
+blocked = "Le hub n’a pas le droit de se connecter à cette adresse : elle mène au serveur lui-même ou à un réseau réservé"
+cert = "Le certificat du serveur n’a pas pu être vérifié"
+dns = "Impossible de trouver {host}. Vérifiez le nom."
+failed = "Connexion impossible"
+refused = "Le serveur a refusé la connexion. Vérifiez l’adresse et le port."
+timeout = "Le serveur n’a pas répondu à temps"
+tls = "Impossible d’établir une connexion sécurisée. Vérifiez le port et le chiffrement."
+
+[notify]
+day = "{n} jours"
+hour = "{n} h {m} min"
+lasted = "A duré {time}"
+lines = "Lignes trouvées : {n}"
+linked = "C’est fait : les alertes de Kazami arriveront ici. Vous pouvez les désactiver dans votre profil."
+min = "{n} min"
+more = "Et {n} de plus"
+open = "Ouvrir dans Kazami"
+
+[notify.err]
+bot = "Le jeton a une autre forme : 123456789:AAH…"
+chat = "Saisissez un nom de canal avec @ ou un numéro de chat comme -1001234567890"
+key = "La clé semble incorrecte"
+mailOff = "La messagerie de l’organisation n’est pas configurée"
+noBot = "L’organisation n’a aucun canal Telegram activé, or c’est son bot qui envoie les messages personnels"
+pushover = "Une clé Pushover comporte 30 lettres et chiffres"
+room = "Saisissez l’ID du salon : il commence par !"
+source = "Saisissez l’ID de la source tiré de son adresse incident.io"
+to = "Saisissez de 1 à 20 adresses séparées par des virgules"
+topic = "Lettres, chiffres, _ et -, 64 caractères au maximum"
+url = "Saisissez l’adresse complète, commençant par https://"
+
+[notify.fired]
+many = "Alertes déclenchées : {n}"
+one = "Déclenchée · {name}"
+
+[notify.repeated]
+many = "Alertes toujours en cours : {n}"
+one = "Toujours en cours · {name}"
+
+[notify.resolved]
+many = "Alertes résolues : {n}"
+one = "Résolue · {name}"
+
+[notify.sample]
+name = "Test du canal"
+summary = "Si vous lisez ce message, les notifications de Kazami arrivent bien ici."
+
+[notify.test]
+many = "{n}"
+one = "{name}"
+
+[orgs.err]
+nameTaken = "Une organisation porte déjà ce nom"
+slugTaken = "Cette adresse est déjà prise"
+
+[profile.photo]
+broken = "Impossible d’ouvrir l’image"
+notImage = "Il faut une image : JPG, PNG ou WebP"
+tooBig = "Le fichier dépasse 10 Mo"
+
+[projects.create]
+nameTaken = "Un projet porte déjà ce nom"
+
+[projects.settings]
+alreadyMember = "Cette personne est déjà dans le projet"
+lastOwnerRole = "Le seul propriétaire ne peut être ni rétrogradé ni retiré"
+
+[s3.errors]
+awsKeyId = "L’Access Key ID a 20 caractères et commence par AKIA"
+awsSecret = "La Secret Access Key d’AWS a 40 caractères"
+bucketChars = "Lettres minuscules, chiffres, points et tirets ; une lettre ou un chiffre au début et à la fin"
+bucketLength = "Le nom du bucket doit avoir de 3 à 63 caractères"
+bucketRequired = "Saisissez un bucket"
+doubleDot = "Pas de points consécutifs"
+endpoint = "Une adresse comme https://s3.example.com ou http://minio:9000, sans chemin"
+ipLike = "Le nom ne peut pas ressembler à une adresse IP"
+keyIdRequired = "Saisissez un Access Key ID"
+kmsKeyId = "ARN de la clé, ID de la clé ou alias/nom"
+prefix = "Pas de « / » au début ni de « .. »"
+r2AccountId = "L’Account ID a 32 caractères (0–9, a–f), il est indiqué sur la page d’accueil de R2"
+r2BucketChars = "R2 accepte les lettres minuscules, les chiffres et les tirets"
+r2KeyId = "L’Access Key ID d’un jeton R2 a 32 caractères (0–9, a–f)"
+r2Secret = "Le secret d’un jeton R2 a 64 caractères (0–9, a–f)"
+region = "Saisissez une région ; si elle n’a pas d’importance pour le fournisseur, us-east-1"
+secretRequired = "Ajoutez une Secret Access Key"
+secretShort = "Le secret est trop court"
+
+[s3.fail]
+clock = "Les horloges du hub et du stockage diffèrent. Vérifiez l’heure du serveur."
+content = "Ce qui a été lu diffère de ce qui a été écrit"
+credentials = "Les clés ne sont pas valides"
+denied = "Les clés n’ont pas assez de droits : il faut l’écriture, la lecture et la suppression"
+noBucket = "Le bucket {bucket} est introuvable"
+region = "Le bucket est dans une autre région"
+status = "Le stockage a répondu {code} ({status})"
+
+[settings.ai]
+keyEmpty = "Collez la clé"
+keyPrefix = "Les clés {provider} commencent par « {prefix} »"
+keyShort = "La clé est trop courte, copiée en partie seulement ?"
+keySpaces = "La clé ne doit pas contenir d’espaces"
+
+[settings.data]
+alreadyRunning = "Une sauvegarde est déjà en cours"
+noStorage = "Configurez d’abord le stockage des sauvegardes"
+
+[settings.orgs]
+onlyOne = "C’est votre seule organisation."
+ownerCantLeave = "Le propriétaire ne peut pas partir : transférez d’abord la propriété."
+
+[settings.roles]
+taken = "Ce rôle existe déjà"
+
+[settings.security]
+badIps = "Ni une adresse ni un sous-réseau : {list}"
+lockout = "Le SSO n’est pas configuré ou pas testé : sans connexion par mot de passe, personne ne pourra entrer dans Kazami."
+
+[settings.sso]
+errFingerprint = "Saisissez une empreinte SHA-256 : 64 chiffres hexadécimaux"
+errGroup = "Saisissez le nom du groupe"
+errGroupTwice = "Le groupe « {group} » figure deux fois"
+errIssuer = "L’issuer doit commencer par https://"
+errMetadata = "Saisissez l’URL des métadonnées de l’IdP (https://…)"
+errSecret = "Le client secret n’est pas défini"
+incomplete = "Remplissez la connexion avant de la tester"
+needsTest = "Testez d’abord la connexion, sinon seuls les propriétaires pourront se connecter"
+noOwner = "Le rôle de propriétaire ne peut pas être donné par le SSO"
+onlyWay = "Les mots de passe sont désactivés dans Sécurité, le SSO est donc le seul moyen d’entrer. Activez d’abord les mots de passe."
+secretAgain = "L’adresse du fournisseur a changé, saisissez de nouveau le secret"
+samlHttps = "SAML ne fonctionne qu’avec une adresse publique en https://"
+
+[setup]
+agentKey = "Le serveur du hub"
+
+[setup.ai]
+baseUrlErr = "L’URL doit commencer par http:// ou https://"
+
+[setup.org]
+nameErr = "Le nom doit avoir de 2 à 60 caractères"
+slugErr = "Lettres sans accent, chiffres et tirets, de 2 à 40 caractères"
+
+[setup.owner]
+emailErr = "Vérifiez l’adresse e-mail"
+nameErr = "Saisissez un nom"
+passwordErr = "Le mot de passe a moins de {n} caractères"
+
+[setup.signin]
+clientIdErr = "Saisissez le Client ID"
+issuerErr = "L’URL doit commencer par https://"
+secretErr = "Le secret a moins de 8 caractères"
+
+[smtp]
+hubOwner = "Ce serveur envoie aussi les liens de réinitialisation de mot de passe à tous les utilisateurs du hub, seuls les propriétaires de la première organisation peuvent donc le modifier"
+failAuth = "Le serveur n’a pas accepté le nom d’utilisateur et le mot de passe"
+failFrom = "Le serveur n’autorise pas l’envoi depuis cette adresse"
+failNoAuth = "Le serveur ne prend pas en charge la connexion par mot de passe"
+failSend = "Le serveur n’a pas accepté l’e-mail"
+failStartTLS = "Le serveur ne prend pas en charge STARTTLS sur ce port"
+failTo = "Le serveur n’a pas accepté le destinataire"
+fromErr = "Vérifiez l’adresse de l’expéditeur"
+hostErr = "Saisissez l’adresse du serveur, par exemple smtp.company.com"
+passwordAgain = "L’adresse du serveur a changé, saisissez de nouveau le mot de passe"
+passwordErr = "Saisissez le mot de passe de cet utilisateur"
+portErr = "Le port doit être compris entre 1 et 65535"
+testOff = "Activez d’abord l’envoi d’e-mails"
+
+[sources.err]
+address = "Il faut une adresse comme {example}"
+noExporter = "Cet agent ne peut pas se connecter à ce type de programme : il n’a pas d’exportateur pour lui"
+secretFile = "Indiquez le nom d’un fichier de /etc/kazami/secrets sans dossier, comme shop-db"
+hostOff = "La collecte des programmes est interdite sur cet hôte : KAZAMI_SCRAPE_ALLOW=off"
+hostOld = "L’agent de cet hôte est trop ancien pour cela, mettez-le à jour"
+secretAgain = "L’adresse du serveur a changé, saisissez de nouveau le mot de passe ou le jeton"
+sendersHub = "Toutes les organisations partagent le port syslog, seuls les propriétaires de la première organisation attribuent donc ici les adresses des équipements"
+sendersWide = "Seule une personne qui gère les sources de toute l’organisation peut saisir un réseau plus large que /24 (/64 en IPv6)"
+sendersTaken = "Des adresses de {net} appartiennent déjà à une source à laquelle vous n’avez pas accès"
+senders = "Indiquez les adresses IP ou les réseaux des expéditeurs, comme 10.0.4.12 ou 10.0.4.0/24"
+url = "Il faut une adresse comme http://10.0.2.15:9100/metrics"
+
+[sso.fail]
+binding = "Le fournisseur n’accepte pas les connexions HTTP-Redirect"
+certificate = "Les métadonnées n’ont pas de certificat de signature"
+client = "Le fournisseur n’a pas accepté le client ID ou le client secret"
+discovery = "Le fournisseur n’a pas renvoyé sa description OpenID Connect (statut {status}). Vérifiez l’issuer."
+endpoints = "Il manque des adresses obligatoires dans la description du fournisseur"
+fingerprint = "Le certificat des métadonnées ne correspond pas à l’empreinte"
+issuer = "Le fournisseur se nomme autrement : {issuer}"
+keys = "Impossible de lire les clés de signature du fournisseur"
+metadata = "Impossible de lire les métadonnées du fournisseur. Vérifiez l’adresse."
+
+[updates]
+off = "La vérification des mises à jour est désactivée par --no-update-check"
+
+[checks]
+off = "Les sondes sont désactivées sur ce hub"
+
+[checks.err]
+off = "Les sondes sont désactivées : le propriétaire du hub peut les activer dans les paramètres des données"
+pageOff = "Cette page de statut est désactivée"
+hostOff = "Les sondes sont interdites sur cet hôte : KAZAMI_CHECKS_ALLOW=off"
+hostOld = "L’agent de cet hôte est trop ancien pour cela, mettez-le à jour"
+name = "Une sonde porte déjà ce nom"
+slug = "Lettres sans accent, chiffres et tirets, par exemple shop"
+slugTaken = "Cette adresse est déjà prise"
+status = "Des codes séparés par des virgules, par exemple 200,301 ou 200-399"
+
+[clusters]
+off = "Les clusters sont désactivés sur ce hub"
+
+[clusters.err]
+off = "Les clusters sont désactivés : le propriétaire du hub peut les activer dans les paramètres des données"
+name = "Un cluster porte déjà ce nom"
+
+[checks.err.target]
+http = "Saisissez une adresse comme https://shop.example.com"
+tcp = "Saisissez une adresse et un port comme db.example.com:5432"
+ping = "Saisissez un nom ou une adresse IP comme 10.0.2.15"
+dns = "Saisissez un nom de domaine comme example.com"
