@@ -5,6 +5,8 @@
 ### The hub is down
 
 - An agent on another server tells people when the hub itself stops answering, and when it is back. Set `KAZAMI_WATCH_TELEGRAM_TOKEN` and `KAZAMI_WATCH_TELEGRAM_CHAT`, or `KAZAMI_WATCH_WEBHOOK`, for one or two agents. It is off until you do.
+- **Hosts → Add host** makes the command: tick channels of notifications that you have already, or enter another address. All types but mail work. Giving a channel to an agent needs the right to change channels and is recorded in the audit log.
+- The API: `POST /orgs/{org}/channels/give`, only for people, not for tokens.
 - `kazami-agent watch-test` sends a test message.
 ### Languages
 

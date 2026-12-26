@@ -12,8 +12,11 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import { useAction } from '@/composables/useAction'
+import { channelType } from '@/lib/channels'
 import { foldersOf } from '@/lib/hostLogs'
-import { t } from '@/i18n'
+import { WATCH_AFTER, WATCH_AFTER_DEFAULT, composeValue, shellValue, watchEnv, watchErrors, watchFilled } from '@/lib/hubWatch'
+import { duration } from '@/lib/format'
+import { locale, t } from '@/i18n'
 
 const open = defineModel('open', { type: Boolean, default: false })
 // project is the default project (the wizard was opened from a project page)
@@ -55,6 +58,13 @@ const protocol = ref('grpc')
 const smart = ref(false) // the agent needs extra permissions, so only on request
 const nvidia = ref(false)
 const actions = ref(false) // the right to manage containers can be given only here, on the machine itself
+// Hub watchdog: this agent writes to people itself if the hub goes down
+const watching = ref(false)
+const watchPicked = ref([]) // hub channel ids
+const watchOwn = ref(false)
+const own = ref({})
+const watchAfter = ref(WATCH_AFTER_DEFAULT)
+const given = ref(null) // { value, for }: channels with secrets, as one word for the command
 const otlpView = ref('env')
 const key = ref(null) // { id, token, for }; for: the parameters it was issued for
 const token = computed(() => key.value?.token ?? '')
@@ -78,7 +88,36 @@ const nameError = computed(() => {
 })
 const nameValue = computed(() => name.value.trim() || (isOtlp.value ? 'my-service' : 'my-host'))
 
-const canNext = computed(() => !issuing.busy.value && (step.value === 1 ? !!name.value.trim() && !nameError.value && (isOtlp.value || !foldersError.value) && project.value !== undefined : true))
+// ─── Hub watchdog ───
+const watchOn = computed(() => !isOtlp.value && watching.value)
+const watchChannels = computed(() => api.watchChannels.value.map((c) => ({ ...c, look: channelType(c.type) })))
+const watchIds = computed(() => (watchOn.value ? watchChannels.value.filter((c) => watchPicked.value.includes(c.id)).map((c) => c.id) : []))
+// There are no ready channels, so only your own address is left
+const ownOn = computed(() => watchOn.value && (watchOwn.value || !watchChannels.value.length))
+const ownErrors = computed(() => watchErrors(own.value))
+const watchReady = computed(() => !watchOn.value || (ownOn.value ? watchFilled(own.value) : watchIds.value.length > 0))
+const watchVars = computed(() =>
+  watchOn.value ? watchEnv({ given: watchIds.value.length ? given.value?.value : '', own: ownOn.value ? own.value : null, after: watchAfter.value, locale }) : [],
+)
+const pickChannel = (id) => (watchPicked.value = watchPicked.value.includes(id) ? watchPicked.value.filter((x) => x !== id) : [...watchPicked.value, id])
+const OWN_TYPES = [
+  { value: 'telegram', label: 'Telegram' },
+  { value: 'webhook', label: 'Webhook' },
+]
+const AFTER = WATCH_AFTER.map((n) => ({ value: n, label: duration(n) }))
+
+const canNext = computed(
+  () => !issuing.busy.value && (step.value === 1 ? !!name.value.trim() && !nameError.value && (isOtlp.value || !foldersError.value) && watchReady.value && project.value !== undefined : true),
+)
+
+/** Channels with secrets are requested only before showing the command: every issue goes to the audit log */
+async function takeChannels() {
+  const wanted = watchIds.value.join()
+  if (!wanted || given.value?.for === wanted) return true
+  return issuing.run(async () => {
+    given.value = { value: await api.giveChannels(watchIds.value), for: wanted }
+  })
+}
 
 /** The key is issued before showing the command, and again if the parameters changed */
 async function issueKey() {
@@ -99,7 +138,7 @@ function go(to) {
 
 async function next() {
   if (!canNext.value) return
-  if (step.value === 1 && !(await issueKey())) return
+  if (step.value === 1 && !((await takeChannels()) && (await issueKey()))) return
   if (step.value === 2) startCheck()
   go(step.value + 1)
 }
@@ -140,6 +179,11 @@ function reset() {
   tagsText.value = ''
   foldersText.value = ''
   smart.value = nvidia.value = actions.value = false
+  watching.value = watchOwn.value = false
+  watchPicked.value = []
+  own.value = { type: 'telegram', token: '', chat: '', url: '' }
+  watchAfter.value = WATCH_AFTER_DEFAULT
+  given.value = null
   protocol.value = api.grpcTls ? 'grpc' : 'http'
   check.value = 'idle'
   key.value = null
@@ -170,6 +214,7 @@ const runCmd = computed(() =>
     ...(nvidia.value ? ['  --gpus all \\'] : []),
     ...(actions.value ? ['  -e KAZAMI_ACTIONS=true \\'] : []),
     ...(foldersEnv.value ? [`  -e KAZAMI_LOGS_ALLOW=${foldersEnv.value} \\`] : []),
+    ...watchVars.value.map(([k, v]) => `  -e ${k}=${shellValue(v)} \\`),
     '  -v /:/host:ro \\',
     '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
     '  -v kazami-agent:/var/lib/kazami-agent \\',
@@ -211,6 +256,7 @@ const composeYaml = computed(() =>
     ...(smart.value ? ['      KAZAMI_SMART: "true"'] : []),
     ...(actions.value ? ['      KAZAMI_ACTIONS: "true"'] : []),
     ...(foldersEnv.value ? [`      KAZAMI_LOGS_ALLOW: ${foldersEnv.value}`] : []),
+    ...watchVars.value.map(([k, v]) => `      ${k}: ${composeValue(v)}`),
     '',
     'volumes:',
     '  kazami-agent:',
@@ -397,6 +443,67 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                 </span>
                 <span class="field__hint" :class="{ 'is-error': foldersError }">{{ foldersError || t('hosts.wizard.foldersHint') }}</span>
               </label>
+              <div v-if="!isOtlp" class="field">
+                <span class="field__label">{{ t('hosts.wizard.watch') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
+                <div class="hardware">
+                  <UiSwitch v-model="watching">{{ t('hosts.wizard.watchOn') }}</UiSwitch>
+                  <span class="field__hint">{{ t('hosts.wizard.watchHint') }}</span>
+                </div>
+                <div v-if="watching" class="watch">
+                  <div v-if="watchChannels.length" class="watch__list" role="group" :aria-label="t('hosts.wizard.watchChannels')">
+                    <button
+                      v-for="c in watchChannels"
+                      :key="c.id"
+                      type="button"
+                      role="checkbox"
+                      class="watch__item"
+                      :class="{ 'is-on': watchPicked.includes(c.id) }"
+                      :aria-checked="watchPicked.includes(c.id)"
+                      @click="pickChannel(c.id)"
+                    >
+                      <span class="watch__box"><Check :size="11" :stroke-width="3" /></span>
+                      <component :is="c.look.icon" :size="15" :style="{ color: c.look.color }" />
+                      <b>{{ c.name }}</b>
+                      <small>{{ c.look.label }}</small>
+                    </button>
+                    <button type="button" role="checkbox" class="watch__item" :class="{ 'is-on': watchOwn }" :aria-checked="watchOwn" @click="watchOwn = !watchOwn">
+                      <span class="watch__box"><Check :size="11" :stroke-width="3" /></span>
+                      <b>{{ t('hosts.wizard.watchOwn') }}</b>
+                    </button>
+                  </div>
+                  <template v-if="ownOn">
+                    <UiSegmented v-model="own.type" :options="OWN_TYPES" size="sm" :label="t('hosts.wizard.watchOwn')" />
+                    <template v-if="own.type === 'telegram'">
+                      <label class="field">
+                        <span class="field__label">{{ t('notifications.field.botToken') }}</span>
+                        <span class="field__box" :class="{ 'is-error': ownErrors.token }">
+                          <input v-model="own.token" class="field__input" placeholder="123456:ABC-DEF…" autocomplete="off" spellcheck="false" />
+                        </span>
+                        <span v-if="ownErrors.token" class="field__hint is-error">{{ t('hosts.wizard.watchBadToken') }}</span>
+                      </label>
+                      <label class="field">
+                        <span class="field__label">{{ t('notifications.field.chat') }}</span>
+                        <span class="field__box" :class="{ 'is-error': ownErrors.chat }">
+                          <input v-model="own.chat" class="field__input" placeholder="-1001234567890" autocomplete="off" spellcheck="false" />
+                        </span>
+                        <span v-if="ownErrors.chat" class="field__hint is-error">{{ t('hosts.wizard.watchBadChat') }}</span>
+                      </label>
+                    </template>
+                    <label v-else class="field">
+                      <span class="field__label">URL</span>
+                      <span class="field__box" :class="{ 'is-error': ownErrors.url }">
+                        <input v-model="own.url" class="field__input" placeholder="https://example.com/alerts" autocomplete="off" spellcheck="false" />
+                      </span>
+                      <span v-if="ownErrors.url" class="field__hint is-error">{{ t('hosts.wizard.watchBadUrl') }}</span>
+                    </label>
+                  </template>
+                  <div class="field">
+                    <span class="field__label">{{ t('hosts.wizard.watchAfter') }}</span>
+                    <UiSegmented v-model="watchAfter" :options="AFTER" size="sm" :label="t('hosts.wizard.watchAfter')" />
+                  </div>
+                  <span class="field__hint">{{ t('hosts.wizard.watchSecret') }}</span>
+                </div>
+              </div>
               <p v-if="issuing.error.value" class="field__hint is-error" role="alert">{{ issuing.error.value }}</p>
             </section>
 
@@ -440,6 +547,11 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   <template #file><code>hub.crt</code></template>
                   <template #path><code>/var/lib/kazami/certs/hub.crt</code></template>
                 </i18n-t>
+              </template>
+
+              <template v-if="watchOn">
+                <p class="wizard__lead wizard__lead--watch">{{ t('hosts.wizard.watchTest') }}</p>
+                <UiCodeBlock code="docker exec kazami-agent kazami-agent watch-test" lang="shell" title="bash" />
               </template>
 
               <p class="wizard__note">
@@ -582,6 +694,10 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   font-size: 13.5px;
   line-height: 1.5;
   color: var(--color-slate-gray);
+}
+
+.wizard__lead--watch {
+  margin-top: 0;
 }
 
 .wizard__lead code {
@@ -785,6 +901,66 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
   display: grid;
   gap: 10px;
   justify-items: start;
+}
+
+.watch {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-card-mist);
+}
+
+.watch__list {
+  display: grid;
+  gap: 2px;
+}
+
+.watch__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.watch__item:hover {
+  background: var(--hover-bg);
+}
+
+.watch__item b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch__item small {
+  flex: none;
+  font-size: 12px;
+  color: var(--color-ash-gray);
+}
+
+.watch__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--color-ash-gray);
+  border-radius: 5px;
+  color: transparent;
+}
+
+.watch__item.is-on .watch__box {
+  border-color: var(--color-ink-black);
+  color: var(--color-paper-white);
+  background: var(--color-ink-black);
 }
 
 .field__hint {

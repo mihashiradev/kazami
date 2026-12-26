@@ -177,6 +177,15 @@ func (a *api) deleteChannel(ctx context.Context, c *call, in orgItemPath) (empty
 	return empty{}, a.Notify.DeleteChannel(ctx, c.who, c.org, in.ID)
 }
 
+type giveChannelsIn struct {
+	orgPath
+	notify.GiveInput
+}
+
+func (a *api) giveChannels(ctx context.Context, c *call, in giveChannelsIn) (notify.Given, error) {
+	return a.Notify.Give(ctx, c.who, c.org, in.GiveInput)
+}
+
 type testChannelIn struct {
 	orgPath
 	notify.TestInput

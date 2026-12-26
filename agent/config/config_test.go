@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 func env(pairs ...string) func(string) string {
@@ -158,10 +160,15 @@ func TestWatch(t *testing.T) {
 	require.True(t, c.Watch.On())
 	require.Equal(t, 5*time.Minute, c.Watch.After)
 	require.Equal(t, "uk", c.Watch.Lang)
+	given := []agentproto.WatchChannel{{ID: "1", Type: "ntfy", URL: "https://ntfy.sh", Topic: "ops", Resolved: true}}
+	c, err = Load(env(append(base, "WATCH_CHANNELS", agentproto.EncodeWatch(given))...))
+	require.NoError(t, err)
+	require.Equal(t, given, c.Watch.Channels)
 	for name, pairs := range map[string][]string{
 		"WATCH_TELEGRAM_CHAT":  {"WATCH_TELEGRAM_TOKEN", bot},
 		"WATCH_TELEGRAM_TOKEN": {"WATCH_TELEGRAM_TOKEN", "topsecret", "WATCH_TELEGRAM_CHAT", "1"},
 		"WATCH_WEBHOOK":        {"WATCH_WEBHOOK", "topsecret"},
+		"WATCH_CHANNELS":       {"WATCH_CHANNELS", "topsecret"},
 		"WATCH_AFTER":          {"WATCH_AFTER", "5s"},
 		"WATCH_LANG":           {"WATCH_LANG", "xx"},
 		"do not work in Kub":   {"WATCH_WEBHOOK", "https://example.com/hook", "KUBERNETES", "cluster"},

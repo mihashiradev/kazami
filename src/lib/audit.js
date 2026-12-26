@@ -15,7 +15,7 @@ export const AUDIT_GROUPS = {
   checks: ['createCheck', 'updateCheck', 'removeCheck', 'createStatusPage', 'updateStatusPage', 'removeStatusPage'],
   alerts: [
     'createRule', 'updateRule', 'removeRule', 'ackAlert', 'unackAlert', 'createSilence', 'updateSilence', 'removeSilence',
-    'createChannel', 'updateChannel', 'removeChannel', 'createRoute', 'updateRoute', 'removeRoute', 'moveRoutes',
+    'createChannel', 'updateChannel', 'removeChannel', 'giveChannel', 'createRoute', 'updateRoute', 'removeRoute', 'moveRoutes',
   ],
   dashboards: ['createDashboard', 'updateDashboard', 'removeDashboard'],
   settings: [

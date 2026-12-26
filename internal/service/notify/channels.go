@@ -21,6 +21,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/valid"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -303,6 +304,52 @@ func (s *Service) DeleteChannel(ctx context.Context, who *core.Identity, m *core
 		s.changed(m.Org.ID)
 	}
 	return err
+}
+
+// GiveInput chooses channels for an agent.
+type GiveInput struct {
+	Channels []string `json:"channels" description:"Ids of channels that are on; not of mail"`
+}
+
+// Given are channels in the form for an agent.
+type Given struct {
+	Value string `json:"value" description:"For KAZAMI_WATCH_CHANNELS. It has the secrets of the channels"`
+}
+
+// Give opens channels for an agent that will tell people if the hub itself is down. This is the only way
+// secrets leave the hub, so the audit log has it.
+func (s *Service) Give(ctx context.Context, who *core.Identity, m *core.Membership, in GiveInput) (Given, error) {
+	var out []agentproto.WatchChannel
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		rows, err := q.ListChannels(ctx, m.Org.ID)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			if !slices.Contains(in.Channels, r.ID) || !r.Enabled || !slices.Contains(agentproto.WatchTypes, r.Type) {
+				continue
+			}
+			c, err := s.channelOf(r)
+			if err != nil {
+				return err
+			}
+			out = append(out, agentproto.WatchChannel{
+				ID: r.ID, Type: r.Type, Secret: c.Secret, Lang: r.Lang, Resolved: r.SendResolved,
+				Chat: c.Config.Chat, URL: c.Config.URL, Source: c.Config.Source, Topic: c.Config.Topic, User: c.Config.User, Room: c.Config.Room,
+			})
+			if err := s.auditOf(ctx, q, who, m, audit.GiveChannel, "channel", r.ID, r.Name, nil); err != nil {
+				return err
+			}
+		}
+		if len(out) == 0 || len(out) != len(in.Channels) {
+			return apperr.Field("channels", "err.value")
+		}
+		return nil
+	})
+	if err != nil {
+		return Given{}, err
+	}
+	return Given{agentproto.EncodeWatch(out)}, nil
 }
 
 // TestInput is a channel to check: a saved one, a form, or both.

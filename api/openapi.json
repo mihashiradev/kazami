@@ -3491,6 +3491,63 @@
         ]
       }
     },
+    "/orgs/{org}/channels/give": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Channels with their secrets for an agent that watches the hub",
+        "description": "Permission: notifications:write",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveChannelsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Given"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/channels/test": {
       "post": {
         "tags": [
@@ -16482,6 +16539,33 @@
         "required": [
           "status",
           "data"
+        ],
+        "type": "object"
+      },
+      "GiveChannelsIn": {
+        "properties": {
+          "channels": {
+            "description": "Ids of channels that are on; not of mail",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "channels"
+        ],
+        "type": "object"
+      },
+      "Given": {
+        "properties": {
+          "value": {
+            "description": "For KAZAMI_WATCH_CHANNELS. It has the secrets of the channels",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
         ],
         "type": "object"
       },

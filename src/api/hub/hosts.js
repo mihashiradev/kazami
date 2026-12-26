@@ -1,6 +1,7 @@
 // @ts-check
 import { computed } from 'vue'
 import { api } from '../client'
+import { channelList } from './alerting'
 import { useAuth } from './auth'
 import { hosts, loadHosts } from './fleet'
 import { INSTANCE } from './instance'
@@ -17,6 +18,8 @@ const may = (area, project, level) =>
   project ? can({ perms: projects.value.find((p) => p.id === project)?.permissions }, area, level) : auth.allowed(area, level)
 
 const POLL_MS = 2000
+// The agent cannot send emails: it needs a mail server
+const NOT_FOR_AGENT = ['email']
 
 /** Add host wizard: addresses, projects, key and waiting for the first data */
 export function useAddHost() {
@@ -31,7 +34,11 @@ export function useAddHost() {
     /** Whether adding without a project is allowed */
     everywhere: (source) => auth.allowed(areaOf(source), 'write'),
     taken: (name) => hosts.value.some((h) => h.name === name.toLowerCase()),
-    load: loadHosts,
+    load: () => Promise.all([loadHosts(), channelList.read()]),
+    /** Hub channels that can be given to an agent: their secrets go with them, so the right to change channels is needed */
+    watchChannels: computed(() => (auth.allowed('notifications', 'write') ? channelList.items.value.filter((c) => c.enabled && !NOT_FOR_AGENT.includes(c.type)) : [])),
+    /** Channels with their secrets as one word for KAZAMI_WATCH_CHANNELS */
+    giveChannels: async (channels) => (await api('post', '/orgs/{org}/channels/give', { params: { org: org() }, body: { channels } })).value,
     async createKey({ source, name, project }) {
       const body = { kind: source ? 'source' : 'agent', name: `${source ? 'otlp' : 'agent'}: ${name}`.slice(0, 60), ...(project && { project }) }
       const { id, token } = await api('post', '/orgs/{org}/ingest-keys', { params: { org: org() }, body })

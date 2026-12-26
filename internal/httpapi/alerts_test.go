@@ -463,6 +463,32 @@ func TestChannelsAndRoutes(t *testing.T) {
 }
 
 // A channel that does not work is an alert of the hub, which other channels tell about.
+func TestChannelsForAnAgent(t *testing.T) {
+	h, b := ready(t)
+	hook := newHook(t)
+	id := b.ok("POST", "/orgs/acme/channels", channelInput(hook.URL)).at("id").(string)
+	mail := b.ok("POST", "/orgs/acme/channels", m{"type": "email", "name": "Mail", "config": m{"to": "ops@example.com"}, "enabled": true, "sendResolved": true, "lang": "en"}).at("id").(string)
+
+	list, err := agentproto.DecodeWatch(b.ok("POST", "/orgs/acme/channels/give", m{"channels": []string{id}}).at("value").(string))
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, "webhook", list[0].Type)
+	require.Equal(t, hook.URL, list[0].URL)
+	require.Equal(t, "shared-secret", list[0].Secret)
+	require.Equal(t, "1", h.value("SELECT count(*) FROM audit_log WHERE action = 'giveChannel'"))
+
+	for _, bad := range [][]string{{}, {mail}, {id, "nobody"}} {
+		b.do("POST", "/orgs/acme/channels/give", m{"channels": bad}).fails(422, "validation_failed")
+	}
+	require.Equal(t, "1", h.value("SELECT count(*) FROM audit_log WHERE action = 'giveChannel'"), "nothing was given")
+	ed := invite(h, b, "ed@example.com", "editor")
+	ed.do("POST", "/orgs/acme/channels/give", m{"channels": []string{id}}).fails(403, "forbidden")
+	in := channelInput(hook.URL)
+	in["enabled"] = false
+	b.ok("PUT", "/orgs/acme/channels/"+id, in)
+	b.do("POST", "/orgs/acme/channels/give", m{"channels": []string{id}}).fails(422, "validation_failed")
+}
+
 func TestFailingChannelIsAnAlert(t *testing.T) {
 	h, b := ready(t)
 	noStarters(b)

@@ -626,6 +626,7 @@ export default {
     createChannel: 'додав канал сповіщень',
     updateChannel: 'змінив канал сповіщень',
     removeChannel: 'видалив канал сповіщень',
+    giveChannel: 'передав агенту канал сповіщень разом із секретом',
     createRoute: 'додав маршрут сповіщень',
     updateRoute: 'змінив маршрут сповіщень',
     removeRoute: 'видалив маршрут сповіщень',

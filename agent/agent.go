@@ -230,7 +230,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 // TestWatch sends a test message to those who will be told if the hub is down.
 func TestWatch(ctx context.Context, conf config.Config) error {
 	if !conf.Watch.On() {
-		return errors.New("nobody will be told: set KAZAMI_WATCH_TELEGRAM_TOKEN and KAZAMI_WATCH_TELEGRAM_CHAT, or KAZAMI_WATCH_WEBHOOK")
+		return errors.New("nobody will be told: set KAZAMI_WATCH_TELEGRAM_TOKEN and KAZAMI_WATCH_TELEGRAM_CHAT, KAZAMI_WATCH_WEBHOOK or KAZAMI_WATCH_CHANNELS")
 	}
 	name := conf.Hostname
 	if name == "" {

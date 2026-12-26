@@ -10,6 +10,8 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -29,10 +31,12 @@ type Config struct {
 	// Token of a bot and the chat, both empty without Telegram.
 	TelegramToken, TelegramChat string
 	Webhook                     string
+	// Channels were chosen on the hub.
+	Channels []agentproto.WatchChannel
 }
 
 // On reports whether there is somebody to tell.
-func (c Config) On() bool { return c.TelegramToken != "" || c.Webhook != "" }
+func (c Config) On() bool { return c.TelegramToken != "" || c.Webhook != "" || len(c.Channels) > 0 }
 
 // Event is news about the hub.
 type Event struct {

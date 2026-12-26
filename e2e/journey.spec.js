@@ -132,6 +132,28 @@ test('a webhook comes about a fired rule', async () => {
   expect(hook.alert.url).toContain(world.url)
 })
 
+test('a channel of the hub is given to an agent, which writes there without the hub', async () => {
+  await open('/hosts')
+  await button('Add host').first().click()
+  const wizard = page.getByRole('dialog', { name: 'Add host' })
+  const next = wizard.locator('.wizard__foot .ui-btn--primary')
+  await next.click()
+  await wizard.getByLabel('Host name').fill('watcher')
+  await button('Tell people from this server', wizard).click()
+  await expect(next).toBeDisabled()
+  await wizard.getByRole('checkbox', { name: /On-call/ }).click()
+  await next.click()
+  const command = await wizard.locator('pre').first().innerText()
+  const env = Object.fromEntries([...command.matchAll(/-e (KAZAMI_\w+)=(\S+)/g)].map((m) => [m[1], m[2]]))
+  expect(env.KAZAMI_WATCH_CHANNELS).toBeTruthy()
+
+  const sent = await world.watchTest(env)
+  expect(sent.code, sent.log).toBe(0)
+  const hook = await until('a message of the agent', () => world.hooks.find((h) => h.alert.rule === 'hub-down'))
+  expect(hook).toMatchObject({ kind: 'test', alert: { labels: { host: 'watcher' } } })
+  await page.keyboard.press('Escape')
+})
+
 test('an alert is acknowledged and silenced', async () => {
   await page.getByRole('tab', { name: /^Active/ }).click()
   const row = page.locator('.arow', { hasText: RULE })

@@ -27,6 +27,7 @@ function run(name, args, env) {
     child.on('error', fail)
   })
   done.catch((e) => (p.log += e))
+  p.stopped = done
   for (const out of [child.stdout, child.stderr]) out.on('data', (d) => (p.log += d))
   return p
 }
@@ -64,6 +65,11 @@ export async function startWorld() {
       const agent = run('kazami-agent', [], { KAZAMI_STATE_DIR: join(dir, 'agent'), ...env })
       programs.push(agent)
       return agent
+    },
+    /** The agent's test message: the program does its job and exits. */
+    async watchTest(env) {
+      const agent = run('kazami-agent', ['watch-test'], env)
+      return { code: await agent.stopped, log: agent.log }
     },
     async stop() {
       for (const p of programs.reverse()) await p.stop()

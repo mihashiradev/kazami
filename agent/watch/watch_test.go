@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // fake is a channel that a test controls.
@@ -208,6 +210,47 @@ func catch(t *testing.T, status int, answer string) (string, *map[string]any, *s
 	return srv.URL, got, path
 }
 
+func channelAt(to string, c agentproto.WatchChannel) sender {
+	return sender{c, services{to, to, to, to}}
+}
+
+// Every type that the hub can give has to work here.
+func TestEveryType(t *testing.T) {
+	for kind, want := range map[string]struct{ path, field string }{
+		"telegram": {"/botsecret/sendMessage", "chat_id"}, "slack": {"/", "attachments"}, "discord": {"/", "embeds"}, "teams": {"/", "attachments"}, "mattermost": {"/", "attachments"},
+		"matrix": {"/_matrix/client/v3/rooms/!r:x/send/m.room.message/kazami-", "formatted_body"}, "ntfy": {"/", "topic"}, "gotify": {"/message", "priority"},
+		"pushover": {"/1/messages.json", "user"}, "webhook": {"/", "alert"}, "pagerduty": {"/v2/enqueue", "dedup_key"}, "incidentio": {"/v2/alert_events/http/src", "deduplication_key"},
+	} {
+		to, got, path := catch(t, 200, "")
+		c := agentproto.WatchChannel{ID: "1", Type: kind, Secret: "secret", Lang: "en", Resolved: true, Chat: "1", URL: to, Source: "src", Topic: "ops", User: "u", Room: "!r:x"}
+		if slices.Contains([]string{"slack", "discord", "teams", "mattermost"}, kind) {
+			c.Secret = to
+		}
+		for _, e := range []string{Test, Down, Up} {
+			*got = nil
+			require.NoError(t, channelAt(to, c).send(t.Context(), event(e)), kind)
+			require.Contains(t, *got, want.field, kind)
+			require.Contains(t, *path, want.path, kind)
+		}
+		*got, c.Resolved = nil, false
+		require.NoError(t, channelAt(to, c).send(t.Context(), event(Up)))
+		require.Empty(t, *got, "its owner does not want to hear about the end")
+	}
+	for _, kind := range agentproto.WatchTypes {
+		require.NotErrorIs(t, channelAt("http://127.0.0.1:1", agentproto.WatchChannel{Type: kind}).send(t.Context(), event(Down)), nil)
+	}
+}
+
+func TestChannelsOfTheHub(t *testing.T) {
+	list := channels(Config{Lang: "uk", Webhook: "https://example.com", Channels: []agentproto.WatchChannel{{ID: "1", Type: "slack", Lang: "de"}, {ID: "2", Type: "slack", Lang: "ru"}}})
+	require.Len(t, list, 3)
+	require.Equal(t, "slack/1", list[1].name())
+	first, _ := list[1].(sender)
+	second, _ := list[2].(sender)
+	require.Equal(t, "uk", first.Lang, "there are no texts in German")
+	require.Equal(t, "ru", second.Lang)
+}
+
 func event(kind string) Event {
 	at := time.Date(2026, 12, 26, 20, 0, 0, 0, time.UTC)
 	return Event{Kind: kind, Host: "web-1", Hub: "https://hub.test", Since: at, At: at.Add(95 * time.Minute), Reason: "connection refused"}
@@ -215,7 +258,7 @@ func event(kind string) Event {
 
 func TestTelegram(t *testing.T) {
 	to, got, path := catch(t, 200, `{"ok":true}`)
-	require.NoError(t, telegram{to, "123:abc", "-100", "ru"}.send(t.Context(), event(Down)))
+	require.NoError(t, channelAt(to, agentproto.WatchChannel{Type: "telegram", Secret: "123:abc", Chat: "-100", Lang: "ru"}).send(t.Context(), event(Down)))
 	require.Equal(t, "/bot123:abc/sendMessage", *path)
 	require.Equal(t, "-100", (*got)["chat_id"])
 	text, _ := (*got)["text"].(string)
@@ -226,7 +269,8 @@ func TestTelegram(t *testing.T) {
 
 func TestWebhookLooksLikeTheOneOfTheHub(t *testing.T) {
 	to, got, _ := catch(t, 204, "")
-	require.NoError(t, webhook{to, "en"}.send(t.Context(), event(Down)))
+	hook := channelAt(to, agentproto.WatchChannel{Type: "webhook", URL: to, Lang: "en", Resolved: true})
+	require.NoError(t, hook.send(t.Context(), event(Down)))
 	down, _ := (*got)["alert"].(map[string]any)
 	require.Equal(t, "fired", (*got)["kind"])
 	require.Equal(t, "firing", down["state"])
@@ -234,7 +278,7 @@ func TestWebhookLooksLikeTheOneOfTheHub(t *testing.T) {
 	require.NotContains(t, down, "endsAt")
 
 	*got = nil
-	require.NoError(t, webhook{to, "en"}.send(t.Context(), event(Up)))
+	require.NoError(t, hook.send(t.Context(), event(Up)))
 	up, _ := (*got)["alert"].(map[string]any)
 	require.Equal(t, "resolved", up["state"])
 	require.Equal(t, "2026-12-26T21:35:00Z", up["endsAt"])
@@ -243,13 +287,15 @@ func TestWebhookLooksLikeTheOneOfTheHub(t *testing.T) {
 
 func TestErrorsKeepSecrets(t *testing.T) {
 	to, _, _ := catch(t, 401, `{"ok":false,"description":"Unauthorized"}`)
-	err := telegram{to, "123:topsecret", "1", "en"}.send(t.Context(), event(Test))
+	err := channelAt(to, agentproto.WatchChannel{Type: "telegram", Secret: "123:topsecret", Lang: "en"}).send(t.Context(), event(Test))
 	require.EqualError(t, err, "401 Unauthorized: Unauthorized")
 
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
-	for _, c := range []channel{telegram{gone.URL, "123:topsecret", "1", "en"}, webhook{gone.URL + "/topsecret", "en"}, webhook{"http://bad host/topsecret", "en"}} {
-		err := c.send(t.Context(), event(Test))
+	for _, c := range []agentproto.WatchChannel{
+		{Type: "telegram", Secret: "123:topsecret", Lang: "en"}, {Type: "slack", Secret: gone.URL + "/topsecret", Lang: "en"}, {Type: "webhook", URL: "http://bad host/topsecret", Lang: "en"},
+	} {
+		err := channelAt(gone.URL, c).send(t.Context(), event(Test))
 		require.Error(t, err)
 		require.NotContains(t, err.Error(), "topsecret")
 	}
@@ -260,7 +306,7 @@ func TestTry(t *testing.T) {
 	require.NoError(t, Try(t.Context(), Config{Webhook: to, Lang: "uk"}, "web-1", "https://hub.test"))
 	require.Equal(t, "test", (*got)["kind"])
 	bad, _, _ := catch(t, 500, "")
-	require.EqualError(t, Try(t.Context(), Config{Webhook: bad, Lang: "en"}, "web-1", "https://hub.test"), "webhook: 500 Internal Server Error")
+	require.EqualError(t, Try(t.Context(), Config{Webhook: bad, Lang: "en"}, "web-1", "https://hub.test"), "webhook/own: 500 Internal Server Error")
 }
 
 func TestWordsInEveryLanguage(t *testing.T) {

@@ -3344,6 +3344,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/channels/give": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Channels with their secrets for an agent that watches the hub
+         * @description Permission: notifications:write
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["GiveChannelsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Given"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/channels/test": {
         parameters: {
             query?: never;
@@ -11560,6 +11614,14 @@ export interface components {
             data: string;
             /** @enum {string} */
             status: "success";
+        };
+        GiveChannelsIn: {
+            /** @description Ids of channels that are on; not of mail */
+            channels: string[];
+        };
+        Given: {
+            /** @description For KAZAMI_WATCH_CHANNELS. It has the secrets of the channels */
+            value: string;
         };
         GrafanaNote: {
             /**

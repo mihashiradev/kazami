@@ -235,6 +235,7 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/channels", inOrg, authz.Notifications, authz.Read, "notifications", "Channels without their secrets", on(a.channels)},
 		{"POST", "/orgs/{org}/channels", inOrg, authz.Notifications, authz.Write, "notifications", "Add a channel", on(a.createChannel)},
 		{"POST", "/orgs/{org}/channels/test", inOrg, authz.Notifications, authz.Write, "notifications", "Send a test message at once", on(a.testChannel)},
+		{"POST", "/orgs/{org}/channels/give", inOrgPerson, authz.Notifications, authz.Write, "notifications", "Channels with their secrets for an agent that watches the hub", on(a.giveChannels)},
 		{"PUT", "/orgs/{org}/channels/{id}", inOrg, authz.Notifications, authz.Write, "notifications", "Change a channel", on(a.updateChannel)},
 		{"DELETE", "/orgs/{org}/channels/{id}", inOrg, authz.Notifications, authz.Write, "notifications", "Delete a channel, also from the routes", on(a.deleteChannel)},
 		{"GET", "/orgs/{org}/routes", inOrg, authz.Notifications, authz.Read, "notifications", "Routes in their order, the default one is the last", on(a.notifyRoutes)},

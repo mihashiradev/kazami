@@ -242,6 +242,11 @@ func Load(getenv func(string) string) (Config, error) {
 			bad("WATCH_WEBHOOK", "must be an address like https://example.com/hook")
 		}
 	}
+	if text := get("WATCH_CHANNELS", ""); text != "" {
+		if c.Watch.Channels, err = agentproto.DecodeWatch(text); err != nil {
+			bad("WATCH_CHANNELS", "must be copied whole from Kazami → Hosts → Add host. If it is, update the agent: it does not know this type of channel")
+		}
+	}
 	if c.Watch.After, err = time.ParseDuration(get("WATCH_AFTER", "3m")); err != nil || c.Watch.After < minWatch || c.Watch.After > maxWatch {
 		bad("WATCH_AFTER", "must be a time from 1m to 24h, for example 3m")
 	}
@@ -249,7 +254,7 @@ func Load(getenv func(string) string) (Config, error) {
 		bad("WATCH_LANG", "must be one of %s", strings.Join(watch.Langs, ", "))
 	}
 	if c.Watch.On() && c.Kubernetes != "" {
-		bad("WATCH_TELEGRAM_TOKEN", "and KAZAMI_WATCH_WEBHOOK do not work in Kubernetes, every node would write: use an agent on another machine")
+		bad("WATCH_TELEGRAM_TOKEN", "and other KAZAMI_WATCH_… do not work in Kubernetes, every node would write: use an agent on another machine")
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {
 		bad("LOG_LEVEL", "must be debug, info, warn or error")

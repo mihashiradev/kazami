@@ -90,6 +90,7 @@ const (
 	CreateChannel         = "createChannel"
 	UpdateChannel         = "updateChannel"
 	RemoveChannel         = "removeChannel"
+	GiveChannel           = "giveChannel"
 	CreateRoute           = "createRoute"
 	UpdateRoute           = "updateRoute"
 	RemoveRoute           = "removeRoute"

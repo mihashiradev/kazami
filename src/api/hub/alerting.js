@@ -30,7 +30,7 @@ const read = async (/** @type {any} */ path, org) => (await /** @type {any} */ (
 const seesNotify = () => auth.allowed('notifications')
 export const ruleList = useList(['alerts'], async (org) => (mayAnywhere('alerts', 'read') ? read('/orgs/{org}/alert-rules', org) : []))
 const silenceList = useList(['alerts'], async (org) => (mayAnywhere('incidents', 'read') ? read('/orgs/{org}/silences', org) : []))
-const channelList = useList(['notifications'], async (org) => (seesNotify() ? read('/orgs/{org}/channels', org) : []))
+export const channelList = useList(['notifications'], async (org) => (seesNotify() ? read('/orgs/{org}/channels', org) : []))
 const routeList = useList(['notifications'], async (org) => (seesNotify() ? read('/orgs/{org}/routes', org) : []))
 const lists = [alertList, ruleList, silenceList, channelList, routeList]
 

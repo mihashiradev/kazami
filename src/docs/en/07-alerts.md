@@ -115,7 +115,11 @@ The hub sends a `POST` with JSON for every alert. If a secret is set, the header
 
 ### If the hub itself goes down
 
-The hub sends all alerts, so it cannot tell about its own end. An agent on another server does it: choose one or two of them and add these variables to the command that starts them.
+The hub sends all alerts, so it cannot tell about its own end. An agent on another server does it, one or two of them are enough.
+
+The wizard **Hosts → Add host** does it: turn on **If the hub goes down** and tick channels that are set up already, or enter another address. The keys of the channels go into the command, so only a person who may change channels can do it, and the audit log has it. Mail does not work here: an agent has no mail server. If you change a channel later, make a new command.
+
+For an agent that works already, add these variables to the command that starts it.
 
 ```bash
 -e KAZAMI_WATCH_TELEGRAM_TOKEN=123456:AA... \
@@ -127,6 +131,7 @@ The hub sends all alerts, so it cannot tell about its own end. An agent on anoth
 | --- | --- |
 | `KAZAMI_WATCH_TELEGRAM_TOKEN`, `KAZAMI_WATCH_TELEGRAM_CHAT` | The token of a bot and the chat, the same as in a Telegram channel |
 | `KAZAMI_WATCH_WEBHOOK` | An address for a `POST` with JSON, in the same form as the hub sends. It can be used instead of Telegram or together with it |
+| `KAZAMI_WATCH_CHANNELS` | Channels of the hub in one word, the wizard makes it |
 | `KAZAMI_WATCH_AFTER` | How long the hub has to be silent, `3m` by default |
 | `KAZAMI_WATCH_LANG` | Language of the messages: `en`, `ru` or `uk` |
 
@@ -136,7 +141,7 @@ Check that messages arrive:
 docker exec kazami-agent kazami-agent watch-test
 ```
 
-The agent asks the hub every 20 seconds and writes once when it goes silent and once when it is back. Two agents write two messages, but if one of them loses its own connection, the other still sees the hub. The settings stay on the server, the hub does not know them.
+The agent asks the hub every 20 seconds and writes once when it goes silent and once when it is back. Two agents write two messages, but if one of them loses its own connection, the other still sees the hub. What you set on the server by hand stays there, the hub does not know it.
 
 > **Important.** An agent on the same server as the hub goes down together with it. In Kubernetes this does not work, use an agent on a server outside the cluster.
 
