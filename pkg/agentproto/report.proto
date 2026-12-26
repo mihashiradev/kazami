@@ -25,6 +25,63 @@ message Report {
   repeated LogFilesStatus log_files = 9;
   // Results of checks that the hub has not confirmed yet, the oldest first.
   repeated CheckResult checks = 10;
+  // The place of the host in a cluster. Empty if the hub does not ask for clusters or there is none.
+  Member member = 11;
+}
+
+// Member is what a server knows about its cluster by itself.
+message Member {
+  string kind = 1;    // swarm
+  string node_id = 2; // as the cluster calls this server
+  // Only managers know the cluster and may tell about it, see ClusterReport.
+  string cluster_id = 3;
+}
+
+// ClusterReport is the present state of a whole cluster. The hub chooses who tells it, see ClusterConfig.
+message ClusterReport {
+  string kind = 1; // swarm
+  string id = 2;
+  string version = 3;
+  repeated ClusterNode nodes = 4;
+  repeated ClusterService services = 5;
+  // no_leader: most of the managers are away, so nodes and services are not known.
+  string problem = 6;
+}
+
+message ClusterNode {
+  string id = 1;
+  string name = 2;
+  bool manager = 3;
+  bool leader = 4;
+  string state = 5;        // ready or down
+  string availability = 6; // active, pause or drain
+  string address = 7;
+  string version = 8;
+  double cores = 9;
+  uint64 memory_bytes = 10;
+  uint32 tasks = 11; // that work there now
+}
+
+message ClusterService {
+  string id = 1;
+  string stack = 2;
+  string name = 3; // without the stack
+  string mode = 4; // replicated, global or job
+  string image = 5;
+  uint32 running = 6;
+  uint32 desired = 7;
+  string update = 8; // updating, paused, rollback or empty
+  repeated string volumes = 9;
+  repeated string nodes = 10; // ids of nodes where it works
+  // Why containers are missing, null if they are not or nobody knows.
+  ClusterTrouble trouble = 11;
+  uint32 failures = 12; // containers that ended with an error in the last 10 minutes
+}
+
+message ClusterTrouble {
+  string reason = 1; // no_place, image, exit, start, health, node, starting or other
+  string detail = 2;
+  uint32 count = 3;
 }
 
 message HostFacts {
@@ -129,6 +186,15 @@ message AgentConfig {
   repeated ScrapeTarget scrapes = 4;
   // Always the whole list.
   repeated CheckTarget checks = 5;
+  ClusterConfig cluster = 6;
+}
+
+// ClusterConfig turns clusters on. Without it the agent asks nothing about them.
+message ClusterConfig {
+  // Tell which cluster the host belongs to.
+  bool on = 1;
+  // Send ClusterReport: the hub needs it from one manager only.
+  bool speak = 2;
 }
 
 // ScrapeTarget is a program whose metrics the agent reads: only the machine can reach it.

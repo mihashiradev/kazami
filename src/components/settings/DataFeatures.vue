@@ -10,7 +10,7 @@ import { useAction, useLoad } from '@/composables/useAction'
 import { bytesText } from '@/lib/format'
 import { t } from '@/i18n'
 
-// Features of the whole hub that not everyone needs: traces and uptime checks. Only for hub owners
+// Features of the whole hub that not everyone needs: traces, uptime checks and clusters. Only for hub owners
 const mod = useModules()
 const { ready, failed } = useLoad(mod.load)
 const { busy, error, run } = useAction()
@@ -57,6 +57,9 @@ async function setChecks(on) {
       </SettingRow>
       <SettingRow :label="t('settings.data.moduleChecks')" :hint="t(mod.checks.value ? 'settings.data.moduleChecksOn' : 'settings.data.moduleChecksOff')">
         <UiSwitch :model-value="mod.checks.value" :disabled="busy || asking === 'checks'" :aria-label="t('settings.data.moduleChecks')" @update:model-value="setChecks" />
+      </SettingRow>
+      <SettingRow :label="t('nav.clusters')" :hint="t(mod.clusters.value ? 'settings.data.moduleClustersOn' : 'settings.data.moduleClustersOff')">
+        <UiSwitch :model-value="mod.clusters.value" :disabled="busy" :aria-label="t('nav.clusters')" @update:model-value="run(() => mod.set({ clusters: $event }))" />
       </SettingRow>
     </div>
     <div v-if="asking === 'checks'" class="ask" role="alert">

@@ -16,6 +16,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/mihashiradev/kazami/agent/clusters"
 	"github.com/mihashiradev/kazami/agent/config"
 	"github.com/mihashiradev/kazami/agent/containers"
 	"github.com/mihashiradev/kazami/agent/deliver"
@@ -64,6 +65,7 @@ type agent struct {
 	reads     *scrape.Collector
 	exporters *exporter.Set     // nil if it is off
 	checks    *probes.Collector // nil if it is off
+	clusters  *clusters.Collector
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -111,6 +113,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 
 	engine := docker.New(conf.DockerSocket)
 	a.boxes = containers.New(engine, log)
+	a.clusters = clusters.New(clusters.Options{Engine: engine, Send: a.sendCluster, Changed: a.reportSoon, Log: log})
 	positions, err := logs.OpenPositions(filepath.Join(conf.StateDir, "positions.json"))
 	if err != nil {
 		return err
@@ -153,6 +156,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	sources.Go("containers", a.boxes.Run)
 	sources.Go("metrics", a.runMetrics)
 	sources.Go("logs", a.logs.Run)
+	sources.Go("cluster", a.clusters.Run)
 	if a.smart != nil {
 		sources.Go("smart", a.smart.Run)
 	}
@@ -285,11 +289,27 @@ func (a *agent) sendReport(ctx context.Context) error {
 	if conf := res.GetConfig(); conf != nil {
 		a.remote.Store(conf)
 		a.logs.Apply(conf.GetLogs())
+		a.clusters.Apply(conf.GetCluster())
 		if a.reads != nil {
 			a.reads.Apply(conf.GetScrapes())
 		}
 	}
 	return nil
+}
+
+// sendCluster tells the hub about the whole cluster. It is not kept while the hub is away: the next one
+// has everything again.
+func (a *agent) sendCluster(ctx context.Context, r *agentproto.ClusterReport) error {
+	raw, err := proto.Marshal(r)
+	if err != nil {
+		return err
+	}
+	zip, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithLowerEncoderMem(true))
+	if err != nil {
+		return err
+	}
+	_, err = a.hub.Post(ctx, agentproto.PathCluster, "zstd", zip.EncodeAll(raw, nil))
+	return err
 }
 
 func (a *agent) state() *agentproto.Report {
@@ -339,7 +359,7 @@ func (a *agent) state() *agentproto.Report {
 	}
 	files, found := a.logs.Files()
 	info.FoundLogs = found
-	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info, Member: a.clusters.Member()}
 	info.Processes = a.conf.Processes
 	info.Checks = agentproto.ChecksOff
 	if a.checks != nil {

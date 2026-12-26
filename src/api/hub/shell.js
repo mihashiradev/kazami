@@ -1,6 +1,6 @@
 // @ts-check
 import { computed, ref, shallowRef, watch } from 'vue'
-import { Bell, Container, HeartPulse, Layers, Server, UserRound, Waypoints } from 'lucide-vue-next'
+import { Bell, Boxes, Container, HeartPulse, Layers, Server, UserRound, Waypoints } from 'lucide-vue-next'
 import { api } from '../client'
 import { alertList, firing } from './alertList'
 import { builtIn } from './alerting'
@@ -37,6 +37,7 @@ export function useShell() {
 const KINDS = {
   dashboard: (i) => ({ group: 'dashboards', icon: DASH_ICONS[i.icon], to: `/dashboards/${i.id}`, subtitle: i.detail || t('nav.page.dashboard'), status: undefined }),
   host: (i) => ({ group: 'hosts', icon: Server, to: `/hosts/${encodeURIComponent(i.id)}`, subtitle: withProject(i, i.detail) }),
+  cluster: (i) => ({ group: 'clusters', icon: Boxes, to: `/clusters/${i.id}`, subtitle: withProject(i, i.detail) }),
   service: (i) => ({ group: 'services', icon: Layers, to: `/services/${i.id}`, subtitle: withProject(i, i.host || i.detail) }),
   container: (i) => ({ group: 'containers', icon: Container, to: `/hosts/${encodeURIComponent(i.host)}/containers/${encodeURIComponent(i.id)}`, subtitle: `${i.host} · ${i.detail}` }),
   check: (i) => ({ group: 'checks', icon: HeartPulse, to: `/checks/${i.id}`, subtitle: withProject(i, i.detail) }),

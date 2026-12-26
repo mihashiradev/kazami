@@ -31,6 +31,7 @@ const (
 const (
 	Host      = "host"
 	Container = "container"
+	Cluster   = "cluster"
 	Program   = "service"
 	Check     = "check"
 	Alert     = "alert"
@@ -42,7 +43,7 @@ const (
 
 // Item is something that has been found.
 type Item struct {
-	Kind    string  `json:"kind" enum:"host,service,container,check,alert,dashboard,source,project,user"`
+	Kind    string  `json:"kind" enum:"host,cluster,service,container,check,alert,dashboard,source,project,user"`
 	ID      string  `json:"id" description:"The id; the name for a host and a container"`
 	Title   string  `json:"title"`
 	Detail  string  `json:"detail" description:"OS, image, address, tags or e-mail"`
@@ -128,7 +129,7 @@ func (s *Service) Find(ctx context.Context, who *core.Identity, m *core.Membersh
 	f.tokens = strings.Fields(f.query)
 	kinds := []func(context.Context, *finder, *core.Identity, *core.Membership) error{s.fleet, s.findAlerts}
 	if f.query != "" {
-		kinds = append(kinds, s.findPrograms, s.findChecks, s.findDashboards, s.findProjects, s.findSources, s.findUsers)
+		kinds = append(kinds, s.findClusters, s.findPrograms, s.findChecks, s.findDashboards, s.findProjects, s.findSources, s.findUsers)
 	}
 	for _, find := range kinds {
 		if err := denied(find(ctx, f, who, m)); err != nil {
@@ -136,7 +137,7 @@ func (s *Service) Find(ctx context.Context, who *core.Identity, m *core.Membersh
 		}
 	}
 	out := []Item{}
-	for _, kind := range []string{Dashboard, Host, Program, Container, Check, Alert, Project, Source, User} {
+	for _, kind := range []string{Dashboard, Host, Cluster, Program, Container, Check, Alert, Project, Source, User} {
 		list := f.kinds[kind]
 		slices.SortStableFunc(list, func(a, b found) int { return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.Title, b.Title)) })
 		for _, one := range list[:min(len(list), limit)] {
@@ -177,6 +178,21 @@ func (s *Service) fleet(ctx context.Context, f *finder, _ *core.Identity, m *cor
 			continue
 		}
 		f.add(Item{Kind: Container, ID: c.Name, Title: c.Name, Detail: c.Image, Host: h.Name, Project: h.ProjectID, State: containerState(h, c)}, c.ComposeProject, c.ComposeService)
+	}
+	return nil
+}
+
+func (s *Service) findClusters(ctx context.Context, f *finder, _ *core.Identity, m *core.Membership) error {
+	if !s.Clusters.On() {
+		return nil
+	}
+	list, err := s.hosts.ClusterList(ctx, m)
+	if err != nil {
+		return err
+	}
+	states := map[string]string{hosts.StateOK: "ok", hosts.StatePartial: "warn", hosts.StateDown: "crit"}
+	for _, c := range list.Items {
+		f.add(Item{Kind: Cluster, ID: c.ID, Title: c.Name, Detail: "Docker Swarm " + c.Version, Project: c.Project, State: cmp.Or(states[c.State], "off")}, c.Kind)
 	}
 	return nil
 }

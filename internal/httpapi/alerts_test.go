@@ -640,7 +640,9 @@ func TestOldOrganizationsGetStarterRulesOnce(t *testing.T) {
 	noStarters(b)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
 	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 6, "deleted rules do not come back")
-	_, err := sqlExec(h, "UPDATE orgs SET alerts_ready = 0")
+	_, err := sqlExec(h, "DELETE FROM alert_rules") // the rules of clusters sleep, so they are not in the list
+	require.NoError(t, err)
+	_, err = sqlExec(h, "UPDATE orgs SET alerts_ready = 0")
 	require.NoError(t, err)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
 	require.Len(t, items(b.ok("GET", "/orgs/acme/alert-rules", nil)), 15)

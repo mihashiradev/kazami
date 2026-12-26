@@ -14,6 +14,7 @@ import (
 const (
 	PathReport  = "/agent/v1/report"
 	PathActions = "/agent/v1/actions"
+	PathCluster = "/agent/v1/cluster"
 	PathMetrics = "/api/v1/write"
 	PathLogs    = "/otlp/v1/logs"
 )
@@ -90,6 +91,32 @@ const (
 	ScrapeSecret   = "secret"   // the file with the password cannot be read
 	// ScrapeExporter means that the exporter does not work. The detail is kernel, missing or empty.
 	ScrapeExporter = "exporter"
+)
+
+// Clusters, see Member and ClusterReport.
+const (
+	ClusterSwarm = "swarm"
+	// ClusterNoLeader means that most of the managers are away.
+	ClusterNoLeader = "no_leader"
+
+	NodeReady = "ready"
+	NodeDown  = "down"
+
+	NodeActive = "active"
+	NodePause  = "pause"
+	NodeDrain  = "drain"
+)
+
+// Reasons of ClusterTrouble.
+const (
+	TroubleNoPlace  = "no_place" // no node fits
+	TroubleImage    = "image"    // the image cannot be downloaded
+	TroubleExit     = "exit"     // the program ends right after the start
+	TroubleStart    = "start"    // the container cannot be started
+	TroubleHealth   = "health"   // the health check fails
+	TroubleNode     = "node"     // the node does not respond
+	TroubleStarting = "starting" // nothing is wrong yet
+	TroubleOther    = "other"
 )
 
 // Whether an agent checks addresses for the hub, see AgentInfo.

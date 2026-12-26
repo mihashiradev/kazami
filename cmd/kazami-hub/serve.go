@@ -152,6 +152,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 			return err
 		}
 		return alertsSvc.EndChecks(ctx, lang)
+	}, ClustersSwitched: func(ctx context.Context, on bool, lang i18n.Lang) error {
+		if on {
+			return nil
+		}
+		return alertsSvc.EndClusters(ctx, lang)
 	}})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc, hostsSvc, checksSvc)
 	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Checks: checksSvc, Search: searchSvc})

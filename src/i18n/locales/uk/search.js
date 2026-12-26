@@ -18,6 +18,7 @@ export default {
     services: 'Сервіси',
     containers: 'Контейнери',
     checks: 'Перевірки',
+    clusters: 'Кластери',
     alerts: 'Алерти',
     projects: 'Проєкти',
     sources: 'Джерела',

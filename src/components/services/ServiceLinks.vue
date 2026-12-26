@@ -32,7 +32,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         </li>
         <li v-if="hosts.length > MAX"><button type="button" @click="$emit('containers')">{{ t('charts.timeline.more', { n: hosts.length - MAX }) }}</button></li>
       </ul>
-      <p v-else>{{ t('services.page.noHosts') }}</p>
+      <p v-else>{{ t(service.cluster ? 'clusters.service.noHosts' : 'services.page.noHosts') }}</p>
     </div>
 
     <div>
@@ -44,7 +44,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         <li v-if="containers.length > MAX"><button type="button" @click="$emit('containers')">{{ t('charts.timeline.more', { n: containers.length - MAX }) }}</button></li>
       </ul>
       <template v-else>
-        <p>{{ service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
+        <p>{{ service.cluster ? t('clusters.service.noContainers') : service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
         <button v-if="service.origin === 'otlp' && canLink" type="button" class="sl__act" @click="$emit('link')">{{ t('services.link.open') }}</button>
       </template>
     </div>

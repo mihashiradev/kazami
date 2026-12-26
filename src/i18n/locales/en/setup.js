@@ -74,6 +74,11 @@ export default {
       gives: 'They watch whether sites and ports answer and when a certificate ends. You can open a status page for your customers.',
       costs: 'The hub and the agents ask your addresses about every half a minute. They take almost no space.',
     },
+    clusters: {
+      name: 'Clusters',
+      gives: 'Show Docker Swarm as a whole: servers, services, what is missing and why.',
+      costs: 'Needed only if you have a cluster. The agent on a manager reads it every half a minute.',
+    },
   },
 
   owner: {
@@ -108,6 +113,7 @@ export default {
     owner: 'Owner',
     traces: 'Traces',
     checks: 'Checks',
+    clusters: 'Clusters',
     on: 'on',
     off: 'off',
     later: 'in the next steps',

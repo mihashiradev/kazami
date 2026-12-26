@@ -16,6 +16,7 @@ import { TYPES, accessError, accessBody, fillExpr, typeOfImage } from '@/lib/typ
 import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
+import { clusterOfService, useClusters } from './clusters'
 import { addServiceSource, useSources } from './sources'
 import { tracesOn } from './traces'
 
@@ -50,14 +51,18 @@ function build() {
     return Array.from({ length: n }, (_, i) => (online.length ? online.reduce((a, h) => a + (tel.state.series[h.id].cpu[i] ?? 0) / h.host.base.cpu, 0) / online.length : null))
   }
 
-  const finish = (s) => {
+  const finish = (from) => {
+    // The cluster knows how many containers are needed and why there are fewer
+    const cluster = from.swarm ? clusterOfService(from.id) : null
+    const of = cluster?.service
+    const s = { ...from, cluster, ...(of && of.running < of.desired && { stateKey: of.running ? 'partial' : 'down' }) }
     const source = connected[s.id] ?? s.source ?? null
     const metrics = source || s.told ? 'on' : s.type ? 'off' : 'none'
     const wave = waveOf(s.hosts.length ? s.hosts : hosts.value.slice(0, 1).map((h) => h.id))
     const none = { main: [], charts: [] }
     const own = source && s.type ? typedMetrics(s, wave) : none
-    const from = s.told ?? (s.origin === 'otlp' ? s : null)
-    const asked = from ? requestMetrics(from, wave) : none
+    const teller = s.told ?? (s.origin === 'otlp' ? s : null)
+    const asked = teller ? requestMetrics(teller, wave) : none
     const here = ALERTS.filter((a) => s.hosts.includes(a.host))
     // An alert about another container on the same host does not concern the service
     const others = containers.value.filter((c) => c.service !== s.name && s.hosts.includes(c.host)).map((c) => c.name)
@@ -127,7 +132,19 @@ function build() {
     }),
   )
 
-  return { rows: computed(() => [...fromContainers.value, ...rest.value]), hosts }
+  // A service without a single container: hosts do not see it, only the cluster reports on it
+  const empty = computed(() =>
+    useClusters().rows.value.flatMap((c) =>
+      c.services.filter((s) => !s.nodes.length).map((s) =>
+        finish({
+          id: s.id, key: s.id, swarm: true, name: s.name, stack: s.stack, project: c.project, origin: 'container', ...classify(s.name, s.stack, splitImage(s.image).repo),
+          containers: [], running: 0, total: s.desired, hosts: [], versions: [splitImage(s.image).tag], stateKey: 'down', reason: '', cpu: null, mem: null, restarts: 0,
+        }),
+      ),
+    ),
+  )
+
+  return { rows: computed(() => [...fromContainers.value, ...empty.value, ...rest.value]), hosts }
 }
 
 const READY = { ready: computed(() => true), failed: computed(() => '') }

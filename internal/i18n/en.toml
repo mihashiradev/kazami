@@ -80,6 +80,22 @@ summary = "{{check}}: days left — {{value}}"
 name = "Address does not answer"
 summary = "{{check}}: {{target}} does not answer"
 
+[alerts.type.cluster.crash]
+name = "A container keeps crashing"
+summary = "{{service}} in {{cluster}}: {{value}} crashes in 10 minutes"
+
+[alerts.type.cluster.node]
+name = "A server of a cluster does not respond"
+summary = "{{node}} in {{cluster}} does not respond"
+
+[alerts.type.cluster.place]
+name = "No server for a service"
+summary = "{{service}} in {{cluster}}: {{value}} waiting for a place"
+
+[alerts.type.cluster.service]
+name = "A service is not at full strength"
+summary = "{{service}} in {{cluster}}: {{value}} containers are missing"
+
 [alerts.type.mysql.cacheLow]
 name = "MySQL often reads from disk"
 summary = "{{job}}: only {{value}}% was read from memory"
@@ -570,6 +586,13 @@ name = "There is a check with this name already"
 slug = "Latin letters, digits and dashes, for example shop"
 slugTaken = "This address is taken"
 status = "Codes separated by commas, for example 200,301 or 200-399"
+
+[clusters]
+off = "Clusters are turned off on this hub"
+
+[clusters.err]
+off = "Clusters are off: the owner of the hub can turn them on in the data settings"
+name = "There is a cluster with this name already"
 
 [checks.err.target]
 http = "Enter an address like https://shop.example.com"

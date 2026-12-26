@@ -37,6 +37,8 @@ export const router = createRouter({
     { path: '/containers/:host/:name', redirect: (to) => `/hosts/${to.params.host}/containers/${to.params.name}` },
     { path: '/services', component: view('services'), meta: { title: t('nav.services') } },
     { path: '/services/:id', component: view('service'), meta: { title: t('nav.page.service') } },
+    { path: '/clusters', component: view('clusters'), meta: { title: t('nav.clusters') } },
+    { path: '/clusters/:id', component: view('cluster'), meta: { title: t('clusters.service.cluster') } },
     { path: '/checks', component: view('checks'), meta: { title: t('nav.checks') } },
     { path: '/checks/:id', component: view('check'), meta: { title: t('nav.page.check') } },
     { path: '/status-pages', component: view('statusPages'), meta: { title: t('nav.statusPages') } },

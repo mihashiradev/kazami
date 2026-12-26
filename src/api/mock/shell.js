@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { Server, Container, Bell, Waypoints } from 'lucide-vue-next'
+import { Boxes, Server, Container, Bell, Waypoints } from 'lucide-vue-next'
 import { HOSTS, CONTAINERS, ALERTS, PROJECTS, SOURCES as BASE_SOURCES } from '@/data/mock'
 import { EXTRA_SOURCES } from '@/data/sourcesMock'
 import { useAlerting } from '@backend/alerting'
@@ -7,6 +7,7 @@ import { useSources } from './sources'
 import { useDashboards } from './dashboards'
 import { useServices } from './services'
 import { checksOn, useChecks } from './checks'
+import { useClusters } from './clusters'
 import { KINDS } from '@/lib/checks'
 import { iconOf, typeLabel } from '@/lib/services'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
@@ -125,6 +126,8 @@ const serviceItems = () =>
     keywords: s.stack,
   }))
 
+const clusterItems = () => useClusters().rows.value.map((c) => ({ id: `cluster:${c.id}`, group: 'clusters', title: c.name, subtitle: c.phrase, to: `/clusters/${c.id}`, icon: Boxes, status: c.dot }))
+
 const checkItems = () =>
   (checksOn.value ? useChecks().rows.value : []).map((c) => ({
     id: `check:${c.id}`, group: 'checks', title: c.name, subtitle: `${c.project.name} · ${c.target}`, to: `/checks/${c.id}`, icon: KINDS[c.kind].icon, status: c.dot, keywords: c.host,
@@ -133,7 +136,7 @@ const checkItems = () =>
 /** Before a query is typed: hosts that need attention */
 export function useSearchItems(query) {
   return {
-    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...serviceItems(), ...checkItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
+    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...serviceItems(), ...checkItems(), ...clusterItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
     busy: ref(false),
     failed: ref(''),
   }

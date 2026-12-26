@@ -59,6 +59,8 @@ type Place struct {
 	Sampled bool   // metrics have come at least once
 	Key     string // the key of the last report
 	Logs    Logs
+	// Cluster is what the hub wants to know about the cluster of the host, nil if nothing.
+	Cluster *agentproto.ClusterConfig
 }
 
 // Name turns what a machine calls itself into a name for labels and addresses, empty if nothing is left.
@@ -154,7 +156,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		if err != nil && !meta.NotFound(err) {
 			return err
 		}
-		if known && old.Host.RemovedAt != nil && from.CreatedAt <= *old.Host.RemovedAt {
+		if known && old.Host.RemovedAt != nil && !old.Host.Archived && from.CreatedAt <= *old.Host.RemovedAt {
 			return ErrRemoved
 		}
 		active := known && old.Host.RemovedAt == nil
@@ -223,6 +225,13 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 					return err
 				}
 			}
+		}
+		var prior *db.Host
+		if known {
+			prior = &old.Host
+		}
+		if place.Cluster, err = s.memberOf(ctx, q, from.Org, &row, prior, r.GetMember()); err != nil {
+			return err
 		}
 		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs || old.Host.LogAccess != row.LogAccess || old.Host.Checks != row.Checks || old.Host.Processes != row.Processes
 		if err := q.PutHost(ctx, row); err != nil {

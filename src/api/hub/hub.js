@@ -4,6 +4,7 @@ import { api } from '../client'
 import { useAuth } from './auth'
 import { savedAt } from './autosave'
 import { checksOn } from './checks'
+import { clustersOn } from './clusters'
 import { INSTANCE } from './instance'
 import { tracesOn } from './traces'
 import { bytesText } from '@/lib/format'
@@ -54,12 +55,13 @@ export function useModules() {
     hubOwner: auth.hubOwner,
     traces: tracesOn,
     checks: checksOn,
+    clusters: clustersOn,
     /** How much space traces take */
     bytes,
     /** How many checks are running and status pages are public — across all organizations */
     used,
     load,
-    /** @param {{ traces?: boolean, checks?: boolean }} patch */
+    /** @param {{ traces?: boolean, checks?: boolean, clusters?: boolean }} patch */
     async set(patch) {
       await api('patch', '/instance/modules', { body: patch })
       await auth.reload() // the section appears in the menu and disappears from it

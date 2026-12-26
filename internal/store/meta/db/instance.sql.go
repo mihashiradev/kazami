@@ -176,7 +176,7 @@ func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key, traces, checks FROM instance WHERE id = 1
+SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key, traces, checks, clusters FROM instance WHERE id = 1
 `
 
 func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
@@ -197,6 +197,7 @@ func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
 		&i.PushKey,
 		&i.Traces,
 		&i.Checks,
+		&i.Clusters,
 	)
 	return i, err
 }
@@ -438,7 +439,7 @@ func (q *Queries) ListRetiredKeys(ctx context.Context) ([]RetiredKey, error) {
 
 const markConfigured = `-- name: MarkConfigured :execrows
 UPDATE instance
-SET configured_at = ?, default_tz = ?, traces = ?, checks = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
+SET configured_at = ?, default_tz = ?, traces = ?, checks = ?, clusters = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
     updated_at = ?, version = version + 1
 WHERE id = 1 AND configured_at IS NULL
 `
@@ -448,6 +449,7 @@ type MarkConfiguredParams struct {
 	DefaultTz    string
 	Traces       bool
 	Checks       bool
+	Clusters     bool
 	UpdatedAt    int64
 }
 
@@ -457,6 +459,7 @@ func (q *Queries) MarkConfigured(ctx context.Context, arg MarkConfiguredParams) 
 		arg.DefaultTz,
 		arg.Traces,
 		arg.Checks,
+		arg.Clusters,
 		arg.UpdatedAt,
 	)
 	if err != nil {
@@ -499,17 +502,23 @@ func (q *Queries) SetInstanceUID(ctx context.Context, uid string) error {
 }
 
 const setModules = `-- name: SetModules :exec
-UPDATE instance SET traces = ?, checks = ?, updated_at = ?, version = version + 1 WHERE id = 1
+UPDATE instance SET traces = ?, checks = ?, clusters = ?, updated_at = ?, version = version + 1 WHERE id = 1
 `
 
 type SetModulesParams struct {
 	Traces    bool
 	Checks    bool
+	Clusters  bool
 	UpdatedAt int64
 }
 
 func (q *Queries) SetModules(ctx context.Context, arg SetModulesParams) error {
-	_, err := q.db.ExecContext(ctx, setModules, arg.Traces, arg.Checks, arg.UpdatedAt)
+	_, err := q.db.ExecContext(ctx, setModules,
+		arg.Traces,
+		arg.Checks,
+		arg.Clusters,
+		arg.UpdatedAt,
+	)
 	return err
 }
 

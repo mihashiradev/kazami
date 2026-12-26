@@ -18,6 +18,8 @@ const (
 	Dashboards = "dashboards"
 	// Checks are sites and other addresses, and status pages.
 	Checks = "checks"
+	// Clusters means that something is new in a cluster.
+	Clusters = "clusters"
 )
 
 // Event is a change of something in a project.

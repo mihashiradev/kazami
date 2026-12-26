@@ -32,6 +32,8 @@ type Options struct {
 	Releases, Version string
 	// ChecksSwitched tells other parts that checks of addresses are on or off now.
 	ChecksSwitched func(ctx context.Context, on bool, lang i18n.Lang) error
+	// ClustersSwitched is the same for clusters.
+	ClustersSwitched func(ctx context.Context, on bool, lang i18n.Lang) error
 }
 
 // Service works with the hub as a whole.
@@ -84,6 +86,7 @@ type HubStatus struct {
 	LogLevel      string  `json:"logLevel" enum:"debug,info,warn,error"`
 	Traces        bool    `json:"traces" description:"The hub takes traces"`
 	Checks        bool    `json:"checks" description:"The hub and the agents check addresses"`
+	Clusters      bool    `json:"clusters" description:"The hub shows clusters"`
 	ChecksWorking int64   `json:"checksWorking" description:"Checks of all organizations that are not paused"`
 	StatusPages   int64   `json:"statusPages" description:"Open status pages of all organizations"`
 	Updates       Updates `json:"updates"`
@@ -91,7 +94,7 @@ type HubStatus struct {
 
 // Status measures the hub.
 func (s *Service) Status(ctx context.Context) (HubStatus, error) {
-	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Traces: s.Traces.On(), Checks: s.Checks.On(), Updates: s.Updates()}
+	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Traces: s.Traces.On(), Checks: s.Checks.On(), Clusters: s.Clusters.On(), Updates: s.Updates()}
 	q := s.Store.Read()
 	var err error
 	if out.ChecksWorking, err = q.CountWorkingChecks(ctx); err != nil {

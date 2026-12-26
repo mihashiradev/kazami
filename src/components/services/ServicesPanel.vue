@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Layers } from 'lucide-vue-next'
+import { useClusters } from '@backend/clusters'
 import { useServices } from '@backend/services'
+import ClusterFilter from '@/components/clusters/ClusterFilter.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
@@ -21,6 +23,8 @@ const state = defineModel('state', { type: String, default: 'all' })
 
 const { rows, ready, failed, canConnect } = useServices()
 const query = ref('')
+const { rows: clusters } = useClusters()
+const cluster = ref('')
 const groupBy = usePreference('services.group', 'kind', ['kind', 'project', 'none'])
 const by = computed(() => (props.project && groupBy.value === 'project' ? 'kind' : groupBy.value))
 
@@ -42,6 +46,7 @@ const found = computed(() => {
   const words = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   const from = state.value === 'problems' ? problems.value : state.value === 'noMetrics' ? noMetrics.value : all.value
   return from
+    .filter((s) => !cluster.value || (s.cluster?.id ?? 'none') === cluster.value)
     .filter((s) => {
       const hay = normalize(`${s.name} ${s.stack} ${typeLabel(s)} ${s.hosts.join(' ')}`)
       return words.every((w) => hay.includes(w))
@@ -52,6 +57,7 @@ const groups = computed(() => groupServices(sortServices(found.value), by.value)
 function reset() {
   query.value = ''
   state.value = 'all'
+  cluster.value = ''
 }
 
 const connecting = ref(null)
@@ -70,6 +76,7 @@ function connect(s) {
       <div class="svp__bar">
         <UiSearchInput v-model="query" :placeholder="t('services.list.search')" class="svp__search" />
         <UiSegmented v-model="state" :options="stateOptions" size="sm" :label="t('services.list.state')" />
+        <ClusterFilter v-model="cluster" :clusters="clusters" />
       </div>
       <div class="svp__bar">
         <span class="svp__label">{{ t('containers.list.groupBy') }}</span>
@@ -79,7 +86,7 @@ function connect(s) {
         </span>
       </div>
 
-      <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all'" :hide-project="!!project || by === 'project'" :can-connect="canConnect" @connect="connect" />
+      <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all' || !!cluster" :hide-project="!!project || by === 'project'" :can-connect="canConnect" @connect="connect" />
       <UiNothing v-else :text="t('services.list.empty')" @reset="reset" />
     </template>
 

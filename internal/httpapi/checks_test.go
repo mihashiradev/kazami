@@ -52,7 +52,7 @@ func TestHubChecks(t *testing.T) {
 	t.Cleanup(site.Close)
 
 	good := b.ok("POST", "/orgs/acme/checks", checkInput(m{"target": site.URL}))
-	require.Equal(t, "new", good.at("state"))
+	require.Contains(t, []any{"new", "up"}, good.at("state"), "it is asked at once, so the answer may be here already")
 	bad := b.ok("POST", "/orgs/acme/checks", checkInput(m{"name": "Broken", "target": site.URL + "/broken"}))
 	up := b.checkState(good.at("id").(string), "up")
 	require.EqualValues(t, 200, up["status"])

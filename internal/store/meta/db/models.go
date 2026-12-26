@@ -254,6 +254,30 @@ type CheckIncident struct {
 	Detail    string
 }
 
+type Cluster struct {
+	OrgID      string
+	ID         string
+	Kind       string
+	Uid        string
+	Name       string
+	ProjectID  *string
+	Speaker    string
+	Version    string
+	Problem    string
+	State      string
+	CreatedAt  int64
+	ReportedAt int64
+}
+
+type ClusterEvent struct {
+	OrgID     string
+	ClusterID string
+	At        int64
+	Kind      string
+	Subject   string
+	Detail    string
+}
+
 type Container struct {
 	OrgID          string
 	HostID         string
@@ -372,6 +396,11 @@ type Host struct {
 	LogAccess         string
 	Checks            string
 	Processes         string
+	NodeID            string
+	NodeCluster       string
+	ClusterID         *string
+	LeftClusterAt     *int64
+	Archived          bool
 }
 
 type HostAlias struct {
@@ -412,6 +441,7 @@ type Instance struct {
 	PushKey            crypto.Secret
 	Traces             bool
 	Checks             bool
+	Clusters           bool
 }
 
 type Invite struct {
@@ -527,6 +557,7 @@ type Org struct {
 	DashboardsReady bool
 	Workloads       string
 	ChecksReady     bool
+	ClustersReady   bool
 }
 
 type OrgMember struct {

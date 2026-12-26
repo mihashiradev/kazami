@@ -54,6 +54,28 @@ func (a *api) hostProcesses(ctx context.Context, c *call, in hostProcessesIn) (h
 	return a.Hosts.Processes(ctx, c.org, in.ID, in.Container, from, to)
 }
 
+func (a *api) clusters(ctx context.Context, c *call, _ orgPath) (hosts.Clusters, error) {
+	return a.Hosts.ClusterList(ctx, c.org)
+}
+
+func (a *api) clusterEvents(ctx context.Context, c *call, in orgItemPath) (list[hosts.ClusterEvent], error) {
+	items, err := a.Hosts.ClusterEvents(ctx, c.org, in.ID)
+	return list[hosts.ClusterEvent]{items}, err
+}
+
+type renameClusterIn struct {
+	orgItemPath
+	Name string `json:"name" minLength:"1" maxLength:"60"`
+}
+
+func (a *api) renameCluster(ctx context.Context, c *call, in renameClusterIn) (empty, error) {
+	return empty{}, a.Hosts.RenameCluster(ctx, c.who, c.org, in.ID, in.Name)
+}
+
+func (a *api) forgetCluster(ctx context.Context, c *call, in orgItemPath) (empty, error) {
+	return empty{}, a.Hosts.ForgetCluster(ctx, c.who, c.org, in.ID)
+}
+
 type updateHostIn struct {
 	orgItemPath
 	hosts.Patch

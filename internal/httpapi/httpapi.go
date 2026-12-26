@@ -99,7 +99,7 @@ func New(d Deps) http.Handler {
 	}
 	// Programs that send data have their own keys and formats of errors.
 	for path, take := range map[string]http.HandlerFunc{
-		agentproto.PathMetrics: d.Ingest.RemoteWrite, agentproto.PathReport: d.Ingest.Report, agentproto.PathActions: d.Ingest.Actions,
+		agentproto.PathMetrics: d.Ingest.RemoteWrite, agentproto.PathReport: d.Ingest.Report, agentproto.PathActions: d.Ingest.Actions, agentproto.PathCluster: d.Ingest.Cluster,
 		"/otlp/v1/metrics": d.Ingest.OTLPMetrics, agentproto.PathLogs: d.Ingest.OTLPLogs, "/otlp/v1/traces": d.Ingest.Traces,
 	} {
 		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {

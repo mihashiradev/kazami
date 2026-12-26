@@ -58,6 +58,7 @@ func (s *Service) Start(ctx context.Context) error {
 	}
 	s.Traces.Set(inst.Traces)
 	s.Checks.Set(inst.Checks)
+	s.Clusters.Set(inst.Clusters)
 	if inst.ConfiguredAt != nil {
 		s.configured.Store(true)
 		return nil

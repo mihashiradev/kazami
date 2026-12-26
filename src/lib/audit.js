@@ -10,7 +10,7 @@ export const AUDIT_GROUPS = {
   ],
   keys: ['createToken', 'revokeToken', 'createIngestKey', 'revokeIngestKey', 'removeIngestKey'],
   projects: ['createProject', 'updateProject', 'removeProject'],
-  sources: ['createSource', 'updateSource', 'removeSource', 'rejectSource', 'restoreSources', 'sourcesSettings', 'removeHost', 'moveHost', 'hostLogs', 'linkSource', 'createPattern', 'updatePattern', 'removePattern', 'createLogQuery', 'updateLogQuery', 'removeLogQuery', 'createLogMetric', 'removeLogMetric'],
+  sources: ['createSource', 'updateSource', 'removeSource', 'rejectSource', 'restoreSources', 'sourcesSettings', 'removeHost', 'moveHost', 'renameCluster', 'removeCluster', 'hostLogs', 'linkSource', 'createPattern', 'updatePattern', 'removePattern', 'createLogQuery', 'updateLogQuery', 'removeLogQuery', 'createLogMetric', 'removeLogMetric'],
   containers: ['startContainer', 'stopContainer', 'restartContainer', 'containerActionFailed', 'joinServices', 'splitServices', 'serviceType'],
   checks: ['createCheck', 'updateCheck', 'removeCheck', 'createStatusPage', 'updateStatusPage', 'removeStatusPage'],
   alerts: [

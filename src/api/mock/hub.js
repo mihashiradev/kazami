@@ -6,6 +6,7 @@ import { HAS_TRACES } from '@/data/tracesMock'
 import { bytesText } from '@/lib/format'
 import { t } from '@/i18n'
 import { checksOn, checksUsed } from './checks'
+import { clustersOn } from './clusters'
 import { TRACES_GB } from './settings'
 import { tracesOn } from './traces'
 
@@ -35,6 +36,7 @@ export const useModules = () => ({
   hubOwner: computed(() => useAuth().user.value?.role === 'owner'),
   traces: tracesOn,
   checks: checksOn,
+  clusters: clustersOn,
   bytes: stored,
   used: checksUsed,
   load: async () => {},

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Clusters: Docker Swarm
+
+- The section **Clusters** shows Docker Swarm as a whole: servers with their roles, services with the needed and the running number of containers, what does not start and why, events and volumes. A service without a single container is seen too.
+- It is off by default. Turn it on in the setup wizard or in "Settings → Data", in the block **Features**. While it is off, agents ask nothing about clusters.
+- If agents are on the servers already, the cluster appears by itself: one agent on a manager is enough. Otherwise one command installs the agent on every server of the cluster.
+- Four rules are ready: no server for a service, a container keeps crashing, a service is not at full strength, a server does not respond. A usual update raises no alert.
+- A server that was taken out of the cluster and turned off leaves the list of hosts without an alert, and comes back by itself.
+- The agent never sends environment variables of services.
+
 ### Top processes
 
 **Read before updating**

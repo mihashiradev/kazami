@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Server, TriangleAlert } from 'lucide-vue-next'
+import { Boxes, Server, TriangleAlert } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useHostPage } from '@backend/hostPage'
+import { clusterOfHost, useClusters } from '@backend/clusters'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
@@ -26,6 +27,7 @@ import TopContainers from '@/components/hosts/TopContainers.vue'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
+import { nodeState, roleText } from '@/lib/clusters'
 import { hostEvents, uptimeText } from '@/lib/hostRows'
 import { hostGroups, logsLane, presence, stateParts } from '@/lib/lanes'
 import { typeLabel } from '@/lib/services'
@@ -40,6 +42,12 @@ provideTimeSelection()
 const { state, failed, renamed, row, points, sections, logs, storage, containers, services, alerts, logSettings, manage } = useHostPage(() => route.params.id)
 const host = computed(() => row.value?.host)
 const project = computed(() => row.value?.project)
+useClusters()
+// Role in the cluster; the state only if something is wrong with it
+const cluster = computed(() => {
+  const c = host.value && clusterOfHost(host.value.id)
+  return c && { ...c, note: [roleText(c.node), nodeState(c.node).tone !== 'ok' && nodeState(c.node).label].filter(Boolean).join(', ') }
+})
 // A link with the old host name opens it under the new one
 watch(renamed, (name) => name && router.replace({ params: { ...route.params, id: name } }))
 
@@ -165,6 +173,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
           {{ project.name }}
         </li>
         <li><Server :size="14" />{{ host.os }} · {{ host.arch }}</li>
+        <li v-if="cluster"><Boxes :size="14" /><RouterLink :to="`/clusters/${cluster.id}`" class="host-head__cluster">{{ cluster.name }}</RouterLink>{{ cluster.note }}</li>
         <li v-if="host.tags?.length" class="host-head__tags"><UiTag v-for="tag in host.tags" :key="tag" :tag="tag" /></li>
       </ul>
     </header>
@@ -244,6 +253,13 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
   flex: none;
   color: var(--warn-mid);
   transform: translateY(2px);
+}
+
+.host-head__cluster {
+  color: var(--color-ink-black);
+  text-decoration: underline;
+  text-decoration-color: var(--color-smoke-gray);
+  text-underline-offset: 3px;
 }
 
 .host-page__none {

@@ -1,0 +1,130 @@
+/* Tables of cluster servers and services: a row is a link, on a narrow screen a card */
+.cn {
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--surface-card-mist);
+}
+
+.cn__head,
+.cn__row {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  font-size: 13px;
+}
+
+.cn__head {
+  height: 40px;
+  font-size: 12px;
+  color: var(--color-slate-gray);
+}
+
+.cn__row {
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+  transition: background 0.15s;
+}
+
+a.cn__row:hover {
+  background: var(--hover-bg);
+}
+
+.cn__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cn__name b {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cn__name small,
+.cn__note,
+.cn__tag {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-slate-gray);
+}
+
+.cn__load {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 10px;
+  padding-right: 10px;
+}
+
+.cn__load b,
+.cn__work b {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.cn__load b,
+.is-num {
+  text-align: right;
+}
+
+.cn__k {
+  display: none;
+  font-style: normal;
+  color: var(--color-slate-gray);
+}
+
+.is-crit {
+  color: var(--status-crit);
+}
+
+.is-muted {
+  color: var(--color-slate-gray);
+}
+
+@container (max-width: 760px) {
+  .cn__head {
+    display: none;
+  }
+
+  .cn__row.cn__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 14px;
+    padding: 12px 16px;
+  }
+
+  .cn__name,
+  .cn__load,
+  .cn__work,
+  .cn__note:not(:empty) {
+    grid-column: 1 / -1;
+  }
+
+  .cn__note:empty {
+    display: none;
+  }
+
+  .cn__load {
+    grid-template-columns: 62px minmax(0, 1fr) 42px;
+  }
+
+  .cn__k {
+    display: inline;
+  }
+
+  span.is-num {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .is-num .cn__k {
+    margin-right: 8px;
+  }
+}

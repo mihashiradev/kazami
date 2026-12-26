@@ -1,5 +1,6 @@
 // The single source of navigation items: the menu and search are built from it.
 import {
+  Boxes,
   House,
   HeartPulse,
   PanelTop,
@@ -39,11 +40,12 @@ const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, ke
 const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
 
 // workloads — what the organization put in the menu: services or containers. The other list is on the neighbouring tab
-// on — which hub features are enabled: { traces, checks }. Disabled ones are not in the menu or search
+// on — which hub features are enabled: { traces, checks, clusters }. Disabled ones are not in the menu or search
 export const mainNav = (workloads, on) => [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
+  ...(on.clusters ? [{ to: '/clusters', label: t('nav.clusters'), icon: Boxes, keywords: t('nav.kw.clusters') }] : []),
   workloads === 'services' ? { ...SERVICES, also: ['/containers'] } : { ...CONTAINERS, also: ['/services'] },
   ...(on.checks ? [{ to: '/checks', label: t('nav.checks'), icon: HeartPulse, keywords: t('nav.kw.checks'), also: ['/status-pages'] }] : []),
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },

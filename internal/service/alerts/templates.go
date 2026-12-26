@@ -40,11 +40,31 @@ var checkRules = []programs.Rule{
 	{Key: "cert", Expr: "(probe_ssl_earliest_cert_expiry - time()) / 86400 and probe_ssl_cert_left_percent < 25", Op: "<", Threshold: 14, Severity: alerting.Warning},
 }
 
-func ofChecks(template string) bool { return strings.HasPrefix(template, "check/") }
+// clusterRules are about clusters. There is one for a kind of trouble and not for every service, and a
+// service has one alert at a time: who has no place is not told to lack containers as well.
+var clusterRules = []programs.Rule{
+	{Key: "place", Expr: "cluster_service_waiting", Op: ">", Threshold: 0, ForS: 120, Severity: alerting.Critical},
+	// Swarm often starts a container again on the same machine, and then the rule about restarts tells more.
+	{Key: "crash", Expr: "cluster_service_failures unless on (project, service) increase(container_restarts_total[15m]) > 2", Op: ">", Threshold: 2, Severity: alerting.Critical},
+	// An update that ends in this time is not a trouble.
+	{Key: "service", Expr: "cluster_service_replicas_desired - cluster_service_replicas_running unless cluster_service_waiting > 0 unless cluster_service_failures > 2", Op: ">", Threshold: 0, ForS: 300, Severity: alerting.Warning},
+	// If the agent on the machine is silent too, there is an alert about the host already.
+	{Key: "node", Expr: "cluster_node_ready unless on (host) (host_up == 0)", Op: "==", Threshold: 0, ForS: 120, Severity: alerting.Critical},
+}
 
-// sleeps reports whether a rule has nothing to watch: the ready rules of checks go and come back
-// together with the checks.
-func (s *Service) sleeps(r db.AlertRule) bool { return ofChecks(r.Template) && !s.Checks.On() }
+// ofHub are the ready rules that every organization has, by the first part of their names.
+var ofHub = map[string][]programs.Rule{"check": checkRules, "cluster": clusterRules}
+
+func ofChecks(template string) bool   { return strings.HasPrefix(template, "check/") }
+func ofClusters(template string) bool { return strings.HasPrefix(template, "cluster/") }
+
+// sleeps reports whether a rule has nothing to watch: the ready rules of checks and clusters go and
+// come back together with them.
+func (s *Service) sleeps(r db.AlertRule) bool { return s.off(r.Template) }
+
+func (s *Service) off(template string) bool {
+	return ofChecks(template) && !s.Checks.On() || ofClusters(template) && !s.Clusters.On()
+}
 
 // EndChecks closes the alerts about checks when they are turned off. Nobody is told that the
 // addresses answer again, because nobody knows it. The history says why the alerts have ended.
@@ -58,16 +78,34 @@ func (s *Service) EndChecks(ctx context.Context, lang i18n.Lang) error {
 	for _, r := range rows {
 		known[address{r.OrgID, r.Name, r.Target}] = true
 	}
+	// Rules that people have made may watch checks too.
+	return s.endEverywhere(ctx, i18n.T(lang, apperr.M("checks.off")), func(org string, w *working, i *alerting.Instance) bool {
+		return ofChecks(w.template) || known[address{org, i.Series["check"], i.Series["target"]}]
+	})
+}
+
+// EndClusters does the same when clusters are turned off.
+func (s *Service) EndClusters(ctx context.Context, lang i18n.Lang) error {
+	rows, err := s.Store.Read().ListAllClusters(ctx)
+	if err != nil {
+		return err
+	}
+	known := map[[2]string]bool{}
+	for _, r := range rows {
+		known[[2]string{r.OrgID, r.Name}] = true
+	}
+	return s.endEverywhere(ctx, i18n.T(lang, apperr.M("clusters.off")), func(org string, w *working, i *alerting.Instance) bool {
+		return ofClusters(w.template) || known[[2]string{org, i.Series["cluster"]}]
+	})
+}
+
+func (s *Service) endEverywhere(ctx context.Context, note string, over func(string, *working, *alerting.Instance) bool) error {
 	s.mu.Lock()
 	orgs := slices.Collect(maps.Keys(s.orgs))
 	s.mu.Unlock()
-	note := i18n.T(lang, apperr.M("checks.off"))
 	errs := make([]error, 0, len(orgs))
 	for _, org := range orgs {
-		// Rules that people have made may watch checks too.
-		errs = append(errs, s.end(ctx, org, note, func(w *working, i *alerting.Instance) bool {
-			return ofChecks(w.template) || known[address{org, i.Series["check"], i.Series["target"]}]
-		}))
+		errs = append(errs, s.end(ctx, org, note, func(w *working, i *alerting.Instance) bool { return over(org, w, i) }))
 	}
 	return errors.Join(errs...)
 }
@@ -107,9 +145,9 @@ func (s *Service) end(ctx context.Context, org, note string, over func(*working,
 
 func templateOf(name string) (programs.Rule, bool) {
 	kind, key, _ := strings.Cut(name, "/")
-	if kind == "check" {
-		if i := slices.IndexFunc(checkRules, func(r programs.Rule) bool { return r.Key == key }); i >= 0 {
-			return checkRules[i], true
+	if list := ofHub[kind]; list != nil {
+		if i := slices.IndexFunc(list, func(r programs.Rule) bool { return r.Key == key }); i >= 0 {
+			return list[i], true
 		}
 	}
 	if t := programs.Find(kind); t != nil {
@@ -136,6 +174,9 @@ func (s *Service) SetTemplates(ctx context.Context, who *core.Identity, m *core.
 	now, by := s.Now().UnixMilli(), who.Actor().Name
 	if !s.Checks.On() && slices.ContainsFunc(in.Templates, ofChecks) {
 		return nil, apperr.New(http.StatusConflict, "checks_off", "checks.err.off")
+	}
+	if !s.Clusters.On() && slices.ContainsFunc(in.Templates, ofClusters) {
+		return nil, apperr.New(http.StatusConflict, "clusters_off", "clusters.err.off")
 	}
 	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		changed = nil

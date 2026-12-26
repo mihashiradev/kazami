@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, ref, watch } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
+import { clusterOfHost, useClusters } from '@backend/clusters'
 import { hasAlerts, useFleet } from '@backend/fleet'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
@@ -10,6 +11,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiAddTile from '@/components/ui/UiAddTile.vue'
 import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import UiNothing from '@/components/ui/UiNothing.vue'
+import ClusterFilter from '@/components/clusters/ClusterFilter.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import HostsEmpty from '@/components/hosts/HostsEmpty.vue'
@@ -28,6 +30,9 @@ const { project, inScope } = useProjectScope()
 const all = computed(() => fleet.value.filter((r) => inScope(r.project.id)))
 const query = ref('')
 const status = ref('all')
+const { rows: clusters } = useClusters()
+const cluster = ref('')
+const inCluster = (id) => !cluster.value || (clusterOfHost(id)?.id ?? 'none') === cluster.value
 // ?add=1: open the wizard right away (links from "Sources")
 const route = useRoute()
 const router = useRouter()
@@ -72,6 +77,7 @@ const haystack = (h) => normalize([h.id, h.os, h.arch, h.ip, ...(h.tags ?? [])].
 const filtered = computed(() => {
   const tokens = normalize(query.value.trim()).split(/\s+/).filter(Boolean)
   return all.value
+    .filter((r) => inCluster(r.id))
     .filter((r) => status.value === 'all' || (status.value === 'offline' ? !r.host.online : r.problem))
     .filter((r) => tokens.every((tok) => haystack(r.host).includes(tok)))
 })
@@ -84,6 +90,7 @@ const cards = computed(() => sortRows(filtered.value, { key: 'attention', dir: '
 function reset() {
   query.value = ''
   status.value = 'all'
+  cluster.value = ''
 }
 
 const summary = computed(() => t('hosts.list.summary', { count: t('hosts.count', all.value.length), online: all.value.length - offline.value }))
@@ -114,6 +121,7 @@ const summary = computed(() => t('hosts.list.summary', { count: t('hosts.count',
       <div class="hosts-page__toolbar">
         <UiSearchInput v-model="query" :placeholder="t('hosts.list.search')" class="hosts-page__search" />
         <UiSegmented v-model="status" :options="statusOptions" size="sm" :label="t('hosts.list.status')" />
+        <ClusterFilter v-model="cluster" :clusters="clusters" />
       </div>
 
       <div class="hosts-page__viewbar">

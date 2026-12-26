@@ -294,3 +294,4 @@ Put an agent on every server of the cluster: it sees only the containers of its 
 - In **Containers** the grouping **Stack** gathers Swarm stacks and Compose projects, and **Service** gathers all containers of a service.
 - Swarm doesn’t restart a failed container but makes a new one. Kazami counts this as a restart, so a restart loop is seen here too.
 - Such containers have no control buttons: Swarm would put a new one in place of a stopped one at once. Change the service itself, for example with `docker service update --force shop_api`.
+- To see the cluster as a whole, with its servers, the needed number of containers and what does not start, turn on [clusters](clusters).

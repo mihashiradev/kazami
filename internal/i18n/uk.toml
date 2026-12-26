@@ -80,6 +80,22 @@ summary = "{{check}}: залишилося днів — {{value}}"
 name = "Адреса не відповідає"
 summary = "{{check}}: {{target}} не відповідає"
 
+[alerts.type.cluster.crash]
+name = "Контейнер падає по колу"
+summary = "{{service}} у {{cluster}}: падінь за 10 хвилин — {{value}}"
+
+[alerts.type.cluster.node]
+name = "Сервер кластера не відповідає"
+summary = "{{node}} у {{cluster}} не відповідає"
+
+[alerts.type.cluster.place]
+name = "Сервісу не знайшлося сервера"
+summary = "{{service}} у {{cluster}}: чекають місця {{value}}"
+
+[alerts.type.cluster.service]
+name = "Сервіс не в повному складі"
+summary = "{{service}} у {{cluster}}: бракує контейнерів — {{value}}"
+
 [alerts.type.mysql.cacheLow]
 name = "MySQL часто читає з диска"
 summary = "{{job}}: з пам’яті прочитано лише {{value}}%"
@@ -570,6 +586,13 @@ name = "Перевірка з такою назвою вже є"
 slug = "Латинські літери, цифри й дефіс, наприклад shop"
 slugTaken = "Ця адреса вже зайнята"
 status = "Коди через кому, наприклад 200,301 або 200-399"
+
+[clusters]
+off = "Кластери вимкнено на цьому хабі"
+
+[clusters.err]
+off = "Кластери вимкнено: власник хаба може ввімкнути їх у налаштуваннях даних"
+name = "Кластер із такою назвою вже є"
 
 [checks.err.target]
 http = "Потрібна адреса на кшталт https://shop.example.com"

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, Check, CircleAlert, LoaderCircle, Rocket, Server } from 'lucide-vue-next'
+import { ArrowRight, Boxes, Check, CircleAlert, LoaderCircle, Rocket, Server } from 'lucide-vue-next'
 import KazamiMarkDraw from '@/components/brand/KazamiMarkDraw.vue'
 import SetupSummary from '@/components/setup/SetupSummary.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -85,6 +85,7 @@ function leave(path) {
         <p class="su-lead">{{ t(`setup.finish.${doneText}`, { name: ownerName }) }}</p>
         <div class="done__actions">
           <UiButton v-if="canAddHost && !INSTANCE.localAgent" variant="primary" @click="leave({ path: '/hosts', query: { add: '1' } })"><Server />{{ t('setup.finish.addHost') }}</UiButton>
+          <UiButton v-if="draft.clusters" variant="ghost" @click="leave({ path: '/clusters', query: { add: '1' } })"><Boxes />{{ t('clusters.connect.action') }}</UiButton>
           <UiButton :variant="canAddHost && !INSTANCE.localAgent ? 'ghost' : 'primary'" @click="leave('/')">{{ t('setup.finish.openOverview') }}<ArrowRight /></UiButton>
         </div>
       </div>

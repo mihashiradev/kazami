@@ -133,6 +133,7 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 			Logs:             place.Logs.Config(logLinesPerSec),
 			Scrapes:          targets,
 			Checks:           checks,
+			Cluster:          place.Cluster,
 		},
 		Warnings: warnings,
 	})
@@ -178,6 +179,57 @@ func (s *Service) Actions(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", typeProto)
 	_, _ = w.Write(body) // an error means that the agent is gone; the person will be told that it is silent
+}
+
+// Cluster accepts the state of a whole cluster from one of its managers.
+func (s *Service) Cluster(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	w.Header().Set(agentproto.HeaderBoot, s.boot)
+	err := s.cluster(w, r)
+	switch status := refusal(err); {
+	case status != 0:
+		http.Error(w, err.Error(), status)
+	case errors.Is(err, errTooLarge):
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+	case errors.Is(err, errUnreadable):
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	case err != nil:
+		if ctx.Err() == nil {
+			s.Log.ErrorContext(ctx, "the state of a cluster is not saved", "error", err)
+		}
+		retryAfter(w, busyRetry)
+		http.Error(w, "the hub could not save the state of the cluster", http.StatusServiceUnavailable)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Service) cluster(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
+	if err != nil {
+		return err
+	}
+	if !k.agent {
+		return ErrNotAgent
+	}
+	release, err := s.slot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	raw, err := readBody(w, r)
+	if err != nil {
+		return err
+	}
+	var in agentproto.ClusterReport
+	if len(raw) > maxReport || errors.Is(checkProto(raw, clusterShape, minParts), errTooLarge) {
+		return errTooLarge
+	}
+	if proto.Unmarshal(raw, &in) != nil {
+		return errUnreadable
+	}
+	return s.hosts.ReportCluster(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, r.Header.Get(agentproto.HeaderHost), &in)
 }
 
 func (s *Service) question(w http.ResponseWriter, r *http.Request) (org, host string, in *agentproto.ActionPoll, err error) {

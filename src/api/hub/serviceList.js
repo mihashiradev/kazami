@@ -1,6 +1,7 @@
 // @ts-check
 import { computed } from 'vue'
 import { api } from '../client'
+import { clusterOfService, useClusters } from './clusters'
 import { containerRows, projectOf, useFleetContainers } from './fleet'
 import { useList } from './list'
 import { MB } from './page'
@@ -32,6 +33,8 @@ export function serviceRowOf(p, boxes) {
     reason: containers.find(isProblem)?.reason ?? '',
     cpu: p.metrics.cpu, mem: p.metrics.memory == null ? null : p.metrics.memory / MB,
     // off — more is known about the program than the agent sees, but metrics are not connected yet
+    /** The cluster knows how many containers are needed and why there are fewer */
+    cluster: clusterOfService(p.id),
     metrics: what.type ? (connected ? 'on' : 'off') : rate == null ? 'none' : 'on',
     main: [...(rate == null ? [] : requestNumbers({ rps: rate, err: errors ?? 0, p95: latency == null ? null : latency * 1000 })), ...typed],
   }
@@ -48,4 +51,5 @@ export const serviceRows = computed(() => {
 export function useServiceRows() {
   serviceList.use()
   useFleetContainers()
+  useClusters()
 }

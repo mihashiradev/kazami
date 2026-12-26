@@ -59,6 +59,8 @@ const (
 	RemoveIngestKey    = "removeIngestKey"
 	RemoveHost         = "removeHost"
 	MoveHost           = "moveHost"
+	RenameCluster      = "renameCluster"
+	RemoveCluster      = "removeCluster"
 	HostLogs           = "hostLogs"
 	StartContainer     = "startContainer"
 	StopContainer      = "stopContainer"

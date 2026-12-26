@@ -3739,6 +3739,181 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clusters with their machines and services */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Clusters"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/clusters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take a cluster off the list; it comes back if an agent tells about it again */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Rename a cluster */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["RenameClusterIn"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/clusters/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What has happened to a cluster in the last 30 days */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClusterEventList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/containers": {
         parameters: {
             query?: never;
@@ -10494,6 +10669,104 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        Cluster: {
+            id: string;
+            /** @enum {string} */
+            kind: "swarm";
+            /** @description The label cluster of its metrics */
+            name: string;
+            nodes: components["schemas"]["ClusterNode"][];
+            /**
+             * @description no_leader: most of the managers are away; nodes and services are as they were before
+             * @enum {string}
+             */
+            problem: "" | "no_leader";
+            /** @description The project of the host that tells about the cluster */
+            project: null | string;
+            /** Format: date-time */
+            reportedAt: string;
+            services: components["schemas"]["ClusterService"][];
+            /** @description The host whose agent tells about the cluster, empty if the caller may not see it */
+            speaker: string;
+            /**
+             * @description partial: something does not work as it should; down: it cannot be managed now; silent: no fresh data
+             * @enum {string}
+             */
+            state: "ok" | "partial" | "down" | "silent";
+            version: string;
+        };
+        ClusterEvent: {
+            /** Format: date-time */
+            at: string;
+            /** @description A reason or an image */
+            detail: string;
+            /** @enum {string} */
+            kind: "node_down" | "node_ready" | "node_added" | "node_removed" | "node_drain" | "node_active" | "service_added" | "service_removed" | "service_short" | "service_full" | "service_updated" | "service_rollback" | "leader";
+            /** @description Name of the machine or of the service */
+            subject: string;
+        };
+        ClusterEventList: {
+            items: components["schemas"]["ClusterEvent"][];
+        };
+        ClusterNode: {
+            /**
+             * @description drain: containers were moved away for maintenance
+             * @enum {string}
+             */
+            availability: "active" | "pause" | "drain";
+            /** Format: double */
+            cores: number;
+            /** @description The host with an agent on this machine, empty if there is none or the caller may not see it */
+            host: string;
+            id: string;
+            ip: string;
+            leader: boolean;
+            /** Format: int64 */
+            memoryBytes: number;
+            name: string;
+            /** @enum {string} */
+            role: "manager" | "worker";
+            /** @enum {string} */
+            state: "ready" | "down";
+            /** @description Containers of the cluster that work there */
+            tasks: number;
+            version: string;
+        };
+        ClusterService: {
+            /** @description How many containers have to work */
+            desired: number;
+            /** @description Containers that ended with an error in the last 10 minutes */
+            failures: number;
+            /** @description Id of the service in /services */
+            id: string;
+            image: string;
+            /** @enum {string} */
+            mode: "replicated" | "global" | "job";
+            name: string;
+            /** @description Names of the machines where it works */
+            nodes: string[];
+            running: number;
+            stack: string;
+            /** @description Why containers are missing, null if they are not */
+            trouble: components["schemas"]["ClusterTrouble"];
+            updating: boolean;
+            volumes: string[];
+        };
+        ClusterTrouble: {
+            /** @description How many containers are missing */
+            count: number;
+            /** @description In the words of the cluster */
+            detail: string;
+            /** @enum {string} */
+            reason: "no_place" | "image" | "exit" | "start" | "health" | "node" | "starting" | "other";
+            /** Format: date-time */
+            since: null | string;
+        };
+        Clusters: {
+            items: components["schemas"]["Cluster"][];
+            /** @description Hosts that belong to a cluster nobody tells about: there is no agent on its managers */
+            lost: string[];
+        };
         CodeIn: {
             code: string;
         };
@@ -10914,6 +11187,8 @@ export interface components {
             ai: boolean;
             /** @description The hub and the agents check addresses */
             checks: boolean;
+            /** @description The hub shows clusters such as Docker Swarm */
+            clusters: boolean;
             contactEmail: string;
             /** Format: date-time */
             createdAt: string;
@@ -11243,6 +11518,8 @@ export interface components {
              * @description Checks of all organizations that are not paused
              */
             checksWorking: number;
+            /** @description The hub shows clusters */
+            clusters: boolean;
             /**
              * Format: int64
              * @description Free space on the disk of the hub
@@ -11362,6 +11639,8 @@ export interface components {
         Input: {
             /** @description Whether the hub and the agents check sites and other addresses, yes by default */
             checks?: null | boolean;
+            /** @description Whether the hub shows clusters such as Docker Swarm, no by default */
+            clusters?: null | boolean;
             org: components["schemas"]["OrgInput"];
             owner: components["schemas"]["OwnerInput"];
             /** @description Whether the hub takes traces, yes by default */
@@ -11433,7 +11712,7 @@ export interface components {
             /** @description The id; the name for a host and a container */
             id: string;
             /** @enum {string} */
-            kind: "host" | "service" | "container" | "check" | "alert" | "dashboard" | "source" | "project" | "user";
+            kind: "host" | "cluster" | "service" | "container" | "check" | "alert" | "dashboard" | "source" | "project" | "user";
             project: null | string;
             /**
              * @description Empty if the thing has no state
@@ -11988,6 +12267,8 @@ export interface components {
         Modules: {
             /** @description Check sites and other addresses of all organizations */
             checks?: null | boolean;
+            /** @description Show clusters such as Docker Swarm in all organizations */
+            clusters?: null | boolean;
             /** @description Take traces of all organizations */
             traces?: null | boolean;
         };
@@ -12108,6 +12389,8 @@ export interface components {
             ai: boolean;
             /** @description The hub and the agents check addresses */
             checks: boolean;
+            /** @description The hub shows clusters such as Docker Swarm */
+            clusters: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;
@@ -12576,6 +12859,9 @@ export interface components {
         };
         RenameChatIn: {
             title: string;
+        };
+        RenameClusterIn: {
+            name: string;
         };
         RenderIn: {
             data: components["schemas"]["Data"];
@@ -13427,6 +13713,8 @@ export interface components {
             ai: boolean;
             /** @description The hub and the agents check addresses */
             checks: boolean;
+            /** @description The hub shows clusters such as Docker Swarm */
+            clusters: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;

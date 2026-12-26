@@ -31,9 +31,14 @@ const (
 	keyFile         = "file:"
 )
 
+// Engine gives the logs of containers.
+type Engine interface {
+	Logs(ctx context.Context, id string, tty, follow bool, since time.Time, fn func(docker.Line) error) error
+}
+
 // Options are what the collector works with.
 type Options struct {
-	Docker     *docker.Client
+	Docker     Engine
 	Containers *containers.Tracker
 	Positions  *Positions
 	// Push sends a request with logs. The second argument is called when it cannot be lost.

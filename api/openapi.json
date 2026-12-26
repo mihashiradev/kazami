@@ -4027,6 +4027,223 @@
         ]
       }
     },
+    "/orgs/{org}/clusters": {
+      "get": {
+        "tags": [
+          "clusters"
+        ],
+        "summary": "Clusters with their machines and services",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Clusters"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/clusters/{id}": {
+      "delete": {
+        "tags": [
+          "clusters"
+        ],
+        "summary": "Take a cluster off the list; it comes back if an agent tells about it again",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "clusters"
+        ],
+        "summary": "Rename a cluster",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameClusterIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/clusters/{id}/events": {
+      "get": {
+        "tags": [
+          "clusters"
+        ],
+        "summary": "What has happened to a cluster in the last 30 days",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterEventList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/containers": {
       "get": {
         "tags": [
@@ -13458,6 +13675,345 @@
         ],
         "type": "object"
       },
+      "Cluster": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "swarm"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The label cluster of its metrics",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterNode"
+            },
+            "type": "array"
+          },
+          "problem": {
+            "description": "no_leader: most of the managers are away; nodes and services are as they were before",
+            "enum": [
+              "",
+              "no_leader"
+            ],
+            "type": "string"
+          },
+          "project": {
+            "description": "The project of the host that tells about the cluster",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterService"
+            },
+            "type": "array"
+          },
+          "speaker": {
+            "description": "The host whose agent tells about the cluster, empty if the caller may not see it",
+            "type": "string"
+          },
+          "state": {
+            "description": "partial: something does not work as it should; down: it cannot be managed now; silent: no fresh data",
+            "enum": [
+              "ok",
+              "partial",
+              "down",
+              "silent"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "version",
+          "project",
+          "state",
+          "problem",
+          "speaker",
+          "reportedAt",
+          "nodes",
+          "services"
+        ],
+        "type": "object"
+      },
+      "ClusterEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "detail": {
+            "description": "A reason or an image",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "node_down",
+              "node_ready",
+              "node_added",
+              "node_removed",
+              "node_drain",
+              "node_active",
+              "service_added",
+              "service_removed",
+              "service_short",
+              "service_full",
+              "service_updated",
+              "service_rollback",
+              "leader"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "description": "Name of the machine or of the service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind",
+          "subject",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "ClusterEventList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ClusterNode": {
+        "properties": {
+          "availability": {
+            "description": "drain: containers were moved away for maintenance",
+            "enum": [
+              "active",
+              "pause",
+              "drain"
+            ],
+            "type": "string"
+          },
+          "cores": {
+            "format": "double",
+            "type": "number"
+          },
+          "host": {
+            "description": "The host with an agent on this machine, empty if there is none or the caller may not see it",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "leader": {
+            "type": "boolean"
+          },
+          "memoryBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "manager",
+              "worker"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "down"
+            ],
+            "type": "string"
+          },
+          "tasks": {
+            "description": "Containers of the cluster that work there",
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "host",
+          "role",
+          "leader",
+          "state",
+          "availability",
+          "ip",
+          "version",
+          "cores",
+          "memoryBytes",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "ClusterService": {
+        "properties": {
+          "desired": {
+            "description": "How many containers have to work",
+            "type": "integer"
+          },
+          "failures": {
+            "description": "Containers that ended with an error in the last 10 minutes",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Id of the service in /services",
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "replicated",
+              "global",
+              "job"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nodes": {
+            "description": "Names of the machines where it works",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "integer"
+          },
+          "stack": {
+            "type": "string"
+          },
+          "trouble": {
+            "$ref": "#/components/schemas/ClusterTrouble",
+            "description": "Why containers are missing, null if they are not"
+          },
+          "updating": {
+            "type": "boolean"
+          },
+          "volumes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stack",
+          "mode",
+          "image",
+          "running",
+          "desired",
+          "updating",
+          "volumes",
+          "nodes",
+          "trouble",
+          "failures"
+        ],
+        "type": "object"
+      },
+      "ClusterTrouble": {
+        "properties": {
+          "count": {
+            "description": "How many containers are missing",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "In the words of the cluster",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "no_place",
+              "image",
+              "exit",
+              "start",
+              "health",
+              "node",
+              "starting",
+              "other"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "reason",
+          "detail",
+          "count",
+          "since"
+        ],
+        "type": "object"
+      },
+      "Clusters": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Cluster"
+            },
+            "type": "array"
+          },
+          "lost": {
+            "description": "Hosts that belong to a cluster nobody tells about: there is no agent on its managers",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "lost"
+        ],
+        "type": "object"
+      },
       "CodeIn": {
         "properties": {
           "code": {
@@ -14827,6 +15383,10 @@
             "description": "The hub and the agents check addresses",
             "type": "boolean"
           },
+          "clusters": {
+            "description": "The hub shows clusters such as Docker Swarm",
+            "type": "boolean"
+          },
           "contactEmail": {
             "type": "string"
           },
@@ -14919,6 +15479,7 @@
           "ai",
           "traces",
           "checks",
+          "clusters",
           "version",
           "contactEmail"
         ],
@@ -15856,6 +16417,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "clusters": {
+            "description": "The hub shows clusters",
+            "type": "boolean"
+          },
           "diskFree": {
             "description": "Free space on the disk of the hub",
             "format": "int64",
@@ -15926,6 +16491,7 @@
           "logLevel",
           "traces",
           "checks",
+          "clusters",
           "checksWorking",
           "statusPages",
           "updates"
@@ -16181,6 +16747,13 @@
               "boolean"
             ]
           },
+          "clusters": {
+            "description": "Whether the hub shows clusters such as Docker Swarm, no by default",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "org": {
             "$ref": "#/components/schemas/OrgInput"
           },
@@ -16406,6 +16979,7 @@
           "kind": {
             "enum": [
               "host",
+              "cluster",
               "service",
               "container",
               "check",
@@ -18344,6 +18918,13 @@
               "boolean"
             ]
           },
+          "clusters": {
+            "description": "Show clusters such as Docker Swarm in all organizations",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "traces": {
             "description": "Take traces of all organizations",
             "type": [
@@ -18737,6 +19318,10 @@
             "description": "The hub and the agents check addresses",
             "type": "boolean"
           },
+          "clusters": {
+            "description": "The hub shows clusters such as Docker Swarm",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -18821,7 +19406,8 @@
           "permissions",
           "ai",
           "traces",
-          "checks"
+          "checks",
+          "clusters"
         ],
         "type": "object"
       },
@@ -20241,6 +20827,19 @@
         },
         "required": [
           "title"
+        ],
+        "type": "object"
+      },
+      "RenameClusterIn": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -23051,6 +23650,10 @@
             "description": "The hub and the agents check addresses",
             "type": "boolean"
           },
+          "clusters": {
+            "description": "The hub shows clusters such as Docker Swarm",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -23149,6 +23752,7 @@
           "ai",
           "traces",
           "checks",
+          "clusters",
           "members",
           "ipAllowed",
           "ssoRequired"

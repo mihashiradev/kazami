@@ -54,7 +54,7 @@ func (s *Service) Run(ctx context.Context) error {
 func (s *Service) clean(ctx context.Context) error {
 	old := s.Now().Add(-history).UnixMilli()
 	return s.Store.Tx(ctx, func(q *db.Queries) error {
-		return errors.Join(q.DeleteOldContainerEvents(ctx, old), q.DeleteOldContainers(ctx, &old))
+		return errors.Join(q.DeleteOldContainerEvents(ctx, old), q.DeleteOldContainers(ctx, &old), q.DeleteOldClusterEvents(ctx, old))
 	})
 }
 
@@ -74,6 +74,10 @@ func (s *Service) Check(ctx context.Context, up bool) error {
 			last = s.started // the hub was away itself, agents need time to come back
 		}
 		online := now.Sub(last) < silence
+		if !online && s.gone(h) {
+			errs = append(errs, s.archive(ctx, h))
+			continue
+		}
 		if online != h.Online && !online { // it comes back only with a report
 			errs = append(errs, s.Store.Tx(ctx, func(q *db.Queries) error {
 				return q.SetHostOnline(ctx, db.SetHostOnlineParams{Online: false, StatusSince: h.LastReportAt, OrgID: h.OrgID, ID: h.ID})

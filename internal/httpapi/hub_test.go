@@ -195,6 +195,11 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 				return err
 			}
 			return h.deps.Alerts.EndChecks(ctx, lang)
+		}, ClustersSwitched: func(ctx context.Context, on bool, lang i18n.Lang) error {
+			if on {
+				return nil
+			}
+			return h.deps.Alerts.EndClusters(ctx, lang)
 		}}), Account: account.New(c, a), Org: org.New(c, in),
 		Alerts: al, Notify: ns, Hosts: hs, Checks: ch, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
 	}

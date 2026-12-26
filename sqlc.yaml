@@ -22,10 +22,12 @@ sql:
           - { column: "org_retention.downsample_enabled", go_type: bool }
           - { column: "instance.traces", go_type: bool }
           - { column: "instance.checks", go_type: bool }
+          - { column: "instance.clusters", go_type: bool }
           - { column: "backup_settings.traces", go_type: bool }
           - { column: "hosts.insecure_tls", go_type: bool }
           - { column: "hosts.actions", go_type: bool }
           - { column: "hosts.online", go_type: bool }
+          - { column: "hosts.archived", go_type: bool }
           - { column: "hosts.project_chosen", go_type: bool }
           - { column: "hosts.logs_containers", go_type: bool }
           - { column: "hosts.logs_system", go_type: bool }
@@ -42,6 +44,7 @@ sql:
           - { column: "sources.linked", go_type: bool }
           - { column: "orgs.dashboards_ready", go_type: bool }
           - { column: "orgs.checks_ready", go_type: bool }
+          - { column: "orgs.clusters_ready", go_type: bool }
           - { column: "orgs.syslog_unknown", go_type: bool }
           - { column: "ai_settings.send_logs", go_type: bool }
           - { column: "ai_settings.mask_secrets", go_type: bool }

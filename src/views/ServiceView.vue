@@ -1,13 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ChevronDown, LayoutDashboard, Plug, ScrollText, Workflow } from 'lucide-vue-next'
+import { Boxes, ChevronDown, LayoutDashboard, Plug, ScrollText, Workflow } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
 import { useDashboards } from '@backend/dashboards'
 import { join, setType, split, unlink, useServicePage } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
@@ -29,6 +30,7 @@ import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
 import { timeAgo } from '@/lib/format'
+import { reasonText } from '@/lib/clusters'
 import { iconOf, typeLabel } from '@/lib/services'
 import { typeDashboard, typeOptions } from '@/lib/types'
 import { t } from '@/i18n'
@@ -48,7 +50,7 @@ const crumbs = [{ label: t('services.list.title'), to: '/services' }]
 const tabs = computed(() => [
   { value: 'summary', label: t('services.page.tabSummary') },
   // A single container is visible anyway, in "Made of"
-  ...(s.value.total > 1 ? [{ value: 'containers', label: t(s.value.origin === 'otlp' ? 'services.page.tabInstances' : 'services.page.tabContainers', { n: s.value.total }) }] : []),
+  ...((s.value.origin === 'container' ? s.value.containers.length : s.value.total) > 1 ? [{ value: 'containers', label: t(s.value.origin === 'otlp' ? 'services.page.tabInstances' : 'services.page.tabContainers', { n: s.value.total }) }] : []),
   { value: 'logs', label: t('services.page.tabLogs') },
   ...(rules.value ? [{ value: 'rules', label: t('services.page.tabRules', { n: rules.value.length }) }] : []),
 ])
@@ -57,9 +59,15 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'summary' ? undefined : v } }),
 })
 
+// A cluster service without a single container: nothing to connect or draw yet
+const nothing = computed(() => !!s.value.cluster && !s.value.containers.length)
+
 // What is wrong, if there is no separate alert about it
 const ISSUE = { restarting: 'containers.page.issueRestarting', exited: 'containers.page.issueExited', unhealthy: 'containers.page.issueUnhealthy' }
 const issue = computed(() => {
+  // The cluster knows the cause better: there may be no container at all
+  const x = s.value.cluster?.service.trouble
+  if (x) return { title: reasonText(x.reason), text: [x.detail, x.sinceMin != null && timeAgo(x.sinceMin)].filter(Boolean).join(' · '), tone: s.value.running ? 'warn' : 'crit' }
   const c = s.value.alerts.length ? null : s.value.containers.find((x) => ISSUE[x.stateKey] && x.reason)
   return c && { title: t(ISSUE[c.stateKey]), text: [s.value.total > 1 && c.host, c.reason, timeAgo(c.sinceMin)].filter(Boolean).join(' · '), tone: c.state.dot }
 })
@@ -128,7 +136,8 @@ async function regroup() {
         <UiStatusDot :status="s.dot" />
         <h1>{{ s.name }}</h1>
         <UiBadge :tone="s.tone">{{ s.label }}</UiBadge>
-        <span v-if="s.total > 1" class="svc__count tnum">{{ s.origin === 'otlp' ? t('services.instancesN', s.total) : t('services.containersOf', { n: s.running, total: s.total }) }}</span>
+        <span v-if="s.cluster?.service.desired" class="svc__count tnum">{{ t('clusters.service.needed', { n: s.cluster.service.running, total: s.cluster.service.desired }) }}</span>
+        <span v-else-if="s.total > 1" class="svc__count tnum">{{ s.origin === 'otlp' ? t('services.instancesN', s.total) : t('services.containersOf', { n: s.running, total: s.total }) }}</span>
       </div>
       <ul class="svc__facts">
         <li><UiLetterBadge :letter="s.project.letter" :tint="s.project.tint" size="xs" />{{ s.project.name }}</li>
@@ -145,6 +154,7 @@ async function regroup() {
           <template v-else><component :is="iconOf(s)" :size="14" />{{ [typeLabel(s), s.type && s.versions.join(', ')].filter(Boolean).join(' ') }}</template>
         </li>
         <li v-if="s.stack">{{ s.stack }}</li>
+        <li v-if="s.cluster">{{ t('clusters.service.cluster') }}:&nbsp;<RouterLink :to="`/clusters/${s.cluster.id}`" class="svc__cluster">{{ s.cluster.name }}</RouterLink></li>
         <li v-if="s.origin !== 'container'">{{ t(`services.origin.${s.origin}`) }}</li>
       </ul>
     </header>
@@ -171,7 +181,7 @@ async function regroup() {
     <p v-if="error" class="svc__error" role="alert">{{ error }}</p>
 
     <template v-if="tab === 'summary'">
-      <section v-if="s.metrics === 'off' && canLink" class="svc__offer">
+      <section v-if="s.metrics === 'off' && canLink && !nothing" class="svc__offer">
         <div>
           <h2>{{ t('services.offer.title', { type: typeLabel(s) }) }}</h2>
           <p>{{ t('services.offer.text') }}</p>
@@ -186,6 +196,9 @@ async function regroup() {
             <UiButton v-if="early.closer" variant="ghost" size="sm" @click="early.closer">{{ t('services.page.lastHour') }}</UiButton>
           </template>
         </TimelinePanel>
+        <UiEmpty v-else-if="nothing" :icon="Boxes" :title="issue?.title ?? t('clusters.service.noContainers')" :text="t('clusters.service.nothing')">
+          <UiButton as="RouterLink" variant="ghost" :to="`/clusters/${s.cluster.id}`">{{ t('clusters.service.open') }}</UiButton>
+        </UiEmpty>
         <p v-else-if="drawn" class="svc__none">{{ t(s.origin === 'otlp' ? 'services.page.noRequests' : 'services.page.noCharts') }}</p>
         <ServiceErrors v-if="frequent" :lines="frequent" :query="logQuery" />
         <template #side>
@@ -198,7 +211,7 @@ async function regroup() {
           </ServiceAside>
         </template>
       </PageSplit>
-      <SelectionBar :points="points" :query="logQuery" :traces="traceQuery" />
+      <SelectionBar v-if="!nothing" :points="points" :query="logQuery" :traces="traceQuery" />
     </template>
 
     <section v-else-if="tab === 'containers'">
@@ -325,6 +338,13 @@ async function regroup() {
   font-size: 13px;
   line-height: 1.45;
   color: var(--color-slate-gray);
+}
+
+.svc__cluster {
+  color: var(--color-ink-black);
+  text-decoration: underline;
+  text-decoration-color: var(--color-smoke-gray);
+  text-underline-offset: 3px;
 }
 
 .svc__facts {

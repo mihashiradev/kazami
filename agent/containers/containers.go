@@ -50,9 +50,19 @@ type Container struct {
 // Running reports whether the container works now.
 func (c *Container) Running() bool { return c.Summary.State == "running" }
 
+// Engine is where containers come from. Docker and Podman are the first ones.
+type Engine interface {
+	Version(ctx context.Context) (string, error)
+	List(ctx context.Context) ([]docker.Summary, error)
+	Inspect(ctx context.Context, id string) (docker.Details, error)
+	Stats(ctx context.Context, id string) (docker.Stats, error)
+	Events(ctx context.Context, actions []string, ready func(), fn func(docker.Event)) error
+	LastLine(ctx context.Context, id string, tty bool) (string, error)
+}
+
 // Tracker keeps the list of containers.
 type Tracker struct {
-	docker *docker.Client
+	docker Engine
 	log    *slog.Logger
 	// Changed is called after every change of the list.
 	Changed func()
@@ -65,7 +75,7 @@ type Tracker struct {
 }
 
 // New makes a tracker.
-func New(d *docker.Client, log *slog.Logger) *Tracker {
+func New(d Engine, log *slog.Logger) *Tracker {
 	return &Tracker{docker: d, log: log, Changed: func() {}, list: map[string]*Container{}, crashes: map[string]uint32{}, err: errors.New("not connected yet")}
 }
 

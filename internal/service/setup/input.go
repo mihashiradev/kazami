@@ -17,6 +17,8 @@ type Input struct {
 	// Both are on for a hub whose owner has not decided otherwise.
 	Traces *bool `json:"traces,omitempty" description:"Whether the hub takes traces, yes by default"`
 	Checks *bool `json:"checks,omitempty" description:"Whether the hub and the agents check sites and other addresses, yes by default"`
+	// Clusters are off by default: most hubs have none.
+	Clusters *bool `json:"clusters,omitempty" description:"Whether the hub shows clusters such as Docker Swarm, no by default"`
 }
 
 // OrgInput is the first organization.

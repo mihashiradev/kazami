@@ -29,6 +29,7 @@ export const setupBackend = {
       owner: { name: owner.name, email: owner.email, password: secrets.password, lang: /** @type {'ru' | 'uk' | 'en'} */ (locale) },
       traces: draft.traces,
       checks: draft.checks,
+      clusters: draft.clusters,
     }
     let done = false
     await apiStream('post', '/setup/apply', { body }, (e) => {

@@ -47,6 +47,7 @@ async function applyToDemo(d) {
 
   s.data.traces = d.traces
   s.data.checks = d.checks
+  s.data.clusters = d.clusters
 
   st.log('settings.audit.setupDone')
   startSession(owner, { method: 'password', remember: true })

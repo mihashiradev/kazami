@@ -25,6 +25,7 @@ function fresh() {
     owner: { name: '', email: '' },
     traces: true,
     checks: true,
+    clusters: false, // needed only if they exist
   }
 }
 

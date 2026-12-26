@@ -18,6 +18,7 @@ export default {
     services: 'Services',
     containers: 'Containers',
     checks: 'Checks',
+    clusters: 'Clusters',
     alerts: 'Alerts',
     projects: 'Projects',
     sources: 'Sources',

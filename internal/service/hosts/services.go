@@ -77,6 +77,7 @@ type Program struct {
 	label    string   // kazami.type
 	keys     []string // all ids that lead here
 	host     string   // id of the first host
+	cluster  string   // id
 	group    string
 	lastSeen int64
 }
@@ -292,15 +293,7 @@ func (f *fleet) fromContainers() []*Program {
 			p.Total = len(list)
 		}
 		p.State = stateOfAll(states)
-		p.Type = f.types[shared{textOf(p.Project), p.group}]
-		if p.Chosen = p.Type != ""; !p.Chosen {
-			if p.Type = p.label; p.Type == "" && len(p.Images) > 0 {
-				p.Type = programs.OfImage(p.Images[0])
-			}
-		}
-		if p.Type == typeNone {
-			p.Type = ""
-		}
+		p.recognize(f)
 		if !p.Swarm {
 			twins[shared{textOf(p.Project), p.group}]++
 		}
@@ -311,6 +304,19 @@ func (f *fleet) fromContainers() []*Program {
 		}
 	}
 	return out
+}
+
+// recognize tells what the program is: a person knows it best, then its label, then the image.
+func (p *Program) recognize(f *fleet) {
+	p.Type = f.types[shared{textOf(p.Project), p.group}]
+	if p.Chosen = p.Type != ""; !p.Chosen {
+		if p.Type = p.label; p.Type == "" && len(p.Images) > 0 {
+			p.Type = programs.OfImage(p.Images[0])
+		}
+	}
+	if p.Type == typeNone {
+		p.Type = ""
+	}
 }
 
 // linked finds the service that a source belongs to, nil if there is none.
@@ -358,7 +364,10 @@ func (s *Service) programs(ctx context.Context, m *core.Membership) ([]*Program,
 	if err != nil {
 		return nil, nil, err
 	}
-	out := f.fromContainers()
+	out, err := s.fromClusters(ctx, m, f, f.fromContainers())
+	if err != nil {
+		return nil, nil, err
+	}
 	q := s.Store.Read()
 	targets, err := q.ListServiceTargets(ctx, m.Org.ID)
 	if err != nil {

@@ -42,6 +42,8 @@ type Core struct {
 	Traces Switch
 	// Checks tells whether the hub and the agents ask addresses.
 	Checks Switch
+	// Clusters tells whether agents are asked about clusters.
+	Clusters Switch
 	// Go runs a job in the background; the hub waits for it on shutdown.
 	Go func(name string, job func(ctx context.Context) error)
 }
@@ -86,6 +88,8 @@ type Membership struct {
 	// Traces is false when the hub takes none.
 	Traces bool
 	Checks bool
+	// Clusters is true when the hub shows them.
+	Clusters bool
 }
 
 // Closed explains why the caller may not enter the organization now, nil if they may.
@@ -129,6 +133,7 @@ type OrgInfo struct {
 	AI          bool              `json:"ai" description:"Kazami AI is on"`
 	Traces      bool              `json:"traces" description:"The hub takes traces"`
 	Checks      bool              `json:"checks" description:"The hub and the agents check addresses"`
+	Clusters    bool              `json:"clusters" description:"The hub shows clusters such as Docker Swarm"`
 }
 
 // Info describes the organization to its member.
@@ -136,7 +141,7 @@ func (m *Membership) Info() OrgInfo {
 	return OrgInfo{
 		ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone, WeekStart: m.Org.WeekStart,
 		TimeFormat: m.Org.TimeFormat, Workloads: m.Org.Workloads, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
-		AI: m.AI, Traces: m.Traces, Checks: m.Checks,
+		AI: m.AI, Traces: m.Traces, Checks: m.Checks, Clusters: m.Clusters,
 	}
 }
 

@@ -64,6 +64,7 @@ function build(host) {
     toStop--
   }
 
+  const swarm = host.project === 'edge' && host.id.startsWith('edge')
   return list.map((c) => {
     const r = seeded(hash(c.id))
     return {
@@ -74,8 +75,8 @@ function build(host) {
       startedMin: c.sinceMin ?? Math.round(60 * 24 * (1 + r() * Math.min(30, host.uptimeDays ?? 10))),
       ports: c.compose === 'proxy' ? ['80:80', '443:443'] : c.name.includes('api') ? ['8080'] : [],
       service: c.name,
-      swarm: c.compose === 'edge', // in the demo the edge servers form a Swarm
-      blocked: !host.online ? 'offline' : c.compose === 'edge' ? 'swarm' : c.name === 'postgres' ? 'label' : host.project === 'prod' ? '' : 'agent',
+      swarm, // in the demo the edge servers form a Swarm
+      blocked: !host.online ? 'offline' : swarm ? 'swarm' : c.name === 'postgres' ? 'label' : host.project === 'prod' ? '' : 'agent',
       restartPolicy: c.compose === 'monitoring' ? 'always' : 'unless-stopped',
       network: `${c.compose}_default`,
     }

@@ -57,6 +57,7 @@ function resourceLanes(s, tel) {
 const logsOf = (s) => (x) => (s.origin === 'otlp' ? x.id === `svc:${s.name}` : s.containers.some((c) => x.id === `ctr:${c.id}`) || x.id === `svc:${s.told?.name}`)
 
 export function lanesOf(s, tel) {
+  if (s.cluster && !s.containers.length) return []
   const resources = resourceLanes(s, tel)
   const logs = logBars(tel, logsOf(s))
   return [

@@ -97,7 +97,7 @@ Add other machines in **Hosts → Add host**: the wizard gives you one command f
 > There is no release to download before 1.0. Until then build the images and run the script from the sources:
 > `make image agent-image && sudo KAZAMI_HUB_IMAGE=kazami-hub:dev KAZAMI_AGENT_IMAGE=kazami-agent:dev sh deploy/install.sh`
 
-Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/11-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
+Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/12-install.md), [Українська](src/docs/uk/12-install.md), [Русский](src/docs/ru/12-install.md). The same pages are in the hub under **Help**.
 
 ## Develop
 

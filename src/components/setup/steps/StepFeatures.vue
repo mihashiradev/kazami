@@ -1,5 +1,5 @@
 <script setup>
-import { HeartPulse, Workflow } from 'lucide-vue-next'
+import { Boxes, HeartPulse, Workflow } from 'lucide-vue-next'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useSetup } from '@/composables/useSetup'
 import { t } from '@/i18n'
@@ -9,6 +9,7 @@ const { draft } = useSetup()
 const FEATURES = [
   { id: 'traces', icon: Workflow },
   { id: 'checks', icon: HeartPulse },
+  { id: 'clusters', icon: Boxes },
 ]
 </script>
 

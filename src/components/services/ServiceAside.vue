@@ -41,7 +41,7 @@ const facts = computed(() => {
   for (const m of s.main) if (!drawn.has(m.key)) out.push({ key: m.label, value: [m.value, m.unit].filter(Boolean).join(' ') })
   return out
 })
-const near = computed(() => props.neighbours.map((n) => ({ id: n.id, to: `/services/${n.id}`, dot: n.dot, name: n.name, note: n.hosts.length ? n.hosts.join(', ') : 'OTLP' })))
+const near = computed(() => props.neighbours.map((n) => ({ id: n.id, to: `/services/${n.id}`, dot: n.dot, name: n.name, note: n.hosts.length ? n.hosts.join(', ') : n.cluster ? t('clusters.service.noContainers') : 'OTLP' })))
 </script>
 
 <template>
