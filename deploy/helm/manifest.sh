@@ -25,7 +25,8 @@ metadata:
     # The agent of a node reads the numbers and the logs of the machine, so it needs its files.
     pod-security.kubernetes.io/enforce: privileged
 HEAD
+  # Versions of Helm differ in empty lines.
   helm template kazami-agent deploy/helm/kazami-agent --namespace kazami --kube-version 1.36.0 \
     --set existingSecret=kazami-agent --set image.tag="${1:-1}" |
-    grep -v -e '^# Source:' -e 'app.kubernetes.io/managed-by:' -e 'app.kubernetes.io/instance:'
+    grep -v -e '^$' -e '^# Source:' -e 'app.kubernetes.io/managed-by:' -e 'app.kubernetes.io/instance:'
 } >"$out"
