@@ -50,9 +50,14 @@ jobs:
           path: *go-cache
           key: go-lint-${{ hashFiles('go.sum') }}
 
+  # The tests of the API take as long as all the others, so they have a machine of their own.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [api, rest]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -61,13 +66,26 @@ jobs:
         id: cache
         with:
           path: *go-cache
-          key: go-quick-${{ hashFiles('go.sum') }}
-          restore-keys: go-quick-
-      - run: go test ./...
+          # A new cache after every push to main: the next run compiles only what has changed, and Go
+          # does not repeat tests of packages that are the same with all their dependencies and files.
+          key: go-quick-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-quick-${{ matrix.part }}-${{ hashFiles('go.sum') }}-
+            go-quick-${{ matrix.part }}-
+            go-quick-
+      - name: go test
         id: test
-        env: { CGO_ENABLED: "0" } # as in the release: the guard of exporters is tested only in a static program
+        run: |
+          if [ "$PART" = api ]; then
+            go test ./internal/httpapi
+          else
+            go test $(go list ./... | grep -v '/internal/httpapi$')
+          fi
+        env:
+          PART: ${{ matrix.part }}
+          CGO_ENABLED: "0" # as in the release: the guard of exporters is tested only in a static program
       - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && steps.cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.test.outcome != 'skipped' && steps.cache.outputs.cache-hit != 'true' }}
         with:
           path: *go-cache
-          key: go-quick-${{ hashFiles('go.sum') }}
+          key: go-quick-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}

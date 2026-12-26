@@ -19,9 +19,13 @@ BUF_VERSION         := v1.76.0
 
 all: ui hub agent
 
-ui:
-	npm ci
+ui: node_modules/.package-lock.json
 	npm run build
+
+# npm writes this file at the end of an installation, so packages are installed again only when they change.
+node_modules/.package-lock.json: package.json package-lock.json
+	npm ci --no-audit --no-fund
+	@touch $@
 
 hub:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/kazami-hub$(EXE) ./cmd/kazami-hub
@@ -81,7 +85,7 @@ e2e: hub agent
 loadgen:
 	sh deploy/load.sh $(LOAD)
 
-# Archives of a release without publishing: make release-files VERSION=1.0.0
+# Archives of a release and its programs in bin/release without publishing: make release-files VERSION=1.0.0
 release-files:
 	sh deploy/release.sh $(VERSION)
 

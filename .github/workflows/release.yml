@@ -1,5 +1,7 @@
 # A tag like v1.0.0 makes a release: archives, images for three platforms, lists of components and
-# signatures. The release on GitHub stays a draft until a person publishes it.
+# signatures. Every platform is compiled once, on a machine of its own: archives and images take the same
+# programs. The Go compiler starts without a cache on purpose, so other workflows cannot change what is
+# signed here. The release on GitHub stays a draft until a person publishes it.
 # Without a tag the same steps run as a rehearsal and publish nothing: when the way of building
 # changes, or by hand. Start it by hand before the first tag after an update of dependencies.
 name: Release
@@ -39,10 +41,32 @@ jobs:
           fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
 
-  files:
+  # Three platforms on one machine did not fit in its memory.
+  build:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      matrix:
+        platform: [linux/amd64, linux/arm64, linux/arm/v7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: make ui
+      - run: sh deploy/release.sh "$VERSION" build "$PLATFORM"
+        env: { VERSION: "${{ needs.version.outputs.version }}", PLATFORM: "${{ matrix.platform }}" }
+      # An artifact forgets which files are programs, an archive does not.
+      - run: tar -C bin/release -cf "$RUNNER_TEMP/programs-${{ strategy.job-index }}.tar" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "programs-${{ strategy.job-index }}", path: "${{ runner.temp }}/programs-*.tar", retention-days: 1, compression-level: 1 }
+
+  files:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write # the draft of the release
       id-token: write # the signature
@@ -50,15 +74,13 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version-file: go.mod, cache: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 22 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: programs-*, path: bin/tar, merge-multiple: true }
+      - run: mkdir bin/release && for f in bin/tar/*.tar; do tar -C bin/release -xf "$f"; done
       - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         id: syft
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - run: make ui
-      - run: sh deploy/release.sh "$VERSION"
+      - run: sh deploy/release.sh "$VERSION" pack
       - name: The archives work
         run: |
           mkdir try
@@ -84,9 +106,9 @@ jobs:
         with: { name: release, path: dist, retention-days: 3 }
 
   images:
-    needs: version
+    needs: [version, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -99,6 +121,9 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { pattern: programs-*, path: bin/tar, merge-multiple: true }
+      - run: mkdir bin/release && for f in bin/tar/*.tar; do tar -C bin/release -xf "$f"; done
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -124,6 +149,10 @@ jobs:
         with:
           context: .
           file: deploy/${{ matrix.program }}.Dockerfile
+          # In place of the stages that compile.
+          build-contexts: |
+            build=bin/release
+            exporters=bin/release
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: ${{ env.REAL == 'true' }}
           tags: ${{ steps.tags.outputs.tags }}

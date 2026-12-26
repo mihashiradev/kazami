@@ -1,39 +1,66 @@
 #!/bin/sh
-# Builds the files of a release into dist/: an archive of the hub, of the agent and of the exporters of
-# databases for every platform, the install script and SHA256SUMS. It publishes nothing. The UI must be built already (make ui).
-# Usage: sh deploy/release.sh 1.0.0
+# Builds the files of a release. It publishes nothing. The UI must be built already (make ui).
+#   sh deploy/release.sh 1.0.0                    everything, into dist/
+#   sh deploy/release.sh 1.0.0 build linux/arm64  the programs of one platform, into bin/release/linux/arm64
+#   sh deploy/release.sh 1.0.0 pack               archives of bin/release into dist/, with the install script and SHA256SUMS
+# Images take the programs from bin/release too, so nothing is compiled twice.
 set -eu
 
-version=${1:?usage: sh deploy/release.sh VERSION}
+version=${1:?usage: sh deploy/release.sh VERSION [build PLATFORM | pack]}
 commit=$(git rev-parse --short HEAD)
 date=$(git log -1 --format=%cI)
 pkg=github.com/mihashiradev/kazami/internal/version
-[ -f web/dist/index.html ] || { echo "build the UI first: make ui" >&2; exit 1; }
+platforms="linux/amd64 linux/arm64 linux/arm/v7"
+built=bin/release
 
-rm -rf dist
-mkdir -p dist
-for target in linux/amd64 linux/arm64 linux/arm/7; do
-  os=${target%%/*}
-  arch=$(echo "$target" | cut -d/ -f2)
-  arm=$(echo "$target" | cut -d/ -f3)
-  for program in kazami-hub kazami-agent kazami-exporters; do
-    name=${program}_${version}_${os}_${arch}${arm:+v$arm}
-    mkdir "dist/$name"
-    if [ "$program" = kazami-exporters ]; then
-      GOOS=$os GOARCH=$arch GOARM=$arm sh deploy/exporters/build.sh "dist/$name"
-    else
-      CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOARM=$arm go build -trimpath \
-      -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Commit=$commit -X $pkg.Date=$date" -o "dist/$name/$program" "./cmd/$program"
-    fi
-    [ "$program" = kazami-agent ] && cp deploy/kazami-agent.service "dist/$name/"
-    [ "$program" = kazami-hub ] && cp deploy/docker-compose.yml deploy/Caddyfile "dist/$name/"
-    cp LICENSE NOTICE "dist/$name/"
-    # The same commit gives the same archive.
-    tar -C dist --sort=name --mtime="$date" --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' -cf - "$name" | gzip -n >"dist/$name.tar.gz"
-    rm -r "dist/$name"
+build() {
+  [ -f web/dist/index.html ] || { echo "build the UI first: make ui" >&2; exit 1; }
+  out=$built/$1
+  arm=$(echo "$1" | cut -d/ -f3)
+  GOOS=$(echo "$1" | cut -d/ -f1) GOARCH=$(echo "$1" | cut -d/ -f2) GOARM=${arm#v} CGO_ENABLED=0
+  export GOOS GOARCH GOARM CGO_ENABLED
+  rm -rf "$out"
+  mkdir -p "$out"
+  # One command for both programs: they share most of their packages.
+  go build -trimpath -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Commit=$commit -X $pkg.Date=$date" -o "$out/" ./cmd/kazami-hub ./cmd/kazami-agent
+  sh deploy/exporters/build.sh "$out/exporters"
+}
+
+pack() {
+  for platform in $platforms; do
+    [ -d "$built/$platform/exporters" ] || { echo "$platform is not built" >&2; exit 1; }
   done
-done
-cp deploy/install.sh dist/
-cd dist
-sha256sum -- *.tar.gz install.sh >SHA256SUMS
-cat SHA256SUMS
+  rm -rf dist
+  mkdir -p dist
+  for platform in $platforms; do
+    for program in kazami-hub kazami-agent kazami-exporters; do
+      name=${program}_${version}_$(echo "$platform" | sed 's,/,_,;s,/,,')
+      mkdir "dist/$name"
+      if [ "$program" = kazami-exporters ]; then
+        cp -p "$built/$platform/exporters/"* "dist/$name/"
+      else
+        cp -p "$built/$platform/$program" "dist/$name/"
+      fi
+      [ "$program" = kazami-agent ] && cp deploy/kazami-agent.service "dist/$name/"
+      [ "$program" = kazami-hub ] && cp deploy/docker-compose.yml deploy/Caddyfile "dist/$name/"
+      cp LICENSE NOTICE "dist/$name/"
+      # The same commit gives the same archive.
+      tar -C dist --sort=name --mtime="$date" --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' -cf - "$name" | gzip -n >"dist/$name.tar.gz"
+      rm -r "dist/$name"
+    done
+  done
+  cp deploy/install.sh dist/
+  cd dist
+  sha256sum -- *.tar.gz install.sh >SHA256SUMS
+  cat SHA256SUMS
+}
+
+case ${2:-all} in
+  build) build "${3:?which platform: $platforms}" ;;
+  pack) pack ;;
+  all)
+    for platform in $platforms; do (build "$platform"); done
+    pack
+    ;;
+  *) echo "unknown command: $2" >&2; exit 2 ;;
+esac
