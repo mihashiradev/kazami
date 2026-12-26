@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { LayoutDashboard, Plus, Star } from 'lucide-vue-next'
+import { Download, FileUp, LayoutDashboard, Plus, Star, X } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiAddTile from '@/components/ui/UiAddTile.vue'
@@ -11,9 +11,11 @@ import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
+import DashboardImport from '@/components/dashboards/DashboardImport.vue'
 import { useDashboards } from '@backend/dashboards'
 import { useProjects } from '@backend/projects'
 import { useProjectScope } from '@/composables/useProjectScope'
+import { saveDashboards } from '@/lib/dashboards/file'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
 import { typeInfo } from '@/lib/dashboards/widgets'
 import { normalize, timeAgo } from '@/lib/format'
@@ -21,7 +23,7 @@ import { t } from '@/i18n'
 
 // Dashboard list: favorites on top, search by name and tags.
 const router = useRouter()
-const { list: every, ready, failed, canCreate, scopes, create, setFavorite } = useDashboards()
+const { list: every, ready, failed, canCreate, scopes, create, setFavorite, exportFile, importFile } = useDashboards()
 const { projects } = useProjects()
 const { inScope } = useProjectScope()
 // Shared dashboards show any project, so they are always visible
@@ -58,7 +60,19 @@ function reset() {
   scope.value = 'all'
   tag.value = null
 }
-const star = (d) => setFavorite(d.id, !d.favorite).then(() => (notice.value = ''), (e) => (notice.value = e.text ?? String(e)))
+const said = (e) => (notice.value = e.text ?? String(e))
+const star = (d) => setFavorite(d.id, !d.favorite).then(() => (notice.value = ''), said)
+
+// ——— Files ———
+const importer = ref(null)
+const importOpen = ref(false)
+const imported = ref(0) // how many dashboards have just come from a file
+const download = () => exportFile().then(saveDashboards, said)
+function arrived(ids) {
+  if (ids.length === 1) return router.push(`/dashboards/${ids[0]}`)
+  reset()
+  imported.value = ids.length
+}
 
 async function save(fields) {
   const id = await create(fields)
@@ -68,6 +82,10 @@ async function save(fields) {
 
 <template>
   <PageTopBar :title="t('dashboards.title')">
+    <UiButton v-if="canCreate" variant="ghost" size="sm" :aria-label="t('dashboards.transfer.import')" @click="importer.start()">
+      <FileUp />
+      <span class="hide-sm">{{ t('dashboards.transfer.import') }}</span>
+    </UiButton>
     <UiButton v-if="canCreate" variant="primary" size="sm" @click="formOpen = true">
       <Plus />
       <span class="hide-sm">{{ t('dashboards.newTitle') }}</span>
@@ -93,6 +111,7 @@ async function save(fields) {
         size="sm"
         :label="t('dashboards.list.show')"
       />
+      <UiButton class="dlist__all" variant="ghost" size="sm" @click="download"><Download />{{ t('dashboards.transfer.exportAll') }}</UiButton>
     </div>
 
     <div v-if="allTags.length" class="dlist__tags">
@@ -101,6 +120,10 @@ async function save(fields) {
     </div>
 
     <p v-if="failed || notice" class="dlist__error" role="alert">{{ failed || notice }}</p>
+    <p v-if="imported" class="dlist__said" role="status">
+      {{ t('dashboards.transfer.done', imported) }}
+      <button type="button" :aria-label="t('common.close')" @click="imported = 0"><X :size="14" /></button>
+    </p>
 
     <UiCardGrid v-if="shown.length" :count="shown.length" :min="280">
       <RouterLink v-for="d in shown" :key="d.id" :to="`/dashboards/${d.id}`" class="dcard">
@@ -137,10 +160,12 @@ async function save(fields) {
     <UiNothing v-else-if="list.length" :text="t('dashboards.list.nothing')" @reset="reset" />
     <UiEmpty v-else-if="ready" :icon="LayoutDashboard" :title="t('dashboards.list.none')" :text="t('dashboards.list.noneText')">
       <UiButton v-if="canCreate" variant="primary" @click="formOpen = true"><Plus />{{ t('dashboards.form.create') }}</UiButton>
+      <UiButton v-if="canCreate" variant="ghost" @click="importer.start()"><FileUp />{{ t('dashboards.transfer.fromFile') }}</UiButton>
     </UiEmpty>
   </div>
 
   <DashboardForm v-model:open="formOpen" :all-tags="allTags" :scopes="scopes" :save="save" />
+  <DashboardImport ref="importer" v-model:open="importOpen" :scopes="scopes" :send="importFile" @done="arrived" />
 </template>
 
 <style scoped>
@@ -176,6 +201,30 @@ async function save(fields) {
 .dlist__search {
   flex: 1 1 240px;
   max-width: 360px;
+}
+
+.dlist__all {
+  margin-left: auto;
+}
+
+.dlist__said {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 9px 10px 9px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--blue-ink);
+  background: var(--blue-bg);
+}
+
+.dlist__said button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
 }
 
 .dlist__tags {

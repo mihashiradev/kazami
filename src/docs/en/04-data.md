@@ -157,6 +157,40 @@ In **Properties and variables**, add a variable such as **Host**. A list appears
 
 A dashboard without a project is visible to everyone who may see dashboards in the organization. With a **Project**, only people with access to that project see it. The data in widgets is always limited by the rights of the person looking, so two people may see different hosts on the same dashboard.
 
+### Moving a dashboard to another hub
+
+**Download file** in the menu of a dashboard saves it as JSON, and **Download all** in the list saves every dashboard you can see. The file has no authors and no data, only how the dashboard is built.
+
+**Import** in the list of dashboards takes such a file. You can also drop it on the page or paste its text. Before anything is saved, you see how the dashboard looks on your data and what is not found here:
+
+- **A project, host, container, service or log source.** Choose your own, show all of them, or leave the name from the file: the widget starts working when such a host appears.
+- **A metric without data.** The widget stays and shows it as soon as the data arrives.
+- **A type of widget or a field that this version does not know.** The file is refused, and you see why. Updating the hub usually helps.
+
+If there is a dashboard with this name already, you can replace it. Its project and favorites stay the same, and the audit log shows what has changed.
+
+### Keeping dashboards in Git
+
+The API does the same. Create a token in **Settings → API tokens** with the right to change dashboards.
+
+```bash
+API=https://kazami.example.com/api/v1/orgs/acme/dashboards
+AUTH='Authorization: Bearer kz_api_…'
+
+# Download
+curl -s -H "$AUTH" $API/export > dashboards.json
+
+# See what would happen: nothing is saved
+jq '{file: ., dryRun: true}' dashboards.json |
+  curl -s -H "$AUTH" -H 'Content-Type: application/json' -d @- $API/import > plan.json
+
+# Replace those that exist and add the rest
+jq --slurpfile plan plan.json '{file: ., to: [$plan[0].dashboards[].same | if . then {replace: .id, version} else {} end]}' dashboards.json |
+  curl -s -H "$AUTH" -H 'Content-Type: application/json' -d @- $API/import
+```
+
+In the answer to a dry run, `missing` is what is not found here and `known` is what to choose from. Write replacements into `names`: `{"host": {"db-01": "pg-1"}}`, or `"all"` to show everything.
+
 ### When two people edit a dashboard
 
 Changes are saved at once. If a colleague changed the dashboard before you, your last change is not written: Kazami shows the fresh version and tells you so. Make the change again on top of it.

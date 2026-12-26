@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Check, Copy, EllipsisVertical, LayoutDashboard, Pencil, Plus, Settings2, Star, Trash2, X } from 'lucide-vue-next'
+import { Check, Copy, Download, EllipsisVertical, LayoutDashboard, Pencil, Plus, Settings2, Star, Trash2, X } from 'lucide-vue-next'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiModal from '@/components/ui/UiModal.vue'
@@ -14,6 +14,7 @@ import WidgetBody from '@/components/dashboards/WidgetBody.vue'
 import WidgetWizard from '@/components/dashboards/WidgetWizard.vue'
 import VariableBar from '@/components/dashboards/VariableBar.vue'
 import DashboardForm from '@/components/dashboards/DashboardForm.vue'
+import { saveDashboards } from '@/lib/dashboards/file'
 import { DASH_ICONS, colorValue, uid } from '@/lib/dashboards/look'
 import { useElementSize } from '@/composables/useElementSize'
 import { WIDGET_TYPES } from '@/lib/dashboards/widgets'
@@ -25,7 +26,7 @@ import { t } from '@/i18n'
 // Dashboard variables ($host and the like) are in the URL: ?var-host=db-01.
 const route = useRoute()
 const router = useRouter()
-const { list, scopes, canCreate, duplicate: duplicateDashboard, remove: removeDashboard, setFavorite } = useDashboards()
+const { list, scopes, canCreate, duplicate: duplicateDashboard, remove: removeDashboard, setFavorite, exportFile } = useDashboards()
 const { d, ready, failed, notice, canEdit, change } = useDashboard(() => String(route.params.id ?? ''))
 const { projects } = useProjects()
 const project = computed(() => projects.value.find((p) => p.id === d.value?.project) ?? null)
@@ -140,6 +141,7 @@ const star = () => setFavorite(d.value.id, !favorite.value).catch(said)
 // Favorites are personal and not stored in the dashboard itself: take them from the shared list
 const favorite = computed(() => list.value.find((x) => x.id === d.value?.id)?.favorite ?? d.value?.favorite ?? false)
 const duplicate = () => duplicateDashboard(d.value.id).then((id) => router.push(`/dashboards/${id}`), said)
+const download = () => exportFile(d.value.id).then((file) => saveDashboards(file, d.value.title), said)
 async function remove() {
   try {
     await removeDashboard(d.value.id)
@@ -209,7 +211,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
           <UiButton size="sm" variant="ghost" @click="addWidget"><Plus /><span class="hide-sm">{{ t('dashboards.view.widget') }}</span></UiButton>
           <UiButton size="sm" variant="ghost" @click="editing = true"><Pencil /><span class="hide-sm">{{ t('common.edit') }}</span></UiButton>
         </template>
-        <UiPopover v-if="canEdit || canCreate" :width="220" align="end">
+        <UiPopover :width="220" align="end">
           <template #trigger="{ toggle }">
             <UiButton size="sm" icon-only :aria-label="t('common.more')" @click="toggle"><EllipsisVertical /></UiButton>
           </template>
@@ -217,6 +219,7 @@ const updated = computed(() => (d.value ? timeAgo(Math.round((Date.now() - d.val
             <div class="dmenu">
               <button v-if="canEdit" type="button" @click="((formOpen = true), close())"><Settings2 :size="14" />{{ t('dashboards.view.propsVars') }}</button>
               <button v-if="canCreate" type="button" @click="(duplicate(), close())"><Copy :size="14" />{{ t('dashboards.view.duplicate') }}</button>
+              <button type="button" @click="(download(), close())"><Download :size="14" />{{ t('dashboards.transfer.export') }}</button>
               <button v-if="canEdit" type="button" class="is-danger" @click="((confirmOpen = true), close())"><Trash2 :size="14" />{{ t('dashboards.view.delete') }}</button>
             </div>
           </template>

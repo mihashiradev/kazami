@@ -99,6 +99,10 @@ func Anywhere(m *core.Membership) bool {
 	return may(m, nil, authz.Read)
 }
 
+func (d Dashboard) input() DashboardInput {
+	return DashboardInput{d.Title, d.Description, d.Project, d.Tags, d.Icon, d.Color, d.Variables, d.Widgets}
+}
+
 func (s *Service) favorites(ctx context.Context, who *core.Identity, m *core.Membership) (map[string]bool, error) {
 	ids, err := s.Store.Read().ListFavoriteDashboards(ctx, db.ListFavoriteDashboardsParams{UserID: who.User.ID, OrgID: m.Org.ID})
 	out := map[string]bool{}
@@ -168,8 +172,8 @@ func (s *Service) Get(ctx context.Context, who *core.Identity, m *core.Membershi
 	return d, err
 }
 
-// Input is a new dashboard.
-type Input struct {
+// DashboardInput is a new dashboard.
+type DashboardInput struct {
 	Title       string     `json:"title" minLength:"1" maxLength:"120"`
 	Description string     `json:"description" maxLength:"300"`
 	Project     *string    `json:"project" description:"null makes it common for the organization"`
@@ -182,7 +186,7 @@ type Input struct {
 
 var reWordOf = regexp.MustCompile(`^[a-z]{1,20}$`)
 
-func (in *Input) check() error {
+func (in *DashboardInput) check() error {
 	f := apperr.Fields{}
 	if in.Title = strings.Join(strings.Fields(in.Title), " "); !valid.Text(in.Title, 1, titleMax) {
 		f.Add("title", "err.name", "n", titleMax)
@@ -221,14 +225,14 @@ func (in *Input) check() error {
 // texts are the lists of a dashboard as they are stored.
 type texts struct{ tags, variables, widgets string }
 
-func (in *Input) texts() (texts, error) {
+func (in *DashboardInput) texts() (texts, error) {
 	tags, err1 := json.Marshal(in.Tags)
 	vars, err2 := json.Marshal(in.Variables)
 	widgets, err3 := json.Marshal(in.Widgets)
 	return texts{string(tags), string(vars), string(widgets)}, errors.Join(err1, err2, err3)
 }
 
-func (in *Input) insert(ctx context.Context, q *db.Queries, org, dashboardID, by string, now int64) error {
+func (in *DashboardInput) insert(ctx context.Context, q *db.Queries, org, dashboardID, by string, now int64) error {
 	t, err := in.texts()
 	if err != nil {
 		return err
@@ -271,34 +275,41 @@ func knownProject(ctx context.Context, q *db.Queries, org string, project *strin
 }
 
 // Create adds a dashboard.
-func (s *Service) Create(ctx context.Context, who *core.Identity, m *core.Membership, in Input) (Dashboard, error) {
+func (s *Service) Create(ctx context.Context, who *core.Identity, m *core.Membership, in DashboardInput) (Dashboard, error) {
 	if !may(m, in.Project, authz.Write) {
 		return Dashboard{}, forbidden(authz.Write)
 	}
 	if err := in.check(); err != nil {
 		return Dashboard{}, err
 	}
-	dashboardID := id.New()
-	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
-		if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
-			return err
-		}
-		n, err := q.CountDashboards(ctx, m.Org.ID)
-		if err != nil {
-			return err
-		}
-		if n >= maxDashboards {
-			return apperr.Field("title", "err.tooMany", "n", maxDashboards)
-		}
-		return errors.Join(
-			in.insert(ctx, q, m.Org.ID, dashboardID, who.Actor().Name, s.Now().UnixMilli()),
-			s.record(ctx, q, who, m, audit.CreateDashboard, dashboardID, in.Title, in.Project, nil),
-		)
+	var dashboardID string
+	if err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
+		dashboardID, err = s.add(ctx, q, who, m, in)
+		return err
 	}); err != nil {
 		return Dashboard{}, err
 	}
 	s.publish(m, in.Project)
 	return s.Get(ctx, who, m, dashboardID)
+}
+
+// add saves a checked dashboard in a place where the caller may have it.
+func (s *Service) add(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, in DashboardInput) (string, error) {
+	if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
+		return "", err
+	}
+	n, err := q.CountDashboards(ctx, m.Org.ID)
+	if err != nil {
+		return "", err
+	}
+	if n >= maxDashboards {
+		return "", apperr.Field("title", "err.tooMany", "n", maxDashboards)
+	}
+	dashboardID := id.New()
+	return dashboardID, errors.Join(
+		in.insert(ctx, q, m.Org.ID, dashboardID, who.Actor().Name, s.Now().UnixMilli()),
+		s.record(ctx, q, who, m, audit.CreateDashboard, dashboardID, in.Title, in.Project, nil),
+	)
 }
 
 // Patch is a change of a dashboard; fields that are not given stay as they are.
@@ -323,75 +334,85 @@ func set[T any](to *T, v *T) {
 func (s *Service) Update(ctx context.Context, who *core.Identity, m *core.Membership, version int64, dashboardID string, p Patch) (Dashboard, error) {
 	var was, now *string
 	changed := false
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
-		row, err := find(ctx, q, m, dashboardID)
-		if err != nil {
-			return err
-		}
-		if version != 0 && version != row.Version {
-			return apperr.Stale()
-		}
-		old, err := dashboardOf(row)
-		if err != nil {
-			return err
-		}
-		before := Input{old.Title, old.Description, old.Project, old.Tags, old.Icon, old.Color, old.Variables, old.Widgets}
-		in := before
-		set(&in.Title, p.Title)
-		set(&in.Description, p.Description)
-		set(&in.Tags, p.Tags)
-		set(&in.Icon, p.Icon)
-		set(&in.Color, p.Color)
-		set(&in.Variables, p.Variables)
-		set(&in.Widgets, p.Widgets)
-		if p.Project != nil {
-			if in.Project = p.Project; *p.Project == "" {
-				in.Project = nil
-			}
-			if !may(m, in.Project, authz.Write) {
-				return forbidden(authz.Write)
-			}
-			if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
-				return err
-			}
-		}
-		if err := in.check(); err != nil {
-			return err
-		}
-		if changed = !reflect.DeepEqual(before, in); !changed {
-			return nil
-		}
-		was, now = before.Project, in.Project
-		t, err := in.texts()
-		if err != nil {
-			return err
-		}
-		if err := q.UpdateDashboard(ctx, db.UpdateDashboardParams{
-			ProjectID: in.Project, Title: in.Title, Description: in.Description, Tags: t.tags, Icon: in.Icon, Color: in.Color, Variables: t.variables, Widgets: t.widgets,
-			UpdatedAt: s.Now().UnixMilli(), OrgID: m.Org.ID, ID: dashboardID,
-		}); err != nil {
-			return err
-		}
-		if diff := differ(before, in); len(diff) > 0 {
-			return s.record(ctx, q, who, m, audit.UpdateDashboard, dashboardID, in.Title, in.Project, diff)
-		}
-		return nil
-	})
-	if err != nil {
+	if err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
+		was, now, changed, err = s.change(ctx, q, who, m, version, dashboardID, p)
+		return err
+	}); err != nil {
 		return Dashboard{}, err
 	}
-	switch {
-	case !changed:
-	case was != nil && now != nil && *was == *now, was == nil && now == nil:
-		s.publish(m, now)
-	default:
-		s.publish(m, was, now)
+	if changed {
+		s.moved(m, was, now)
 	}
 	return s.Get(ctx, who, m, dashboardID)
 }
 
+// moved tells that a dashboard has changed, in both projects if it went from one to another.
+func (s *Service) moved(m *core.Membership, was, now *string) {
+	if was != nil && now != nil && *was == *now || was == nil && now == nil {
+		s.publish(m, now)
+		return
+	}
+	s.publish(m, was, now)
+}
+
+// change saves a patch and returns the projects where the dashboard was and is.
+func (s *Service) change(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, version int64, dashboardID string, p Patch) (was, now *string, changed bool, err error) {
+	row, err := find(ctx, q, m, dashboardID)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if version != 0 && version != row.Version {
+		return nil, nil, false, apperr.Stale()
+	}
+	old, err := dashboardOf(row)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	before := old.input()
+	in := before
+	set(&in.Title, p.Title)
+	set(&in.Description, p.Description)
+	set(&in.Tags, p.Tags)
+	set(&in.Icon, p.Icon)
+	set(&in.Color, p.Color)
+	set(&in.Variables, p.Variables)
+	set(&in.Widgets, p.Widgets)
+	if p.Project != nil {
+		if in.Project = p.Project; *p.Project == "" {
+			in.Project = nil
+		}
+		if !may(m, in.Project, authz.Write) {
+			return nil, nil, false, forbidden(authz.Write)
+		}
+		if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
+			return nil, nil, false, err
+		}
+	}
+	if err := in.check(); err != nil {
+		return nil, nil, false, err
+	}
+	was, now = before.Project, in.Project
+	if reflect.DeepEqual(before, in) {
+		return was, now, false, nil
+	}
+	t, err := in.texts()
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if err := q.UpdateDashboard(ctx, db.UpdateDashboardParams{
+		ProjectID: in.Project, Title: in.Title, Description: in.Description, Tags: t.tags, Icon: in.Icon, Color: in.Color, Variables: t.variables, Widgets: t.widgets,
+		UpdatedAt: s.Now().UnixMilli(), OrgID: m.Org.ID, ID: dashboardID,
+	}); err != nil {
+		return nil, nil, false, err
+	}
+	if diff := differ(before, in); len(diff) > 0 {
+		err = s.record(ctx, q, who, m, audit.UpdateDashboard, dashboardID, in.Title, in.Project, diff)
+	}
+	return was, now, true, err
+}
+
 // differ describes a change for the change log. Moving and resizing widgets is not worth it.
-func differ(a, b Input) map[string]audit.Change {
+func differ(a, b DashboardInput) map[string]audit.Change {
 	project := func(p *string) string {
 		if p == nil {
 			return ""

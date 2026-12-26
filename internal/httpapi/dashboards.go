@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/search"
@@ -18,11 +19,11 @@ func (a *api) dashboard(ctx context.Context, c *call, in orgItemPath) (dashboard
 
 type createDashboardIn struct {
 	orgPath
-	dashboards.Input
+	dashboards.DashboardInput
 }
 
 func (a *api) createDashboard(ctx context.Context, c *call, in createDashboardIn) (dashboards.Dashboard, error) {
-	return a.Dashboards.Create(ctx, c.who, c.org, in.Input)
+	return a.Dashboards.Create(ctx, c.who, c.org, in.DashboardInput)
 }
 
 type updateDashboardIn struct {
@@ -54,6 +55,48 @@ type renderIn struct {
 
 func (a *api) renderWidget(ctx context.Context, c *call, in renderIn) (dashboards.Rendered, error) {
 	return a.Dashboards.Render(ctx, c.org, in.RenderInput)
+}
+
+// dashboardFile makes an endpoint that answers with a file of dashboards.
+func dashboardFile[In any](fn func(ctx context.Context, c *call, in In) error) endpoint {
+	e := file("application/json", fn)
+	e.out = dashboards.DashboardFile{}
+	return e
+}
+
+// sendDashboards writes a file as people keep it in Git: a line for every field.
+func (a *api) sendDashboards(ctx context.Context, c *call, dashboardID string) error {
+	f, err := a.Dashboards.Export(ctx, c.org, dashboardID)
+	if err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	h := c.w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("Content-Disposition", `attachment; filename="kazami-dashboards.json"`)
+	h.Set("Cache-Control", "no-store")
+	_, _ = c.w.Write(append(raw, '\n')) // the client is gone, nothing to do
+	return nil
+}
+
+func (a *api) exportDashboards(ctx context.Context, c *call, _ orgPath) error {
+	return a.sendDashboards(ctx, c, "")
+}
+
+func (a *api) exportDashboard(ctx context.Context, c *call, in orgItemPath) error {
+	return a.sendDashboards(ctx, c, in.ID)
+}
+
+type importDashboardsIn struct {
+	orgPath
+	dashboards.ImportInput
+}
+
+func (a *api) importDashboards(ctx context.Context, c *call, in importDashboardsIn) (dashboards.DashboardImport, error) {
+	return a.Dashboards.Import(ctx, c.who, c.org, in.ImportInput)
 }
 
 type searchIn struct {

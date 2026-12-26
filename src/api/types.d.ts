@@ -3871,6 +3871,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/dashboards/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file with all dashboards the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardFile"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add dashboards from a file or replace with them; a dry run tells what would be there */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ImportDashboardsIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardImport"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/dashboards/render": {
         parameters: {
             query?: never;
@@ -4037,6 +4135,54 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/orgs/{org}/dashboards/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A file with a dashboard, for another hub or for Git */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DashboardFile"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/orgs/{org}/dashboards/{id}/favorite": {
@@ -10595,6 +10741,39 @@ export interface components {
             version: number;
             widgets: components["schemas"]["Widget"][];
         };
+        DashboardFile: {
+            dashboards: components["schemas"]["DashboardInput"][];
+            /**
+             * @description What is in the file
+             * @enum {string}
+             */
+            kazami: "dashboards";
+            /** @description Version of the format, 1 now */
+            version: number;
+        };
+        DashboardImport: {
+            /** @description In the order of the file */
+            dashboards: components["schemas"]["ImportedDashboard"][];
+            /** @description Names to choose from, for every kind that something is missing of */
+            known: {
+                [key: string]: string[];
+            };
+            /** @description Names from the file that this organization does not have, whatever the answer to them is */
+            missing: components["schemas"]["MissingName"][];
+        };
+        DashboardInput: {
+            /** @description A word that the UI knows, like navy */
+            color: string;
+            description: string;
+            /** @description A word that the UI knows, like server */
+            icon: string;
+            /** @description null makes it common for the organization */
+            project: null | string;
+            tags: string[];
+            title: string;
+            variables: components["schemas"]["Variable"][];
+            widgets: components["schemas"]["Widget"][];
+        };
         Data: {
             count?: components["schemas"]["LogChoice"];
             /** @enum {string} */
@@ -11044,6 +11223,49 @@ export interface components {
             tracesBytes: number;
             updates: components["schemas"]["Updates"];
             version: string;
+        };
+        ImportDashboardsIn: {
+            /** @description Only tell what would be there, save nothing */
+            dryRun?: boolean;
+            file: components["schemas"]["DashboardFile"];
+            /** @description What to put instead of names by their kind: {"host": {"db-01": "pg-1"}}, "all" to show everything. Kinds are project, host, container, service and source. Other names stay as they are */
+            names?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** @description What to do with every dashboard of the file, in its order */
+            to?: components["schemas"]["ImportPlace"][];
+        };
+        ImportPlace: {
+            /** @description Short name of a project, empty to make the dashboard common. By default the project from the file, if there is such a one */
+            project?: null | string;
+            /** @description Id of the dashboard that gets the contents of this one; it stays in its project */
+            replace?: string;
+            /** @description Leave it out */
+            skip?: boolean;
+            /**
+             * Format: int64
+             * @description The version of that dashboard; a newer one is not replaced
+             */
+            version?: number;
+        };
+        ImportedDashboard: {
+            /** @description A word that the UI knows, like navy */
+            color: string;
+            description: string;
+            /** @description A word that the UI knows, like server */
+            icon: string;
+            /** @description Empty in a dry run and for a dashboard that is left out */
+            id: string;
+            /** @description null makes it common for the organization */
+            project: null | string;
+            /** @description A dashboard with this title that the caller may replace, null if there is none */
+            same: components["schemas"]["SameDashboard"];
+            tags: string[];
+            title: string;
+            variables: components["schemas"]["Variable"][];
+            widgets: components["schemas"]["Widget"][];
         };
         Incident: {
             code: string;
@@ -11663,6 +11885,13 @@ export interface components {
             code: string;
             /** @description Connect the account of the identity provider */
             link?: boolean;
+        };
+        MissingName: {
+            /** @enum {string} */
+            kind: "project" | "host" | "container" | "service" | "source" | "metric";
+            name: string;
+            /** @description How many widgets use it, 0 if only the dashboard itself does */
+            widgets: number;
         };
         Model: {
             /** @description The first choice for short tasks */
@@ -12507,6 +12736,14 @@ export interface components {
             groups?: string[];
             ok: boolean;
             role?: string;
+        };
+        SameDashboard: {
+            id: string;
+            project: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            version: number;
         };
         SaveQueryIn: {
             choice: components["schemas"]["LogChoice"];

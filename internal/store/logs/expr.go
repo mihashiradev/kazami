@@ -156,6 +156,77 @@ func parseSearch(rest string) (Expr, error) {
 	}
 }
 
+// Rename changes the values of the conditions on fields that have a place in the storage, like
+// host:a,b. An empty answer removes the condition. The rest of the text stays as it was written,
+// and so do the conditions with a minus.
+func Rename(text string, fn func(field, value string) string) string {
+	search, after := splitSteps(text)
+	steps := text[len(search):]
+	var out strings.Builder
+	changed := false
+	for rest := search; rest != ""; {
+		space := rest[:len(rest)-len(strings.TrimLeftFunc(rest, unicode.IsSpace))]
+		if rest = rest[len(space):]; rest == "" {
+			break
+		}
+		body := rest
+		not := len(rest) > 1 && rest[0] == '-' && !startsWithSpace(rest[1:])
+		if not {
+			body = rest[1:]
+		}
+		piece, tail := "", ""
+		switch {
+		case body[0] == '"':
+			_, tail = quoted(body)
+		case body[0] == '/' && regexpEnd(body) > 0:
+			tail = body[regexpEnd(body)+1:]
+		default:
+			if c, t, ok := condition(body); ok && builtin(c.Field) == "" || ok && c.Field == Message && c.Op == opEqual {
+				tail = t
+				break
+			}
+			var word string
+			word, tail = nextWord(body)
+			key, value, ok := strings.Cut(word, ":")
+			field := queryFields[strings.ToLower(key)]
+			if !ok || not || field == "" {
+				break
+			}
+			was := splitValues(strings.TrimPrefix(value, "="))
+			now := make([]string, 0, len(was))
+			for _, v := range was {
+				now = append(now, fn(field, v))
+			}
+			if slices.Equal(was, now) {
+				break
+			}
+			changed = true
+			if slices.Contains(now, "") {
+				rest = tail
+				continue
+			}
+			for i, v := range now {
+				if strings.ContainsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || r == ',' }) {
+					now[i] = `"` + v + `"`
+				}
+			}
+			piece = key + ":" + strings.Join(now, ",")
+		}
+		if piece == "" {
+			piece = rest[:len(rest)-len(tail)]
+		}
+		out.WriteString(space + piece)
+		rest = tail
+	}
+	if !changed {
+		return text
+	}
+	if after == "" {
+		return strings.TrimSpace(out.String())
+	}
+	return strings.TrimSpace(strings.TrimSpace(out.String()) + " " + strings.TrimSpace(steps))
+}
+
 func startsWithSpace(s string) bool {
 	r, _ := utf8.DecodeRuneInString(s)
 	return unicode.IsSpace(r)

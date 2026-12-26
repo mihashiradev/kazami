@@ -43,14 +43,14 @@ const (
 )
 
 // starters are the dashboards that a new organization gets. t finds a text by its key.
-func starters(t func(key string) string) []Input {
+func starters(t func(key string) string) []DashboardInput {
 	w := func(kind, title string, width, height int64, d Data, look options) Widget {
 		o := maps.Clone(looks[kind])
 		maps.Copy(o, look)
 		return Widget{Type: kind, Title: t(title), W: width, H: height, Data: d, Options: o}
 	}
 	whole := options{"decimals": 0}
-	list := []Input{
+	list := []DashboardInput{
 		{
 			Title: t("hosts.title"), Description: t("hosts.description"), Icon: "activity", Color: "navy",
 			Widgets: []Widget{

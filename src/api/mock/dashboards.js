@@ -16,6 +16,7 @@ import { unitOf } from '@/lib/promql/format'
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { t } from '@/i18n'
 import { countChoice, countedProject } from './logCounts'
+import { fileOf, readFile } from './dashboardFile'
 import { typeAnswer } from './services'
 
 // The same dashboards as in hub/dashboards.js, on demo data: stored in this browser's localStorage
@@ -47,6 +48,7 @@ const copyOf = (x) => JSON.parse(JSON.stringify(x))
 
 /** List of dashboards */
 export function useDashboards() {
+  const tel = useTelemetry()
   return {
     list: computed(() => state.list.map((d) => ({ project: null, ...d, types: d.widgets.map((w) => w.type) }))),
     ready: ref(true),
@@ -80,6 +82,24 @@ export function useDashboards() {
       const d = find(id)
       d.widgets.push(copyOf(widget))
       d.updatedAt = Date.now()
+    },
+    /** File contents: one dashboard or, without a number, all visible ones */
+    exportFile: async (id) => fileOf(id ? [find(id)] : state.list),
+    /** Import; dryRun — only show what will come out */
+    async importFile({ dryRun, ...asked }) {
+      const answer = readFile(asked, state.list, tel)
+      if (dryRun) return answer
+      const now = Date.now()
+      answer.dashboards.forEach((one, i) => {
+        const place = asked.to?.[i] ?? {}
+        if (place.skip) return
+        const { same, id, project, ...fields } = one
+        const old = place.replace && find(place.replace)
+        if (old) Object.assign(old, fields, { updatedAt: now })
+        else state.list.unshift({ ...fields, project, id: uid('d'), favorite: false, createdAt: now, updatedAt: now })
+        one.id = old ? old.id : state.list[0].id
+      })
+      return answer
     },
   }
 }

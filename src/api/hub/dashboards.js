@@ -88,6 +88,15 @@ export function useDashboards() {
       })
       await dashboardList.read()
     },
+    /** File contents: one dashboard or, without a number, all visible ones */
+    exportFile: (id) =>
+      id ? api('get', '/orgs/{org}/dashboards/{id}/export', { params: at(id) }) : api('get', '/orgs/{org}/dashboards/export', { params: params() }),
+    /** Import; dryRun — only show what will come out */
+    async importFile(asked) {
+      const answer = await api('post', '/orgs/{org}/dashboards/import', { params: params(), body: asked })
+      if (!asked.dryRun) await dashboardList.read()
+      return answer
+    },
   }
 }
 

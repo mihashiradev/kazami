@@ -21,6 +21,7 @@ import (
 const (
 	maxBody     = 1 << 20
 	maxBodyMe   = 14 << 20 // a 10 MB photo in base64
+	maxBodyFile = 2 << 20  // a file with dashboards up to 1 MB and the answers about it
 	bodyTimeout = 30 * time.Second
 )
 
@@ -152,8 +153,11 @@ func decode(c *call, in any) error {
 	defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
 
 	limit := int64(maxBody)
-	if strings.HasSuffix(c.r.URL.Path, "/me") {
+	switch {
+	case strings.HasSuffix(c.r.URL.Path, "/me"):
 		limit = maxBodyMe
+	case strings.HasSuffix(c.r.URL.Path, "/dashboards/import"):
+		limit = maxBodyFile
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(c.w, c.r.Body, limit))
 	dec.DisallowUnknownFields() // a misspelled field must not be silently ignored

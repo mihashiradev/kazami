@@ -83,7 +83,7 @@ func TestStartersAreValid(t *testing.T) {
 		for _, in := range starters(func(key string) string { return i18n.T(lang, apperr.M("dashboards.starter."+key)) }) {
 			raw, err := json.Marshal(in)
 			require.NoError(t, err)
-			var back Input
+			var back DashboardInput
 			require.NoError(t, json.Unmarshal(raw, &back))
 			require.NoError(t, back.check(), in.Title)
 			for _, w := range back.Widgets {

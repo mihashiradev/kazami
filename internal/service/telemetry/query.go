@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
@@ -257,6 +258,22 @@ func (s *Service) Check(query string) (Parsed, error) {
 		return Parsed{}, err
 	}
 	return Parsed{Type: x.Type(), Unit: x.Unit(), Text: x.Pretty()}, nil
+}
+
+// MetricsOf lists the names of the metrics that a query reads, nothing if it has a mistake.
+func (s *Service) MetricsOf(query string) (out []string) {
+	x, err := parse(s.engine, query)
+	if err != nil {
+		return nil
+	}
+	for _, sel := range x.Selectors() {
+		for _, m := range sel.Matchers {
+			if m.Name == model.MetricNameLabel && m.Type == labels.MatchEqual {
+				out = append(out, m.Value)
+			}
+		}
+	}
+	return out
 }
 
 // List selects series for lists of names and labels.

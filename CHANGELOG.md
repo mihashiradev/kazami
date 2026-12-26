@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Export and import of dashboards
+
+- A dashboard is saved as a file from its menu, all visible ones at once from the list. The file has no authors, ids of the organization or data.
+- **Import** takes a file, a file dropped on the page or pasted text. Before saving you see the dashboard on your own data and the names from the file that you do not have. For a project, host, container, service or log source choose your own or show all.
+- A dashboard with the same name can be replaced. The audit log shows what has changed.
+- A file from a newer Kazami is refused with the reason.
+- The API has export and import with a dry run, so dashboards can be kept in Git: see "Metrics, logs, traces and dashboards" in the help.
+
 ### Features of the hub
 
 - The setup wizard has a step **Features**: keep traces and uptime checks or turn them off. Everything is chosen already, so one button passes the step.
