@@ -59,6 +59,8 @@ type Config struct {
 	// LogFolders are the folders of the machine whose files the hub may read as logs, none if its owner
 	// has forbidden it.
 	LogFolders []string
+	// Processes is what is collected about processes: agentproto.ProcessesOn, ProcessesArgs or ProcessesOff.
+	Processes string
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
 }
@@ -133,6 +135,11 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.Actions, err = strconv.ParseBool(get("ACTIONS", "false")); err != nil {
 		bad("ACTIONS", "must be true or false")
+	}
+	switch c.Processes = strings.ToLower(get("PROCESSES", agentproto.ProcessesOn)); c.Processes {
+	case agentproto.ProcessesOn, agentproto.ProcessesArgs, agentproto.ProcessesOff:
+	default:
+		bad("PROCESSES", "must be on, args or off")
 	}
 	c.Exporters = map[string]string{}
 	for kind, file := range map[string]string{agentproto.TypePostgres: "postgres_exporter", agentproto.TypeMySQL: "mysqld_exporter", agentproto.TypeRedis: "redis_exporter"} {

@@ -32,6 +32,7 @@ const fresh = "2m"
 // Telemetry reads metrics.
 type Telemetry interface {
 	Latest(ctx context.Context, m *core.Membership, query string) ([]telemetry.Value, error)
+	At(ctx context.Context, m *core.Membership, query string, at time.Time) ([]telemetry.Value, error)
 }
 
 // Service keeps the registry.
@@ -76,6 +77,7 @@ type Host struct {
 	Programs      []string   `json:"programs" description:"Types of programs that the agent can read here without an exporter"`
 	Scrape        string     `json:"scrape" enum:",on,off" description:"Whether the agent reads /metrics of programs: off if the owner of the machine forbade it, empty if the agent is too old"`
 	Checks        string     `json:"checks" enum:",on,off" description:"Whether the agent checks addresses for the hub: off if the owner of the machine forbade it, empty if the agent is too old"`
+	Processes     string     `json:"processes" enum:",on,args,off" description:"Whether the agent collects what loads the machine, args is with the arguments of programs; empty if the agent is too old"`
 	Containers    Containers `json:"containers"`
 	Problems      []Problem  `json:"problems"`
 	Metrics       Metrics    `json:"metrics"`
@@ -127,7 +129,7 @@ func (s *Service) hostOf(r db.Host) (Host, error) {
 		ID: r.ID, Name: r.Name, Hostname: r.Hostname, Project: r.ProjectID, Online: r.Online, StatusSince: core.Millis(r.StatusSince),
 		LastSeenAt: core.Millis(r.LastReportAt), Logs: logs, LogAccess: LogAccess{Folders: []string{}, Found: []string{}, Status: []LogFileStatus{}}, LastMetricsAt: core.MillisPtr(r.LastSampleAt), FirstSeenAt: core.Millis(r.FirstSeenAt),
 		BootAt: core.MillisPtr(r.BootAt), OS: r.Os, Kernel: r.Kernel, Arch: r.Arch, CPUModel: r.CpuModel, CPUCores: r.CpuCores,
-		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions, Scrape: r.Scrape, Checks: r.Checks, Programs: strings.FieldsFunc(r.Programs, func(c rune) bool { return c == ',' }),
+		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions, Scrape: r.Scrape, Checks: r.Checks, Processes: r.Processes, Programs: strings.FieldsFunc(r.Programs, func(c rune) bool { return c == ',' }),
 		Containers: Containers{Running: r.ContainersRunning, Total: r.ContainersTotal}, IPs: []string{}, Tags: []string{}, Problems: []Problem{},
 	}
 	if r.ProjectID == nil {

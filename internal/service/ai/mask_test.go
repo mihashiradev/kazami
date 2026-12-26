@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/mihashiradev/kazami/internal/redact"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 )
 
@@ -31,7 +32,7 @@ func TestMaskSecrets(t *testing.T) {
 		"GET http://api:8080/users/7 200 in 14ms": "GET http://api:8080/users/7 200 in 14ms",
 		"tokens: 5": "tokens: 5",
 	} {
-		require.Equal(t, want, maskSecrets(text), text)
+		require.Equal(t, want, redact.Secrets(text), text)
 	}
 }
 

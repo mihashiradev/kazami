@@ -140,6 +140,7 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/hosts", inOrg, "", 0, "hosts", "Hosts the caller may see", on(a.hosts)},
 		{"GET", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "A host by its name, an old name works too", on(a.host)},
 		{"GET", "/orgs/{org}/hosts/{id}/storage", inOrg, "", 0, "hosts", "Health of the disks, RAID arrays and ZFS pools of a host", on(a.hostStorage)},
+		{"GET", "/orgs/{org}/hosts/{id}/processes", inOrg, "", 0, "hosts", "Which programs loaded a host in a period", on(a.hostProcesses)},
 		{"PATCH", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Move a host to another project", on(a.updateHost)},
 		{"PUT", "/orgs/{org}/hosts/{id}/logs", inOrg, "", 0, "hosts", "Choose which logs the agent of a host collects", on(a.setHostLogs)},
 		{"DELETE", "/orgs/{org}/hosts/{id}", inOrg, "", 0, "hosts", "Remove a host by its name, the data stays until the end of its term", on(a.removeHost)},

@@ -96,6 +96,11 @@ func parse(e *metrics.Engine, query string) (*metrics.Expr, error) {
 	return x, queryError(query, err)
 }
 
+// ParseTime reads the time of a request, Unix seconds or RFC 3339.
+func ParseTime(field, text string, fallback time.Time) (time.Time, error) {
+	return parseTime(field, text, fallback)
+}
+
 // parseTime reads Unix seconds or RFC 3339.
 func parseTime(field, text string, fallback time.Time) (time.Time, error) {
 	if text == "" {
@@ -399,12 +404,16 @@ type Value struct {
 // Latest evaluates a query of the hub itself for now. Without the right to read metrics the
 // answer is empty: the caller shows what it can.
 func (s *Service) Latest(ctx context.Context, m *core.Membership, query string) ([]Value, error) {
+	return s.At(ctx, m, query, s.Now().Truncate(keepAnswer)) // pages that ask at about the same time share the answer
+}
+
+// At is Latest for another moment.
+func (s *Service) At(ctx context.Context, m *core.Membership, query string, at time.Time) ([]Value, error) {
 	x, err := parse(s.engine, query)
 	if err != nil {
 		return nil, err
 	}
-	now := s.Now().Truncate(keepAnswer) // pages that ask at about the same time share the answer
-	a, err := s.run(ctx, m, x, now, now, 0)
+	a, err := s.run(ctx, m, x, at, at, 0)
 	var known *apperr.Error
 	if errors.As(err, &known) && known.Status == http.StatusForbidden {
 		return nil, nil

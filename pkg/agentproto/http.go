@@ -98,6 +98,13 @@ const (
 	ChecksOff = "off"
 )
 
+// What an agent collects about processes, see AgentInfo.
+const (
+	ProcessesOn   = "on"
+	ProcessesArgs = "args" // with the arguments of programs
+	ProcessesOff  = "off"
+)
+
 // Codes of CheckResult, besides those of ScrapeStatus: forbidden, dns, refused, timeout, tls, http and
 // failed.
 const (

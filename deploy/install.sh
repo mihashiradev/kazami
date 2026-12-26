@@ -221,7 +221,9 @@ services:
       # Other folders with logs, set it in .env: KAZAMI_LOGS_ALLOW=/srv/shop/logs,/opt/app/logs
       KAZAMI_LOGS_ALLOW: \${KAZAMI_LOGS_ALLOW:-}
       # Other private networks the agent may ask for checks, set it in .env: KAZAMI_CHECKS_ALLOW=10.0.5.0/24
-      KAZAMI_CHECKS_ALLOW: \${KAZAMI_CHECKS_ALLOW:-}$health$control
+      KAZAMI_CHECKS_ALLOW: \${KAZAMI_CHECKS_ALLOW:-}
+      # off sends nothing about processes, args sends their arguments too, set it in .env: KAZAMI_PROCESSES=args
+      KAZAMI_PROCESSES: \${KAZAMI_PROCESSES:-}$health$control
     volumes:
       - /:/host:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

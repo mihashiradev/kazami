@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/containers"
 	"github.com/mihashiradev/kazami/agent/deliver"
 	"github.com/mihashiradev/kazami/agent/hoststat"
+	"github.com/mihashiradev/kazami/agent/processes"
 	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/agent/wire"
 	"github.com/mihashiradev/kazami/internal/version"
@@ -39,7 +40,7 @@ func (a *agent) runMetrics(ctx context.Context) error {
 		var meta []wire.Meta
 		if time.Since(described) > metaEvery {
 			described = at
-			meta = slices.Concat(hoststat.Meta, smart.Meta, containers.Meta, selfMeta)
+			meta = slices.Concat(hoststat.Meta, smart.Meta, containers.Meta, processes.Meta, selfMeta)
 		}
 		for part := range slices.Chunk(samples, maxSeries) {
 			a.metricsOut.Push(snappy.Encode(nil, wire.Metrics(at.UnixMilli(), common, part, meta)), nil)
@@ -65,8 +66,13 @@ func (a *agent) collect(ctx context.Context) []wire.Sample {
 	}
 	host, hostErr := timed("host", a.host.Collect)
 	boxes, boxErr := timed("containers", func() ([]wire.Sample, error) { return a.boxes.Collect(ctx) })
+	var busy []wire.Sample
+	var busyErr error
+	if a.processes != nil {
+		busy, busyErr = timed("processes", a.processes.Collect)
+	}
 	text := ""
-	for _, err := range []error{hostErr, boxErr} {
+	for _, err := range []error{hostErr, boxErr, busyErr} {
 		if err != nil {
 			text += err.Error() + "\n"
 		}
@@ -81,7 +87,7 @@ func (a *agent) collect(ctx context.Context) []wire.Sample {
 	if a.smart != nil {
 		disks = a.smart.Samples()
 	}
-	return slices.Concat(host, boxes, disks, spent, a.self())
+	return slices.Concat(host, boxes, busy, disks, spent, a.self())
 }
 
 // self is how the agent itself feels.

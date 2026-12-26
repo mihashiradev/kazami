@@ -16,6 +16,7 @@ import (
 const metricsHelp = `# Metrics
 PromQL. Label host is on everything from agents. The most useful metrics:
 - hosts: host_up, host_cpu_usage_percent, host_memory_usage_percent, host_disk_usage_percent{mount}, host_load1, host_cpu_cores, host_swap_used_bytes, host_network_receive_bytes_total, host_network_transmit_bytes_total, host_disk_read_bytes_total, host_disk_written_bytes_total, host_temperature_celsius, host_tcp_connections, host_processes
+- processes of hosts, only the ones at the top: host_process_cpu_percent, host_process_memory_bytes, host_process_count with labels process, container and service (or unit of systemd). The tool top_processes is easier.
 - hardware, only where it is present: host_storage_health{device, kind} of disks, RAID arrays and ZFS pools (1 is fine, 0.5 has lost a part of its protection, 0 has failed), host_disk_errors{device, kind}, host_disk_wear_percent{device}, host_disk_temperature_celsius{device}, host_raid_sync_percent{device}, host_gpu_usage_percent{gpu}, host_gpu_memory_used_bytes{gpu}, host_gpu_memory_total_bytes{gpu}, host_gpu_temperature_celsius{gpu}, host_gpu_power_watts{gpu}, host_fan_rpm{sensor}, host_battery_percent, host_battery_discharging
 - containers, with label container: container_up, container_health_ok, container_cpu_usage_percent, container_memory_rss_bytes, container_memory_limit_bytes, container_restarts_total, container_network_receive_bytes_total, container_network_transmit_bytes_total. Label service is the program: all containers of a service of Compose or Swarm have the same one, label compose is their project or stack
 - checks of sites, ports and addresses, with labels check, target, kind and from: probe_success (1 or 0), probe_duration_seconds, probe_http_status_code, probe_ssl_earliest_cert_expiry (unix time).
@@ -32,6 +33,7 @@ const instructions = `You are Kazami AI, the assistant of Kazami, a self-hosted 
 - Take the shortest way to the answer, usually 2-6 calls. Independent calls go in one turn. Do not repeat a query that has already been answered.
 - "Why does it restart / fail": container_events first (exit code, lack of memory), then get_container (limits), logs just before the failure, memory or CPU over the same time, the log of the host (name journald, query "out of memory") for the OOM killer.
 - "What needs attention": list_alerts, list_hosts, list_containers and list_checks with failing=true, logs_histogram for errors.
+- "What loads the host", "what was this spike of CPU or memory": top_processes with the time of the spike.
 - "How many", "how slow", "which one most often" about lines of logs: logs_count. Name the query that you counted with.
 - "Why are requests slow / failing": search_traces with order=slow or status=error, then get_trace of one of them, then the logs with its id.
 - Compare with the time before: "87% now, 40% a day ago" says more than "87%".

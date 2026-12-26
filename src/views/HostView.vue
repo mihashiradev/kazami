@@ -15,6 +15,7 @@ import EventsCard from '@/components/aside/EventsCard.vue'
 import FactsCard from '@/components/aside/FactsCard.vue'
 import LinksCard from '@/components/aside/LinksCard.vue'
 import PageSplit from '@/components/aside/PageSplit.vue'
+import ProcessLane from '@/components/charts/ProcessLane.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
 import HostLogsCard from '@/components/hosts/HostLogsCard.vue'
@@ -186,7 +187,9 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
     </nav>
 
     <PageSplit>
-      <TimelinePanel v-if="sections.length" :groups="groups" :states="states" :state-title="t('hosts.host.link')" :incident="incident" :points="points" />
+      <TimelinePanel v-if="sections.length" :groups="groups" :states="states" :state-title="t('hosts.host.link')" :incident="incident" :points="points">
+        <template #after-mem><ProcessLane :host="host.id" :points="points" :until="incident?.at" /></template>
+      </TimelinePanel>
       <p v-else-if="state === 'ready'" class="host-page__none">{{ t('hosts.host.noCharts') }}</p>
       <template #side>
         <EventsCard :events="events" :empty="t('hosts.host.event.noEvents')" />

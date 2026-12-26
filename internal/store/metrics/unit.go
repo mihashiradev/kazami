@@ -10,7 +10,7 @@ import (
 // NameUnit tells the unit of a metric by the end of its name, as Prometheus recommends to name them.
 func NameUnit(name string) string {
 	for _, u := range []struct{ suffix, unit string }{
-		{"_percent", "percent"}, {"_bytes_total", "bytes_counter"}, {"_bytes", "bytes"},
+		{"_percent", "percent"}, {"_bytes_total", "bytes_counter"}, {"_bytes", "bytes"}, {"_bytes_per_second", "bytes_rate"},
 		{"_seconds", "seconds"}, {"_celsius", "celsius"}, {"_total", "counter"},
 	} {
 		if strings.HasSuffix(name, u.suffix) {

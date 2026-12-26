@@ -55,6 +55,7 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_SCRAPE_ALLOW` | What else the agent may scrape, for example `10.0.5.0/24,10.0.7.3`. By default only its own server. `off` forbids scraping at all |
 | `KAZAMI_LOGS_ALLOW` | Other folders where the agent may read files with logs, for example `/srv/shop/logs,/opt/app/logs`. By default only `/var/log`. `off` forbids reading files at all |
 | `KAZAMI_CHECKS_ALLOW` | In which other private networks the agent may [check addresses](checks#who-checks), for example `10.0.5.0/24`. `off` forbids checks at all |
+| `KAZAMI_PROCESSES` | What to collect about [processes](#processes): `on` is the names of programs, by default; `args` is the arguments too; `off` is nothing |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
@@ -131,6 +132,22 @@ The **Zoom in** button shows only that range.
 The charts sit one under another on a shared time axis: hover over any of them to see what the rest were doing at that moment. The dotted line is the same time yesterday, or a week ago for ranges longer than a day. If the host went silent, that time is highlighted in red on every chart.
 
 To the right of the charts are the host's events, the containers that load it the most, the state of its disks, the logs that are collected and details about the server.
+
+### Processes
+
+Under the charts of CPU and memory you see which programs loaded the server. Drag across a spike and the list shows who made it, even if it was last night. Without a selection it shows the last five minutes.
+
+- **One line is one program.** Twenty `php-fpm` processes in one container are one line with the number 20.
+- **Next to the name** is the container with a link, or the systemd unit.
+- **CPU** is the average over the chosen time, 100% is one core. **Memory** is the highest over that time; what the processes of one program share is counted once.
+- **Only noticeable ones.** The agent sends the top ten by CPU and the top ten by memory, starting from 1% of a core or 50 MB. If a program is not in the list, it may still be on the server.
+- **Short processes**, such as the steps of a build, are seen as the load of the program that started them.
+
+The page of a container has the same list if more than one program works in it. For a dashboard there are the ready metrics **Process CPU** and **Process memory**, and you can ask Kazami AI: "what loaded db-01 at three in the morning?".
+
+By default the agent sends only the names of programs, because arguments may contain passwords. If you need the arguments, set `KAZAMI_PROCESSES=args` on the server itself. The agent hides what looks like a password before it sends anything, but nobody can recognize every secret. `KAZAMI_PROCESSES=off` turns this off. Neither can be changed from the hub.
+
+How much processes read from disks and write to them the kernel tells only with the `SYS_PTRACE` right: add `--cap-add SYS_PTRACE` to the command of the agent. This right allows reading the memory of any program on the server, so don't give it without need.
 
 ### Logs from files
 

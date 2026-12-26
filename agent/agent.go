@@ -24,6 +24,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/hoststat"
 	"github.com/mihashiradev/kazami/agent/logs"
 	"github.com/mihashiradev/kazami/agent/probes"
+	"github.com/mihashiradev/kazami/agent/processes"
 	"github.com/mihashiradev/kazami/agent/scrape"
 	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
@@ -58,7 +59,8 @@ type agent struct {
 	host      *hoststat.Reader
 	boxes     *containers.Tracker
 	logs      *logs.Collector
-	smart     *smart.Collector // nil if it is off
+	smart     *smart.Collector     // nil if it is off
+	processes *processes.Collector // nil if it is off
 	reads     *scrape.Collector
 	exporters *exporter.Set     // nil if it is off
 	checks    *probes.Collector // nil if it is off
@@ -117,6 +119,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 		Docker: engine, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
 		Folders: conf.LogFolders, Changed: a.reportSoon,
 	})
+	if conf.Processes != agentproto.ProcessesOff {
+		a.processes = processes.New(processes.Options{Root: conf.HostRoot, Args: conf.Processes == agentproto.ProcessesArgs, Containers: a.places})
+	}
 	if conf.SMART {
 		a.smart = smart.New(conf.HostRoot, log)
 	}
@@ -176,6 +181,16 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	err = errors.Join(err, sources.Stop(stop), queues.Stop(stop))
 	// The queues have just got rid of the last lines, so they must not be read again.
 	return errors.Join(err, positions.Save())
+}
+
+// places tells the names of containers by their ids.
+func (a *agent) places() map[string]processes.Place {
+	all, _, _ := a.boxes.Current() // without Docker there are no names, and the report tells about it
+	out := make(map[string]processes.Place, len(all))
+	for i := range all {
+		out[all[i].ID] = processes.Place{Container: all[i].Name(), Service: all[i].Program()}
+	}
+	return out
 }
 
 func (a *agent) reportSoon() {
@@ -325,6 +340,7 @@ func (a *agent) state() *agentproto.Report {
 	files, found := a.logs.Files()
 	info.FoundLogs = found
 	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	info.Processes = a.conf.Processes
 	info.Checks = agentproto.ChecksOff
 	if a.checks != nil {
 		info.Checks, r.Checks = agentproto.ChecksOn, a.checks.Report()

@@ -141,6 +141,8 @@ const QUERIES = {
   host_net: { metric: 'host_network_receive_bytes_total', counter: true },
   host_gpu: { metric: 'host_gpu_usage_percent' },
   host_up: { metric: 'host_up', agg: 'sum' },
+  proc_cpu: { metric: 'host_process_cpu_percent' },
+  proc_mem: { metric: 'host_process_memory_bytes' },
   ctr_cpu: { metric: 'container_cpu_usage_percent' },
   ctr_mem: { metric: 'container_memory_rss_bytes' },
   ctr_mem_limit: { expr: (f) => `container_memory_rss_bytes${f} / container_memory_limit_bytes${f} * 100` },

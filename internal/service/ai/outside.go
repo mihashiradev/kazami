@@ -21,6 +21,7 @@ const OutsideHelp = `Kazami watches servers and Docker containers: metrics, logs
 
 # How to work
 - "Why does it restart / fail": container_events first (exit code, lack of memory), then get_container (limits), logs just before the failure, memory or CPU over the same time, the log of the host (name journald, query "out of memory") for the OOM killer.
+- "What loads the host", "what was this spike of CPU or memory": top_processes with the time of the spike.
 - "What needs attention": list_alerts, list_hosts, list_containers and list_checks with failing=true, logs_histogram for errors.
 - "How many", "how slow", "which one most often" about lines of logs: logs_count. Name the query that you counted with.
 - "Why are requests slow / failing": search_traces with order=slow or status=error, then get_trace of one of them, then the logs with its id.

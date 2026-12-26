@@ -4732,6 +4732,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/hosts/{id}/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which programs loaded a host in a period */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Name of a container, all processes of the host by default */
+                    container?: string;
+                    /** @description Unix time in seconds or RFC 3339, five minutes before the end by default */
+                    from?: string;
+                    /** @description Now by default */
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Processes"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/hosts/{id}/storage": {
         parameters: {
             query?: never;
@@ -11149,6 +11204,11 @@ export interface components {
             online: boolean;
             os: string;
             problems: components["schemas"]["Problem"][];
+            /**
+             * @description Whether the agent collects what loads the machine, args is with the arguments of programs; empty if the agent is too old
+             * @enum {string}
+             */
+            processes: "" | "on" | "args" | "off";
             /** @description Types of programs that the agent can read here without an exporter */
             programs: string[];
             project: null | string;
@@ -12217,6 +12277,50 @@ export interface components {
             /** @enum {string} */
             code: "docker_unavailable" | "metrics" | "smart" | "logs" | "journal" | "rejected" | "buffer_full";
             detail: string;
+        };
+        ProcessLine: {
+            /** @description With arguments, if the owner of the machine allowed them */
+            command: string;
+            /** @description Empty if it works outside of containers */
+            container: string;
+            /** @description The most processes at one moment */
+            count: number;
+            /**
+             * Format: double
+             * @description Average over the whole time, 100 is one core
+             */
+            cpu: number;
+            /** Format: double */
+            cpuMax: number;
+            /**
+             * Format: double
+             * @description Bytes, the most over the time
+             */
+            memory: number;
+            /** @description Name of the program, "other" for the rest when a host has too many names in a day */
+            process: string;
+            /** @description Bytes per second from disks, null if the agent has no right to know it */
+            read: null | number;
+            /** @description Service of the container or unit of systemd, kernel for threads of the kernel */
+            service: string;
+            /** @description Bytes per second to disks */
+            write: null | number;
+        };
+        Processes: {
+            /**
+             * Format: date-time
+             * @description At least a minute before the end
+             */
+            from: string;
+            /** @description The most loaded first. Agents send only processes that are noticeable, so the list is not all processes */
+            items: components["schemas"]["ProcessLine"][];
+            /**
+             * @description What the agent collects: args is with the arguments of programs, off if the owner of the machine forbade it, empty if the agent is too old
+             * @enum {string}
+             */
+            state: "" | "on" | "args" | "off";
+            /** Format: date-time */
+            to: string;
         };
         Program: {
             containers: components["schemas"]["ProgramPart"][];
@@ -14003,11 +14107,11 @@ export interface components {
              * @description The label for the split "by"
              * @enum {string}
              */
-            by: "" | "host" | "project" | "container" | "service" | "source";
+            by: "" | "host" | "project" | "container" | "service" | "source" | "process";
             /** @description Name of a host, a variable like $host, "all" or empty for all */
             host: string;
             /** @enum {string} */
-            id: "host_cpu" | "host_mem" | "host_disk" | "host_load" | "host_net" | "host_gpu" | "host_up" | "ctr_cpu" | "ctr_mem" | "ctr_mem_limit" | "ctr_restarts" | "ctr_up" | "log_errors" | "log_levels" | "svc_rps" | "svc_5xx" | "svc_p95";
+            id: "host_cpu" | "host_mem" | "host_disk" | "host_load" | "host_net" | "host_gpu" | "host_up" | "proc_cpu" | "proc_mem" | "ctr_cpu" | "ctr_mem" | "ctr_mem_limit" | "ctr_restarts" | "ctr_up" | "log_errors" | "log_levels" | "svc_rps" | "svc_5xx" | "svc_p95";
             /** @description Names of series, like {{host}} */
             legend: string;
             /** @description Short name of a project, "all" or empty for all */

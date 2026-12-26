@@ -5337,6 +5337,91 @@
         ]
       }
     },
+    "/orgs/{org}/hosts/{id}/processes": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Which programs loaded a host in a period",
+        "parameters": [
+          {
+            "name": "container",
+            "in": "query",
+            "description": "Name of a container, all processes of the host by default",
+            "schema": {
+              "description": "Name of a container, all processes of the host by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Unix time in seconds or RFC 3339, five minutes before the end by default",
+            "schema": {
+              "description": "Unix time in seconds or RFC 3339, five minutes before the end by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Now by default",
+            "schema": {
+              "description": "Now by default",
+              "type": "string"
+            }
+          },
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Processes"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/hosts/{id}/storage": {
       "get": {
         "tags": [
@@ -15640,6 +15725,16 @@
             },
             "type": "array"
           },
+          "processes": {
+            "description": "Whether the agent collects what loads the machine, args is with the arguments of programs; empty if the agent is too old",
+            "enum": [
+              "",
+              "on",
+              "args",
+              "off"
+            ],
+            "type": "string"
+          },
           "programs": {
             "description": "Types of programs that the agent can read here without an exporter",
             "items": {
@@ -15705,6 +15800,7 @@
           "programs",
           "scrape",
           "checks",
+          "processes",
           "containers",
           "problems",
           "metrics",
@@ -19225,6 +19321,108 @@
         "required": [
           "code",
           "detail"
+        ],
+        "type": "object"
+      },
+      "ProcessLine": {
+        "properties": {
+          "command": {
+            "description": "With arguments, if the owner of the machine allowed them",
+            "type": "string"
+          },
+          "container": {
+            "description": "Empty if it works outside of containers",
+            "type": "string"
+          },
+          "count": {
+            "description": "The most processes at one moment",
+            "type": "integer"
+          },
+          "cpu": {
+            "description": "Average over the whole time, 100 is one core",
+            "format": "double",
+            "type": "number"
+          },
+          "cpuMax": {
+            "format": "double",
+            "type": "number"
+          },
+          "memory": {
+            "description": "Bytes, the most over the time",
+            "format": "double",
+            "type": "number"
+          },
+          "process": {
+            "description": "Name of the program, \"other\" for the rest when a host has too many names in a day",
+            "type": "string"
+          },
+          "read": {
+            "description": "Bytes per second from disks, null if the agent has no right to know it",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "service": {
+            "description": "Service of the container or unit of systemd, kernel for threads of the kernel",
+            "type": "string"
+          },
+          "write": {
+            "description": "Bytes per second to disks",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "process",
+          "command",
+          "container",
+          "service",
+          "count",
+          "cpu",
+          "cpuMax",
+          "memory",
+          "read",
+          "write"
+        ],
+        "type": "object"
+      },
+      "Processes": {
+        "properties": {
+          "from": {
+            "description": "At least a minute before the end",
+            "format": "date-time",
+            "type": "string"
+          },
+          "items": {
+            "description": "The most loaded first. Agents send only processes that are noticeable, so the list is not all processes",
+            "items": {
+              "$ref": "#/components/schemas/ProcessLine"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "What the agent collects: args is with the arguments of programs, off if the owner of the machine forbade it, empty if the agent is too old",
+            "enum": [
+              "",
+              "on",
+              "args",
+              "off"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "from",
+          "to",
+          "items"
         ],
         "type": "object"
       },
@@ -24992,7 +25190,8 @@
               "project",
               "container",
               "service",
-              "source"
+              "source",
+              "process"
             ],
             "type": "string"
           },
@@ -25009,6 +25208,8 @@
               "host_net",
               "host_gpu",
               "host_up",
+              "proc_cpu",
+              "proc_mem",
               "ctr_cpu",
               "ctr_mem",
               "ctr_mem_limit",

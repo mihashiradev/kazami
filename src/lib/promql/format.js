@@ -10,6 +10,7 @@ function fromName(name = '') {
   if (name.endsWith('_percent')) return 'percent'
   if (name.endsWith('_bytes_total')) return 'bytes_counter'
   if (name.endsWith('_bytes')) return 'bytes'
+  if (name.endsWith('_bytes_per_second')) return 'bytes_rate'
   if (name.endsWith('_seconds')) return 'seconds'
   if (name.endsWith('_celsius')) return 'celsius'
   if (name.endsWith('_total')) return 'counter'

@@ -77,6 +77,17 @@ func TestLogsAllow(t *testing.T) {
 	}
 }
 
+func TestProcesses(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	for value, want := range map[string]string{"": "on", "ON": "on", "args": "args", "Off": "off"} {
+		c, err := Load(env(append(base, "PROCESSES", value)...))
+		require.NoError(t, err)
+		require.Equal(t, want, c.Processes)
+	}
+	_, err := Load(env(append(base, "PROCESSES", "true")...))
+	require.ErrorContains(t, err, "KAZAMI_PROCESSES")
+}
+
 func TestLoad(t *testing.T) {
 	c, err := Load(env("HUB", "https://hub.example.com/", "TOKEN", "kz_ing_x"))
 	require.NoError(t, err)

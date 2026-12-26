@@ -40,6 +40,8 @@ export const PRESETS = [
   { id: 'host_net', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_net'), by: ['host', 'project'], filters: ['project', 'host'] },
   { id: 'host_gpu', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_gpu'), by: ['host', 'project'], filters: ['project', 'host'] },
   { id: 'host_up', group: t('metrics.group.hosts'), title: t('dashboards.preset.host_up'), by: ['project'], filters: ['project'] },
+  { id: 'proc_cpu', group: t('metrics.group.hosts'), title: t('dashboards.preset.proc_cpu'), by: ['process', 'container', 'host'], filters: ['project', 'host'] },
+  { id: 'proc_mem', group: t('metrics.group.hosts'), title: t('dashboards.preset.proc_mem'), by: ['process', 'container', 'host'], filters: ['project', 'host'] },
   { id: 'ctr_cpu', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_cpu'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },
   { id: 'ctr_mem', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem'), by: ['container', 'host', 'project'], filters: ['project', 'host'] },
   { id: 'ctr_mem_limit', group: t('metrics.group.containers'), title: t('dashboards.preset.ctr_mem_limit'), by: ['container'], filters: ['project', 'host'], unit: 'percent' },
@@ -63,7 +65,7 @@ export const SPLITS = [
 ]
 
 // "by hosts": the whole breakdown caption, the grammatical case depends on the language
-const BY_LABELS = ['host', 'project', 'container', 'service', 'source', 'level']
+const BY_LABELS = ['host', 'project', 'container', 'service', 'source', 'level', 'process']
 export const byLabel = (l) => (BY_LABELS.includes(l) ? t(`dashboards.by.${l}`) : t('dashboards.by.other', { label: l }))
 
 /** projectName(id) is the name of the project */

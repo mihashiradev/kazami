@@ -11,6 +11,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/live"
+	"github.com/mihashiradev/kazami/internal/service/telemetry"
 )
 
 const (
@@ -32,6 +33,25 @@ func (a *api) host(ctx context.Context, c *call, in orgItemPath) (hosts.Host, er
 func (a *api) hostStorage(ctx context.Context, c *call, in orgItemPath) (list[hosts.Storage], error) {
 	items, err := a.Hosts.Storage(ctx, c.org, in.ID)
 	return list[hosts.Storage]{items}, err
+}
+
+type hostProcessesIn struct {
+	orgItemPath
+	Container string `query:"container" json:"-" description:"Name of a container, all processes of the host by default"`
+	From      string `query:"from" json:"-" description:"Unix time in seconds or RFC 3339, five minutes before the end by default"`
+	To        string `query:"to" json:"-" description:"Now by default"`
+}
+
+func (a *api) hostProcesses(ctx context.Context, c *call, in hostProcessesIn) (hosts.Processes, error) {
+	to, err := telemetry.ParseTime("to", in.To, a.Now())
+	if err != nil {
+		return hosts.Processes{}, err
+	}
+	from, err := telemetry.ParseTime("from", in.From, to.Add(-5*time.Minute))
+	if err != nil {
+		return hosts.Processes{}, err
+	}
+	return a.Hosts.Processes(ctx, c.org, in.ID, in.Container, from, to)
 }
 
 type updateHostIn struct {

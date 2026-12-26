@@ -101,6 +101,9 @@ message AgentInfo {
   repeated string found_logs = 12;
   // on or off: whether the agent checks addresses for the hub. Empty if it is too old to know them.
   string checks = 13;
+  // on, args or off: whether the agent collects processes, args is with the arguments of programs.
+  // Empty if it is too old to know them.
+  string processes = 14;
 }
 
 message Problem {

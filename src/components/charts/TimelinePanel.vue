@@ -105,6 +105,8 @@ const rows = computed(() => props.groups.map((g) => ({ ...g, lanes: g.lanes.map(
         </div>
         <LaneChart :lane="lane" :count="count" :incident="zone" :height="names.length ? 98 : 84" />
       </div>
+      <!-- The section goes on along the same time axis -->
+      <slot :name="`after-${g.key}`" />
     </section>
 
     <div v-if="$slots.default" class="tl__note"><slot /></div>

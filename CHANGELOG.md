@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Top processes
+
+**Read before updating**
+
+- After an update the agent sends the names of the programs that load the machine, with their CPU, memory and number. Arguments are not sent. `KAZAMI_PROCESSES=off` on the machine turns this off. It adds up to about 90 series to a host.
+
+**New**
+
+- The page of a host tells which programs loaded it, right under the charts of CPU and memory. Drag over a spike to see who made it, also days later. The page of a container has the same list if more than one program works in it.
+- `host_process_cpu_percent`, `host_process_memory_bytes` and `host_process_count` have the labels `process`, `container` and `service`. Dashboards have ready metrics for them.
+- Kazami AI and the MCP server have the tool `top_processes`.
+- `KAZAMI_PROCESSES=args` on the machine allows arguments too, the agent hides what looks like a password. With the right `SYS_PTRACE` disk reads and writes are collected as well.
+
 ### Export and import of dashboards
 
 - A dashboard is saved as a file from its menu, all visible ones at once from the list. The file has no authors, ids of the organization or data.

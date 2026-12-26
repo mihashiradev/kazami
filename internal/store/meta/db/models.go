@@ -371,6 +371,7 @@ type Host struct {
 	LogFiles          string
 	LogAccess         string
 	Checks            string
+	Processes         string
 }
 
 type HostAlias struct {

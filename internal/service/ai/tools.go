@@ -21,6 +21,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/checks"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // Step is what the model has looked at.
@@ -163,6 +164,11 @@ var tools = []tool{
 	def("list_hosts", "Lists hosts with their state, load and problems.", obj{}, nil, (*Service).toolHosts),
 	def("get_host", "Describes a host: hardware, system, addresses, agent, present load, and its containers.",
 		obj{"host": str("Name of the host")}, []string{"host"}, (*Service).toolHost),
+	def("top_processes", "Tells which programs took the processor and the memory of a host in a period: name, how many of them, container or unit of systemd. Use it to find who made a spike: give the time of the spike.",
+		obj{
+			"host": str("Name of the host"), "container": str("Only processes of this container"),
+			"from": str("Start: " + timeHelp + ". Five minutes ago by default"), "to": str("End, now by default"),
+		}, []string{"host"}, (*Service).toolProcesses),
 	def("list_containers", "Lists containers with their state, restarts and load.",
 		obj{"host": str("Name of a host, empty for all"), "failing": obj{"type": "boolean", "description": "Only those with problems"}}, nil, (*Service).toolContainers),
 	def("get_container", "Describes a container: state, exit code, whether memory ran out, restarts, limits, image, ports.",
@@ -723,6 +729,53 @@ func (s *Service) toolHost(ctx context.Context, r *run, in struct{ Host string }
 		Failing bool
 	}{Host: h.Name})
 	return text + "\n" + own, step, err
+}
+
+func (s *Service) toolProcesses(ctx context.Context, r *run, in struct{ Host, Container, From, To string }) (string, Step, error) {
+	step := Step{Kind: "host", Text: in.Host, Link: hostLink(in.Host)}
+	if in.Container != "" {
+		step = Step{Kind: "container", Text: in.Host + "/" + in.Container, Link: containerLink(in.Host, in.Container)}
+	}
+	to, err := r.links.when(in.To, r.links.now)
+	if err != nil {
+		return "", step, err
+	}
+	from, err := r.links.when(in.From, to.Add(-5*time.Minute))
+	if err != nil {
+		return "", step, err
+	}
+	p, err := s.o.Hosts.Processes(ctx, r.m, in.Host, in.Container, from, to)
+	if err != nil {
+		return "", step, err
+	}
+	switch p.State {
+	case "":
+		return "The agent on this host is too old to know its processes, it has to be updated", step, nil
+	case agentproto.ProcessesOff:
+		return "The owner of this machine has turned processes off (KAZAMI_PROCESSES=off)", step, nil
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Processes from %s to %s. cpu is the average over this time, 100%% is one core; memory is the most. Only noticeable ones are known\n", r.at(p.From), r.at(p.To))
+	for _, l := range p.Items {
+		fmt.Fprintf(&b, "%s x%d", l.Process, l.Count)
+		if l.Container != "" {
+			fmt.Fprintf(&b, " container=%s", l.Container)
+		} else if l.Service != "" {
+			fmt.Fprintf(&b, " unit=%s", l.Service)
+		}
+		fmt.Fprintf(&b, " cpu=%s%% (max %s%%) memory=%s MB", short(l.CPU), short(l.CPUMax), short(l.Memory/(1<<20)))
+		if l.Read != nil && l.Write != nil {
+			fmt.Fprintf(&b, " read=%s MB/s write=%s MB/s", short(*l.Read/(1<<20)), short(*l.Write/(1<<20)))
+		}
+		if l.Command != "" && r.setup.settings.SendLogs { // arguments are as private as logs
+			fmt.Fprintf(&b, " command: %s", l.Command)
+		}
+		b.WriteString("\n")
+	}
+	if len(p.Items) == 0 {
+		b.WriteString("Nothing noticeable, or the agent did not collect processes then\n")
+	}
+	return b.String(), step, nil
 }
 
 type containerArgs struct{ Host, Name string }

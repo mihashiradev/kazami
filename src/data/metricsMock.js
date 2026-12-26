@@ -9,6 +9,7 @@
 import { HOSTS } from '@/data/mock'
 import { CHECKS, tookAt, upAt } from '@/data/checksMock'
 import { GPUS, STORAGE } from '@/data/hardwareMock'
+import { processSeries } from '@/data/processesMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
 import { hash } from '@/lib/random'
@@ -32,6 +33,9 @@ export const METRIC_CATALOG = [
   { name: 'host_disk_wear_percent', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_disk_wear_percent'), labels: ['host', 'project', 'device'] },
   { name: 'host_gpu_usage_percent', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_gpu_usage_percent'), labels: ['host', 'project', 'gpu'] },
   { name: 'host_gpu_memory_used_bytes', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_gpu_memory_used_bytes'), labels: ['host', 'project', 'gpu'] },
+  { name: 'host_process_cpu_percent', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_process_cpu_percent'), labels: ['host', 'project', 'process', 'container', 'service'] },
+  { name: 'host_process_memory_bytes', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_process_memory_bytes'), labels: ['host', 'project', 'process', 'container', 'service'] },
+  { name: 'host_process_count', type: 'gauge', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_process_count'), labels: ['host', 'project', 'process', 'container', 'service'] },
   { name: 'host_network_receive_bytes_total', type: 'counter', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_network_receive_bytes_total'), labels: ['host', 'project', 'device'] },
   { name: 'host_network_transmit_bytes_total', type: 'counter', group: t('metrics.group.hosts'), help: t('metrics.catalog.host_network_transmit_bytes_total'), labels: ['host', 'project', 'device'] },
   { name: 'container_up', type: 'gauge', group: t('metrics.group.containers'), help: t('metrics.catalog.container_up'), labels: ['host', 'project', 'container', 'image', 'compose'] },
@@ -145,6 +149,9 @@ const GENERATORS = {
   host_disk_wear_percent: (t, T) => storage(T, (s) => (s.wearPercent == null ? [] : [[{}, s.wearPercent]])),
   host_gpu_usage_percent: (t, T) => gpus(t, T, (v) => v),
   host_gpu_memory_used_bytes: (t, T) => gpus(t, T, (v, g) => g.memGb * (0.3 + v / 250) * GiB),
+  host_process_cpu_percent: (t, T) => processes(t, T, (r) => r.cpu),
+  host_process_memory_bytes: (t, T) => processes(t, T, (r) => r.mem.map((v) => (v == null ? null : v * MiB))),
+  host_process_count: (t, T) => processes(t, T, (r) => r.cpu.map((v) => (v == null ? null : r.count))),
   host_network_receive_bytes_total: (t, T) => netCounter(t, T, 0.6, 'rx'),
   host_network_transmit_bytes_total: (t, T) => netCounter(t, T, 0.4, 'tx'),
 
@@ -258,6 +265,9 @@ function gpus(t, T, map) {
     .filter((s) => GPUS[s.labels.host])
     .map((s) => ({ labels: { host: s.labels.host, project: s.labels.project, gpu: GPUS[s.labels.host].name }, values: s.values }))
 }
+
+/** Processes: telemetry points are stretched to the explorer points */
+const processes = (t, T, get) => processSeries(t, get).map((s) => ({ ...s, values: T.times.map((_, i) => T.at(s.values, i)) }))
 
 function netCounter(t, T, share, key) {
   return HOSTS.map((h) => {

@@ -8,41 +8,9 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/mihashiradev/kazami/internal/redact"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 )
-
-const hidden = "***"
-
-// secrets are patterns whose first group stays and the rest is hidden.
-var secrets = []*regexp.Regexp{
-	regexp.MustCompile(`()-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`),
-	regexp.MustCompile(`()\bkz_[a-z]+_[A-Za-z0-9_-]{8,}`),
-	regexp.MustCompile(`()\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*`), // JWT
-	regexp.MustCompile(`()\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`),
-	regexp.MustCompile(`()\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}`), // OpenAI, Anthropic, Stripe
-	regexp.MustCompile(`()\bAIza[A-Za-z0-9_-]{20,}`),
-	regexp.MustCompile(`()\b(?:gh[pousr]_|github_pat_|glpat-|xox[abprse]-|npm_|dop_v1_)[A-Za-z0-9_-]{10,}`),
-	regexp.MustCompile(`()\b\d{6,12}:AA[A-Za-z0-9_-]{30,}`),                 // bots of Telegram
-	regexp.MustCompile(`(\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@]*:)[^\s/@]+@`), // a password in an address
-	regexp.MustCompile(`(?i)(\b(?:proxy-)?authorization["']?\s*[:=]\s*["']?(?:(?:basic|bearer|token)\s+)?)[^\s"',;]{4,}`),
-	regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]{12,}`),
-	regexp.MustCompile(`(?i)([a-z0-9_.-]*(?:passw(?:or)?d|passphrase|pwd|secret|token|credentials?|api[-_]?key|access[-_]?key|private[-_]?key|auth[-_]?key)["']?=["']?)[^\s"'&;,]{3,}`),
-	regexp.MustCompile(`(?i)([a-z0-9_.-]*(?:passw(?:or)?d|passphrase|pwd|secret|token|credentials?|api[-_]?key|access[-_]?key|private[-_]?key|auth[-_]?key)["']?:\s*["']?)[^\s"'&;,]{6,}`),
-}
-
-// maskSecrets hides what looks like a password or a key.
-func maskSecrets(text string) string {
-	for i, re := range secrets {
-		to := "${1}" + hidden
-		if i == passwordInURL {
-			to += "@"
-		}
-		text = re.ReplaceAllString(text, to)
-	}
-	return text
-}
-
-const passwordInURL = 8
 
 // masker prepares texts for a model and turns its answers back.
 type masker struct {
@@ -100,7 +68,7 @@ func (k *masker) hide(text string) string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.secrets {
-		text = maskSecrets(text)
+		text = redact.Secrets(text)
 	}
 	if !k.ips {
 		return text

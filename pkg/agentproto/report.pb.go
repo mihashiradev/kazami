@@ -580,7 +580,10 @@ type AgentInfo struct {
 	// Files in these folders that look like living logs.
 	FoundLogs []string `protobuf:"bytes,12,rep,name=found_logs,json=foundLogs,proto3" json:"found_logs,omitempty"`
 	// on or off: whether the agent checks addresses for the hub. Empty if it is too old to know them.
-	Checks        string `protobuf:"bytes,13,opt,name=checks,proto3" json:"checks,omitempty"`
+	Checks string `protobuf:"bytes,13,opt,name=checks,proto3" json:"checks,omitempty"`
+	// on, args or off: whether the agent collects processes, args is with the arguments of programs.
+	// Empty if it is too old to know them.
+	Processes     string `protobuf:"bytes,14,opt,name=processes,proto3" json:"processes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -702,6 +705,13 @@ func (x *AgentInfo) GetFoundLogs() []string {
 func (x *AgentInfo) GetChecks() string {
 	if x != nil {
 		return x.Checks
+	}
+	return ""
+}
+
+func (x *AgentInfo) GetProcesses() string {
+	if x != nil {
+		return x.Processes
 	}
 	return ""
 }
@@ -1895,7 +1905,7 @@ const file_report_proto_rawDesc = "" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +
 	"\ahost_ip\x18\x03 \x01(\tR\x06hostIp\x12\x1a\n" +
-	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xab\x03\n" +
+	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xc9\x03\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
 	"\rstarted_at_ms\x18\x02 \x01(\x03R\vstartedAtMs\x12!\n" +
@@ -1912,7 +1922,8 @@ const file_report_proto_rawDesc = "" +
 	"logFolders\x12\x1d\n" +
 	"\n" +
 	"found_logs\x18\f \x03(\tR\tfoundLogs\x12\x16\n" +
-	"\x06checks\x18\r \x01(\tR\x06checks\"5\n" +
+	"\x06checks\x18\r \x01(\tR\x06checks\x12\x1c\n" +
+	"\tprocesses\x18\x0e \x01(\tR\tprocesses\"5\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"v\n" +

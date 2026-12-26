@@ -10,6 +10,7 @@ import UiButton from '@/components/ui/UiButton.vue'
 import EventsCard from '@/components/aside/EventsCard.vue'
 import FactsCard from '@/components/aside/FactsCard.vue'
 import PageSplit from '@/components/aside/PageSplit.vue'
+import ProcessLane from '@/components/charts/ProcessLane.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
 import ContainerActions from '@/components/containers/ContainerActions.vue'
@@ -57,7 +58,7 @@ const details = computed(() => {
     { key: 'ID', value: ctr.cid, mono: true, copy: true },
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
     { key: ctr.swarm ? 'Swarm' : 'Compose', value: origin.value || '—' },
-    ...(ctr.serviceId ? [{ key: t('services.open'), value: ctr.service, to: `/services/${ctr.serviceId}` }] : []),
+    ...(ctr.serviceId ? [{ key: t('services.open'), value: ctr.service || ctr.name, to: `/services/${ctr.serviceId}` }] : []),
     // The hub knows the limit while the container is running; without a limit the response has all of the host memory
     ...(ctr.memLimitMb ? [{ key: t('services.page.memLimit'), value: ctr.memLimitMb < host.value.ramGb * 1024 * 0.95 ? bytesMb(ctr.memLimitMb) : t('services.page.noLimit') }] : []),
     ...(ctr.restarts ? [{ key: t('containers.page.restarts'), value: t('containers.page.restartsN', { n: num(ctr.restarts) }) }] : []),
@@ -117,7 +118,9 @@ const crumbs = computed(() => [
     </div>
 
     <PageSplit>
-      <TimelinePanel v-if="charts.length" :groups="groups" :states="states" :incident="incident" :points="points" />
+      <TimelinePanel v-if="charts.length" :groups="groups" :states="states" :incident="incident" :points="points">
+        <template #after-resources><ProcessLane :host="host.id" :container="c.name" :points="points" /></template>
+      </TimelinePanel>
       <p v-else-if="page === 'ready'" class="ctr-nocharts">{{ t('containers.page.noCharts') }}</p>
       <template #side>
         <EventsCard :events="events" :empty="t('containers.page.noEvents')" />

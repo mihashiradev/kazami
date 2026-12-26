@@ -95,7 +95,7 @@ func TestMCP(t *testing.T) {
 	require.NoError(t, err)
 	args := map[string]m{
 		"promql_query": {"query": `container_memory_rss_bytes{container="api"}`}, "promql_range": {"query": "container_memory_rss_bytes", "from": "-10m"},
-		"find_metrics": {}, "logs_search": {"name": []string{"api"}}, "logs_histogram": {"name": "api"}, "logs_count": {"query": "| count, uniq(host) by name every auto"}, "list_hosts": {}, "get_host": {"host": "worker-01"},
+		"find_metrics": {}, "logs_search": {"name": []string{"api"}}, "logs_histogram": {"name": "api"}, "logs_count": {"query": "| count, uniq(host) by name every auto"}, "list_hosts": {}, "get_host": {"host": "worker-01"}, "top_processes": {"host": "worker-01", "from": "-1h"},
 		"list_containers": {"failing": true}, "get_container": {"host": "worker-01", "name": "api"}, "container_events": {"host": "worker-01", "name": "api"},
 		"search_traces": {"service": []string{"api"}, "order": "slow"}, "get_trace": {"id": traceID(1)}, "list_alerts": {}, "alert_history": {}, "list_checks": {}, "search": {"text": "worker"},
 	}
