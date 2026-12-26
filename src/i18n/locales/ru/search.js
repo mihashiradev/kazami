@@ -18,6 +18,7 @@ export default {
     hosts: 'Хосты',
     services: 'Сервисы',
     containers: 'Контейнеры',
+    checks: 'Проверки',
     alerts: 'Алерты',
     projects: 'Проекты',
     sources: 'Источники',

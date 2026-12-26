@@ -92,6 +92,30 @@ const (
 	ScrapeExporter = "exporter"
 )
 
+// Whether an agent checks addresses for the hub, see AgentInfo.
+const (
+	ChecksOn  = "on"
+	ChecksOff = "off"
+)
+
+// Codes of CheckResult, besides those of ScrapeStatus: forbidden, dns, refused, timeout, tls, http and
+// failed.
+const (
+	ProbeCert      = "cert"      // the detail is one of Cert…
+	ProbeText      = "text"      // the detail is missing or found
+	ProbeRecord    = "record"    // of DNS; the detail is missing or other
+	ProbeRedirects = "redirects" // there are too many of them
+	// ProbeNoPing means that the system does not let the program send packets of ICMP.
+	ProbeNoPing = "no_ping"
+)
+
+// What is wrong with a certificate.
+const (
+	CertExpired = "expired"
+	CertName    = "name"    // it is for another site
+	CertUnknown = "unknown" // nobody trusts who has signed it
+)
+
 // Types of programs that an agent knows how to read, see ScrapeTarget.
 const (
 	TypePostgres = "postgres"

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -198,8 +199,8 @@ func TestTemplateRules(t *testing.T) {
 	mine := func() map[string]m {
 		out := map[string]m{}
 		for _, r := range items(b.ok("GET", "/orgs/acme/alert-rules", nil)) {
-			if r["template"] != "" {
-				out[r["template"].(string)] = r
+			if name, _ := r["template"].(string); name != "" && !strings.HasPrefix(name, "check/") {
+				out[name] = r
 			}
 		}
 		return out

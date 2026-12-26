@@ -23,6 +23,8 @@ message Report {
   repeated ScrapeStatus scrapes = 8;
   // What became of every mask of LogConfig.files.
   repeated LogFilesStatus log_files = 9;
+  // Results of checks that the hub has not confirmed yet, the oldest first.
+  repeated CheckResult checks = 10;
 }
 
 message HostFacts {
@@ -97,6 +99,8 @@ message AgentInfo {
   repeated string log_folders = 11;
   // Files in these folders that look like living logs.
   repeated string found_logs = 12;
+  // on or off: whether the agent checks addresses for the hub. Empty if it is too old to know them.
+  string checks = 13;
 }
 
 message Problem {
@@ -120,6 +124,8 @@ message AgentConfig {
   LogConfig logs = 3;
   // Always the whole list.
   repeated ScrapeTarget scrapes = 4;
+  // Always the whole list.
+  repeated CheckTarget checks = 5;
 }
 
 // ScrapeTarget is a program whose metrics the agent reads: only the machine can reach it.
@@ -154,6 +160,48 @@ message ScrapeStatus {
   // program is never sent.
   string code = 5;
   string detail = 6;
+}
+
+// CheckTarget is an address that the agent asks whether it answers.
+message CheckTarget {
+  string id = 1;
+  // It grows with every change of what is checked, and comes back in the results.
+  uint64 version = 2;
+  string kind = 3;   // http, tcp, ping or dns
+  string target = 4; // a url, host:port, a host or a name
+  uint32 interval_s = 5;
+  uint32 timeout_s = 6;
+  // For http.
+  string method = 7;
+  string status = 8; // 200,300-399; empty means 200-399
+  string text = 9;
+  bool no_text = 10;
+  // Do not check who has signed the certificate.
+  bool insecure = 11;
+  bool tls = 12; // for tcp
+  // For dns.
+  string record = 13;
+  string expect = 14;
+  string server = 15;
+}
+
+message CheckResult {
+  string id = 1; // of the check
+  uint64 version = 2;
+  int64 at_ms = 3;
+  uint64 took_us = 4;
+  // Empty after a success, otherwise a code of this package. A text of the program is never sent.
+  string code = 5;
+  string detail = 6;
+  uint32 status = 7; // of HTTP
+  int64 cert_from_ms = 8;
+  int64 cert_to_ms = 9;
+  // Parts of an HTTP request.
+  uint64 dns_us = 10;
+  uint64 connect_us = 11;
+  uint64 tls_us = 12;
+  uint64 wait_us = 13;
+  uint64 read_us = 14;
 }
 
 // ActionPoll asks the hub what to do with containers. Only an agent with the permission sends it,

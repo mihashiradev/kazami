@@ -31,6 +31,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -121,6 +122,7 @@ type Service struct {
 	reads   chan struct{} // answers of scraped targets that are read at once
 	parts   int           // how many parts a request may have
 	hosts   *hosts.Service
+	checks  Checks
 	// boot is different after every start: agents repeat the last data if the hub was restarted.
 	boot    string
 	engine  *logs.Engine
@@ -182,13 +184,20 @@ type Options struct {
 	TrustedProxies []netip.Prefix
 	Registry       prometheus.Registerer
 	Hosts          *hosts.Service
-	Logs           *logs.Engine
+	// Checks tells agents which addresses to ask, and takes the answers.
+	Checks Checks
+	Logs   *logs.Engine
 	// Bus tells open pages about new sources.
 	Bus *live.Bus
 	// Meter makes metrics of new lines, one without rules by default.
 	Meter *logmeter.Meter
 	// Memory is the limit of the hub in bytes, 0 if there is none.
 	Memory int64
+}
+
+// Checks are sites and other addresses that agents ask for the hub.
+type Checks interface {
+	Report(ctx context.Context, org string, in *agentproto.Report) ([]*agentproto.CheckTarget, error)
 }
 
 // New makes the service.
@@ -199,7 +208,7 @@ func New(c *core.Core, o Options) *Service {
 	}
 	s := &Service{
 		engine: o.Logs, bus: o.Bus, src: newSources(), scraper: scraper{running: map[string]running{}, wake: make(chan struct{}, 1)}, syslog: syslogState{pending: map[string]*pendingLines{}, conns: map[netip.Addr]int{}}, Tail: logs.NewTail(), Watch: logwatch.New(), Meter: o.Meter, batches: map[batchKey]*batchState{}, counts: map[manager.Key]*lineCounts{},
-		Core: c, hosts: o.Hosts, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
+		Core: c, hosts: o.Hosts, checks: o.Checks, boot: id.New(), places: map[hostKey]*place{}, trusted: o.TrustedProxies, slots: make(chan struct{}, slots), parts: parts, reads: make(chan struct{}, slots), keys: map[string]*key{},
 		perKey: map[string]*rate.Limiter{}, perOrg: map[string]*rate.Limiter{},
 		rejected: map[string]rejection{}, known: map[manager.Key]map[string]known{},
 		samples: prometheus.NewCounterVec(prometheus.CounterOpts{

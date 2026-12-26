@@ -237,6 +237,7 @@ export default {
     container: 'Контейнер',
     events: 'События',
     alerts: 'Активные алерты',
+    checks: 'Проверки',
     history: 'История алертов',
     search: 'Поиск',
     chart: 'График',

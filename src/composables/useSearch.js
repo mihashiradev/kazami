@@ -9,7 +9,7 @@ import { matching } from '@/lib/search'
 import { t } from '@/i18n'
 
 // Group keys; labels are search.group.<key>
-const GROUPS = ['pages', 'dashboards', 'hosts', 'services', 'containers', 'alerts', 'projects', 'sources', 'users', 'settings', 'help']
+const GROUPS = ['pages', 'dashboards', 'hosts', 'services', 'containers', 'checks', 'alerts', 'projects', 'sources', 'users', 'settings', 'help']
 const PER_GROUP = 6
 const PAGES_SHOWN = 6
 

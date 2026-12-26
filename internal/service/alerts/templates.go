@@ -29,8 +29,21 @@ const maxTemplates = 50
 // templateGroups keeps the hosts apart: programs of different hosts may have the same name.
 const templateGroups = "by (project, job, host)"
 
+// checkRules are about sites and other addresses. Every organization has them from the start.
+var checkRules = []programs.Rule{
+	{Key: "down", Expr: "probe_success", Op: "==", Threshold: 0, Severity: alerting.Critical},
+	// Two weeks are enough to act. A certificate of six days would always have less, so its share of
+	// time counts too.
+	{Key: "cert", Expr: "(probe_ssl_earliest_cert_expiry - time()) / 86400 and probe_ssl_cert_left_percent < 25", Op: "<", Threshold: 14, Severity: alerting.Warning},
+}
+
 func templateOf(name string) (programs.Rule, bool) {
 	kind, key, _ := strings.Cut(name, "/")
+	if kind == "check" {
+		if i := slices.IndexFunc(checkRules, func(r programs.Rule) bool { return r.Key == key }); i >= 0 {
+			return checkRules[i], true
+		}
+	}
 	if t := programs.Find(kind); t != nil {
 		if i := slices.IndexFunc(t.Rules, func(r programs.Rule) bool { return r.Key == key }); i >= 0 {
 			return t.Rules[i], true

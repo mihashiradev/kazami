@@ -46,6 +46,9 @@ export function fromInput(text) {
 /** Dec 19 */
 export const dayShort = (ms) => new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', timeZone: view.timeZone })
 
+/** Dec 19, 2026 */
+export const dayYear = (ms) => new Date(ms).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: view.timeZone })
+
 /** Short capitalized weekday: Mon */
 export const weekday = (ms) => {
   const s = new Date(ms).toLocaleDateString(localeTag(), { weekday: 'short', timeZone: view.timeZone }).replace(/\.$/, '')

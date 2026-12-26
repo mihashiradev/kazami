@@ -72,6 +72,14 @@ summary = "{{device}} на {{host}} несправний або втратив �
 name = "Програма не віддає метрики"
 summary = "{{job}} ({{instance}}) не відповідає на опитування"
 
+[alerts.type.check.cert]
+name = "Сертифікат скоро закінчиться"
+summary = "{{check}}: залишилося днів — {{value}}"
+
+[alerts.type.check.down]
+name = "Адреса не відповідає"
+summary = "{{check}}: {{target}} не відповідає"
+
 [alerts.type.mysql.cacheLow]
 name = "MySQL часто читає з диска"
 summary = "{{job}}: з пам’яті прочитано лише {{value}}%"
@@ -535,3 +543,17 @@ metadata = "Не вдалося прочитати метадані провай
 
 [updates]
 off = "Перевірку оновлень вимкнено прапорцем --no-update-check"
+
+[checks.err]
+hostOff = "На цьому хості перевірки заборонено: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "Агент на цьому хості ще так не вміє — оновіть його"
+name = "Перевірка з такою назвою вже є"
+slug = "Латинські літери, цифри й дефіс, наприклад shop"
+slugTaken = "Ця адреса вже зайнята"
+status = "Коди через кому, наприклад 200,301 або 200-399"
+
+[checks.err.target]
+http = "Потрібна адреса на кшталт https://shop.example.com"
+tcp = "Потрібні адреса й порт, наприклад db.example.com:5432"
+ping = "Потрібне ім’я або IP-адреса, наприклад 10.0.2.15"
+dns = "Потрібне доменне ім’я, наприклад example.com"

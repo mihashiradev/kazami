@@ -112,6 +112,9 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 	if on := agent.GetScrape(); on == agentproto.ScrapeOn || on == agentproto.ScrapeOff {
 		row.Scrape = on
 	}
+	if on := agent.GetChecks(); on == agentproto.ChecksOn || on == agentproto.ChecksOff {
+		row.Checks = on
+	}
 	row.Programs = strings.Join(slices.DeleteFunc(slices.Clone(agentproto.Types), func(t string) bool { return !slices.Contains(agent.GetTypes(), t) }), ",")
 	access, err := json.Marshal(accessOf(r))
 	if err != nil {
@@ -218,7 +221,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				}
 			}
 		}
-		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs || old.Host.LogAccess != row.LogAccess
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs || old.Host.LogAccess != row.LogAccess || old.Host.Checks != row.Checks
 		if err := q.PutHost(ctx, row); err != nil {
 			return err
 		}

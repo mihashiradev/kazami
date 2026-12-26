@@ -72,6 +72,14 @@ summary = "{{device}} on {{host}} has failed or lost its protection"
 name = "Program gives no metrics"
 summary = "{{job}} ({{instance}}) does not answer"
 
+[alerts.type.check.cert]
+name = "Certificate ends soon"
+summary = "{{check}}: days left — {{value}}"
+
+[alerts.type.check.down]
+name = "Address does not answer"
+summary = "{{check}}: {{target}} does not answer"
+
 [alerts.type.mysql.cacheLow]
 name = "MySQL often reads from disk"
 summary = "{{job}}: only {{value}}% was read from memory"
@@ -535,3 +543,17 @@ metadata = "Couldn’t read the provider metadata. Check the address."
 
 [updates]
 off = "The update check is turned off with --no-update-check"
+
+[checks.err]
+hostOff = "Checks are forbidden on this host: KAZAMI_CHECKS_ALLOW=off"
+hostOld = "The agent on this host is too old for that, update it"
+name = "There is a check with this name already"
+slug = "Latin letters, digits and dashes, for example shop"
+slugTaken = "This address is taken"
+status = "Codes separated by commas, for example 200,301 or 200-399"
+
+[checks.err.target]
+http = "Enter an address like https://shop.example.com"
+tcp = "Enter an address and a port like db.example.com:5432"
+ping = "Enter a name or an IP address like 10.0.2.15"
+dns = "Enter a domain name like example.com"

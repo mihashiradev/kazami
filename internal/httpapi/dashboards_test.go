@@ -267,6 +267,9 @@ func TestSearch(t *testing.T) {
 	require.Equal(t, "crit", found[0]["state"])
 	require.Equal(t, "web-01", found[0]["host"])
 
+	b.ok("POST", "/orgs/acme/checks", checkInput(m{"name": "Shop site", "target": "https://shop.example.com", "project": shop, "paused": true}))
+	require.Equal(t, []string{"check:Shop site"}, names(b, "shop.example"))
+
 	// Without a query: what needs attention.
 	require.Empty(t, names(b, ""))
 	b.ok("POST", "/orgs/acme/alert-rules", ruleInput(m{"query": "vector(1)", "threshold": 0, "forMs": 0}))
@@ -279,5 +282,6 @@ func TestSearch(t *testing.T) {
 	require.Empty(t, names(p, "web"))
 	b.ok("POST", "/orgs/acme/projects/"+shop+"/members", m{"email": "p@example.com", "role": "viewer"})
 	require.Equal(t, []string{"dashboard:Вёрстка web", "host:web-01", "service:api", "service:job", "container:api", "container:job"}, names(p, "web"))
+	require.Equal(t, []string{"check:Shop site"}, names(p, "shop.example"))
 	require.Empty(t, names(p, "owner@"))
 }

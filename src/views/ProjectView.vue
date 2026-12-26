@@ -27,7 +27,7 @@ const summaryOf = useProjectSummary()
 const project = computed(() => pr.byId(route.params.id))
 const summary = computed(() => (project.value ? summaryOf(project.value.id) : null))
 
-const TABS = ['overview', 'hosts', 'services', 'containers', 'alerts', 'sources', 'settings']
+const TABS = ['overview', 'hosts', 'services', 'containers', 'checks', 'alerts', 'sources', 'settings']
 // Sources open from project settings and do not take a separate tab
 const tab = computed(() => (route.meta.tab === 'sources' ? 'settings' : (route.meta.tab ?? 'overview')))
 const page = (v) => pages[`project${v[0].toUpperCase()}${v.slice(1)}`]
@@ -38,6 +38,7 @@ const tabs = computed(() => {
     { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts ?? '…'}` },
     { value: 'services', label: t('nav.services') },
     { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers ?? '…'}` },
+    { value: 'checks', label: t('nav.checks') },
     { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
     { value: 'settings', label: t('common.settings') },
   ].filter((o) => page(o.value))

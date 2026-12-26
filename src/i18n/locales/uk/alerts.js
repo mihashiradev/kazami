@@ -273,6 +273,8 @@ export default {
       errors5xx: { name: 'Частка помилок 5xx понад 3%', summary: 'Сервіс {service}: {value} відповідей з помилкою' },
       mem: { name: 'Пам’ять контейнера біля ліміту', summary: '{container} на {host} зайняв {value} ліміту' },
       cpu: { name: 'Високе навантаження CPU' },
+      check: { name: 'Адреса не відповідає', summary: '{check} не відповідає: {target}, перевіряє {from}' },
+      cert: { name: 'Сертифікат скоро закінчиться', summary: 'Сертифікату {target} лишилося {value} днів' },
       temp: { name: 'Перегрів процесора' },
     },
     silences: {

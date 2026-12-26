@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/llm"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
+	"github.com/mihashiradev/kazami/internal/service/checks"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/search"
@@ -26,6 +27,7 @@ type Options struct {
 	Telemetry *telemetry.Service
 	Hosts     *hosts.Service
 	Alerts    *alerts.Service
+	Checks    *checks.Service
 	Search    *search.Service
 	// Endpoint replaces the addresses of the providers. For tests.
 	Endpoint string

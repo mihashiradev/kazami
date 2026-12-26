@@ -54,6 +54,7 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_DOCKER_SOCKET` | Where to find Docker or Podman, `/var/run/docker.sock` by default |
 | `KAZAMI_SCRAPE_ALLOW` | What else the agent may scrape, for example `10.0.5.0/24,10.0.7.3`. By default only its own server. `off` forbids scraping at all |
 | `KAZAMI_LOGS_ALLOW` | Other folders where the agent may read files with logs, for example `/srv/shop/logs,/opt/app/logs`. By default only `/var/log`. `off` forbids reading files at all |
+| `KAZAMI_CHECKS_ALLOW` | In which other private networks the agent may [check addresses](checks#who-checks), for example `10.0.5.0/24`. `off` forbids checks at all |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 

@@ -18,13 +18,14 @@ import (
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/llm"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
+	"github.com/mihashiradev/kazami/internal/service/checks"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/service/telemetry"
 )
 
 // Step is what the model has looked at.
 type Step struct {
-	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,count,hosts,host,containers,container,events,alerts,history,search,chart"`
+	Kind string `json:"kind" enum:"metrics,catalog,logs,histogram,count,hosts,host,containers,container,events,alerts,history,checks,search,chart"`
 	Text string `json:"text" description:"The query or the name of what was looked at, may be empty"`
 	Link *Link  `json:"link"`
 }
@@ -147,7 +148,9 @@ var tools = []tool{
 	def("list_alerts", "Lists alerts that are on now.", obj{}, nil, (*Service).toolAlerts),
 	def("alert_history", "Lists when alerts fired and ended, and what people did about them.",
 		obj{"from": str("Start: " + timeHelp + ". A day ago by default")}, nil, (*Service).toolHistory),
-	def("search", "Finds hosts, containers, services, dashboards and projects by a part of the name. Use it when you do not know on which host something runs.",
+	def("list_checks", "Lists sites, ports and other addresses that Kazami asks whether they answer: state, reason of a failure, response time, availability over 30 days, end of the certificate.",
+		obj{"failing": obj{"type": "boolean", "description": "Only those that do not answer"}}, nil, (*Service).toolChecks),
+	def("search", "Finds hosts, containers, services, checks, dashboards and projects by a part of the name. Use it when you do not know on which host something runs.",
 		obj{"text": str("At least two letters")}, []string{"text"}, (*Service).toolSearch),
 	def(makeChart, "Shows a chart to the person above your answer. You get only a summary of it. Use it for one or two charts that prove the main point.",
 		obj{
@@ -771,6 +774,51 @@ func (s *Service) toolAlerts(ctx context.Context, r *run, _ struct{}) (string, S
 		fmt.Fprintf(&b, "[%s, %s] %s %s, value %s (%s), since %s: %s", a.Severity, a.Status, a.Name, labels(a.Labels), short(a.Value), a.Unit, r.at(a.Since), fill(a.Summary, a.Labels, short(a.Value)))
 		if a.Ack != nil {
 			fmt.Fprintf(&b, " (somebody works on it: %s)", a.Ack.Note)
+		}
+		b.WriteString("\n")
+	}
+	return b.String(), step, nil
+}
+
+func (s *Service) toolChecks(ctx context.Context, r *run, in struct{ Failing bool }) (string, Step, error) {
+	step := Step{Kind: "checks", Link: &Link{Path: "/checks"}}
+	all, err := s.o.Checks.List(ctx, r.m)
+	if err != nil {
+		return "", step, err
+	}
+	if in.Failing {
+		all = slices.DeleteFunc(all, func(c checks.Check) bool { return c.State != checks.Down })
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Checks: %d\n", len(all))
+	for i, c := range all {
+		if i == maxHosts {
+			fmt.Fprintf(&b, "… and %d more\n", len(all)-i)
+			break
+		}
+		from := "the hub"
+		if c.Host != "" {
+			from = "host " + c.Host
+		}
+		fmt.Fprintf(&b, "[%s] %s: %s %s, asked by %s every %ds", c.State, c.Name, c.Kind, c.Target, from, c.IntervalS)
+		switch c.State {
+		case checks.Up:
+			fmt.Fprintf(&b, ", answers in %s ms", short(c.Ms))
+		case checks.Down:
+			fmt.Fprintf(&b, ", failure %s", strings.TrimSpace(c.Code+" "+c.Detail))
+			if c.Since != nil {
+				fmt.Fprintf(&b, " since %s", r.at(*c.Since))
+			}
+		}
+		var good, total int64
+		for _, d := range c.Days {
+			good, total = good+d.Good, total+d.Total
+		}
+		if total > 0 {
+			fmt.Fprintf(&b, ", available %.2f%% over 30 days", 100*float64(good)/float64(total))
+		}
+		if c.Cert != nil {
+			fmt.Fprintf(&b, ", certificate until %s", r.at(c.Cert.To))
 		}
 		b.WriteString("\n")
 	}

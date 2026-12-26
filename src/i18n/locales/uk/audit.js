@@ -27,6 +27,7 @@ export default {
     projects: 'Проєкти',
     sources: 'Джерела та хости',
     containers: 'Контейнери',
+    checks: 'Перевірки та сторінки статусу',
     alerts: 'Алерти та сповіщення',
     dashboards: 'Дашборди',
     settings: 'Налаштування',

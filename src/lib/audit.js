@@ -12,6 +12,7 @@ export const AUDIT_GROUPS = {
   projects: ['createProject', 'updateProject', 'removeProject'],
   sources: ['createSource', 'updateSource', 'removeSource', 'rejectSource', 'restoreSources', 'sourcesSettings', 'removeHost', 'moveHost', 'hostLogs', 'linkSource', 'createPattern', 'updatePattern', 'removePattern', 'createLogQuery', 'updateLogQuery', 'removeLogQuery', 'createLogMetric', 'removeLogMetric'],
   containers: ['startContainer', 'stopContainer', 'restartContainer', 'containerActionFailed', 'joinServices', 'splitServices', 'serviceType'],
+  checks: ['createCheck', 'updateCheck', 'removeCheck', 'createStatusPage', 'updateStatusPage', 'removeStatusPage'],
   alerts: [
     'createRule', 'updateRule', 'removeRule', 'ackAlert', 'unackAlert', 'createSilence', 'updateSilence', 'removeSilence',
     'createChannel', 'updateChannel', 'removeChannel', 'createRoute', 'updateRoute', 'removeRoute', 'moveRoutes',

@@ -31,6 +31,7 @@ import (
 
 const (
 	evalEvery   = 30 * time.Second
+	together    = 200 * time.Millisecond // things that fail together are evaluated together
 	orgsAtATime = 8
 	// maxPerRule protects from a rule that matches every series of a big fleet.
 	maxPerRule = 500
@@ -666,6 +667,28 @@ func (o *orgState) firing() []alerting.Alert {
 }
 
 func (s *Service) publish(org string) { s.bus.Publish(org, live.Event{Topic: live.Alerts}) }
+
+// Hurry evaluates the rules of an organization in a moment: something has begun to fail.
+func (s *Service) Hurry(org string) {
+	s.mu.Lock()
+	waits := s.hurried[org]
+	s.hurried[org] = true
+	s.mu.Unlock()
+	if waits {
+		return
+	}
+	s.Go("check-rules", func(ctx context.Context) error {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(together):
+		}
+		s.mu.Lock()
+		delete(s.hurried, org)
+		s.mu.Unlock()
+		return s.evaluate(ctx, org, s.diskUsed(ctx), "")
+	})
+}
 
 // Check evaluates one rule now: people want to see at once what a new rule does.
 func (s *Service) check(org, rule string) {

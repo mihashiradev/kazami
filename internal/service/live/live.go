@@ -16,11 +16,13 @@ const (
 	Sources = "sources"
 	// Dashboards are lists and contents of dashboards.
 	Dashboards = "dashboards"
+	// Checks are sites and other addresses, and status pages.
+	Checks = "checks"
 )
 
 // Event is a change of something in a project.
 type Event struct {
-	Topic   string `json:"topic" enum:",hosts,containers,alerts,notifications,sources,dashboards" description:"Empty means everything"`
+	Topic   string `json:"topic" enum:",hosts,containers,alerts,notifications,sources,dashboards,checks" description:"Empty means everything"`
 	Project string `json:"project" description:"Empty if the thing belongs to no project"`
 }
 

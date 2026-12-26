@@ -3395,6 +3395,256 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checks of sites and other addresses that the caller may see */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a check */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/checks/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask an address once from the hub without saving it */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CheckIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Tried"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/checks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A check with its days and incidents */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        /** Change or pause a check */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCheckIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CheckType2"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a check with its history */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/containers": {
         parameters: {
             query?: never;
@@ -8647,6 +8897,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/status-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public pages with states of checks */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Add a status page */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["StatusPageIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Page"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/status-pages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a status page */
+        put: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The version that was read; the change is refused if it is not the last one */
+                    "If-Match"?: number;
+                };
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateStatusPageIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Page"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Delete a status page */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/switch": {
         parameters: {
             query?: never;
@@ -9121,6 +9538,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/status/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A status page as visitors see it */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicPage"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9350,6 +9813,12 @@ export interface components {
             /** @description There are more metrics than fit into the answer */
             truncated: boolean;
         };
+        Cert: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
         Change: {
             from: unknown;
             to: unknown;
@@ -9449,10 +9918,83 @@ export interface components {
             ok: boolean;
             steps: components["schemas"]["Step"][];
         };
+        CheckIn: {
+            /** @description Name of the host whose agent asks; empty for the hub itself */
+            host?: string;
+            /**
+             * Format: int64
+             * @description 30 by default
+             */
+            intervalS?: number;
+            /** @enum {string} */
+            kind: "http" | "tcp" | "ping" | "dns";
+            /** @description Its own in the organization */
+            name: string;
+            options: components["schemas"]["Options"];
+            paused?: boolean;
+            project: null | string;
+            /** @description A url, host:port for tcp, a host for ping, a name for dns */
+            target: string;
+        };
+        CheckList: {
+            items: components["schemas"]["CheckType2"][];
+        };
         CheckTargetIn: {
             name?: string;
             project: string;
             scrape: components["schemas"]["ScrapeInput"];
+        };
+        CheckType2: {
+            cert: components["schemas"]["Cert"];
+            /** @description What went wrong the last time: dns, refused, timeout, tls, cert, http, text, record, redirects, forbidden, no_ping or failed */
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description 30 days in the list, 90 for one check; days without results are left out */
+            days: components["schemas"]["Day"][];
+            /** @description The status of HTTP; expired, name or unknown for a certificate; missing, found or other for a text and a record */
+            detail: string;
+            /** @description Whose agent asks; empty for the hub itself */
+            host: string;
+            id: string;
+            /** @description Only for one check, the last ones first */
+            incidents: components["schemas"]["Incident"][];
+            /** Format: int64 */
+            intervalS: number;
+            /** @enum {string} */
+            kind: "http" | "tcp" | "ping" | "dns";
+            /** Format: date-time */
+            lastAt: null | string;
+            /**
+             * Format: double
+             * @description How long the last answer took
+             */
+            ms: number;
+            /** @description The label check of its metrics */
+            name: string;
+            options: components["schemas"]["Options"];
+            /**
+             * @description Why the agent does not check
+             * @enum {string}
+             */
+            problem: "" | "host_gone" | "host_silent" | "host_off" | "host_old";
+            project: null | string;
+            /**
+             * Format: date-time
+             * @description When it began to answer or to fail
+             */
+            since: null | string;
+            /** @enum {string} */
+            state: "new" | "up" | "down" | "unknown" | "paused";
+            /**
+             * Format: int64
+             * @description Of HTTP, 0 if there was none
+             */
+            status: number;
+            /** @description A url, host:port, a host or a name */
+            target: string;
+            /** Format: int64 */
+            version: number;
         };
         CodeIn: {
             code: string;
@@ -9773,6 +10315,19 @@ export interface components {
             sendIps: boolean;
             sendLogs: boolean;
         };
+        Day: {
+            /** @description 2026-12-26 by the clock of the organization */
+            day: string;
+            /** Format: int64 */
+            good: number;
+            /**
+             * Format: int64
+             * @description Average time of good answers
+             */
+            ms: number;
+            /** Format: int64 */
+            total: number;
+        };
         DeleteOrgIn: {
             /** @description Exact name of what is deleted */
             name: string;
@@ -9993,7 +10548,7 @@ export interface components {
              * @description Empty means everything
              * @enum {string}
              */
-            topic: "" | "hosts" | "containers" | "alerts" | "notifications" | "sources" | "dashboards";
+            topic: "" | "hosts" | "containers" | "alerts" | "notifications" | "sources" | "dashboards" | "checks";
         };
         EventType3: {
             /** @description Empty for silences */
@@ -10079,6 +10634,11 @@ export interface components {
             arch: string;
             /** Format: date-time */
             bootAt: null | string;
+            /**
+             * @description Whether the agent checks addresses for the hub: off if the owner of the machine forbade it, empty if the agent is too old
+             * @enum {string}
+             */
+            checks: "" | "on" | "off";
             containers: components["schemas"]["Containers"];
             /** Format: int64 */
             cpuCores: number;
@@ -10164,6 +10724,14 @@ export interface components {
             startedAt: string;
             updates: components["schemas"]["Updates"];
             version: string;
+        };
+        Incident: {
+            code: string;
+            detail: string;
+            /** Format: date-time */
+            endedAt: null | string;
+            /** Format: date-time */
+            startedAt: string;
         };
         Info: {
             color: string;
@@ -10259,7 +10827,7 @@ export interface components {
             /** @description The id; the name for a host and a container */
             id: string;
             /** @enum {string} */
-            kind: "host" | "service" | "container" | "alert" | "dashboard" | "source" | "project" | "user";
+            kind: "host" | "service" | "container" | "check" | "alert" | "dashboard" | "source" | "project" | "user";
             project: null | string;
             /**
              * @description Empty if the thing has no state
@@ -10867,6 +11435,37 @@ export interface components {
             quietTo?: null | string;
             telegram?: null | boolean;
         };
+        Options: {
+            /** @description DNS: a value that has to be in the answer */
+            expect?: string;
+            /** @description HTTP and TCP with TLS: do not check who has signed the certificate. Its term is still watched */
+            insecure?: boolean;
+            /**
+             * @description HTTP: GET by default
+             * @enum {string}
+             */
+            method?: "" | "GET" | "HEAD";
+            /** @description HTTP: the page must not have the text */
+            noText?: boolean;
+            /**
+             * @description DNS: A by default
+             * @enum {string}
+             */
+            record?: "" | "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT";
+            /** @description DNS: address of a server; the one of the machine by default */
+            server?: string;
+            /** @description HTTP: good answers, like 200,300-399; 200-399 by default */
+            status?: string;
+            /** @description HTTP: a text that the page must have */
+            text?: string;
+            /**
+             * Format: int64
+             * @description 10 seconds by default
+             */
+            timeoutS?: number;
+            /** @description TCP: begin encryption and watch the certificate */
+            tls?: boolean;
+        };
         OrgInfo: {
             /** @description Kazami AI is on */
             ai: boolean;
@@ -10914,6 +11513,22 @@ export interface components {
             name: string;
             password: string;
         };
+        Page: {
+            checks: components["schemas"]["Shown"][];
+            /** Format: date-time */
+            createdAt: string;
+            enabled: boolean;
+            id: string;
+            /** @description The page is at /status/{slug} */
+            slug: string;
+            text: string;
+            title: string;
+            /** Format: int64 */
+            version: number;
+        };
+        PageList: {
+            items: components["schemas"]["Page"][];
+        };
         Parse: {
             data: components["schemas"]["Parsed"];
             /** @enum {string} */
@@ -10932,6 +11547,18 @@ export interface components {
         PendingLink: {
             email: string;
             orgName: string;
+        };
+        Phases: {
+            /** Format: double */
+            connect: number;
+            /** Format: double */
+            dns: number;
+            /** Format: double */
+            read: number;
+            /** Format: double */
+            tls: number;
+            /** Format: double */
+            wait: number;
         };
         Port: {
             container: number;
@@ -11185,6 +11812,41 @@ export interface components {
             key: components["schemas"]["SecretSet"];
             /** @description The last check went well */
             ok: boolean;
+        };
+        PublicCheck: {
+            /** @description 90 days at most; days without results are left out */
+            days: components["schemas"]["PublicDay"][];
+            name: string;
+            /** @enum {string} */
+            state: "up" | "down" | "unknown";
+            /** @description Percent of 90 days, null if there are no results */
+            uptime: null | number;
+        };
+        PublicDay: {
+            day: string;
+            /**
+             * Format: double
+             * @description Percent
+             */
+            uptime: number;
+        };
+        PublicIncident: {
+            /** Format: date-time */
+            endedAt: null | string;
+            name: string;
+            /** Format: date-time */
+            startedAt: string;
+        };
+        PublicPage: {
+            checks: components["schemas"]["PublicCheck"][];
+            /** @description Of the last 30 days, the last ones first */
+            incidents: components["schemas"]["PublicIncident"][];
+            text: string;
+            title: string;
+            /** @description The last day of the graphs, by the clock of the organization */
+            today: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         PushDevice: {
             /** Format: date-time */
@@ -11786,6 +12448,11 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        Shown: {
+            id: string;
+            /** @description What visitors read */
+            name: string;
+        };
         Silence: {
             author: string;
             comment: string;
@@ -11879,6 +12546,15 @@ export interface components {
             /** @description null if no model is connected */
             model: components["schemas"]["Model"];
         };
+        StatusPageIn: {
+            /** @description In the order of the page */
+            checks: components["schemas"]["Shown"][];
+            enabled: boolean;
+            /** @description Small latin letters, digits and dashes; one for the whole hub */
+            slug: string;
+            text?: string;
+            title: string;
+        };
         Step: {
             id: string;
             /** Format: int64 */
@@ -11887,7 +12563,7 @@ export interface components {
         };
         StepType2: {
             /** @enum {string} */
-            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "search" | "chart";
+            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "checks" | "search" | "chart";
             link: components["schemas"]["Link"];
             /** @description The query or the name of what was looked at, may be empty */
             text: string;
@@ -12121,6 +12797,17 @@ export interface components {
         TokenList: {
             items: components["schemas"]["Token"][];
         };
+        Tried: {
+            cert: components["schemas"]["Cert"];
+            code: string;
+            detail: string;
+            /** Format: double */
+            ms: number;
+            ok: boolean;
+            /** @description Only for HTTP */
+            phases: components["schemas"]["Phases"];
+            status: number;
+        };
         Update: {
             blocks?: components["schemas"]["BlockUpdate"][];
             error?: string;
@@ -12156,6 +12843,24 @@ export interface components {
              * @enum {string}
              */
             type: "telegram" | "slack" | "discord" | "teams" | "mattermost" | "matrix" | "ntfy" | "gotify" | "pushover" | "email" | "webhook" | "pagerduty" | "incidentio";
+        };
+        UpdateCheckIn: {
+            /** @description Name of the host whose agent asks; empty for the hub itself */
+            host?: string;
+            /**
+             * Format: int64
+             * @description 30 by default
+             */
+            intervalS?: number;
+            /** @enum {string} */
+            kind: "http" | "tcp" | "ping" | "dns";
+            /** @description Its own in the organization */
+            name: string;
+            options: components["schemas"]["Options"];
+            paused?: boolean;
+            project: null | string;
+            /** @description A url, host:port for tcp, a host for ping, a name for dns */
+            target: string;
         };
         UpdateDashboardIn: {
             color?: null | string;
@@ -12305,6 +13010,15 @@ export interface components {
             tags?: null | string[];
             /** @description Make the source unknown again */
             unbind?: boolean;
+        };
+        UpdateStatusPageIn: {
+            /** @description In the order of the page */
+            checks: components["schemas"]["Shown"][];
+            enabled: boolean;
+            /** @description Small latin letters, digits and dashes; one for the whole hub */
+            slug: string;
+            text?: string;
+            title: string;
         };
         UpdateUserIn: {
             role?: null | string;

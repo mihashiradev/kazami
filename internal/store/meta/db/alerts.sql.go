@@ -567,6 +567,41 @@ func (q *Queries) ListEventsOfAlert(ctx context.Context, arg ListEventsOfAlertPa
 	return items, nil
 }
 
+const listOrgsWithoutCheckRules = `-- name: ListOrgsWithoutCheckRules :many
+SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
+    WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
+FROM orgs WHERE orgs.checks_ready = 0 AND orgs.state = 'active'
+`
+
+type ListOrgsWithoutCheckRulesRow struct {
+	ID   string
+	Lang string
+}
+
+// They are older than checks.
+func (q *Queries) ListOrgsWithoutCheckRules(ctx context.Context) ([]ListOrgsWithoutCheckRulesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgsWithoutCheckRules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrgsWithoutCheckRulesRow{}
+	for rows.Next() {
+		var i ListOrgsWithoutCheckRulesRow
+		if err := rows.Scan(&i.ID, &i.Lang); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrgsWithoutRules = `-- name: ListOrgsWithoutRules :many
 SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
     WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
@@ -741,7 +776,7 @@ func (q *Queries) SetAlertRuleEnabled(ctx context.Context, arg SetAlertRuleEnabl
 }
 
 const setAlertsReady = `-- name: SetAlertsReady :exec
-UPDATE orgs SET alerts_ready = 1 WHERE id = ?
+UPDATE orgs SET alerts_ready = 1, checks_ready = 1 WHERE id = ?
 `
 
 func (q *Queries) SetAlertsReady(ctx context.Context, id string) error {

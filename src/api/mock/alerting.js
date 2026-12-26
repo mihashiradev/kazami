@@ -46,7 +46,9 @@ function seeds() {
       { id: 'r-mem', name: t('alerts.demo.rules.mem.name'), query: 'container_memory_rss_bytes / container_memory_limit_bytes * 100', op: '>', threshold: 95, for: 120000, severity: 'warning', summary: tplText('alerts.demo.rules.mem.summary'), labels: [], enabled: true, createdAt: now - 15 * 86400000 },
       { id: 'r-cpu', name: t('alerts.demo.rules.cpu.name'), query: 'host_cpu_usage_percent', op: '>', threshold: 90, for: 600000, severity: 'warning', summary: 'CPU {{host}} — {{value}}', labels: [], enabled: true, createdAt: now - 60 * 86400000 },
       { id: 'r-temp', name: t('alerts.demo.rules.temp.name'), query: 'host_temperature_celsius', op: '>', threshold: 80, for: 300000, severity: 'warning', summary: '{{host}}: {{value}}', labels: [], enabled: false, createdAt: now - 60 * 86400000 },
-    ], { partial: ['r-disk', 'r-agent', 'r-health'], min: ['r-agent'], empty: [] }),
+      { id: 'r-check', name: t('alerts.demo.rules.check.name'), query: 'probe_success', op: '==', threshold: 0, for: 0, severity: 'critical', summary: tplText('alerts.demo.rules.check.summary'), labels: [], enabled: true, createdAt: now - 60 * 86400000 },
+      { id: 'r-cert', name: t('alerts.demo.rules.cert.name'), query: 'probe_ssl_cert_left_days', op: '<', threshold: 14, for: 0, severity: 'warning', summary: tplText('alerts.demo.rules.cert.summary'), labels: [], enabled: true, createdAt: now - 60 * 86400000 },
+    ], { partial: ['r-disk', 'r-agent', 'r-health', 'r-check', 'r-cert'], min: ['r-agent', 'r-check'], empty: ['r-check', 'r-cert'] }),
     silences: only([
       { id: 's-office', matchers: [m('host', 'rpi-gw')], startsAt: now - 30 * 60000, endsAt: now + 2 * 3600000, comment: t('alerts.demo.silences.office'), author: ME, createdAt: now - 30 * 60000 },
       { id: 's-old', matchers: [m('alertname', t('alerts.demo.rules.cpu.name')), m('host', 'worker-01')], startsAt: now - 2 * 86400000, endsAt: now - 86400000, comment: t('alerts.demo.silences.reindex'), author: ANNA, createdAt: now - 2 * 86400000 },
@@ -74,7 +76,7 @@ function seeds() {
 }
 
 // ——— Storage ———
-const KEY = amountKey('kazami:alerting:v3')
+const KEY = amountKey('kazami:alerting:v4')
 
 // Demo strings are saved in localStorage in the language used at the first
 // run. After a language change we translate them: a string that exactly matches a demo text

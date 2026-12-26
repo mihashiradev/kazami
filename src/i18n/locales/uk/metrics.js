@@ -120,9 +120,13 @@ export default {
     hosts: 'Хости',
     containers: 'Контейнери',
     logs: 'Логи',
+    checks: 'Перевірки',
     otlp: 'OTLP-сервіси',
   },
   catalog: {
+    probe_success: '1 — адреса відповідає, 0 — ні',
+    probe_duration_seconds: 'За скільки адреса відповіла',
+    probe_ssl_cert_left_days: 'Скільки днів лишилося сертифікату',
     host_up: '1 — агент хоста на зв’язку, 0 — мовчить',
     host_cpu_usage_percent: 'Завантаження процесора, %',
     host_memory_usage_percent: 'Зайнята пам’ять, %',

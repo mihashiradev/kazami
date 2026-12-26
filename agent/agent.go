@@ -23,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/exporter"
 	"github.com/mihashiradev/kazami/agent/hoststat"
 	"github.com/mihashiradev/kazami/agent/logs"
+	"github.com/mihashiradev/kazami/agent/probes"
 	"github.com/mihashiradev/kazami/agent/scrape"
 	"github.com/mihashiradev/kazami/agent/smart"
 	"github.com/mihashiradev/kazami/internal/platform/supervisor"
@@ -59,7 +60,8 @@ type agent struct {
 	logs      *logs.Collector
 	smart     *smart.Collector // nil if it is off
 	reads     *scrape.Collector
-	exporters *exporter.Set // nil if it is off
+	exporters *exporter.Set     // nil if it is off
+	checks    *probes.Collector // nil if it is off
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -126,6 +128,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 			Containers: a.boxes, Gateways: engine.Gateways, Allow: conf.Allow, Push: a.metricsOut.PushFrom, Changed: a.reportSoon, Log: log,
 		})
 	}
+	if conf.Checks {
+		a.checks = probes.New(conf.ChecksNets, a.reportSoon, log)
+	}
 	a.boxes.Changed = func() { a.reportSoon(); a.logs.Wake() }
 
 	log.Info("starting kazami-agent", "version", version.Version, "hub", conf.Hub.String(), "host", a.name, "id", a.id)
@@ -148,6 +153,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	}
 	if a.reads != nil {
 		sources.Go("scrape", a.reads.Run)
+	}
+	if a.checks != nil {
+		sources.Go("checks", a.checks.Run)
 	}
 	if conf.Actions {
 		log.Info("the hub may start and stop containers here")
@@ -233,7 +241,8 @@ func (a *agent) runReports(ctx context.Context) error {
 }
 
 func (a *agent) sendReport(ctx context.Context) error {
-	raw, err := proto.Marshal(a.state())
+	state := a.state()
+	raw, err := proto.Marshal(state)
 	if err != nil {
 		return err
 	}
@@ -248,6 +257,12 @@ func (a *agent) sendReport(ctx context.Context) error {
 	var res agentproto.ReportResponse
 	if err := proto.Unmarshal(answer, &res); err != nil {
 		return fmt.Errorf("the answer of the hub is not clear, check KAZAMI_HUB: %w", err)
+	}
+	if a.checks != nil {
+		a.checks.Delivered(state.GetChecks())
+		if conf := res.GetConfig(); conf != nil {
+			a.checks.Apply(conf.GetChecks())
+		}
 	}
 	for _, w := range res.GetWarnings() {
 		a.warnOnce(w)
@@ -310,6 +325,10 @@ func (a *agent) state() *agentproto.Report {
 	files, found := a.logs.Files()
 	info.FoundLogs = found
 	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	info.Checks = agentproto.ChecksOff
+	if a.checks != nil {
+		info.Checks, r.Checks = agentproto.ChecksOn, a.checks.Report()
+	}
 	for i := range all {
 		r.Containers = append(r.Containers, all[i].Report())
 	}

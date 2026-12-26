@@ -32,6 +32,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/checks"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
@@ -145,16 +146,18 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	engine := logs.NewEngine()
 	tel, bus := telemetry.New(c, engine, 0), live.New()
 	hs := hosts.New(c, tel, bus)
-	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Logs: engine, Bus: bus, Meter: tel.Meter})
+	var al *alerts.Service
+	ch := checks.New(c, bus, func(org string) { al.Hurry(org) })
+	in := ingest.New(c, ingest.Options{Registry: prometheus.NewRegistry(), Hosts: hs, Checks: ch, Logs: engine, Bus: bus, Meter: tel.Meter})
 	ns := notify.New(c, bus)
-	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk, Refusals: in.Refusals, Lines: in.Watch})
+	al = alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk, Refusals: in.Refusals, Lines: in.Watch})
 	ds := dashboards.New(c, tel, bus)
-	find := search.New(c, al, ds, hs)
+	find := search.New(c, al, ds, hs, ch)
 	h.deps = Deps{
-		Dashboards: ds, Search: find, AI: ai.New(c, ai.Options{Telemetry: tel, Hosts: hs, Alerts: al, Search: find, Endpoint: h.llm.URL}),
+		Dashboards: ds, Search: find, AI: ai.New(c, ai.Options{Telemetry: tel, Hosts: hs, Alerts: al, Checks: ch, Search: find, Endpoint: h.llm.URL}),
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
 		Setup: setup.New(c, a), Auth: a, Instance: instance.New(c, instance.Options{Dir: filepath.Dir(path), Disk: h.disk}), Account: account.New(c, a), Org: org.New(c, in),
-		Alerts: al, Notify: ns, Hosts: hs, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
+		Alerts: al, Notify: ns, Hosts: hs, Checks: ch, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
 	}
 	for _, fn := range change {
 		fn(&h.deps)

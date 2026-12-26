@@ -103,7 +103,7 @@ export const matcherText = (m) => `${m.label}${m.op}"${m.value}"`
 
 // Notification template placeholders for dictionaries: {host} in a message → {{host}} in the text
 // (double curly braces cannot be written in vue-i18n syntax)
-export const TPL_VARS = Object.fromEntries(['host', 'container', 'service', 'name', 'mount', 'value'].map((k) => [k, `{{${k}}}`]))
+export const TPL_VARS = Object.fromEntries(['host', 'container', 'service', 'name', 'mount', 'value', 'check', 'target', 'from'].map((k) => [k, `{{${k}}}`]))
 /** Text from the dictionary with placeholders {{host}}, {{value}}… */
 export const tplText = (key, options) => (options ? t(key, TPL_VARS, options) : t(key, TPL_VARS))
 

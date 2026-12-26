@@ -274,6 +274,8 @@ export default {
       errors5xx: { name: 'Доля ошибок 5xx выше 3%', summary: 'Сервис {service}: {value} ответов с ошибкой' },
       mem: { name: 'Память контейнера у лимита', summary: '{container} на {host} занял {value} лимита' },
       cpu: { name: 'Высокая загрузка CPU' },
+      check: { name: 'Адрес не отвечает', summary: '{check} не отвечает: {target}, проверяет {from}' },
+      cert: { name: 'Сертификат скоро закончится', summary: 'Сертификату {target} осталось {value} дней' },
       temp: { name: 'Перегрев процессора' },
     },
     silences: {

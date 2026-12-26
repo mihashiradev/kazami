@@ -169,6 +169,17 @@ func AddStarters(ctx context.Context, q *db.Queries, org string, lang i18n.Lang,
 			Summary: t("summary"), Labels: "{}", Enabled: true, Kind: KindMetric, CreatedBy: by, CreatedAt: now + int64(len(starters)-i), UpdatedAt: now,
 		}))
 	}
+	return errors.Join(append(errs, addCheckRules(ctx, q, org, lang, by, now))...)
+}
+
+// addCheckRules gives an organization the rules for sites and other addresses.
+func addCheckRules(ctx context.Context, q *db.Queries, org string, lang i18n.Lang, by string, now int64) error {
+	var errs []error
+	for i, r := range checkRules {
+		row := templateRow("check/"+r.Key, lang)
+		row.OrgID, row.ID, row.CreatedBy, row.CreatedAt, row.UpdatedAt = org, id.New(), by, now-int64(i), now
+		errs = append(errs, q.CreateAlertRule(ctx, row))
+	}
 	return errors.Join(errs...)
 }
 
@@ -181,6 +192,15 @@ func (s *Service) Prepare(ctx context.Context) error {
 		}
 		for _, o := range list {
 			if err := errors.Join(AddStarters(ctx, q, o.ID, i18n.Lang(o.Lang), "Kazami", s.Now().UnixMilli()), q.SetAlertsReady(ctx, o.ID)); err != nil {
+				return err
+			}
+		}
+		older, err := q.ListOrgsWithoutCheckRules(ctx)
+		if err != nil {
+			return err
+		}
+		for _, o := range older {
+			if err := errors.Join(addCheckRules(ctx, q, o.ID, i18n.Lang(o.Lang), "Kazami", s.Now().UnixMilli()), q.SetAlertsReady(ctx, o.ID)); err != nil {
 				return err
 			}
 		}

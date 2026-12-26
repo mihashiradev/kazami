@@ -49,6 +49,10 @@ type Config struct {
 	// networks.
 	Scrape bool
 	Allow  []netip.Prefix
+	// Checks lets the agent ask sites and other addresses for the hub whether they answer: those of the
+	// machine and its networks, of the internet, and of these private networks.
+	Checks     bool
+	ChecksNets []netip.Prefix
 	// Exporters are the programs that read databases, by the type of a database. A program that is not
 	// there is left out.
 	Exporters map[string]string
@@ -145,20 +149,25 @@ func Load(getenv func(string) string) (Config, error) {
 			c.Exporters[kind] = path
 		}
 	}
-	c.Scrape = true
-	for one := range strings.SplitSeq(get("SCRAPE_ALLOW", ""), ",") {
-		switch one = strings.TrimSpace(one); strings.ToLower(one) {
-		case "":
-		case "off":
-			c.Scrape = false
-		default:
-			p, err := network(one)
-			if err != nil {
-				bad("SCRAPE_ALLOW", "must be networks or addresses like 10.0.5.0/24,10.0.6.7, or off")
+	networks := func(name string) (on bool, list []netip.Prefix) {
+		on = true
+		for one := range strings.SplitSeq(get(name, ""), ",") {
+			switch one = strings.TrimSpace(one); strings.ToLower(one) {
+			case "":
+			case "off":
+				on = false
+			default:
+				p, err := network(one)
+				if err != nil {
+					bad(name, "must be networks or addresses like 10.0.5.0/24,10.0.6.7, or off")
+				}
+				list = append(list, p)
 			}
-			c.Allow = append(c.Allow, p)
 		}
+		return on, list
 	}
+	c.Scrape, c.Allow = networks("SCRAPE_ALLOW")
+	c.Checks, c.ChecksNets = networks("CHECKS_ALLOW")
 	c.LogFolders = []string{agentproto.LogFolder}
 	for one := range strings.SplitSeq(get("LOGS_ALLOW", ""), ",") {
 		switch one = strings.TrimSpace(one); {

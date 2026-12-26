@@ -17,6 +17,7 @@ export default {
     hosts: 'Хости',
     services: 'Сервіси',
     containers: 'Контейнери',
+    checks: 'Перевірки',
     alerts: 'Алерти',
     projects: 'Проєкти',
     sources: 'Джерела',

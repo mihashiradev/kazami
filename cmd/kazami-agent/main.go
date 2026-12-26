@@ -52,6 +52,8 @@ The agent is set up by environment variables:
                        to read, for example 10.0.5.0/24; off forbids to read anything at all
   KAZAMI_LOGS_ALLOW  folders besides /var/log whose files the hub may ask the agent to read as logs,
                        for example /srv/shop/logs; off forbids to read files at all
+  KAZAMI_CHECKS_ALLOW  private networks besides those of this machine that the hub may ask the agent
+                       to check, for example 10.0.5.0/24; off forbids checks at all
   KAZAMI_EXPORTER_POSTGRES, KAZAMI_EXPORTER_MYSQL, KAZAMI_EXPORTER_REDIS
                        paths of your own exporters instead of those that come with the agent
   KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL

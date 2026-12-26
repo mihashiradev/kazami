@@ -46,6 +46,22 @@ func TestScrapeAllow(t *testing.T) {
 	require.ErrorContains(t, err, "KAZAMI_SCRAPE_ALLOW")
 }
 
+func TestChecksAllow(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	c, err := Load(env(base...))
+	require.NoError(t, err)
+	require.True(t, c.Checks)
+	require.Empty(t, c.ChecksNets)
+	c, err = Load(env(append(base, "CHECKS_ALLOW", "10.0.5.0/24")...))
+	require.NoError(t, err)
+	require.Equal(t, []netip.Prefix{netip.MustParsePrefix("10.0.5.0/24")}, c.ChecksNets)
+	c, err = Load(env(append(base, "CHECKS_ALLOW", "off")...))
+	require.NoError(t, err)
+	require.False(t, c.Checks)
+	_, err = Load(env(append(base, "CHECKS_ALLOW", "db.local")...))
+	require.ErrorContains(t, err, "KAZAMI_CHECKS_ALLOW")
+}
+
 func TestLogsAllow(t *testing.T) {
 	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
 	for value, want := range map[string][]string{

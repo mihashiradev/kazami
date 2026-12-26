@@ -409,6 +409,9 @@ func (s *Service) DeleteProject(ctx context.Context, who *core.Identity, m *core
 		if err := q.UnbindSources(ctx, db.UnbindSourcesParams{OrgID: p.OrgID, ProjectID: &p.ID}); err != nil {
 			return err
 		}
+		if err := q.UnbindChecks(ctx, db.UnbindChecksParams{OrgID: p.OrgID, ProjectID: &p.ID}); err != nil {
+			return err
+		}
 		if err := q.DeleteMetricMetadata(ctx, db.DeleteMetricMetadataParams{OrgID: p.OrgID, StoreID: p.StoreID}); err != nil {
 			return err
 		}

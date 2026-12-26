@@ -7,6 +7,7 @@
 // Series are generated lazily — only for the metrics that appear in a query,
 // and are recalculated when the period changes.
 import { HOSTS } from '@/data/mock'
+import { CHECKS, tookAt, upAt } from '@/data/checksMock'
 import { GPUS, STORAGE } from '@/data/hardwareMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { LOG_SOURCES, SLICES, logMatrix } from '@/lib/logStore'
@@ -39,6 +40,9 @@ export const METRIC_CATALOG = [
   { name: 'container_memory_limit_bytes', type: 'gauge', group: t('metrics.group.containers'), help: t('metrics.catalog.container_memory_limit_bytes'), labels: ['host', 'project', 'container', 'image', 'compose'] },
   { name: 'container_health_ok', type: 'gauge', group: t('metrics.group.containers'), help: t('metrics.catalog.container_health_ok'), labels: ['host', 'project', 'container', 'image', 'compose'] },
   { name: 'container_restarts_total', type: 'counter', group: t('metrics.group.containers'), help: t('metrics.catalog.container_restarts_total'), labels: ['host', 'project', 'container', 'image', 'compose'] },
+  { name: 'probe_success', type: 'gauge', group: t('metrics.group.checks'), help: t('metrics.catalog.probe_success'), labels: ['check', 'target', 'kind', 'from', 'project'] },
+  { name: 'probe_duration_seconds', type: 'gauge', group: t('metrics.group.checks'), help: t('metrics.catalog.probe_duration_seconds'), labels: ['check', 'target', 'kind', 'from', 'project'] },
+  { name: 'probe_ssl_cert_left_days', type: 'gauge', group: t('metrics.group.checks'), help: t('metrics.catalog.probe_ssl_cert_left_days'), labels: ['check', 'target', 'kind', 'from', 'project'] },
   { name: 'log_lines_total', type: 'counter', group: t('metrics.group.logs'), help: t('metrics.catalog.log_lines_total'), labels: ['host', 'project', 'source', 'type', 'level'] },
   { name: 'http_requests_total', type: 'counter', group: t('metrics.group.otlp'), help: t('metrics.catalog.http_requests_total'), labels: ['service', 'project', 'code'] },
   { name: 'http_request_duration_seconds', type: 'gauge', group: t('metrics.group.otlp'), help: t('metrics.catalog.http_request_duration_seconds'), labels: ['service', 'project', 'quantile'] },
@@ -178,6 +182,10 @@ const GENERATORS = {
     })
   },
 
+  probe_success: (t, T) => probes((c) => T.times.map((at) => upAt(c, at))),
+  probe_duration_seconds: (t, T) => probes((c) => tookAt(c, T.times).map((v) => (v == null ? null : v / 1000))),
+  probe_ssl_cert_left_days: (t, T) => probes((c) => T.times.map((at) => (c.state === 'paused' ? null : Math.floor((Date.parse(c.cert.to) - at) / 86_400_000))), (c) => c.cert),
+
   log_lines_total: (t, T) => {
     const M = logMatrix(t)
     const LEVELS = ['error', 'warn', 'info', 'debug']
@@ -233,6 +241,10 @@ const GENERATORS = {
       }
     }),
 }
+
+/** Series of uptime checks */
+const probes = (values, only = () => true) =>
+  CHECKS.filter(only).map((c) => ({ labels: { check: c.name, target: c.target, kind: c.kind, from: c.host || 'hub', project: c.project ?? '' }, values: values(c) }))
 
 /** Series of disks and arrays; rows(s) — [labels, value] */
 function storage(T, rows) {

@@ -34,7 +34,7 @@ const matcher = ([name, v]) => (Array.isArray(v) ? `${name}=~${JSON.stringify(v.
 
 /** A condition for a query over a set of labels */
 export const filterText = (labels) => Object.entries(labels).map(matcher).join(',')
-const timesOf = ({ from, to, step }) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
+export const timesOf = ({ from, to, step }) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step)
 
 /** After an agent update the same container gets a second series with new labels: it is one line */
 const joinRows = (a, b) => (a ? a.map((v, i) => v ?? b[i]) : b)

@@ -1,6 +1,8 @@
 // The single source of navigation items: the menu and search are built from it.
 import {
   House,
+  HeartPulse,
+  PanelTop,
   MessageSquareText,
   Server,
   Container,
@@ -31,6 +33,7 @@ import { t } from '@/i18n'
 // also — pages of the same section: the item is highlighted on them too
 const CONTAINERS = { to: '/containers', label: t('nav.containers'), icon: Container, keywords: 'docker podman compose' }
 const SERVICES = { to: '/services', label: t('nav.services'), icon: Layers, keywords: t('nav.kw.services') }
+const STATUS_PAGES = { to: '/status-pages', label: t('nav.statusPages'), icon: PanelTop, keywords: t('nav.kw.statusPages') }
 const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, keywords: t('nav.kw.metrics') }
 const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
 
@@ -40,6 +43,7 @@ export const mainNav = (workloads) => [
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
   workloads === 'services' ? { ...SERVICES, also: ['/containers'] } : { ...CONTAINERS, also: ['/services'] },
+  { to: '/checks', label: t('nav.checks'), icon: HeartPulse, keywords: t('nav.kw.checks'), also: ['/status-pages'] },
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
   { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts'), also: ['/notifications'] },
@@ -48,6 +52,7 @@ export const mainNav = (workloads) => [
 // Pages of one section: switched by tabs in the top bar
 export const pageTabs = (workloads) => [
   workloads === 'services' ? [SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }] : [CONTAINERS, SERVICES],
+  [{ to: '/checks', label: t('nav.checks') }, STATUS_PAGES],
   [{ to: '/dashboards', label: t('nav.dashboards') }, METRICS],
   [{ to: '/alerts', label: t('nav.alerts') }, NOTIFICATIONS],
 ]
@@ -62,6 +67,7 @@ export const SETTINGS_NAV = {
 // Sections that are not in the menu but are found by search
 export const extraPages = (workloads) => [
   workloads === 'services' ? CONTAINERS : SERVICES,
+  STATUS_PAGES,
   METRICS,
   NOTIFICATIONS,
   { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },

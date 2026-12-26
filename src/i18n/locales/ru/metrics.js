@@ -121,10 +121,14 @@ export default {
     hosts: 'Хосты',
     containers: 'Контейнеры',
     logs: 'Логи',
+    checks: 'Проверки',
     otlp: 'OTLP-сервисы',
   },
   // Metric descriptions; the key is the metric name
   catalog: {
+    probe_success: '1 — адрес отвечает, 0 — нет',
+    probe_duration_seconds: 'За сколько адрес ответил',
+    probe_ssl_cert_left_days: 'Сколько дней осталось сертификату',
     host_up: '1 — агент хоста на связи, 0 — молчит',
     host_cpu_usage_percent: 'Загрузка процессора, %',
     host_memory_usage_percent: 'Занятая память, %',

@@ -88,4 +88,10 @@ SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON 
 FROM orgs WHERE orgs.alerts_ready = 0 AND orgs.state = 'active';
 
 -- name: SetAlertsReady :exec
-UPDATE orgs SET alerts_ready = 1 WHERE id = ?;
+UPDATE orgs SET alerts_ready = 1, checks_ready = 1 WHERE id = ?;
+
+-- name: ListOrgsWithoutCheckRules :many
+-- They are older than checks.
+SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
+    WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
+FROM orgs WHERE orgs.checks_ready = 0 AND orgs.state = 'active';

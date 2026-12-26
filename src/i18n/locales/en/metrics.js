@@ -120,9 +120,13 @@ export default {
     hosts: 'Hosts',
     containers: 'Containers',
     logs: 'Logs',
+    checks: 'Checks',
     otlp: 'OTLP services',
   },
   catalog: {
+    probe_success: '1 — the address answers, 0 — it does not',
+    probe_duration_seconds: 'How long the address took to answer',
+    probe_ssl_cert_left_days: 'Days until the certificate ends',
     host_up: '1 — host agent is online, 0 — silent',
     host_cpu_usage_percent: 'CPU usage, %',
     host_memory_usage_percent: 'Memory used, %',

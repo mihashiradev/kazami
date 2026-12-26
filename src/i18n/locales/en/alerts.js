@@ -273,6 +273,8 @@ export default {
       errors5xx: { name: '5xx error rate above 3%', summary: 'Service {service}: {value} error responses' },
       mem: { name: 'Container memory near limit', summary: '{container} on {host} uses {value} of its limit' },
       cpu: { name: 'High CPU usage' },
+      check: { name: 'Address does not answer', summary: '{check} does not answer: {target}, asked by {from}' },
+      cert: { name: 'Certificate ends soon', summary: 'The certificate of {target} has {value} days left' },
       temp: { name: 'CPU overheating' },
     },
     silences: {

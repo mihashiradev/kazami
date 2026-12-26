@@ -20,4 +20,4 @@ The answer, the questions and the fix stay in the same report. When the fix is r
 
 Security fixes are made for the latest release. Before you report, check that the problem is still there in it.
 
-How to update is described in the help: [Installing and updating the hub](src/docs/en/10-install.md).
+How to update is described in the help: [Installing and updating the hub](src/docs/en/11-install.md).

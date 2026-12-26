@@ -92,7 +92,7 @@ func TestMCP(t *testing.T) {
 		"promql_query": {"query": `container_memory_rss_bytes{container="api"}`}, "promql_range": {"query": "container_memory_rss_bytes", "from": "-10m"},
 		"find_metrics": {}, "logs_search": {"name": []string{"api"}}, "logs_histogram": {"name": "api"}, "logs_count": {"query": "| count, uniq(host) by name every auto"}, "list_hosts": {}, "get_host": {"host": "worker-01"},
 		"list_containers": {"failing": true}, "get_container": {"host": "worker-01", "name": "api"}, "container_events": {"host": "worker-01", "name": "api"},
-		"list_alerts": {}, "alert_history": {}, "search": {"text": "worker"},
+		"list_alerts": {}, "alert_history": {}, "list_checks": {}, "search": {"text": "worker"},
 	}
 	before, answers := h.contents(), map[string]string{}
 	for _, tool := range list.Tools {

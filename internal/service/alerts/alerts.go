@@ -71,7 +71,9 @@ type Service struct {
 
 	mu   sync.Mutex
 	orgs map[string]*orgState
-	rest map[string]time.Time // until when slow rules on counts are left alone
+	// hurried are organizations whose rules will be evaluated in a moment.
+	hurried map[string]bool
+	rest    map[string]time.Time // until when slow rules on counts are left alone
 
 	took     prometheus.Histogram
 	failures prometheus.Counter
@@ -112,7 +114,7 @@ func New(c *core.Core, o Options) *Service {
 	}
 	s := &Service{
 		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals,
-		lines: o.Lines, cert: o.Certificate, started: c.Now(), orgs: map[string]*orgState{},
+		lines: o.Lines, cert: o.Certificate, started: c.Now(), orgs: map[string]*orgState{}, hurried: map[string]bool{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
 		}),

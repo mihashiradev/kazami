@@ -17,6 +17,7 @@ export default {
     hosts: 'Hosts',
     services: 'Services',
     containers: 'Containers',
+    checks: 'Checks',
     alerts: 'Alerts',
     projects: 'Projects',
     sources: 'Sources',

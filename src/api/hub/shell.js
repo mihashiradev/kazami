@@ -1,6 +1,6 @@
 // @ts-check
 import { computed, ref, shallowRef, watch } from 'vue'
-import { Bell, Container, Layers, Server, UserRound, Waypoints } from 'lucide-vue-next'
+import { Bell, Container, HeartPulse, Layers, Server, UserRound, Waypoints } from 'lucide-vue-next'
 import { api } from '../client'
 import { alertList, firing } from './alertList'
 import { builtIn } from './alerting'
@@ -39,6 +39,7 @@ const KINDS = {
   host: (i) => ({ group: 'hosts', icon: Server, to: `/hosts/${encodeURIComponent(i.id)}`, subtitle: withProject(i, i.detail) }),
   service: (i) => ({ group: 'services', icon: Layers, to: `/services/${i.id}`, subtitle: withProject(i, i.host || i.detail) }),
   container: (i) => ({ group: 'containers', icon: Container, to: `/hosts/${encodeURIComponent(i.host)}/containers/${encodeURIComponent(i.id)}`, subtitle: `${i.host} · ${i.detail}` }),
+  check: (i) => ({ group: 'checks', icon: HeartPulse, to: `/checks/${i.id}`, subtitle: withProject(i, i.detail) }),
   alert: (i) => ({ group: 'alerts', icon: Bell, to: { path: '/alerts', query: { alert: i.id } }, title: builtIn(i.detail, 'name') ?? i.title, subtitle: withProject(i, i.host) }),
   project: (i) => ({ group: 'projects', badge: { letter: projects.value.find((p) => p.id === i.id)?.letter ?? i.title[0], tint: i.color }, to: `/projects/${i.id}`, subtitle: i.detail }),
   source: (i) => ({ group: 'sources', icon: Waypoints, to: `/settings/sources/${i.id}`, subtitle: i.project ? withProject(i, i.detail) : t('search.sourceUnassigned', { addr: i.detail }) }),

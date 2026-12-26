@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Uptime checks and the status page
+
+- Checks ask a site, a port, an address or a DNS record every half a minute. The list shows the state, the last 30 days, the response time and how long the certificate has left. The page of a check has the parts of the response time, 90 days and every failure with its reason.
+- The hub or any agent asks, so private addresses can be checked too. An agent asks the internet, its own machine and the networks it is connected to. `KAZAMI_CHECKS_ALLOW` on the machine allows other private networks, `off` forbids checks.
+- Two rules are on from the start, also in organizations that exist: an address does not answer, a certificate ends soon. An outage reaches people within a minute.
+- A status page is open to everybody who has the link and shows only names, states, days and times of failures.
+- Checks are in search, in Kazami AI and the MCP server, in the audit log and in metrics as `probe_*`.
+- Agents have to be updated before they can check addresses.
+
 ### Logs from files
 
 - The agent reads files with logs, by a path or a mask such as `/var/log/nginx/*.log`. Choose them in the card **Logs** on the page of the host: the agent offers the files it has found and tells about every path whether it is read and why not.

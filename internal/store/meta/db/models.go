@@ -208,6 +208,51 @@ type Channel struct {
 	LastError    string
 }
 
+type Check struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Name      string
+	Kind      string
+	Target    string
+	Options   string
+	IntervalS int64
+	HostID    *string
+	PausedAt  *int64
+	State     string
+	Since     *int64
+	LastAt    *int64
+	TookUs    int64
+	Code      string
+	Detail    string
+	Status    int64
+	CertFrom  *int64
+	CertTo    *int64
+	CreatedBy string
+	CreatedAt int64
+	UpdatedAt int64
+	VersionN  int64
+}
+
+type CheckDay struct {
+	OrgID   string
+	CheckID string
+	Day     string
+	Good    int64
+	Total   int64
+	TookUs  int64
+}
+
+type CheckIncident struct {
+	ID        int64
+	OrgID     string
+	CheckID   string
+	StartedAt int64
+	EndedAt   *int64
+	Code      string
+	Detail    string
+}
+
 type Container struct {
 	OrgID          string
 	HostID         string
@@ -324,6 +369,7 @@ type Host struct {
 	Programs          string
 	LogFiles          string
 	LogAccess         string
+	Checks            string
 }
 
 type HostAlias struct {
@@ -476,6 +522,7 @@ type Org struct {
 	SyslogUnknown   bool
 	DashboardsReady bool
 	Workloads       string
+	ChecksReady     bool
 }
 
 type OrgMember struct {
@@ -727,6 +774,26 @@ type SsoSetting struct {
 type SsoUsed struct {
 	IDHash    []byte
 	ExpiresAt int64
+}
+
+type StatusPage struct {
+	OrgID     string
+	ID        string
+	Slug      string
+	Title     string
+	Text      string
+	Enabled   bool
+	CreatedAt int64
+	UpdatedAt int64
+	VersionN  int64
+}
+
+type StatusPageCheck struct {
+	OrgID    string
+	PageID   string
+	CheckID  string
+	Position int64
+	Name     string
 }
 
 type User struct {

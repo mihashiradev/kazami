@@ -34,6 +34,7 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
 | **Logs** | Containers, system journals, files and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
 | **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
+| **Uptime checks** | Sites, ports, ping, DNS and the end of certificates, asked by the hub or by an agent inside your network. Ready-made alerts and an open status page | ✅ |
 | **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
 | **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
 | **Kazami AI** | An assistant that looks at the same data, shows what it has looked at and changes nothing. Works with your key from Anthropic, OpenAI or Google, or with your own model server | ✅ |
@@ -96,7 +97,7 @@ Add other machines in **Hosts → Add host**: the wizard gives you one command f
 > There is no release to download before 1.0. Until then build the images and run the script from the sources:
 > `make image agent-image && sudo KAZAMI_HUB_IMAGE=kazami-hub:dev KAZAMI_AGENT_IMAGE=kazami-agent:dev sh deploy/install.sh`
 
-Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/10-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
+Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/11-install.md), [Українська](src/docs/uk/10-install.md), [Русский](src/docs/ru/10-install.md). The same pages are in the hub under **Help**.
 
 ## Develop
 

@@ -23,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/ai"
 	"github.com/mihashiradev/kazami/internal/service/alerts"
 	"github.com/mihashiradev/kazami/internal/service/auth"
+	"github.com/mihashiradev/kazami/internal/service/checks"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
@@ -124,15 +125,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	logEngine := logs.NewEngine()
 	telemetrySvc, bus := telemetry.New(c, logEngine, memory), live.New()
 	hostsSvc := hosts.New(c, telemetrySvc, bus)
-	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Logs: logEngine, Bus: bus, Meter: telemetrySvc.Meter})
+	var alertsSvc *alerts.Service
+	checksSvc := checks.New(c, bus, func(org string) { alertsSvc.Hurry(org) })
+	ingestSvc := ingest.New(c, ingest.Options{TrustedProxies: cfg.TrustedProxies, Registry: registry, Memory: memory, Hosts: hostsSvc, Checks: checksSvc, Logs: logEngine, Bus: bus, Meter: telemetrySvc.Meter})
 	last = ingestSvc.WriteCounts // the lines of the last seconds are in the logs, so the metrics must know them too
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
-	alertsSvc := alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
+	alertsSvc = alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
-	searchSvc := search.New(c, alertsSvc, dashboardsSvc, hostsSvc)
-	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Search: searchSvc})
+	searchSvc := search.New(c, alertsSvc, dashboardsSvc, hostsSvc, checksSvc)
+	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Checks: checksSvc, Search: searchSvc})
 	if err := errors.Join(telemetrySvc.Prepare(ctx), alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {
 		return err
 	}
@@ -148,6 +151,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 		Org:            orgSvc,
 		Instance:       instanceSvc,
 		Hosts:          hostsSvc,
+		Checks:         checksSvc,
 		Alerts:         alertsSvc,
 		Notify:         notifySvc,
 		Ingest:         ingestSvc,
@@ -202,6 +206,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	sup.Go("hosts", hostsSvc.Run)
 	sup.Go("count-log-lines", ingestSvc.RunCounts)
 	sup.Go("scrape", ingestSvc.RunScrapes)
+	sup.Go("checks", checksSvc.Run)
 	if udp, tcp := ls.syslog(ctx, cfg.SyslogAddr); udp != nil || tcp != nil {
 		sup.Go("syslog", func(ctx context.Context) error { return ingestSvc.ServeSyslog(ctx, udp, tcp) })
 	}

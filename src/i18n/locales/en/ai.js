@@ -237,6 +237,7 @@ export default {
     container: 'Container',
     events: 'Events',
     alerts: 'Active alerts',
+    checks: 'Checks',
     history: 'Alert history',
     search: 'Search',
     chart: 'Chart',

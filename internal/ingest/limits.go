@@ -72,7 +72,7 @@ var (
 		histogram := shapes(map[int]*shape{8: leaf, 11: leaf})
 		return shapes(map[int]*shape{1: shapes(map[int]*shape{1: leaf, 2: leaf, 3: shapes(map[int]*shape{1: leaf}), 4: histogram}), 3: leaf})
 	}()
-	reportShape = shapes(map[int]*shape{5: leaf, 6: shapes(map[int]*shape{15: leaf}), 7: shapes(map[int]*shape{6: leaf}), 8: leaf})
+	reportShape = shapes(map[int]*shape{5: leaf, 6: shapes(map[int]*shape{15: leaf}), 7: shapes(map[int]*shape{6: leaf}), 8: leaf, 10: leaf})
 )
 
 // checkProto counts the messages inside of a message and refuses too many of them.

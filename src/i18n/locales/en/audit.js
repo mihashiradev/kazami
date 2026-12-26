@@ -27,6 +27,7 @@ export default {
     projects: 'Projects',
     sources: 'Sources and hosts',
     containers: 'Containers',
+    checks: 'Checks and status pages',
     alerts: 'Alerts and notifications',
     dashboards: 'Dashboards',
     settings: 'Settings',

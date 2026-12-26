@@ -6,6 +6,8 @@ import { useAlerting } from '@backend/alerting'
 import { useSources } from './sources'
 import { useDashboards } from './dashboards'
 import { useServices } from './services'
+import { useChecks } from './checks'
+import { KINDS } from '@/lib/checks'
 import { iconOf, typeLabel } from '@/lib/services'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
 import { useProjectScope } from '@/composables/useProjectScope'
@@ -123,10 +125,15 @@ const serviceItems = () =>
     keywords: s.stack,
   }))
 
+const checkItems = () =>
+  useChecks().rows.value.map((c) => ({
+    id: `check:${c.id}`, group: 'checks', title: c.name, subtitle: `${c.project.name} · ${c.target}`, to: `/checks/${c.id}`, icon: KINDS[c.kind].icon, status: c.dot, keywords: c.host,
+  }))
+
 /** Before a query is typed: hosts that need attention */
 export function useSearchItems(query) {
   return {
-    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...serviceItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
+    items: computed(() => (query.value.trim() ? matching([...dashboardItems(), ...serviceItems(), ...checkItems(), ...INDEX], query.value) : INDEX.filter((it) => it.group === 'hosts' && it.status !== 'ok'))),
     busy: ref(false),
     failed: ref(''),
   }

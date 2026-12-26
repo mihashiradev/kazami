@@ -5,7 +5,7 @@
 #
 # Run it again to update: the key and the data stay, only the images change.
 # Everything it creates is in one directory (/opt/kazami) and in two Docker volumes.
-# The same steps by hand are in the help: src/docs/en/10-install.md.
+# The same steps by hand are in the help: src/docs/en/11-install.md.
 set -eu
 
 usage='Usage: install.sh [options]
@@ -128,7 +128,7 @@ check_system() {
     ! taken "$port" || fail "port $port is taken by another program" \
       "The hub needs 80 and 443 to get a certificate." \
       "If this is a web server, put the hub behind it: see \"Your own proxy\" in" \
-      "https://github.com/mihashiradev/kazami/blob/main/src/docs/en/10-install.md"
+      "https://github.com/mihashiradev/kazami/blob/main/src/docs/en/11-install.md"
   done
 }
 
@@ -219,7 +219,9 @@ services:
       KAZAMI_HUB_CONNECT: 127.0.0.1:443
       KAZAMI_HUB_PIN: \${KAZAMI_HUB_PIN:-}
       # Other folders with logs, set it in .env: KAZAMI_LOGS_ALLOW=/srv/shop/logs,/opt/app/logs
-      KAZAMI_LOGS_ALLOW: \${KAZAMI_LOGS_ALLOW:-}$health$control
+      KAZAMI_LOGS_ALLOW: \${KAZAMI_LOGS_ALLOW:-}
+      # Other private networks the agent may ask for checks, set it in .env: KAZAMI_CHECKS_ALLOW=10.0.5.0/24
+      KAZAMI_CHECKS_ALLOW: \${KAZAMI_CHECKS_ALLOW:-}$health$control
     volumes:
       - /:/host:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
