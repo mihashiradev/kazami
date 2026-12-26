@@ -30,6 +30,7 @@ const (
 const (
 	Host      = "host"
 	Container = "container"
+	Program   = "service"
 	Alert     = "alert"
 	Dashboard = "dashboard"
 	Source    = "source"
@@ -39,11 +40,11 @@ const (
 
 // Item is something that has been found.
 type Item struct {
-	Kind    string  `json:"kind" enum:"host,container,alert,dashboard,source,project,user"`
+	Kind    string  `json:"kind" enum:"host,service,container,alert,dashboard,source,project,user"`
 	ID      string  `json:"id" description:"The id; the name for a host and a container"`
 	Title   string  `json:"title"`
 	Detail  string  `json:"detail" description:"OS, image, address, tags or e-mail"`
-	Host    string  `json:"host" description:"For a container and an alert"`
+	Host    string  `json:"host" description:"For a container and an alert; all hosts of a service"`
 	Project *string `json:"project"`
 	State   string  `json:"state" enum:",ok,warn,crit,off" description:"Empty if the thing has no state"`
 	Icon    string  `json:"icon" description:"Of a dashboard"`
@@ -55,10 +56,13 @@ type Service struct {
 	*core.Core
 	alerts     *alerts.Service
 	dashboards *dashboards.Service
+	hosts      *hosts.Service
 }
 
 // New makes the service.
-func New(c *core.Core, a *alerts.Service, d *dashboards.Service) *Service { return &Service{c, a, d} }
+func New(c *core.Core, a *alerts.Service, d *dashboards.Service, h *hosts.Service) *Service {
+	return &Service{c, a, d, h}
+}
 
 // words makes texts comparable: the case and the Russian letter "ё" do not matter.
 func words(text string) string { return strings.ReplaceAll(strings.ToLower(text), "ё", "е") }
@@ -121,7 +125,7 @@ func (s *Service) Find(ctx context.Context, who *core.Identity, m *core.Membersh
 	f.tokens = strings.Fields(f.query)
 	kinds := []func(context.Context, *finder, *core.Identity, *core.Membership) error{s.fleet, s.findAlerts}
 	if f.query != "" {
-		kinds = append(kinds, s.findDashboards, s.findProjects, s.findSources, s.findUsers)
+		kinds = append(kinds, s.findPrograms, s.findDashboards, s.findProjects, s.findSources, s.findUsers)
 	}
 	for _, find := range kinds {
 		if err := denied(find(ctx, f, who, m)); err != nil {
@@ -129,7 +133,7 @@ func (s *Service) Find(ctx context.Context, who *core.Identity, m *core.Membersh
 		}
 	}
 	out := []Item{}
-	for _, kind := range []string{Dashboard, Host, Container, Alert, Project, Source, User} {
+	for _, kind := range []string{Dashboard, Host, Program, Container, Alert, Project, Source, User} {
 		list := f.kinds[kind]
 		slices.SortStableFunc(list, func(a, b found) int { return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.Title, b.Title)) })
 		for _, one := range list[:min(len(list), limit)] {
@@ -170,6 +174,26 @@ func (s *Service) fleet(ctx context.Context, f *finder, _ *core.Identity, m *cor
 			continue
 		}
 		f.add(Item{Kind: Container, ID: c.Name, Title: c.Name, Detail: c.Image, Host: h.Name, Project: h.ProjectID, State: containerState(h, c)}, c.ComposeProject, c.ComposeService)
+	}
+	return nil
+}
+
+func (s *Service) findPrograms(ctx context.Context, f *finder, _ *core.Identity, m *core.Membership) error {
+	list, err := s.hosts.ProgramList(ctx, m)
+	if err != nil {
+		return err
+	}
+	for _, p := range list {
+		state := "ok"
+		switch p.State {
+		case hosts.StateSilent, hosts.StateStopped:
+			state = "off"
+		case hosts.StatePartial:
+			state = "warn"
+		case hosts.StateDown:
+			state = "crit"
+		}
+		f.add(Item{Kind: Program, ID: p.ID, Title: p.Name, Detail: strings.Join(p.Images, ", "), Host: strings.Join(p.Hosts, ", "), Project: p.Project, State: state}, p.Stack)
 	}
 	return nil
 }

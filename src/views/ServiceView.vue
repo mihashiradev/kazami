@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plug, ScrollText } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
-import { join, split, useServicePage } from '@backend/services'
+import { ConnectModal, join, split, unlink, useServicePage } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -15,12 +15,13 @@ import UiSwitch from '@/components/ui/UiSwitch.vue'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
 import FleetContainersTable from '@/components/containers/FleetContainersTable.vue'
 import LogViewer from '@/components/hosts/LogViewer.vue'
-import ConnectModal from '@/components/services/ConnectModal.vue'
 import PageSplit from '@/components/aside/PageSplit.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import ServiceAside from '@/components/services/ServiceAside.vue'
+import LinkModal from '@/components/services/LinkModal.vue'
 import ServiceErrors from '@/components/services/ServiceErrors.vue'
 import ServiceLinks from '@/components/services/ServiceLinks.vue'
+import { useAction } from '@/composables/useAction'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
@@ -35,7 +36,9 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, s, twins, hosts, source, lanes, states, incident, events, frequent, neighbours, rules, setRule, points } = useServicePage(() => route.params.id)
+const { state, failed, renamed, s, twins, canJoin, canLink, hosts, sources, drawn, lanes, states, incident, events, frequent, logQuery, neighbours, rules, setRule, points } = useServicePage(() => route.params.id)
+// Merged or split while the page was closed: old links lead to the new address
+watch(renamed, (id) => id && router.replace({ params: { id }, query: route.query }))
 const crumbs = [{ label: t('services.list.title'), to: '/services' }]
 
 const tabs = computed(() => [
@@ -43,7 +46,7 @@ const tabs = computed(() => [
   // A single container is visible anyway, in "Made of"
   ...(s.value.total > 1 ? [{ value: 'containers', label: t(s.value.origin === 'otlp' ? 'services.page.tabInstances' : 'services.page.tabContainers', { n: s.value.total }) }] : []),
   { value: 'logs', label: t('services.page.tabLogs') },
-  { value: 'rules', label: t('services.page.tabRules', { n: rules.value.length }) },
+  ...(rules.value ? [{ value: 'rules', label: t('services.page.tabRules', { n: rules.value.length }) }] : []),
 ])
 const tab = computed({
   get: () => (tabs.value.some((x) => x.value === route.query.tab) ? route.query.tab : 'summary'),
@@ -67,10 +70,19 @@ const container = computed(() => s.value.containers.find((c) => c.id === picked.
 const containerOptions = computed(() => s.value.containers.map((c) => ({ value: c.id, label: `${c.host} · ${c.name}` })))
 watch(() => route.params.id, () => (picked.value = ''))
 
+// Few charts, the details on the right are taller: even out the columns so that no hole is left on the left
+const short = computed(() => lanes.value.reduce((n, g) => n + g.lanes.length, 0) < 5)
+
 const connecting = ref(false)
 const allOn = computed(() => rules.value.every((r) => r.on))
 const enableAll = () => rules.value.forEach((r) => setRule(r.key, true))
-const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.id }))
+
+const { busy, error, run } = useAction()
+const linking = ref(false)
+async function regroup() {
+  const id = await run(() => (s.value.joined ? split(s.value) : join(s.value)))
+  if (id) router.replace(`/services/${id}`)
+}
 </script>
 
 <template>
@@ -78,13 +90,14 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
     <Controls class="hide-sm" />
   </PageTopBar>
 
+  <p v-if="failed" class="svc-failed" role="alert">{{ failed }}</p>
   <div v-if="state === 'missing'" class="svc svc--missing">
     <h1>{{ t('services.page.notFound') }}</h1>
     <p>{{ t('services.page.notFoundText') }}</p>
     <UiButton as="RouterLink" to="/services" variant="primary">{{ t('services.page.allServices') }}</UiButton>
   </div>
 
-  <div v-else :key="s.id" class="svc">
+  <div v-else-if="s && state === 'ready'" :key="s.id" class="svc">
     <header class="svc__head">
       <div class="svc__title">
         <UiStatusDot :status="s.dot" />
@@ -112,7 +125,7 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
     <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" class="svc__tabs" />
 
     <template v-if="tab === 'summary'">
-      <section v-if="s.metrics === 'off'" class="svc__offer">
+      <section v-if="ConnectModal && s.metrics === 'off'" class="svc__offer">
         <div>
           <h2>{{ t('services.offer.title', { type: typeLabel(s) }) }}</h2>
           <p>{{ t('services.offer.text') }}</p>
@@ -120,16 +133,18 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
         <UiButton variant="primary" @click="connecting = true"><Plug />{{ t('services.offer.action') }}</UiButton>
       </section>
 
-      <PageSplit>
+      <PageSplit :fill="short">
         <TimelinePanel v-if="lanes.length || states.length" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'" />
-        <ServiceErrors :lines="frequent" :query="logQuery" />
+        <p v-else-if="drawn" class="svc__none">{{ t(s.origin === 'otlp' ? 'services.page.noRequests' : 'services.page.noCharts') }}</p>
+        <ServiceErrors v-if="frequent" :lines="frequent" :query="logQuery" />
         <template #side>
           <ServiceAside :service="s" :events="events" :neighbours="neighbours">
-            <ServiceLinks :service="s" :hosts="hosts" :source="source" @containers="tab = 'containers'" />
+            <ServiceLinks :service="s" :hosts="hosts" :sources="sources" :can-link="canLink" @containers="tab = 'containers'" @link="linking = true" @unlink="run(() => unlink($event))" />
             <p v-if="twins || s.joined" class="svc__same">
               {{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}
-              <UiButton variant="ghost" size="sm" @click="router.replace(`/services/${s.joined ? split(s) : join(s)}`)">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
+              <UiButton v-if="canJoin" variant="ghost" size="sm" :disabled="busy" @click="regroup">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
             </p>
+            <p v-if="error" class="svc__error" role="alert">{{ error }}</p>
           </ServiceAside>
         </template>
       </PageSplit>
@@ -171,7 +186,8 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
       <p v-if="s.metrics === 'off'" class="svc__note">{{ t('services.rules.more', { type: typeLabel(s) }) }}</p>
     </section>
 
-    <ConnectModal v-model:open="connecting" :service="s" />
+    <ConnectModal v-if="ConnectModal" v-model:open="connecting" :service="s" />
+    <LinkModal v-if="s.origin === 'otlp'" v-model:open="linking" :service="s" />
   </div>
 </template>
 
@@ -179,6 +195,29 @@ const logQuery = computed(() => ({ name: s.value.name, project: s.value.project.
 .svc {
   container-type: inline-size;
   padding: 30px clamp(28px, 3vw, 56px) 96px;
+}
+
+.svc-failed,
+.svc__error {
+  color: var(--crit-text);
+}
+
+.svc-failed {
+  padding: 20px clamp(28px, 3vw, 56px) 0;
+}
+
+.svc__error {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.svc__none {
+  padding: 28px 24px;
+  border-radius: var(--radius-card);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-slate-gray);
+  background: var(--surface-card-mist);
 }
 
 .svc--missing {

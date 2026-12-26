@@ -94,6 +94,24 @@ type Row struct {
 	Shared []Attr
 }
 
+// Program tells which service has written the line, and its project of Compose or stack of Swarm.
+func (r *Row) Program() (service, compose string) {
+	switch r.Type {
+	case Program:
+		return r.Name, ""
+	case Container:
+		for _, a := range r.Shared {
+			switch a.Name {
+			case "service":
+				service = a.Value
+			case "compose":
+				compose = a.Value
+			}
+		}
+	}
+	return service, compose
+}
+
 // Reserved reports whether an attribute would hide a field of the hub.
 func Reserved(name string) bool {
 	switch name {

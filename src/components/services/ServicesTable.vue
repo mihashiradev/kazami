@@ -1,5 +1,5 @@
 <script setup>
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { ChevronDown, ChevronRight, Plug } from 'lucide-vue-next'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
@@ -21,17 +21,20 @@ const toggled = reactive({}) // group key → whether it is open, if the person 
 const isOpen = (g) => toggled[g.key] ?? (props.expand || !g.folded)
 const toggle = (g) => (toggled[g.key] = !isOpen(g))
 
+// No service has its own readings or failures, so the column would be empty
+const hasMain = computed(() => props.groups.some((g) => g.rows.some((s) => s.main.length || s.reason || s.metrics === 'off')))
+
 const under = (s) => [s.stack, s.versions.join(', ') || typeLabel(s)].filter(Boolean).join(' · ')
 const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? t('services.hosts', s.hosts.length) : 'OTLP') : s.hosts.join(', '))
 </script>
 
 <template>
-  <div class="st" role="table" :aria-label="t('services.list.title')">
+  <div class="st" :class="{ 'no-main': !hasMain }" role="table" :aria-label="t('services.list.title')">
     <div class="st-row st-head" role="row">
       <span role="columnheader">{{ t('services.col.service') }}</span>
       <span role="columnheader" class="col-where">{{ t('services.col.where') }}</span>
       <span role="columnheader">{{ t('services.col.state') }}</span>
-      <span role="columnheader" class="col-main">{{ t('services.col.main') }}</span>
+      <span v-if="hasMain" role="columnheader" class="col-main">{{ t('services.col.main') }}</span>
       <span role="columnheader" class="is-num">{{ t('services.col.cpu') }}</span>
       <span role="columnheader" class="is-num">{{ t('services.col.memory') }}</span>
       <span />
@@ -64,7 +67,7 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
             <UiBadge :tone="s.tone">{{ s.label }}</UiBadge>
             <small v-if="s.total > 1" class="tnum">{{ s.origin === 'otlp' ? t('services.instancesN', s.total) : t('services.running', { n: s.running, total: s.total }) }}</small>
           </span>
-          <span class="st-main col-main" role="cell">
+          <span v-if="hasMain" class="st-main col-main" role="cell">
             <template v-if="s.main.length">
               <span v-for="m in s.main.slice(0, 2)" :key="m.key">
                 <b class="tnum" :class="`is-${m.level ?? 'ok'}`">{{ m.value }}<template v-if="m.unit">{{ m.unit.startsWith('/') ? '' : ' ' }}{{ m.unit }}</template></b>
@@ -99,6 +102,10 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
   align-items: center;
   gap: 16px;
   padding: 0 12px;
+}
+
+.no-main .st-row {
+  grid-template-columns: minmax(200px, 1.6fr) minmax(130px, 1fr) minmax(120px, 0.6fr) 90px 90px 16px;
 }
 
 .st-head {
@@ -276,6 +283,10 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
     gap: 12px;
   }
 
+  .no-main .st-row {
+    grid-template-columns: minmax(0, 1fr) 112px 60px 72px 16px;
+  }
+
   /* There is no host column, and it is the only thing that tells identical services apart */
   .st-host {
     display: inline;
@@ -291,7 +302,8 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
     display: none;
   }
 
-  .st-row {
+  .st-row,
+  .no-main .st-row {
     grid-template-columns: minmax(0, 1fr) auto 14px;
     row-gap: 8px;
     padding: 10px 8px;

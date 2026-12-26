@@ -19,6 +19,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/platform/id"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/service/hosts"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -29,7 +30,7 @@ import (
 
 const (
 	// Stale is how long a source may be silent before it has a problem.
-	Stale = 10 * time.Minute
+	Stale = hosts.SourceSilence
 
 	maxTags     = 8
 	maxRules    = 50
@@ -678,7 +679,7 @@ func (s *Service) onHost(ctx context.Context, q *db.Queries, m *core.Membership,
 		}
 		group := ""
 		for _, c := range list {
-			own := ingest.GroupOf(c.Name, c.ComposeProject, c.ComposeService)
+			own := agentproto.GroupOf(c.Name, c.ComposeProject, c.ComposeService)
 			if c.RemovedAt == nil && (c.Name == in.Container || own == in.Container) {
 				group = own
 				break

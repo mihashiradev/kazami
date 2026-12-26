@@ -78,5 +78,14 @@ const (
 // containers cannot have it.
 const ServiceSeparator = "/"
 
+// GroupOf is what a container is called as a target and as a service: "project/service" if it belongs
+// to a service, because its other containers are the same program. Otherwise it is its name.
+func GroupOf(name, project, service string) string {
+	if service != "" {
+		return project + ServiceSeparator + service
+	}
+	return name
+}
+
 // ScrapePath is where metrics are if nobody tells another path.
 const ScrapePath = "/metrics"

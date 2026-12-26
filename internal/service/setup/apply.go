@@ -16,6 +16,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/auth"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/dashboards"
+	"github.com/mihashiradev/kazami/internal/service/org"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 )
 
@@ -58,7 +59,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 		}
 		if err := q.CreateOrg(ctx, db.CreateOrgParams{
 			ID: orgID, Slug: in.Org.Slug, Name: in.Org.Name, Tint: "blue", WeekStart: 1, Timezone: in.Org.Timezone, TimeFormat: in.Org.TimeFormat,
-			ContactEmail: in.Owner.Email, CreatedAt: ms, UpdatedAt: ms,
+			ContactEmail: in.Owner.Email, Workloads: org.WorkloadServices, CreatedAt: ms, UpdatedAt: ms,
 		}); err != nil {
 			return err
 		}

@@ -46,7 +46,7 @@ In Docker Swarm use `labels` of the service itself, not `deploy.labels`. Remove 
 
 ### Labels of the metrics
 
-Kazami sets `host`, `job` and `instance`, and for containers also `container` and `service`. If the program sends its own label with such a name, it becomes `exported_host`, `exported_service` and so on.
+Kazami sets `host`, `job` and `instance`, and for containers also `container` and `service`. The label `service` is the name of the service. The load of containers, logs and OTLP data have it too, so it is handy for charts and rules. If the program sends its own label with such a name, it becomes `exported_host`, `exported_service` and so on.
 
 The metric `up` is 1 if the scrape worked and 0 if it did not. The ready rule **Program gives no metrics** watches it. In organizations created earlier, add it from the template when you create a rule.
 

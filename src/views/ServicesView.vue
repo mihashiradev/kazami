@@ -3,12 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
-import { useServices } from '@backend/services'
+import { ConnectModal, useServices } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import ContainersHint from '@/components/services/ContainersHint.vue'
-import ConnectModal from '@/components/services/ConnectModal.vue'
 import ServicesPanel from '@/components/services/ServicesPanel.vue'
 import { useProjectScope } from '@/composables/useProjectScope'
 import { isProblem } from '@/lib/services'
@@ -35,7 +34,7 @@ const adding = ref(false)
 <template>
   <PageTopBar :title="t('services.list.title')">
     <Controls class="hide-sm" />
-    <UiButton variant="primary" size="sm" @click="adding = true">
+    <UiButton v-if="ConnectModal" variant="primary" size="sm" @click="adding = true">
       <Plus />
       <span class="hide-sm">{{ t('services.list.add') }}</span>
     </UiButton>
@@ -52,9 +51,9 @@ const adding = ref(false)
     <ContainersHint :services="every" />
     <ScopeEmpty v-if="every.length && !rows.length" />
     <ServicesPanel v-else v-model:state="state" :project="project?.id">
-      <template #empty><UiButton variant="primary" @click="adding = true"><Plus />{{ t('services.list.add') }}</UiButton></template>
+      <template v-if="ConnectModal" #empty><UiButton variant="primary" @click="adding = true"><Plus />{{ t('services.list.add') }}</UiButton></template>
     </ServicesPanel>
-    <ConnectModal v-model:open="adding" />
+    <ConnectModal v-if="ConnectModal" v-model:open="adding" />
   </div>
 </template>
 

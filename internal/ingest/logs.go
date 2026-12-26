@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -67,7 +68,7 @@ type batchState struct {
 
 type countKey struct {
 	logs.Source
-	level string
+	service, compose, level string
 }
 
 // lineCount is the counter of one series of MetricLines.
@@ -159,9 +160,9 @@ func sourceOf(res pcommon.Map, host string) (logs.Source, attrList, bool) {
 		case logs.Container:
 			common.add("image", attribute(res, "container.image.name"))
 			common.add("compose", attribute(res, "compose.project"))
-			common.add("service", attribute(res, "compose.service"))
-			common.add("container_id", clip(attribute(res, "container.id"), 12))
 			name := clip(attribute(res, "container.name"), maxSource)
+			common.add("service", cmp.Or(attribute(res, "compose.service"), name)) // a container alone is a service too
+			common.add("container_id", clip(attribute(res, "container.id"), 12))
 			return logs.Source{Type: logs.Container, Host: host, Name: name}, common, name != ""
 		case logs.System:
 			return logs.Source{Type: logs.System, Host: host, Name: logs.Journal}, common, true
@@ -365,7 +366,8 @@ func (s *Service) addCounts(k *key, rows []logs.Row) {
 	}
 	of.project = k.project
 	for _, r := range rows {
-		at := countKey{r.Source, r.Level}
+		at := countKey{Source: r.Source, level: r.Level}
+		at.service, at.compose = r.Program()
 		c := of.by[at]
 		if c == nil {
 			c = &lineCount{}
@@ -442,6 +444,12 @@ func (s *Service) WriteCounts(ctx context.Context) {
 func countLabels(project string, at countKey) labels.Labels {
 	ls := []labels.Label{
 		{Name: "__name__", Value: MetricLines}, {Name: "source", Value: at.Name}, {Name: "type", Value: at.Type}, {Name: "level", Value: at.level},
+	}
+	if at.service != "" {
+		ls = append(ls, labels.Label{Name: metrics.ServiceLabel, Value: at.service})
+	}
+	if at.compose != "" {
+		ls = append(ls, labels.Label{Name: "compose", Value: at.compose})
 	}
 	if at.Host != "" {
 		ls = append(ls, labels.Label{Name: metrics.HostLabel, Value: at.Host})

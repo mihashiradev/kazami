@@ -129,7 +129,7 @@ func TestLogsOfAgent(t *testing.T) {
 	line := page.at("lines").([]any)[0].(m)
 	require.Equal(t, at.Add(time.Millisecond).UTC().Format(time.RFC3339Nano), line["time"])
 	want := m{"id": "B1-1", "level": "error", "message": "Connection refused by db", "type": "container", "host": "web-01", "name": "api", "project": shop,
-		"attrs": m{"image": "app/api:1", "compose": "shop"}, "traceId": ""}
+		"attrs": m{"image": "app/api:1", "compose": "shop", "service": "api"}, "traceId": ""}
 	for k, v := range want {
 		require.Equal(t, v, line[k], k)
 	}

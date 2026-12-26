@@ -271,7 +271,7 @@ func (c *Collector) one(ctx context.Context, t *agentproto.ScrapeTarget, p place
 	return n, err
 }
 
-var ownLabels = promtext.Exported("job", "instance", "container", "service")
+var ownLabels = promtext.Exported("job", "instance", "container", "service", "compose")
 
 // fetch reads an address and encodes the answer for the hub. Nothing of a broken answer is sent.
 func (c *Collector) fetch(ctx context.Context, t *agentproto.ScrapeTarget, p place, at time.Time, meta bool) (int, [][]byte, error) {

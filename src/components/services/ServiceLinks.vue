@@ -1,8 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { Bot, Container, Server, Waypoints } from 'lucide-vue-next'
+import { Bot, Container, Server, Unlink, Waypoints } from 'lucide-vue-next'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { SOURCE_STATUS } from '@/lib/sources'
 import { typeLabel } from '@/lib/services'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
@@ -12,12 +11,14 @@ import { t } from '@/i18n'
 const props = defineProps({
   service: { type: Object, required: true },
   hosts: { type: Array, required: true },
-  source: { type: Object, default: null },
+  sources: { type: Array, default: () => [] }, // [{ id, name, dot, kind }]
+  canLink: { type: Boolean, default: false },
 })
-defineEmits(['containers'])
+defineEmits(['containers', 'link', 'unlink'])
 
 const MAX = 4
 const containers = computed(() => props.service.containers)
+const note = (s) => (s.kind === 'typed' ? t('services.page.typedNote', { type: typeLabel(props.service) }) : t(`services.page.${s.kind}Note`))
 const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.cpu)} % · ${t('hosts.chart.disk')} ${num(h.disk)} %`)
 </script>
 
@@ -42,18 +43,19 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         </li>
         <li v-if="containers.length > MAX"><button type="button" @click="$emit('containers')">{{ t('charts.timeline.more', { n: containers.length - MAX }) }}</button></li>
       </ul>
-      <p v-else>{{ service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
+      <template v-else>
+        <p>{{ service.origin === 'otlp' ? t('services.page.unknownContainers') : t('services.page.noContainers') }}</p>
+        <button v-if="service.origin === 'otlp' && canLink" type="button" class="sl__act" @click="$emit('link')">{{ t('services.link.open') }}</button>
+      </template>
     </div>
 
     <div>
       <h3><Waypoints :size="14" />{{ t('services.page.linkSources') }}</h3>
       <ul>
         <li v-if="service.origin !== 'otlp'" class="sl__plain"><Bot :size="14" /><b>{{ t('services.page.agent') }}</b><small>{{ t('services.page.agentNote') }}</small></li>
-        <li v-if="source">
-          <RouterLink :to="`/settings/sources/${source.id}`">
-            <UiStatusDot :status="SOURCE_STATUS[source.status].dot" /><b>{{ source.name }}</b>
-            <small>{{ service.origin === 'otlp' ? t('services.page.otlpNote') : t('services.page.typedNote', { type: typeLabel(service) }) }}</small>
-          </RouterLink>
+        <li v-for="s in sources" :key="s.id" class="sl__source">
+          <RouterLink :to="`/settings/sources/${s.id}`"><UiStatusDot :status="s.dot" /><b>{{ s.name }}</b><small>{{ note(s) }}</small></RouterLink>
+          <button v-if="canLink && s.kind === 'otlp' && service.origin !== 'otlp'" type="button" class="sl__cut" :title="t('services.link.cut')" :aria-label="t('services.link.cut')" @click="$emit('unlink', s)"><Unlink :size="14" /></button>
         </li>
       </ul>
     </div>
@@ -63,6 +65,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
 <style scoped>
 .sl {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -120,6 +123,30 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.sl .sl__act {
+  width: auto;
+  margin: 2px 10px 4px;
+  color: var(--color-ink-soft);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.sl__source {
+  display: flex;
+  align-items: center;
+}
+
+.sl__source a {
+  flex: 1;
+  min-width: 0;
+}
+
+.sl .sl__cut {
+  flex: none;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
 }
 
 .sl small {

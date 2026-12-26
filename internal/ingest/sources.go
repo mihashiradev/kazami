@@ -23,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // Kinds of sources.
@@ -169,6 +170,9 @@ func (s *Service) source(ctx context.Context, org, project, keyID, kind, identit
 		if err != nil {
 			return nil, err
 		}
+		if kind == KindOTLP {
+			s.link(ctx, row.Source, seen.Resource)
+		}
 		return sourceOfRow(row.Source, row.StoreID, now)
 	}
 	src, err := find()
@@ -209,6 +213,51 @@ func (s *Service) source(ctx context.Context, org, project, keyID, kind, identit
 	}
 	s.src.mu.Unlock()
 	return src, nil
+}
+
+// shortID is how many characters of the id of a container Docker shows, and gives as its name.
+const shortID = 12
+
+// containerID finds the id of the container of a program in the attributes of its resource. Without
+// container.id the name of the host tells it, unless the owner has chosen another name.
+func containerID(resource map[string]string) string {
+	for _, v := range []string{resource["container.id"], resource[attrHost]} {
+		if len(v) >= shortID && strings.Trim(v, "0123456789abcdef") == "" {
+			return v[:shortID]
+		}
+	}
+	return ""
+}
+
+// link finds the containers of a program that sends its data itself. The first ones stay while they
+// exist: the same program may work in two places. A choice of a person stays forever.
+func (s *Service) link(ctx context.Context, r db.Source, resource map[string]string) {
+	short := containerID(resource)
+	if short == "" || r.Linked || r.ProjectID == nil {
+		return
+	}
+	err := func() error {
+		q := s.Store.Read()
+		if r.HostID != nil {
+			if ok, err := q.HasContainerGroup(ctx, db.HasContainerGroupParams{OrgID: r.OrgID, HostID: *r.HostID, Name: r.Container}); ok || err != nil {
+				return err
+			}
+		}
+		c, err := q.FindDockerContainer(ctx, db.FindDockerContainerParams{OrgID: r.OrgID, ProjectID: r.ProjectID, ShortID: short})
+		if meta.NotFound(err) {
+			return nil // no agent there, or it has not told about the container yet
+		}
+		if err != nil {
+			return err
+		}
+		defer s.publish(r.OrgID)
+		return s.Store.Tx(ctx, func(q *db.Queries) error {
+			return q.LinkSource(ctx, db.LinkSourceParams{HostID: &c.HostID, Container: agentproto.GroupOf(c.Name, c.ComposeProject, c.ComposeService), OrgID: r.OrgID, ID: r.ID})
+		})
+	}()
+	if err != nil && ctx.Err() == nil {
+		s.Log.WarnContext(ctx, "the containers of a source are not found", "error", err)
+	}
 }
 
 var errTooManySources = errors.New("the organization has too many sources; delete those that are not needed")

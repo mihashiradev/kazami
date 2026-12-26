@@ -28,14 +28,6 @@ const (
 	maxTargetDetail = 200
 )
 
-// GroupOf is what a container is called as a target: "project/service" if it belongs to a service.
-func GroupOf(name, project, service string) string {
-	if service != "" {
-		return project + agentproto.ServiceSeparator + service
-	}
-	return name
-}
-
 // TargetHost is the name of a target in its address: only people see it, the agent finds the
 // container itself.
 func TargetHost(group string) string {
@@ -52,7 +44,7 @@ func labeled(list []*agentproto.Container) []labeledTarget {
 		if c.GetScrapePort() == 0 || c.GetScrapePort() > 65535 {
 			continue
 		}
-		group := GroupOf(c.GetName(), c.GetComposeProject(), c.GetComposeService())
+		group := agentproto.GroupOf(c.GetName(), c.GetComposeProject(), c.GetComposeService())
 		if group == "" || !utf8.ValidString(group) || len(group) > 300 || slices.ContainsFunc(out, func(t labeledTarget) bool { return t.group == group }) {
 			continue
 		}

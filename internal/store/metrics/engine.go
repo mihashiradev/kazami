@@ -23,6 +23,8 @@ const (
 	ProjectLabel = "project"
 	// HostLabel is set by the hub on data of agents.
 	HostLabel = "host"
+	// ServiceLabel is the name of the program: its service in Compose or Swarm, or service.name of OpenTelemetry.
+	ServiceLabel = "service"
 
 	queryTimeout   = 30 * time.Second
 	lookback       = 5 * time.Minute

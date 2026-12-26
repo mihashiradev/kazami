@@ -10,7 +10,7 @@ A **project** brings together the hosts, containers, sources and alerts of one s
 Each project has its own tabs:
 
 - **Overview** — project health and what needs attention;
-- **Hosts** and **Containers** — only this project's machines;
+- **Hosts**, **Services** and **Containers** — only this project's machines and programs;
 - **Alerts** — the project's rules and firing alerts;
 - **Settings** — name, description, data retention, members, sources and ingest keys.
 

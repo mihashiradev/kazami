@@ -25,7 +25,6 @@ import {
   SlidersHorizontal,
   Users,
 } from 'lucide-vue-next'
-import { DEMO } from '@/data/instance'
 import { t } from '@/i18n'
 
 // Menu: where it runs (hosts), what runs (services) and what you watch it with.
@@ -48,8 +47,7 @@ export const mainNav = (workloads) => [
 
 // Pages of one section: switched by tabs in the top bar
 export const pageTabs = (workloads) => [
-  // The hub does not count services yet: containers have no tabs there
-  ...(DEMO ? [workloads === 'services' ? [SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }] : [CONTAINERS, SERVICES]] : []),
+  workloads === 'services' ? [SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }] : [CONTAINERS, SERVICES],
   [{ to: '/dashboards', label: t('nav.dashboards') }, METRICS],
   [{ to: '/alerts', label: t('nav.alerts') }, NOTIFICATIONS],
 ]
@@ -63,7 +61,7 @@ export const SETTINGS_NAV = {
 
 // Sections that are not in the menu but are found by search
 export const extraPages = (workloads) => [
-  ...(DEMO ? [workloads === 'services' ? CONTAINERS : SERVICES] : []),
+  workloads === 'services' ? CONTAINERS : SERVICES,
   METRICS,
   NOTIFICATIONS,
   { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },

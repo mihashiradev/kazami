@@ -137,7 +137,7 @@ func TestFindsContainers(t *testing.T) {
 
 	m.boxes[0].Summary.State = "running"
 	require.Empty(t, c.try(t, target("db")).GetCode())
-	require.Equal(t, map[string]string{"__name__": "hits", "job": "app", "instance": "db:" + port, "container": "db"}, m.labels["s1/hits/db"])
+	require.Equal(t, map[string]string{"__name__": "hits", "job": "app", "instance": "db:" + port, "container": "db", "service": "db"}, m.labels["s1/hits/db"])
 
 	// The address is in a network that the machine is not in: it could be somebody else outside.
 	m.boxes = []containers.Container{box("db", "running", "203.0.113.7", nil)}

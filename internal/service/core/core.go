@@ -104,6 +104,7 @@ type OrgInfo struct {
 	Timezone    string            `json:"timezone"`
 	WeekStart   int64             `json:"weekStart" enum:"0,1" description:"0 is Sunday, 1 is Monday"`
 	TimeFormat  string            `json:"timeFormat" enum:"24,12"`
+	Workloads   string            `json:"workloads" enum:"services,containers" description:"What the menu shows; the other list is on the next tab"`
 	CreatedAt   time.Time         `json:"createdAt"`
 	Role        string            `json:"role" description:"Id of the role of the caller"`
 	RoleName    string            `json:"roleName" description:"Name of the role; for built-in roles it is the id"`
@@ -115,7 +116,7 @@ type OrgInfo struct {
 func (m *Membership) Info() OrgInfo {
 	return OrgInfo{
 		ID: m.Org.ID, Slug: m.Org.Slug, Name: m.Org.Name, Tint: m.Org.Tint, Timezone: m.Org.Timezone, WeekStart: m.Org.WeekStart,
-		TimeFormat: m.Org.TimeFormat, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
+		TimeFormat: m.Org.TimeFormat, Workloads: m.Org.Workloads, CreatedAt: Millis(m.Org.CreatedAt), Role: m.Role.ID, RoleName: m.Role.Name, Permissions: m.Perms.Strings(),
 		AI: m.AI,
 	}
 }

@@ -63,6 +63,9 @@ const (
 	StartContainer     = "startContainer"
 	StopContainer      = "stopContainer"
 	RestartContainer   = "restartContainer"
+	JoinServices       = "joinServices"
+	SplitServices      = "splitServices"
+	LinkSource         = "linkSource"
 	// ContainerActionFailed follows one of the three.
 	ContainerActionFailed = "containerActionFailed"
 	CreateRule            = "createRule"

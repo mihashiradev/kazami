@@ -39,10 +39,10 @@ export function useSettingsNotes() {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ORG_FIELDS = ['name', 'contactEmail', 'timezone', 'weekStart', 'timeFormat']
+const ORG_FIELDS = ['name', 'contactEmail', 'timezone', 'weekStart', 'timeFormat', 'workloads']
 
 export function useOrgSettings() {
-  const form = reactive({ name: '', contactEmail: '', timezone: 'UTC', weekStart: 1, timeFormat: '24' })
+  const form = reactive({ name: '', contactEmail: '', timezone: 'UTC', weekStart: 1, timeFormat: '24', workloads: 'services' })
   let version = 0
   async function load() {
     const o = await api('get', '/orgs/{org}', { params: { org: org() } })
@@ -57,7 +57,7 @@ export function useOrgSettings() {
         throw e
       })
       version = fresh.version
-      await Promise.all([auth.reload(), useOrganizations().load()]) // name in the menu, time zone and clock format
+      await Promise.all([auth.reload(), useOrganizations().load()]) // name and menu items, time zone and clock format
     },
     { valid: (k, v) => (k === 'name' ? v.trim().length > 1 : k === 'contactEmail' ? !v || EMAIL.test(v) : true) },
   )

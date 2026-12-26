@@ -148,6 +148,7 @@ func TestTranslate(t *testing.T) {
 	p.SetIntValue(7)
 	p.Attributes().PutStr("http.method", "GET")
 	p.Attributes().PutStr("host", "forged")
+	p.Attributes().PutStr("service", "basket")
 
 	m = add.AppendEmpty()
 	m.SetName("system.memory.usage")
@@ -178,17 +179,17 @@ func TestTranslate(t *testing.T) {
 	b, err := fromOTLP(md, maxParts)
 	require.NoError(t, err)
 	series := func(name string, more ...string) string {
-		return labels.FromStrings(append([]string{"__name__", name, "job", "shop/api", "instance", "i1", "host", "web-01"}, more...)...).String()
+		return labels.FromStrings(append([]string{"__name__", name, "job", "shop/api", "instance", "i1", "host", "web-01", "service", "api"}, more...)...).String()
 	}
 	require.Equal(t, map[string]float64{
-		series("http_server_requests_total", "http_method", "GET"): 7,
-		series("system_memory_usage_bytes"):                        1.5,
-		series("latency_seconds_bucket", "le", "0.1"):              1,
-		series("latency_seconds_bucket", "le", "1"):                3,
-		series("latency_seconds_bucket", "le", "+Inf"):             6,
-		series("latency_seconds_sum"):                              9,
-		series("latency_seconds_count"):                            6,
-		series("target_info", "cloud_region", "eu"):                1,
+		series("http_server_requests_total", "http_method", "GET", "exported_service", "basket"): 7,
+		series("system_memory_usage_bytes"):            1.5,
+		series("latency_seconds_bucket", "le", "0.1"):  1,
+		series("latency_seconds_bucket", "le", "1"):    3,
+		series("latency_seconds_bucket", "le", "+Inf"): 6,
+		series("latency_seconds_sum"):                  9,
+		series("latency_seconds_count"):                6,
+		series("target_info", "cloud_region", "eu"):    1,
 	}, lines(b))
 	require.Equal(t, map[metrics.Reason]int{Delta: 1}, b.Rejected)
 	require.Contains(t, b.Meta, Meta{Name: "http_server_requests_total", Type: "counter", Help: "Requests"})

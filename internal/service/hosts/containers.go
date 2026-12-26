@@ -75,6 +75,7 @@ type Container struct {
 	Compose       string     `json:"compose" description:"Project of Compose or stack of Swarm"`
 	Service       string     `json:"service" description:"Service inside of the project or stack"`
 	Swarm         bool       `json:"swarm" description:"A task of a Swarm service"`
+	ServiceID     string     `json:"serviceId" description:"Id of its service in the list of services"`
 	Blocked       string     `json:"blocked" enum:",right,offline,agent,swarm,label" description:"Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can"`
 	Ports         []Port     `json:"ports"`
 	Networks      []string   `json:"networks"`
@@ -392,6 +393,10 @@ func (s *Service) Containers(ctx context.Context, m *core.Membership, host strin
 	if err != nil {
 		return nil, err
 	}
+	joined, err := s.joinedServices(ctx, q, m.Org.ID)
+	if err != nil {
+		return nil, err
+	}
 	out := []Container{}
 	for _, r := range rows {
 		h, ok := byID[r.HostID]
@@ -402,6 +407,7 @@ func (s *Service) Containers(ctx context.Context, m *core.Membership, host strin
 		if err != nil {
 			return nil, err
 		}
+		c.ServiceID = serviceID(h, r, joined)
 		out = append(out, c)
 	}
 	s.measure(ctx, m, filter, out)
@@ -430,13 +436,22 @@ func (s *Service) Container(ctx context.Context, m *core.Membership, host, name 
 	if err != nil {
 		return Container{}, err
 	}
+	joined, err := s.joinedServices(ctx, s.Store.Read(), m.Org.ID)
+	if err != nil {
+		return Container{}, err
+	}
 	c, err := containerOf(m, h, r, restarts[spot{h.ID, name}])
 	if err != nil {
 		return Container{}, err
 	}
+	c.ServiceID = serviceID(h, r, joined)
 	one := []Container{c}
 	s.measure(ctx, m, fmt.Sprintf(",host=%q,container=%q", h.Name, name), one)
 	return one[0], nil
+}
+
+func eventOf(r db.ContainerEvent) Event {
+	return Event{core.Millis(r.At), r.Kind, r.Times, r.ExitCode, r.Detail}
 }
 
 // Events lists what has happened to a container, the newest first.
@@ -448,7 +463,7 @@ func (s *Service) Events(ctx context.Context, m *core.Membership, host, name str
 	rows, err := s.Store.Read().ListContainerEvents(ctx, db.ListContainerEventsParams{OrgID: m.Org.ID, HostID: h.ID, Name: name, Limit: maxEvents})
 	out := make([]Event, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Event{core.Millis(r.At), r.Kind, r.Times, r.ExitCode, r.Detail})
+		out = append(out, eventOf(r))
 	}
 	return out, err
 }

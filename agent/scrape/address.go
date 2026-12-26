@@ -127,7 +127,7 @@ func (c *Collector) places(ctx context.Context, t *agentproto.ScrapeTarget) ([]p
 		if dial == "" {
 			return nil, &failure{agentproto.ScrapeNoWay, box.Name()}
 		}
-		out = append(out, place{dial: dial, labels: wire.Labels("job", t.GetName(), "instance", box.Name()+":"+port, "container", box.Name(), "service", box.Service())})
+		out = append(out, place{dial: dial, labels: wire.Labels("job", t.GetName(), "instance", box.Name()+":"+port, "container", box.Name(), "service", box.Program(), "compose", box.Compose())})
 	}
 	return out, nil
 }

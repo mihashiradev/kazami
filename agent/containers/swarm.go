@@ -89,14 +89,11 @@ func (c *Container) Scrape() (port uint32, path string) {
 	return uint32(n), cmp.Or(strings.TrimSpace(c.Labels[labelScrapePath]), agentproto.ScrapePath)
 }
 
-// Group is what a container is called as a target: "project/service" if it belongs to a service,
-// because its other containers are the same program. Otherwise it is its name.
-func (c *Container) Group() string {
-	if name := c.Service(); name != "" {
-		return c.Compose() + agentproto.ServiceSeparator + name
-	}
-	return c.Name()
-}
+// Group is what a container is called as a target.
+func (c *Container) Group() string { return agentproto.GroupOf(c.Name(), c.Compose(), c.Service()) }
+
+// Program is the label service: the name of the service, or of the container if it is alone.
+func (c *Container) Program() string { return cmp.Or(c.Service(), c.Name()) }
 
 // infra reports whether this is the container that Podman makes for the network of a pod.
 func infra(image, name string) bool {

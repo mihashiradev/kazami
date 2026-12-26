@@ -373,6 +373,13 @@ type Invite struct {
 	UpdatedAt  int64
 }
 
+type JoinedService struct {
+	ID        int64
+	OrgID     string
+	ProjectID *string
+	Name      string
+}
+
 type LogMetric struct {
 	OrgID     string
 	ID        string
@@ -463,6 +470,7 @@ type Org struct {
 	AlertsReady     bool
 	SyslogUnknown   bool
 	DashboardsReady bool
+	Workloads       string
 }
 
 type OrgMember struct {
@@ -652,6 +660,9 @@ type Source struct {
 	CreatedAt  int64
 	UpdatedAt  int64
 	VersionN   int64
+	HostID     *string
+	Container  string
+	Linked     bool
 }
 
 type SsoGroupMapping struct {

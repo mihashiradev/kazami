@@ -1,12 +1,10 @@
 // Service details for the demo: lanes on a shared time axis, events, frequent log lines.
 // The hub will assemble this from agent metrics, container events and log search
-import { LEVELS } from '@/lib/logFields'
+import { foldLines } from '@/lib/logLines'
 import { LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
-import { containerLanes, logsLane, stateParts } from '@/lib/lanes'
-import { add, before, containerCharts, containerEvents, fine, logBars, troubleOf } from './laneMock'
+import { add, containerLanes, logsLane, stackOf, stateParts } from '@/lib/lanes'
+import { before, containerCharts, containerEvents, fine, logBars, troubleOf } from './laneMock'
 import { t } from '@/i18n'
-
-const TOP = 4 // lines per lane, the other containers as one sum
 
 // ——— Lanes ———
 
@@ -46,10 +44,7 @@ function resourceLanes(s, tel) {
   if (per.length === 1) return containerLanes(per[0].charts, per[0].c, per[0].c.hostObj.cores)
 
   const stack = (lane, i) => {
-    const values = (p) => p.charts[i].series[0].values
-    const series = per.slice(0, TOP).map((p) => ({ name: p.name, values: values(p) }))
-    const others = per.slice(TOP)
-    if (others.length) series.push({ name: t('services.page.others', others.length), values: add(others.map(values)) })
+    const series = stackOf(per.map((p) => ({ name: p.name, values: p.charts[i].series[0].values })))
     return { ...lane, series, stacked: true, prev: before(add(series.map((x) => x.values)), `${s.id}${lane.id}`) }
   }
   const both = (i) => {
@@ -59,7 +54,7 @@ function resourceLanes(s, tel) {
   return [stack(cpu, 0), stack(mem, 1), both(2), both(3)]
 }
 
-const logsOf = (s) => (x) => (s.origin === 'otlp' ? x.id === `svc:${s.name}` : s.containers.some((c) => x.id === `ctr:${c.id}`))
+const logsOf = (s) => (x) => (s.origin === 'otlp' ? x.id === `svc:${s.name}` : s.containers.some((c) => x.id === `ctr:${c.id}`) || x.id === `svc:${s.told?.name}`)
 
 export function lanesOf(s, tel, typedTitle) {
   const resources = resourceLanes(s, tel)
@@ -102,21 +97,11 @@ export function eventsOf(s) {
 
 // ——— Frequent lines ———
 
-/** Numbers, addresses and time differ in similar lines: lines are grouped by the rest */
-const shape = (msg) => msg.replace(/\b[0-9a-f]{6,}\b/gi, '#').replace(/\d+([.,]\d+)*/g, '#')
-
-/** Errors and warnings of the period, grouped by meaning: errors first, then by number of repeats */
-export function frequentLines(s, tel, limit = 6) {
+/** Errors and warnings of the period, grouped by meaning; null — the service has no logs */
+export function frequentLines(s, tel) {
   const sources = LOG_SOURCES.filter(logsOf(s))
-  if (!sources.length) return []
+  if (!sources.length) return null
   const M = logMatrix(tel)
   const { lines } = scanLogs(M, { sources, levelMask: [1, 1, 0, 0], from: M.start, to: M.end, limit: 4000 })
-  const map = new Map()
-  for (const l of lines) {
-    const key = l.level + shape(l.msg)
-    const seen = map.get(key)
-    if (seen) seen.n++
-    else map.set(key, { key, level: l.level, msg: l.msg, n: 1, last: l.ts })
-  }
-  return [...map.values()].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || b.n - a.n).slice(0, limit)
+  return foldLines(lines)
 }

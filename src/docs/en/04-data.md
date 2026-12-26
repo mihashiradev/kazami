@@ -127,4 +127,4 @@ Changes are saved at once. If a colleague changed the dashboard before you, your
 
 ## Search across Kazami
 
-<kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Mac) finds hosts, containers, alerts, dashboards, sources, projects, people, settings sections and help articles. Search by part of a name, an IP address, a container image or a tag. Results include only what you have access to.
+<kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on Mac) finds hosts, services, containers, alerts, dashboards, sources, projects, people, settings sections and help articles. Search by part of a name, an IP address, a container image or a tag. Results include only what you have access to.

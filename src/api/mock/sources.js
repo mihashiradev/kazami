@@ -361,7 +361,7 @@ const TEMPLATE = { otlp: 'otel-stage', scrape: 'node-exporter-192-168-1-40', rem
 /** Services the source reports on */
 export function useSourceServices(id) {
   const { rows } = useServices()
-  return computed(() => rows.value.filter((s) => s.source === id()))
+  return computed(() => rows.value.filter((s) => s.source === id() || s.told?.source === id()))
 }
 
 /** Source metrics */

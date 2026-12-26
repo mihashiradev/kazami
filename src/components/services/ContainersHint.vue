@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useOrgSettings } from '@backend/settings'
-import { workloads } from '@backend/workloads'
+import { setWorkloads, workloads } from '@backend/workloads'
 import UiButton from '@/components/ui/UiButton.vue'
+import { useAction } from '@/composables/useAction'
 import { usePreference } from '@/composables/usePreference'
 import { DEMO } from '@/data/instance'
 import { isSingleContainer } from '@/lib/services'
@@ -21,9 +22,10 @@ const closed = usePreference('services.containersHintClosed', false)
 const fits = computed(() => (DEMO && route.query.hint === '1') || (props.services.length > 0 && props.services.every(isSingleContainer)))
 const shown = computed(() => fits.value && canEdit.value && !closed.value && workloads.value === 'services')
 
-function choose() {
+const { busy, error, run } = useAction()
+async function choose() {
+  if (!(await run(() => setWorkloads('containers')))) return
   closed.value = true
-  workloads.value = 'containers'
   router.push('/containers')
 }
 </script>
@@ -33,9 +35,10 @@ function choose() {
     <p>
       <b>{{ t('services.hint.title') }}</b>
       {{ t('services.hint.text') }}
+      <span v-if="error" class="chint__error" role="alert">{{ error }}</span>
     </p>
     <div class="chint__actions">
-      <UiButton size="sm" variant="primary" @click="choose">{{ t('services.hint.choose') }}</UiButton>
+      <UiButton size="sm" variant="primary" :disabled="busy" @click="choose">{{ t('services.hint.choose') }}</UiButton>
       <UiButton size="sm" variant="ghost" @click="closed = true">{{ t('services.hint.keep') }}</UiButton>
     </div>
   </div>
@@ -60,6 +63,10 @@ function choose() {
   font-size: 13px;
   line-height: 1.5;
   color: var(--color-slate-gray);
+}
+
+.chint .chint__error {
+  color: var(--crit-text);
 }
 
 .chint b {

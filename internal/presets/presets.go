@@ -46,4 +46,12 @@ var All = []Preset{
 	{"ctr_restarts", `increase(container_restarts_total{$filter}[1h])`, "none", "container"},
 	{"ctr_traffic", `label_replace(sum(rate(container_network_receive_bytes_total{$filter}[$window])), "way", "in", "", "") or label_replace(sum(rate(container_network_transmit_bytes_total{$filter}[$window])), "way", "out", "", "")`, "bytes_rate", "way"},
 	{"ctr_disk_io", `label_replace(sum(rate(container_disk_read_bytes_total{$filter}[$window])), "way", "read", "", "") or label_replace(sum(rate(container_disk_written_bytes_total{$filter}[$window])), "way", "write", "", "")`, "bytes_rate", "way"},
+
+	// Programs send their metrics once a minute, so the window must be longer.
+	{"svc_codes", `sum by (code) (label_replace(rate(` + requests + `_count{$filter}[$window]), "code", "${1}xx", "http_response_status_code", "(.).."))`, "per_sec", "code"},
+	{"svc_errors", `(sum(rate(` + requests + `_count{` + code5xx + `,$filter}[$window])) or sum(rate(` + requests + `_count{$filter}[$window])) * 0) / sum(rate(` + requests + `_count{$filter}[$window])) * 100`, "percent", ""},
+	{"svc_latency", `label_replace(histogram_quantile(0.95, sum by (le) (rate(` + requests + `_bucket{$filter}[$window]))), "quantile", "p95", "", "") or label_replace(histogram_quantile(0.5, sum by (le) (rate(` + requests + `_bucket{$filter}[$window]))), "quantile", "p50", "", "")`, "seconds", "quantile"},
+	// 100% is one core. Every language has its own names, and a program sends one of them.
+	{"svc_cpu", `(sum by (instance) (rate(process_cpu_time_seconds_total{$filter}[$window])) or sum by (instance) (rate(jvm_cpu_time_seconds_total{$filter}[$window])) or sum by (instance) (rate(dotnet_process_cpu_time_seconds_total{$filter}[$window]))) * 100`, "percent", "instance"},
+	{"svc_mem", `sum by (instance) (process_memory_usage_bytes{$filter}) or sum by (instance) (jvm_memory_used_bytes{$filter}) or sum by (instance) (go_memory_used_bytes{$filter}) or sum by (instance) (dotnet_process_memory_working_set_bytes{$filter})`, "bytes", "instance"},
 }

@@ -1,6 +1,6 @@
 ---
-title: Hosts and containers
-description: How to add a server and where to find its charts, containers and logs.
+title: Hosts, services and containers
+description: How to add a server and where to find its charts, programs, containers and logs.
 ---
 
 ## Host list
@@ -153,6 +153,29 @@ The **Manage** button at the top of the page is there for people who may change 
 
 If you change `KAZAMI_HOSTNAME`, it is still the same host, and old links to it keep working. On charts, data under the old name stays separate.
 
+## Services
+
+A **service** is one program, such as an API or a database, however many containers it has. There is nothing to set up, Kazami finds services by itself:
+
+- **Docker Compose and Podman** — a service of the compose file. Several of its containers on one server are one service.
+- **Docker Swarm** — a service of a stack with its containers on all servers.
+- **A container without Compose** — a service named after the container.
+- **OTLP** — a program that sends its own metrics and logs, by its `service.name`.
+
+The page of a service has requests, the load of all its containers and logs on one time axis. Requests, errors and response time are there if the program sends HTTP metrics over OTLP. Below the charts are frequent errors from the logs, on the right are events, hosts, containers and sources of data. **“2 of 3 containers running”** counts the containers that Kazami has found: a removed one leaves both numbers.
+
+### One service on several servers
+
+Kazami shows the same compose file on two servers as two services: most often these are different programs. If it is one program, click **Join** on the page of the service, and load and charts are shared. **Split by host** takes it back. Old links work in both cases. Swarm services are joined by themselves.
+
+### Linking OTLP data with containers
+
+If a program sends the id of its container (the attribute `container.id`, many SDKs add it), Kazami shows its data on the page of the service by itself. Otherwise open the service of the program, click **Choose its containers** and pick the right one. The icon next to a source removes the link. Your choice wins over the automatic one.
+
+### Services or containers in the menu
+
+The left menu has one of the two lists, the other is on the next tab. Choose it in **Settings → General → Services and containers**, for the whole organization. New organizations start with **Services**. If every program has one container, **Containers** is handier.
+
 ## Containers
 
 At the bottom of the host page are its containers with key metrics. For a list across all hosts, go to **Containers**.
@@ -196,7 +219,7 @@ To forbid this for one container, give it the label `kazami.actions=false`. The 
 
 Put an agent on every server of the cluster: it sees only the containers of its own server. There is nothing to set up.
 
-- A container is called by its place in the service: `shop_api.2` is the second copy of the service `api` from the stack `shop`. When Swarm replaces a container with a new one, its history and charts go on under the same name.
-- In **Containers** the grouping **Stack** gathers Swarm stacks and Compose projects, and **Service** gathers all copies of a service on all servers.
+- A container is called by its place in the service: `shop_api.2` is the second container of the service `api` from the stack `shop`. When Swarm replaces a container with a new one, its history and charts go on under the same name.
+- In **Containers** the grouping **Stack** gathers Swarm stacks and Compose projects, and **Service** gathers all containers of a service.
 - Swarm doesn’t restart a failed container but makes a new one. Kazami counts this as a restart, so a restart loop is seen here too.
 - Such containers have no control buttons: Swarm would put a new one in place of a stopped one at once. Change the service itself, for example with `docker service update --force shop_api`.

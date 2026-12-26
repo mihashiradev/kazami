@@ -71,6 +71,7 @@ type Hit struct {
 type source struct {
 	project string
 	logs.Source
+	service, compose string
 }
 
 type tick struct {
@@ -164,7 +165,9 @@ func (w *Watcher) See(org, project, batch string, rows []logs.Row, now time.Time
 				low = strings.ToLower(r.Message)
 			}
 			if anyIn(x.words, low) && !anyIn(x.without, low) {
-				x.add(source{project, r.Source}, batch, r, now)
+				from := source{project: project, Source: r.Source}
+				from.service, from.compose = r.Program()
+				x.add(from, batch, r, now)
 			}
 		}
 	}
@@ -205,17 +208,13 @@ func cut(s string, n int) string {
 
 func (s source) labels() map[string]string {
 	out := map[string]string{}
-	for name, v := range map[string]string{alerting.LabelProject: s.project, "host": s.Host} {
+	for name, v := range map[string]string{alerting.LabelProject: s.project, "host": s.Host, "service": s.service, "compose": s.compose} {
 		if v != "" {
 			out[name] = v
 		}
 	}
-	switch s.Type {
-	case logs.Container:
+	if s.Type == logs.Container {
 		out["container"] = s.Name
-	case logs.System:
-	default:
-		out["service"] = s.Name
 	}
 	return out
 }

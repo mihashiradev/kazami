@@ -39,7 +39,7 @@ func TestRotateKey(t *testing.T) {
 
 	aad := crypto.AAD("mail_settings", "password", "o1")
 	require.NoError(t, s.Tx(ctx, func(q *db.Queries) error {
-		require.NoError(t, q.CreateOrg(ctx, db.CreateOrgParams{ID: "o1", Slug: "acme", Name: "Acme", Tint: "blue", Timezone: "UTC", TimeFormat: "24"}))
+		require.NoError(t, q.CreateOrg(ctx, db.CreateOrgParams{ID: "o1", Slug: "acme", Name: "Acme", Tint: "blue", Timezone: "UTC", TimeFormat: "24", Workloads: "services"}))
 		require.NoError(t, q.CreateUser(ctx, db.CreateUserParams{ID: "u1", Email: "a@b.c", Name: "A", Lang: "en", Auth: "password"}))
 		require.NoError(t, q.CreateSession(ctx, db.CreateSessionParams{ID: "s1", UserID: "u1", TokenHash: []byte("h"), Method: "password"}))
 		return q.CreateMailSettings(ctx, db.CreateMailSettingsParams{
@@ -101,7 +101,7 @@ func TestTxRollsBack(t *testing.T) {
 	s := openTest(t, filepath.Join(t.TempDir(), "meta.db"))
 	defer func() { require.NoError(t, s.Close(ctx)) }()
 	require.ErrorIs(t, s.Tx(ctx, func(q *db.Queries) error {
-		require.NoError(t, q.CreateOrg(ctx, db.CreateOrgParams{ID: "o1", Slug: "acme", Name: "Acme", Tint: "blue", Timezone: "UTC", TimeFormat: "24"}))
+		require.NoError(t, q.CreateOrg(ctx, db.CreateOrgParams{ID: "o1", Slug: "acme", Name: "Acme", Tint: "blue", Timezone: "UTC", TimeFormat: "24", Workloads: "services"}))
 		return ErrWrongKey
 	}), ErrWrongKey)
 	_, err := s.Read().GetOrg(ctx, "o1")

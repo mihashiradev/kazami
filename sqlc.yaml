@@ -35,6 +35,7 @@ sql:
           - { column: "routes.continues", go_type: bool }
           - { column: "routes.is_default", go_type: bool }
           - { column: "orgs.alerts_ready", go_type: bool }
+          - { column: "sources.linked", go_type: bool }
           - { column: "orgs.dashboards_ready", go_type: bool }
           - { column: "orgs.syslog_unknown", go_type: bool }
           - { column: "ai_settings.send_logs", go_type: bool }

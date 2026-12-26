@@ -21,12 +21,6 @@ const LINK_PAGES = [
   { path: '/mfa', component: pages.mfa, meta: { title: t('hub.mfa.title'), bare: true, mfa: true } },
 ].filter((r) => r.component)
 
-// Services: demo only for now, the hub does not have this section yet
-const SERVICE_PAGES = [
-  { path: '/services', component: pages.services, meta: { title: t('nav.services') } },
-  { path: '/services/:id', component: pages.service, meta: { title: t('nav.page.service') } },
-].filter((r) => r.component)
-
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -41,7 +35,8 @@ export const router = createRouter({
     },
     { path: '/containers', component: view('containers'), meta: { title: t('nav.containers') } },
     { path: '/containers/:host/:name', redirect: (to) => `/hosts/${to.params.host}/containers/${to.params.name}` },
-    ...SERVICE_PAGES,
+    { path: '/services', component: view('services'), meta: { title: t('nav.services') } },
+    { path: '/services/:id', component: view('service'), meta: { title: t('nav.page.service') } },
     { path: '/metrics', component: view('metrics'), meta: { title: t('nav.metrics') } },
     { path: '/logs', component: view('logs'), meta: { title: t('nav.logs') } },
     { path: '/dashboards', component: view('dashboards'), meta: { title: t('nav.dashboards') } },
@@ -65,7 +60,7 @@ export const router = createRouter({
           ? { path: '', component: pages.projectOverview, meta: { title: t('nav.page.project'), tab: 'overview' } }
           : { path: '', redirect: (to) => `/projects/${to.params.id}/hosts` },
         { path: 'hosts', component: view('projectHosts'), meta: { title: t('nav.page.projectHosts'), tab: 'hosts' } },
-        ...(pages.projectServices ? [{ path: 'services', component: pages.projectServices, meta: { title: t('nav.page.projectServices'), tab: 'services' } }] : []),
+        { path: 'services', component: view('projectServices'), meta: { title: t('nav.page.projectServices'), tab: 'services' } },
         { path: 'containers', component: view('projectContainers'), meta: { title: t('nav.page.projectContainers'), tab: 'containers' } },
         { path: 'alerts', component: view('projectAlerts'), meta: { title: t('nav.page.projectAlerts'), tab: 'alerts' } },
         { path: 'sources', component: view('projectSources'), meta: { title: t('nav.page.projectSources'), tab: 'sources' } },

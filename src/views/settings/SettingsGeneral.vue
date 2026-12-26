@@ -105,8 +105,7 @@ const LINKS = [
       </SettingsSection>
     </fieldset>
 
-    <!-- Demo only for now: the hub does not count services yet -->
-    <WorkloadsMode v-if="form.workloads" v-model="form.workloads" :disabled="!canEdit" />
+    <WorkloadsMode v-model="form.workloads" :disabled="!canEdit" />
     <OverviewMode />
     <GeneralHub />
 

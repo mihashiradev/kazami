@@ -1,24 +1,29 @@
-import { computed, reactive, shallowReactive } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, shallowReactive } from 'vue'
+import { useAuth } from '@/composables/useAuth'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { ALERTS } from '@/data/mock'
 import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { incidentOf, pagePoints } from '@/data/laneMock'
 import { eventsOf, frequentLines, lanesOf, statesOf } from '@/data/serviceDetailMock'
-import { CONNECTED, EXTRA_SERVICES, classify, rulesOf, typedMetrics } from '@/data/servicesMock'
+import { CONNECTED, EXTRA_SERVICES, rulesOf, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
-import { SERVICE_STATE, TYPES, sortServices, typeLabel } from '@/lib/services'
+import { SERVICE_STATE, TYPES, classify, neighboursOf, typeLabel } from '@/lib/services'
+import { SOURCE_STATUS } from '@/lib/sources'
 import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
 import { addServiceSource, useSources } from './sources'
 
-// Services on demo data. The hub has no such section yet, so there is no hub/services.js file either.
-// Connected and added services live until the page is reloaded
+// Services on demo data. Connected, added and linked services live until the page is reloaded
+
+/** Wizard for connecting metrics by program type */
+export const ConnectModal = defineAsyncComponent(() => import('@/components/services/ConnectModal.vue'))
 
 const connected = shallowReactive({ ...CONNECTED })
 const added = reactive([])
 const switched = reactive({}) // "service/rule" → enabled
+const linked = reactive({}) // a program that sends data itself → the service in whose containers it runs
 
 /** State by containers: a silent host is the host's trouble, not the service's; a program failing healthcheck is still alive */
 function stateOf(list) {
@@ -45,9 +50,14 @@ function build() {
 
   const finish = (s) => {
     const source = connected[s.id] ?? s.source ?? null
-    const metrics = source ? 'on' : s.type ? 'off' : 'none'
+    const metrics = source || s.told ? 'on' : s.type ? 'off' : 'none'
     const wave = waveOf(s.hosts.length ? s.hosts : hosts.value.slice(0, 1).map((h) => h.id))
-    const typed = metrics === 'on' ? typedMetrics(s, wave) : { main: [], charts: [] }
+    const typed = source ? typedMetrics(s, wave) : { main: [], charts: [] }
+    if (s.told) {
+      const own = typedMetrics({ ...s.told, origin: 'otlp' }, wave)
+      typed.main = [...own.main, ...typed.main]
+      typed.charts = [...own.charts, ...typed.charts]
+    }
     const here = ALERTS.filter((a) => s.hosts.includes(a.host))
     // An alert about another container on the same host does not concern the service
     const others = containers.value.filter((c) => c.service !== s.name && s.hosts.includes(c.host)).map((c) => c.name)
@@ -71,6 +81,7 @@ function build() {
       const c = list[0]
       return finish({
         id,
+        told: EXTRA_SERVICES.find((x) => linked[x.id] === id),
         key: serviceKey(c),
         swarm: c.swarm,
         joined: !c.swarm && joined.has(serviceKey(c)),
@@ -94,7 +105,7 @@ function build() {
   })
 
   const rest = computed(() =>
-    [...EXTRA_SERVICES, ...added].map((s) => {
+    [...EXTRA_SERVICES, ...added].filter((s) => !fromContainers.value.some((x) => x.told?.id === s.id)).map((s) => {
       const host = s.host && hosts.value.find((h) => h.id === s.host)
       const n = s.instances?.length ?? 1
       return finish({
@@ -151,7 +162,7 @@ export function addProgram({ name, type, host, address }) {
 }
 
 /** The same services on different hosts are one program. Returns the id of the shared service */
-export function join(s) {
+export async function join(s) {
   const from = cache.rows.value.find((x) => x.key === s.key && x.source)?.source
   if (from) connected[s.key] = from
   joined.add(s.key)
@@ -159,14 +170,27 @@ export function join(s) {
 }
 
 /** Back to one service per host. Returns the id of the first of them */
-export function split(s) {
+export async function split(s) {
   if (s.source) for (const host of s.hosts) connected[`${s.key}-${host}`] = s.source
   joined.delete(s.key)
   return `${s.key}-${s.hosts[0]}`
 }
 
+/** A program that sends data itself runs in the containers of service id. Returns its id */
+export async function link(s, id) {
+  for (const [from, to] of Object.entries(linked)) if (to === id) delete linked[from]
+  linked[s.id] = id
+  return id
+}
+
+/** The source's data no longer belongs to this service */
+export async function unlink(source) {
+  delete linked[source.service]
+}
+
 export function useServicePage(id) {
   const tel = useTelemetry()
+  const auth = useAuth()
   const { rows, hosts } = useServices()
   const src = useSources()
   const s = computed(() => rows.value.find((x) => x.id === id()) ?? null)
@@ -178,19 +202,35 @@ export function useServicePage(id) {
 
   return {
     state: computed(() => (s.value ? 'ready' : 'missing')),
+    failed: ref(''),
+    renamed: ref(null),
     s,
     /** On how many more hosts there is the same service */
     twins: computed(() => (s.value?.key ? rows.value.filter((x) => x.key === s.value.key && x.id !== s.value.id).length : 0)),
+    canJoin: computed(() => auth.allowed('hosts', 'write')),
+    canLink: computed(() => auth.allowed('sources', 'write')),
     hosts: computed(() => hosts.value.filter((h) => s.value?.hosts.includes(h.id))),
-    source: computed(() => (s.value?.source ? src.byId(s.value.source) : null)),
+    /** Who reports about the program besides the agent */
+    sources: of((x) =>
+      [
+        { id: x.source, kind: x.origin === 'otlp' ? 'otlp' : 'typed', service: x.id },
+        { id: x.told?.source, kind: 'otlp', service: x.told?.id },
+      ].flatMap((one) => {
+        const found = one.id && src.byId(one.id)
+        return found ? [{ ...one, name: found.name, dot: SOURCE_STATUS[found.status].dot }] : []
+      }),
+    ),
+    drawn: computed(() => !!s.value),
     /** Lanes on a shared axis: type indicators, resources, logs */
-    lanes: of((x) => lanesOf(x, tel, TYPES[x.type] ? t('services.page.typed', { type: typeLabel(x) }) : t('services.page.requests'))),
+    lanes: of((x) => lanesOf(x, tel, TYPES[x.type] && !x.told ? t('services.page.typed', { type: typeLabel(x) }) : t('services.page.requests'))),
     states: of((x) => statesOf(x, points)),
     incident: of((x) => incidentOf(x.containers), null),
     events: of(eventsOf),
     frequent: of((x) => frequentLines(x, tel)),
     /** Who else is in the same stack */
-    neighbours: of((x) => (x.stack ? sortServices(rows.value.filter((y) => y.id !== x.id && y.stack === x.stack && y.project.id === x.project.id && (x.swarm || !x.hosts.length || !y.hosts.length || y.hosts.some((h) => x.hosts.includes(h))))).slice(0, 6) : [])),
+    neighbours: of((x) => neighboursOf(rows.value, x)),
+    /** Filters of this service in "Logs" */
+    logQuery: of((x) => ({ name: x.name, project: x.project.id }), {}),
     rules,
     setRule: (key, on) => (switched[`${s.value.id}/${key}`] = on),
     points,

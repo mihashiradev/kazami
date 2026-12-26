@@ -109,7 +109,7 @@ func (q *Queries) DeleteSource(ctx context.Context, arg DeleteSourceParams) erro
 }
 
 const findHostTarget = `-- name: FindHostTarget :one
-SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, projects.store_id FROM scrape_targets
+SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, sources.host_id, sources.container, sources.linked, projects.store_id FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
 LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
 WHERE scrape_targets.org_id = ? AND scrape_targets.source_id = ? AND scrape_targets.host_id = ?
@@ -152,13 +152,16 @@ func (q *Queries) FindHostTarget(ctx context.Context, arg FindHostTargetParams) 
 		&i.Source.CreatedAt,
 		&i.Source.UpdatedAt,
 		&i.Source.VersionN,
+		&i.Source.HostID,
+		&i.Source.Container,
+		&i.Source.Linked,
 		&i.StoreID,
 	)
 	return i, err
 }
 
 const findSource = `-- name: FindSource :one
-SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, projects.store_id FROM sources
+SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, sources.host_id, sources.container, sources.linked, projects.store_id FROM sources
 LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
 WHERE sources.org_id = ? AND sources.kind = ? AND sources.identity = ?
 `
@@ -200,13 +203,16 @@ func (q *Queries) FindSource(ctx context.Context, arg FindSourceParams) (FindSou
 		&i.Source.CreatedAt,
 		&i.Source.UpdatedAt,
 		&i.Source.VersionN,
+		&i.Source.HostID,
+		&i.Source.Container,
+		&i.Source.Linked,
 		&i.StoreID,
 	)
 	return i, err
 }
 
 const findSourceByID = `-- name: FindSourceByID :one
-SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, projects.store_id FROM sources
+SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, sources.host_id, sources.container, sources.linked, projects.store_id FROM sources
 LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
 WHERE sources.org_id = ? AND sources.id = ?
 `
@@ -247,6 +253,9 @@ func (q *Queries) FindSourceByID(ctx context.Context, arg FindSourceByIDParams) 
 		&i.Source.CreatedAt,
 		&i.Source.UpdatedAt,
 		&i.Source.VersionN,
+		&i.Source.HostID,
+		&i.Source.Container,
+		&i.Source.Linked,
 		&i.StoreID,
 	)
 	return i, err
@@ -287,7 +296,7 @@ func (q *Queries) GetScrapeTarget(ctx context.Context, arg GetScrapeTargetParams
 }
 
 const getSource = `-- name: GetSource :one
-SELECT org_id, id, project_id, kind, identity, name, tags, ingest_key, transport, addr, version, resource, senders, signals, rules, paused_at, rejected_at, first_seen, last_seen, created_at, updated_at, version_n FROM sources WHERE org_id = ? AND id = ?
+SELECT org_id, id, project_id, kind, identity, name, tags, ingest_key, transport, addr, version, resource, senders, signals, rules, paused_at, rejected_at, first_seen, last_seen, created_at, updated_at, version_n, host_id, container, linked FROM sources WHERE org_id = ? AND id = ?
 `
 
 type GetSourceParams struct {
@@ -321,6 +330,9 @@ func (q *Queries) GetSource(ctx context.Context, arg GetSourceParams) (Source, e
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.VersionN,
+		&i.HostID,
+		&i.Container,
+		&i.Linked,
 	)
 	return i, err
 }
@@ -456,7 +468,7 @@ func (q *Queries) ListScrapeTargets(ctx context.Context) ([]ListScrapeTargetsRow
 }
 
 const listSources = `-- name: ListSources :many
-SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, CAST(COALESCE(ingest_keys.name, '') AS TEXT) AS key_name, CAST(COALESCE(ingest_keys.prefix, '') AS TEXT) AS key_prefix,
+SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, sources.host_id, sources.container, sources.linked, CAST(COALESCE(ingest_keys.name, '') AS TEXT) AS key_name, CAST(COALESCE(ingest_keys.prefix, '') AS TEXT) AS key_prefix,
     ingest_keys.revoked_at AS key_revoked_at
 FROM sources LEFT JOIN ingest_keys ON ingest_keys.id = sources.ingest_key
 WHERE sources.org_id = ? ORDER BY sources.created_at, sources.id
@@ -501,6 +513,9 @@ func (q *Queries) ListSources(ctx context.Context, orgID string) ([]ListSourcesR
 			&i.Source.CreatedAt,
 			&i.Source.UpdatedAt,
 			&i.Source.VersionN,
+			&i.Source.HostID,
+			&i.Source.Container,
+			&i.Source.Linked,
 			&i.KeyName,
 			&i.KeyPrefix,
 			&i.KeyRevokedAt,

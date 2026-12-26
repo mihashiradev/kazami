@@ -131,9 +131,10 @@ func (s *Service) Create(ctx context.Context, who *core.Identity, in CreateInput
 	now := s.Now().UnixMilli()
 	org := db.Org{
 		ID: id.New(), Slug: in.Slug, Name: in.Name, Tint: in.Tint, Timezone: base.Org.Timezone, WeekStart: base.Org.WeekStart,
-		TimeFormat: base.Org.TimeFormat, ContactEmail: who.User.Email, CreatedAt: now,
+		TimeFormat: base.Org.TimeFormat, ContactEmail: who.User.Email, CreatedAt: now, Workloads: WorkloadServices,
 	}
 	if from != nil {
+		org.Workloads = from.Org.Workloads
 		org.CopiedFrom = &from.Org.ID
 	}
 	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
@@ -149,7 +150,7 @@ func (s *Service) Create(ctx context.Context, who *core.Identity, in CreateInput
 		}
 		if err := q.CreateOrg(ctx, db.CreateOrgParams{
 			ID: org.ID, Slug: org.Slug, Name: org.Name, Tint: org.Tint, Timezone: org.Timezone, WeekStart: org.WeekStart,
-			TimeFormat: org.TimeFormat, ContactEmail: org.ContactEmail, CopiedFrom: org.CopiedFrom, CreatedAt: now, UpdatedAt: now,
+			TimeFormat: org.TimeFormat, ContactEmail: org.ContactEmail, CopiedFrom: org.CopiedFrom, Workloads: org.Workloads, CreatedAt: now, UpdatedAt: now,
 		}); err != nil {
 			return err
 		}
@@ -279,6 +280,12 @@ func copySettings(ctx context.Context, q *db.Queries, orgID string, from *core.M
 	return nil
 }
 
+// What the menu shows.
+const (
+	WorkloadServices   = "services"
+	WorkloadContainers = "containers"
+)
+
 // Patch holds the settings of an organization to change; nil keeps the old value.
 type Patch struct {
 	Name         *string `json:"name,omitempty" minLength:"2" maxLength:"60"`
@@ -287,6 +294,7 @@ type Patch struct {
 	WeekStart    *int64  `json:"weekStart,omitempty" enum:"0,1"`
 	TimeFormat   *string `json:"timeFormat,omitempty" enum:"24,12"`
 	ContactEmail *string `json:"contactEmail,omitempty" description:"An empty string removes it"`
+	Workloads    *string `json:"workloads,omitempty" enum:"services,containers" description:"What the menu shows"`
 }
 
 func (in *Patch) check(who *core.Identity, orgID string) error {
@@ -310,6 +318,9 @@ func (in *Patch) check(who *core.Identity, orgID string) error {
 	}
 	if in.TimeFormat != nil && *in.TimeFormat != "24" && *in.TimeFormat != "12" {
 		f.Add("timeFormat", "err.value")
+	}
+	if in.Workloads != nil && *in.Workloads != WorkloadServices && *in.Workloads != WorkloadContainers {
+		f.Add("workloads", "err.value")
 	}
 	if in.ContactEmail != nil {
 		*in.ContactEmail = valid.NormEmail(*in.ContactEmail)
@@ -341,13 +352,14 @@ func (s *Service) Update(ctx context.Context, who *core.Identity, m *core.Member
 		change(diff, "weekStart", &row.WeekStart, in.WeekStart)
 		change(diff, "timeFormat", &row.TimeFormat, in.TimeFormat)
 		change(diff, "contactEmail", &row.ContactEmail, in.ContactEmail)
+		change(diff, "workloads", &row.Workloads, in.Workloads)
 		out.Org = row
 		if len(diff) == 0 {
 			return nil
 		}
 		if _, err := q.UpdateOrg(ctx, db.UpdateOrgParams{
 			Name: row.Name, Tint: row.Tint, Timezone: row.Timezone, WeekStart: row.WeekStart, TimeFormat: row.TimeFormat,
-			ContactEmail: row.ContactEmail, UpdatedAt: s.Now().UnixMilli(), ID: row.ID, Version: row.Version,
+			ContactEmail: row.ContactEmail, Workloads: row.Workloads, UpdatedAt: s.Now().UnixMilli(), ID: row.ID, Version: row.Version,
 		}); err != nil {
 			return err
 		}

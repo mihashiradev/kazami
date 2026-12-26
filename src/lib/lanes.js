@@ -9,6 +9,9 @@ const DAY = 86_400_000
 /** What to compare with: up to a day with yesterday, longer with last week */
 export const lookBack = (span) => (span <= DAY * 1.05 ? DAY : DAY * 7)
 
+/** The sum of the series point by point; empty where all are silent */
+export const add = (lists) => lists[0].map((_, i) => (lists.every((l) => l[i] == null) ? null : lists.reduce((n, l) => n + (l[i] ?? 0), 0)))
+
 const sum = (list) => list.reduce((n, v) => (v == null ? n : (n ?? 0) + v), null)
 
 /** The series point under the cursor. Bars have their own grid: there are fewer of them than points */
@@ -41,6 +44,13 @@ export function containerLanes(charts, c, cores) {
     'ctr-io': { kind: 'mirror' },
   }
   return charts.map((x) => ({ ...x, ...how[x.id] }))
+}
+
+const TOP = 4 // lines per lane, the other containers as one sum
+/** Each container's contribution stacked: rows are [{ name, values }] */
+export function stackOf(rows) {
+  const others = rows.slice(TOP)
+  return others.length > 1 ? [...rows.slice(0, TOP), { name: t('services.page.others', others.length), values: add(others.map((r) => r.values)) }] : rows
 }
 
 // ——— Host ———

@@ -2,25 +2,10 @@
 // Temporary, to show the screens: in the hub this will be computed from metrics
 import { noiseAt } from '@/lib/random'
 import { bytesMb, lastValue, num } from '@/lib/format'
+import { requestNumbers } from '@/lib/services'
 import { rate } from '@/lib/sources'
 import { t } from '@/i18n'
 import { only } from '@/data/amountMock'
-
-// ——— What program it is ———
-const BY_IMAGE = [
-  ['postgres', /(^|\/)(postgres|postgis|timescaledb)$/],
-  ['mysql', /(^|\/)(mysql|mariadb|percona)$/],
-  ['redis', /(^|\/)(redis|valkey)$/],
-  ['nginx', /(^|\/)(nginx|openresty)$/],
-]
-const KIND_OF_TYPE = { postgres: 'data', mysql: 'data', redis: 'data', nginx: 'web' }
-const KIND_OF_STACK = { db: 'data', cache: 'data', edge: 'web', monitoring: 'aux', logging: 'aux', ops: 'aux', security: 'aux', mesh: 'aux' }
-
-export function classify(name, stack, repo) {
-  if (name === 'redis-sentinel') return { type: null, kind: 'aux' }
-  const type = BY_IMAGE.find(([, re]) => re.test(repo))?.[0] ?? null
-  return { type, kind: KIND_OF_TYPE[type] ?? KIND_OF_STACK[stack] ?? 'app' }
-}
 
 // ——— Who already has metrics connected ———
 export const CONNECTED = {
@@ -149,16 +134,12 @@ export function typedMetrics(s, wave) {
   const rps = line(load.rps, 'rps')
   const err = line(load.err, 'err', { amp: 0.2, noise: 0.7, d: 2 })
   const p95 = line(load.p95, 'p95', { amp: 0.6, noise: 0.35 })
-  const errNow = lastValue(err) ?? 0
-  const p95Now = lastValue(p95) ?? 0
   const nginx = s.type === 'nginx'
   const share = (k) => rps.map((v, i) => (v == null ? null : round(v * k * (1 + noiseAt(`${s.id}c${k}`, i) * 0.3), 1)))
   const failed = rps.map((v, i) => (v == null ? null : round((v * err[i]) / 100, 1)))
   return {
     main: [
-      { key: 'rps', label: S('requests'), value: rate(lastValue(rps)), unit: PER_SEC, sub: S('nowSub') },
-      { key: 'err', label: S('errors'), value: num(errNow, 1), unit: '%', sub: S('errorsSub'), level: level(errNow, 2, 5) },
-      { key: 'p95', label: S('latency'), value: num(p95Now), unit: MS, sub: S('p95Sub'), level: level(p95Now, 800, 2000) },
+      ...requestNumbers({ rps: lastValue(rps), err: lastValue(err) ?? 0, p95: lastValue(p95) ?? 0 }),
       ...(nginx ? [{ key: 'active', label: S('connections'), value: num(lastValue(line(load.active, 'act'))), unit: '', sub: S('nowSub') }] : []),
     ],
     charts: [

@@ -100,8 +100,8 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) erro
 }
 
 const createOrg = `-- name: CreateOrg :exec
-INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, workloads, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateOrgParams struct {
@@ -114,6 +114,7 @@ type CreateOrgParams struct {
 	TimeFormat   string
 	ContactEmail string
 	CopiedFrom   *string
+	Workloads    string
 	CreatedAt    int64
 	UpdatedAt    int64
 }
@@ -129,6 +130,7 @@ func (q *Queries) CreateOrg(ctx context.Context, arg CreateOrgParams) error {
 		arg.TimeFormat,
 		arg.ContactEmail,
 		arg.CopiedFrom,
+		arg.Workloads,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -221,7 +223,7 @@ func (q *Queries) GetInvite(ctx context.Context, arg GetInviteParams) (Invite, e
 }
 
 const getInviteByHash = `-- name: GetInviteByHash :one
-SELECT invites.id, invites.org_id, invites.email, invites.role_id, invites.projects, invites.token_hash, invites.expires_at, invites.invited_by, invites.accepted_at, invites.created_at, invites.updated_at, orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, orgs.alerts_ready, orgs.syslog_unknown, orgs.dashboards_ready FROM invites
+SELECT invites.id, invites.org_id, invites.email, invites.role_id, invites.projects, invites.token_hash, invites.expires_at, invites.invited_by, invites.accepted_at, invites.created_at, invites.updated_at, orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, orgs.alerts_ready, orgs.syslog_unknown, orgs.dashboards_ready, orgs.workloads FROM invites
 JOIN orgs ON orgs.id = invites.org_id AND orgs.state = 'active'
 WHERE invites.accepted_at IS NULL AND invites.expires_at > ?1 AND invites.token_hash IN (/*SLICE:hashes*/?)
 `
@@ -279,6 +281,7 @@ func (q *Queries) GetInviteByHash(ctx context.Context, arg GetInviteByHashParams
 		&i.Org.AlertsReady,
 		&i.Org.SyslogUnknown,
 		&i.Org.DashboardsReady,
+		&i.Org.Workloads,
 	)
 	return i, err
 }
@@ -353,7 +356,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 }
 
 const getOrg = `-- name: GetOrg :one
-SELECT id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, state, created_at, updated_at, version, alerts_ready, syslog_unknown, dashboards_ready FROM orgs WHERE id = ?
+SELECT id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, state, created_at, updated_at, version, alerts_ready, syslog_unknown, dashboards_ready, workloads FROM orgs WHERE id = ?
 `
 
 func (q *Queries) GetOrg(ctx context.Context, id string) (Org, error) {
@@ -376,12 +379,13 @@ func (q *Queries) GetOrg(ctx context.Context, id string) (Org, error) {
 		&i.AlertsReady,
 		&i.SyslogUnknown,
 		&i.DashboardsReady,
+		&i.Workloads,
 	)
 	return i, err
 }
 
 const getOrgBySlug = `-- name: GetOrgBySlug :one
-SELECT id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, state, created_at, updated_at, version, alerts_ready, syslog_unknown, dashboards_ready FROM orgs WHERE slug = ? AND state = 'active'
+SELECT id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, state, created_at, updated_at, version, alerts_ready, syslog_unknown, dashboards_ready, workloads FROM orgs WHERE slug = ? AND state = 'active'
 `
 
 func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
@@ -404,6 +408,7 @@ func (q *Queries) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
 		&i.AlertsReady,
 		&i.SyslogUnknown,
 		&i.DashboardsReady,
+		&i.Workloads,
 	)
 	return i, err
 }
@@ -709,7 +714,7 @@ func (q *Queries) ListMembers(ctx context.Context, orgID string) ([]ListMembersR
 }
 
 const listMemberships = `-- name: ListMemberships :many
-SELECT orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, orgs.alerts_ready, orgs.syslog_unknown, orgs.dashboards_ready, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, security_settings.org_id, security_settings.password_login, security_settings.password_min, security_settings.mfa, security_settings.session_hours, security_settings.idle_minutes, security_settings.ip_allowlist, security_settings.audit_days, security_settings.updated_at, security_settings.version,
+SELECT orgs.id, orgs.slug, orgs.name, orgs.tint, orgs.timezone, orgs.week_start, orgs.time_format, orgs.contact_email, orgs.copied_from, orgs.state, orgs.created_at, orgs.updated_at, orgs.version, orgs.alerts_ready, orgs.syslog_unknown, orgs.dashboards_ready, orgs.workloads, roles.id, roles.org_id, roles.name, roles.perms, roles.system, roles.created_at, roles.updated_at, roles.version, roles.description, security_settings.org_id, security_settings.password_login, security_settings.password_min, security_settings.mfa, security_settings.session_hours, security_settings.idle_minutes, security_settings.ip_allowlist, security_settings.audit_days, security_settings.updated_at, security_settings.version,
        sso_settings.enabled AS sso_enabled, sso_settings.enforce AS sso_enforce, sso_settings.domains AS sso_domains,
        EXISTS (SELECT 1 FROM sso_identities WHERE sso_identities.org_id = orgs.id AND sso_identities.user_id = org_members.user_id) AS sso_linked,
        EXISTS (SELECT 1 FROM ai_settings WHERE ai_settings.org_id = orgs.id AND ai_settings.enabled = 1) AS ai_enabled
@@ -759,6 +764,7 @@ func (q *Queries) ListMemberships(ctx context.Context, userID string) ([]ListMem
 			&i.Org.AlertsReady,
 			&i.Org.SyslogUnknown,
 			&i.Org.DashboardsReady,
+			&i.Org.Workloads,
 			&i.Role.ID,
 			&i.Role.OrgID,
 			&i.Role.Name,
@@ -984,7 +990,7 @@ func (q *Queries) UpdateMemberStatus(ctx context.Context, arg UpdateMemberStatus
 
 const updateOrg = `-- name: UpdateOrg :execrows
 UPDATE orgs
-SET name = ?, tint = ?, timezone = ?, week_start = ?, time_format = ?, contact_email = ?, updated_at = ?, version = version + 1
+SET name = ?, tint = ?, timezone = ?, week_start = ?, time_format = ?, contact_email = ?, workloads = ?, updated_at = ?, version = version + 1
 WHERE id = ? AND version = ?
 `
 
@@ -995,6 +1001,7 @@ type UpdateOrgParams struct {
 	WeekStart    int64
 	TimeFormat   string
 	ContactEmail string
+	Workloads    string
 	UpdatedAt    int64
 	ID           string
 	Version      int64
@@ -1008,6 +1015,7 @@ func (q *Queries) UpdateOrg(ctx context.Context, arg UpdateOrgParams) (int64, er
 		arg.WeekStart,
 		arg.TimeFormat,
 		arg.ContactEmail,
+		arg.Workloads,
 		arg.UpdatedAt,
 		arg.ID,
 		arg.Version,

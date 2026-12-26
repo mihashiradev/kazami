@@ -5,6 +5,7 @@ import { isProblem } from '@/lib/containerRows'
 import { hostSections } from '@/lib/hostDetail'
 import { LOG_SOURCES, histogram, logMatrix } from '@/lib/logStore'
 import { mean } from '@/lib/format'
+import { add } from '@/lib/lanes'
 import { noiseAt } from '@/lib/random'
 import { stamp } from '@/lib/time'
 import { t } from '@/i18n'
@@ -57,8 +58,6 @@ export const before = (values, key) => {
   const avg = mean(values) ?? 0
   return values.map((v, i) => (v == null ? avg * (0.94 + noiseAt(`${key}y`, i) * 0.1) : avg * 0.35 + v * 0.58 + avg * noiseAt(`${key}y`, i) * 0.12))
 }
-
-export const add = (lists) => lists[0].map((_, i) => (lists.every((l) => l[i] == null) ? null : lists.reduce((n, l) => n + (l[i] ?? 0), 0)))
 
 const fineChart = (c, key, host, tel) => {
   const { n, stepMs, end } = finePoints(tel)

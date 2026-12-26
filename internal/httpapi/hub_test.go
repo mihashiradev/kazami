@@ -149,7 +149,7 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	ns := notify.New(c, bus)
 	al := alerts.New(c, alerts.Options{Telemetry: tel, Notify: ns, Bus: bus, Registry: prometheus.NewRegistry(), Dir: filepath.Dir(path), Disk: h.disk, Refusals: in.Refusals, Lines: in.Watch})
 	ds := dashboards.New(c, tel, bus)
-	find := search.New(c, al, ds)
+	find := search.New(c, al, ds, hs)
 	h.deps = Deps{
 		Dashboards: ds, Search: find, AI: ai.New(c, ai.Options{Telemetry: tel, Hosts: hs, Alerts: al, Search: find, Endpoint: h.llm.URL}),
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},

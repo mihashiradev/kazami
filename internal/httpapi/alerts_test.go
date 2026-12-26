@@ -759,7 +759,7 @@ func TestAlertOnLogs(t *testing.T) {
 	require.Len(t, list, 1)
 	require.Equal(t, "firing", list[0]["status"])
 	require.InDelta(t, 2, list[0]["value"], 0)
-	require.Equal(t, m{"host": "web-01", "container": "api", "project": shop, "alertname": "Database", "severity": "critical"}, list[0]["labels"])
+	require.Equal(t, m{"host": "web-01", "container": "api", "service": "api", "compose": "shop", "project": shop, "alertname": "Database", "severity": "critical"}, list[0]["labels"])
 	line := list[0]["line"].(m)
 	require.Equal(t, "GET /pay 503", line["text"])
 	hook.mu.Lock()

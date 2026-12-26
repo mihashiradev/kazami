@@ -256,10 +256,10 @@ func TestSearch(t *testing.T) {
 		}
 		return out
 	}
-	require.Equal(t, []string{"dashboard:Вёрстка web", "host:web-01", "host:web-02", "container:api", "container:job", "source:web-gateway"}, names(b, "WEB"))
+	require.Equal(t, []string{"dashboard:Вёрстка web", "host:web-01", "host:web-02", "service:api", "service:job", "container:api", "container:job", "source:web-gateway"}, names(b, "WEB"))
 	require.Equal(t, []string{"host:web-01"}, names(b, "10.0.0.5"))
 	require.Equal(t, []string{"host:web-01"}, names(b, "debian web"))
-	require.Equal(t, []string{"container:job"}, names(b, "shop-jobs"))
+	require.Equal(t, []string{"service:job", "container:job"}, names(b, "shop-jobs"))
 	require.Equal(t, []string{"dashboard:Вёрстка web"}, names(b, "верстка"))
 	require.Equal(t, []string{"user:Olha"}, names(b, "owner@"))
 	require.Contains(t, names(b, "sho"), "project:Shop")
@@ -278,6 +278,6 @@ func TestSearch(t *testing.T) {
 	p := invite(h, b, "p@example.com", nobody)
 	require.Empty(t, names(p, "web"))
 	b.ok("POST", "/orgs/acme/projects/"+shop+"/members", m{"email": "p@example.com", "role": "viewer"})
-	require.Equal(t, []string{"dashboard:Вёрстка web", "host:web-01", "container:api", "container:job"}, names(p, "web"))
+	require.Equal(t, []string{"dashboard:Вёрстка web", "host:web-01", "service:api", "service:job", "container:api", "container:job"}, names(p, "web"))
 	require.Empty(t, names(p, "owner@"))
 }

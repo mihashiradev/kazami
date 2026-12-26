@@ -8218,7 +8218,7 @@
         "tags": [
           "org"
         ],
-        "summary": "Find hosts, containers, alerts, dashboards, projects, sources and people",
+        "summary": "Find hosts, services, containers, alerts, dashboards, projects, sources and people",
         "parameters": [
           {
             "name": "q",
@@ -8266,6 +8266,237 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ItemList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/services": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Services: programs with all their containers, and programs that send their data themselves",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/services/{id}": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "A service",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "Join the services with the same name on the hosts of a project, or split them again",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
+    "/orgs/{org}/services/{id}/events": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "What has happened to the containers of a service in the last 30 days",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramEventList"
                 }
               }
             }
@@ -10116,6 +10347,73 @@
         ]
       }
     },
+    "/orgs/{org}/sources/{id}/service": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Tell which service a program that sends its data itself is",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkSourceIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/switch": {
       "post": {
         "tags": [
@@ -11914,6 +12212,10 @@
             "description": "Service inside of the project or stack",
             "type": "string"
           },
+          "serviceId": {
+            "description": "Id of its service in the list of services",
+            "type": "string"
+          },
           "startedAt": {
             "format": "date-time",
             "type": [
@@ -11969,6 +12271,7 @@
           "compose",
           "service",
           "swarm",
+          "serviceId",
           "blocked",
           "ports",
           "networks",
@@ -12935,6 +13238,14 @@
             ],
             "format": "int64",
             "type": "integer"
+          },
+          "workloads": {
+            "description": "What the menu shows; the other list is on the next tab",
+            "enum": [
+              "services",
+              "containers"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -12945,6 +13256,7 @@
           "timezone",
           "weekStart",
           "timeFormat",
+          "workloads",
           "createdAt",
           "role",
           "roleName",
@@ -14034,6 +14346,21 @@
         ],
         "type": "object"
       },
+      "InstanceType2": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
       "Invite": {
         "properties": {
           "email": {
@@ -14173,7 +14500,7 @@
             "type": "string"
           },
           "host": {
-            "description": "For a container and an alert",
+            "description": "For a container and an alert; all hosts of a service",
             "type": "string"
           },
           "icon": {
@@ -14187,6 +14514,7 @@
           "kind": {
             "enum": [
               "host",
+              "service",
               "container",
               "alert",
               "dashboard",
@@ -14241,6 +14569,18 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "JoinIn": {
+        "properties": {
+          "joined": {
+            "description": "One service for all hosts of the project, or one for every host",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "joined"
         ],
         "type": "object"
       },
@@ -14451,6 +14791,18 @@
         },
         "required": [
           "path"
+        ],
+        "type": "object"
+      },
+      "LinkSourceIn": {
+        "properties": {
+          "service": {
+            "description": "Id of a service made of containers; empty if the containers of the program are not known",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
         ],
         "type": "object"
       },
@@ -16273,6 +16625,14 @@
             ],
             "format": "int64",
             "type": "integer"
+          },
+          "workloads": {
+            "description": "What the menu shows; the other list is on the next tab",
+            "enum": [
+              "services",
+              "containers"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -16283,6 +16643,7 @@
           "timezone",
           "weekStart",
           "timeFormat",
+          "workloads",
           "createdAt",
           "role",
           "roleName",
@@ -16696,6 +17057,257 @@
         "required": [
           "code",
           "detail"
+        ],
+        "type": "object"
+      },
+      "Program": {
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramPart"
+            },
+            "type": "array"
+          },
+          "hosts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "An id that the service had before it was joined or split finds it too",
+            "type": "string"
+          },
+          "images": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instances": {
+            "description": "What a program that sends its data itself has called its instances",
+            "items": {
+              "$ref": "#/components/schemas/InstanceType2"
+            },
+            "type": "array"
+          },
+          "joined": {
+            "description": "A person has joined the same services of different hosts",
+            "type": "boolean"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ContainerMetrics",
+            "description": "The sum of all containers"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "description": "otlp is a program that sends its data itself, and nobody knows its containers",
+            "enum": [
+              "container",
+              "otlp"
+            ],
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requests": {
+            "$ref": "#/components/schemas/Requests"
+          },
+          "restarts": {
+            "description": "In the last hour",
+            "format": "int64",
+            "type": "integer"
+          },
+          "running": {
+            "description": "Containers that work well",
+            "type": "integer"
+          },
+          "sources": {
+            "description": "Where its data comes from besides the agent, if the caller may see sources",
+            "items": {
+              "$ref": "#/components/schemas/ProgramSource"
+            },
+            "type": "array"
+          },
+          "stack": {
+            "description": "Project of Compose, stack of Swarm or service.namespace",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "down",
+              "silent",
+              "stopped"
+            ],
+            "type": "string"
+          },
+          "swarm": {
+            "description": "A service of Swarm: its hosts are one by themselves",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "Containers without those that a person has stopped, or instances",
+            "type": "integer"
+          },
+          "twins": {
+            "description": "How many other services of the project have the same name and stack on other hosts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "stack",
+          "project",
+          "origin",
+          "swarm",
+          "joined",
+          "twins",
+          "state",
+          "hosts",
+          "containers",
+          "running",
+          "total",
+          "images",
+          "instances",
+          "sources",
+          "restarts",
+          "metrics",
+          "requests"
+        ],
+        "type": "object"
+      },
+      "ProgramEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "container": {
+            "type": "string"
+          },
+          "detail": {
+            "description": "The state of health, the image or the last line of a failed container",
+            "type": "string"
+          },
+          "exitCode": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "host": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "start",
+              "die",
+              "stop",
+              "restart",
+              "oom",
+              "health",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "times": {
+            "description": "How many times in a row",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "container",
+          "at",
+          "kind",
+          "times",
+          "exitCode",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "ProgramEventList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProgramEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ProgramList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ProgramPart": {
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProgramSource": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "job": {
+            "description": "The label job of its metrics",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "otlp",
+              "scrape"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "service": {
+            "description": "The name of the program in logs, for otlp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "job",
+          "service"
         ],
         "type": "object"
       },
@@ -17145,6 +17757,37 @@
         },
         "required": [
           "ids"
+        ],
+        "type": "object"
+      },
+      "Requests": {
+        "properties": {
+          "errors": {
+            "description": "Percent of answers 5xx",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "latency": {
+            "description": "p95, seconds",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "rate": {
+            "description": "Per second",
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "rate",
+          "errors",
+          "latency"
         ],
         "type": "object"
       },
@@ -19597,6 +20240,14 @@
             ],
             "format": "int64",
             "type": "integer"
+          },
+          "workloads": {
+            "description": "What the menu shows; the other list is on the next tab",
+            "enum": [
+              "services",
+              "containers"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -19607,6 +20258,7 @@
           "timezone",
           "weekStart",
           "timeFormat",
+          "workloads",
           "createdAt",
           "role",
           "roleName",
@@ -20228,6 +20880,17 @@
             "type": [
               "null",
               "integer"
+            ]
+          },
+          "workloads": {
+            "description": "What the menu shows",
+            "enum": [
+              "services",
+              "containers"
+            ],
+            "type": [
+              "null",
+              "string"
             ]
           }
         },

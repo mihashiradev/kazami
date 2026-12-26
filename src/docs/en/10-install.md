@@ -37,8 +37,8 @@ If something is missing, the script says what to do and changes nothing. The set
 | `--address hub.example.com` | Sets the address without a question. |
 | `--self-signed` | The hub signs its certificate itself. For a network without the internet. |
 | `--no-agent` | Do not watch this server. |
-| `--actions` | Let people start and stop containers of this server from Kazami, see “Hosts and containers”. |
-| `--smart` | Ask the disks about their health. The agent gets more rights, see “Hosts and containers”. |
+| `--actions` | Let people start and stop containers of this server from Kazami, see “Hosts, services and containers”. |
+| `--smart` | Ask the disks about their health. The agent gets more rights, see “Hosts, services and containers”. |
 | `--dir /srv/kazami` | Another directory for the settings. |
 | `--yes` | Ask nothing. |
 

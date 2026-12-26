@@ -6891,7 +6891,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find hosts, containers, alerts, dashboards, projects, sources and people */
+        /** Find hosts, services, containers, alerts, dashboards, projects, sources and people */
         get: {
             parameters: {
                 query?: {
@@ -6916,6 +6916,185 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ItemList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Services: programs with all their containers, and programs that send their data themselves */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProgramList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{org}/services/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A service */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Program"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Join the services with the same name on the hosts of a project, or split them again */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["JoinIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Program"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/orgs/{org}/services/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What has happened to the containers of a service in the last 30 days */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProgramEventList"];
                     };
                 };
                 default: {
@@ -8365,6 +8544,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/sources/{id}/service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Tell which service a program that sends its data itself is */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["LinkSourceIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Program"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/switch": {
         parameters: {
             query?: never;
@@ -9253,6 +9484,8 @@ export interface components {
             restarts: number;
             /** @description Service inside of the project or stack */
             service: string;
+            /** @description Id of its service in the list of services */
+            serviceId: string;
             /** Format: date-time */
             startedAt: null | string;
             /**
@@ -9560,6 +9793,11 @@ export interface components {
              * @enum {integer}
              */
             weekStart: 0 | 1;
+            /**
+             * @description What the menu shows; the other list is on the next tab
+             * @enum {string}
+             */
+            workloads: "services" | "containers";
         };
         DetailsType2: {
             ack: components["schemas"]["Ack"];
@@ -9901,6 +10139,10 @@ export interface components {
             secretKey: components["schemas"]["SecretKey"];
             version: string;
         };
+        InstanceType2: {
+            name: string;
+            version: string;
+        };
         Invite: {
             email: string;
             /** @description Why the letter was not sent */
@@ -9945,14 +10187,14 @@ export interface components {
             color: string;
             /** @description OS, image, address, tags or e-mail */
             detail: string;
-            /** @description For a container and an alert */
+            /** @description For a container and an alert; all hosts of a service */
             host: string;
             /** @description Of a dashboard */
             icon: string;
             /** @description The id; the name for a host and a container */
             id: string;
             /** @enum {string} */
-            kind: "host" | "container" | "alert" | "dashboard" | "source" | "project" | "user";
+            kind: "host" | "service" | "container" | "alert" | "dashboard" | "source" | "project" | "user";
             project: null | string;
             /**
              * @description Empty if the thing has no state
@@ -9963,6 +10205,10 @@ export interface components {
         };
         ItemList: {
             items: components["schemas"]["Item"][];
+        };
+        JoinIn: {
+            /** @description One service for all hosts of the project, or one for every host */
+            joined: boolean;
         };
         Key: {
             /** Format: date-time */
@@ -10028,6 +10274,10 @@ export interface components {
             query?: {
                 [key: string]: string;
             };
+        };
+        LinkSourceIn: {
+            /** @description Id of a service made of containers; empty if the containers of the program are not known */
+            service: string;
         };
         LogChoice: {
             host?: string[];
@@ -10551,6 +10801,11 @@ export interface components {
              * @enum {integer}
              */
             weekStart: 0 | 1;
+            /**
+             * @description What the menu shows; the other list is on the next tab
+             * @enum {string}
+             */
+            workloads: "services" | "containers";
         };
         OrgInput: {
             name: string;
@@ -10661,6 +10916,83 @@ export interface components {
             /** @enum {string} */
             code: "docker_unavailable" | "metrics" | "smart" | "logs" | "journal" | "rejected" | "buffer_full";
             detail: string;
+        };
+        Program: {
+            containers: components["schemas"]["ProgramPart"][];
+            hosts: string[];
+            /** @description An id that the service had before it was joined or split finds it too */
+            id: string;
+            images: string[];
+            /** @description What a program that sends its data itself has called its instances */
+            instances: components["schemas"]["InstanceType2"][];
+            /** @description A person has joined the same services of different hosts */
+            joined: boolean;
+            /** @description The sum of all containers */
+            metrics: components["schemas"]["ContainerMetrics"];
+            name: string;
+            /**
+             * @description otlp is a program that sends its data itself, and nobody knows its containers
+             * @enum {string}
+             */
+            origin: "container" | "otlp";
+            project: null | string;
+            requests: components["schemas"]["Requests"];
+            /**
+             * Format: int64
+             * @description In the last hour
+             */
+            restarts: number;
+            /** @description Containers that work well */
+            running: number;
+            /** @description Where its data comes from besides the agent, if the caller may see sources */
+            sources: components["schemas"]["ProgramSource"][];
+            /** @description Project of Compose, stack of Swarm or service.namespace */
+            stack: string;
+            /** @enum {string} */
+            state: "ok" | "partial" | "down" | "silent" | "stopped";
+            /** @description A service of Swarm: its hosts are one by themselves */
+            swarm: boolean;
+            /** @description Containers without those that a person has stopped, or instances */
+            total: number;
+            /** @description How many other services of the project have the same name and stack on other hosts */
+            twins: number;
+        };
+        ProgramEvent: {
+            /** Format: date-time */
+            at: string;
+            container: string;
+            /** @description The state of health, the image or the last line of a failed container */
+            detail: string;
+            /** Format: int64 */
+            exitCode: number;
+            host: string;
+            /** @enum {string} */
+            kind: "create" | "start" | "die" | "stop" | "restart" | "oom" | "health" | "remove";
+            /**
+             * Format: int64
+             * @description How many times in a row
+             */
+            times: number;
+        };
+        ProgramEventList: {
+            items: components["schemas"]["ProgramEvent"][];
+        };
+        ProgramList: {
+            items: components["schemas"]["Program"][];
+        };
+        ProgramPart: {
+            host: string;
+            name: string;
+        };
+        ProgramSource: {
+            id: string;
+            /** @description The label job of its metrics */
+            job: string;
+            /** @enum {string} */
+            kind: "otlp" | "scrape";
+            name: string;
+            /** @description The name of the program in logs, for otlp */
+            service: string;
         };
         Progress: {
             /** @description All projects */
@@ -10801,6 +11133,14 @@ export interface components {
         ReorderIn: {
             /** @description All routes except the default one, the first one is checked first */
             ids: string[];
+        };
+        Requests: {
+            /** @description Percent of answers 5xx */
+            errors: null | number;
+            /** @description p95, seconds */
+            latency: null | number;
+            /** @description Per second */
+            rate: null | number;
         };
         ResetIn: {
             password: string;
@@ -11538,6 +11878,11 @@ export interface components {
              * @enum {integer}
              */
             weekStart: 0 | 1;
+            /**
+             * @description What the menu shows; the other list is on the next tab
+             * @enum {string}
+             */
+            workloads: "services" | "containers";
         };
         SummaryList: {
             items: components["schemas"]["Summary"][];
@@ -11702,6 +12047,11 @@ export interface components {
             tint?: "blue" | "green" | "orange" | "ink" | null;
             /** @enum {null|integer} */
             weekStart?: 0 | 1 | null;
+            /**
+             * @description What the menu shows
+             * @enum {null|string}
+             */
+            workloads?: "services" | "containers" | null;
         };
         UpdatePatternIn: {
             pattern: string;

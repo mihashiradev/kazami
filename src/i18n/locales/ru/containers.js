@@ -104,7 +104,7 @@ export default {
   },
   control: {
     title: 'Управление',
-    // Heading of a section in the help article "Hosts and containers"
+    // Heading of a section in the help article "Hosts, services and containers"
     anchor: 'управление-контейнерами',
     do: {
       start: 'Запустить',

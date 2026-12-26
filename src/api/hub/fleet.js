@@ -84,7 +84,7 @@ export function containerRowOf(c, hostStatus = 'ok') {
   const limit = c.metrics.memoryLimit
   const row = {
     id: `${c.host}/${c.name}`, name: c.name, host: c.host, hostStatus, project: projectOf(c.project),
-    cid: c.id.slice(0, 12), image: c.image.startsWith('sha256:') ? c.image.slice(0, 19) : c.image, ...splitImage(c.image), compose: c.compose, service: c.service, swarm: c.swarm, blocked: c.blocked, network: c.networks.join(', ') || '—',
+    cid: c.id.slice(0, 12), image: c.image.startsWith('sha256:') ? c.image.slice(0, 19) : c.image, ...splitImage(c.image), compose: c.compose, service: c.service, serviceId: c.serviceId, swarm: c.swarm, blocked: c.blocked, network: c.networks.join(', ') || '—',
     ports: [...new Set(c.ports.map(portText))], restartPolicy: c.restartPolicy || 'no',
     status: STATUS[c.state], health: c.health, paused: c.state === 'stopped' && c.status === 'paused', restarts: c.restarts, reason: reasonOf(c),
     startedMin: minutes(at), sinceMin: minutes(at) ?? 0, removed: !!c.removedAt,
@@ -140,7 +140,7 @@ export function useFleet() {
 }
 
 const statusOf = computed(() => Object.fromEntries(rows.value.map((r) => [r.id, r.status])))
-const containerRows = computed(() => containerList.items.value.map((c) => containerRowOf(c, statusOf.value[c.host])))
+export const containerRows = computed(() => containerList.items.value.map((c) => containerRowOf(c, statusOf.value[c.host])))
 export function useFleetContainers() {
   containerList.use()
   hostList.use() // status dots of groups by host

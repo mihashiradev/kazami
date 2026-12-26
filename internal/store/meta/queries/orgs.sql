@@ -1,13 +1,13 @@
 -- name: CreateOrg :exec
-INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, contact_email, copied_from, workloads, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: SlugExists :one
 SELECT count(*) FROM orgs WHERE slug = ?;
 
 -- name: UpdateOrg :execrows
 UPDATE orgs
-SET name = ?, tint = ?, timezone = ?, week_start = ?, time_format = ?, contact_email = ?, updated_at = ?, version = version + 1
+SET name = ?, tint = ?, timezone = ?, week_start = ?, time_format = ?, contact_email = ?, workloads = ?, updated_at = ?, version = version + 1
 WHERE id = ? AND version = ?;
 
 -- name: MarkOrgDeleting :execrows

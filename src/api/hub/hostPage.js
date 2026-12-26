@@ -1,17 +1,18 @@
 // @ts-check
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { alertList, firing } from './alertList'
 import { useLogBars, usePresetCharts } from './charts'
 import { NO_PROJECT, containerRowOf, hostRowOf, may } from './fleet'
-import { onChange } from './live'
+import { MB, prevOf, seriesOf, usePage, usePoints } from './page'
 import { useProjects } from './projects'
+import { serviceRows, useServiceRows } from './serviceList'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { valueText } from '@/lib/alerting'
 import { isProblem } from '@/lib/containerRows'
 import { bytesMb } from '@/lib/format'
-import { stamp } from '@/lib/time'
+import { sortServices } from '@/lib/services'
 import { t } from '@/i18n'
 
 // Host and container pages: info, charts from presets and events
@@ -19,68 +20,8 @@ const auth = useAuth()
 const org = () => auth.org.value?.slug ?? ''
 const time = useTimeRange()
 
-/** Times of chart points: labels, the highlighted window and zooming to it */
-function usePoints(data) {
-  const times = computed(() => data.value.times)
-  return {
-    tips: computed(() => times.value.map((ms) => stamp(ms))),
-    timeAt: (i) => times.value[i],
-    period: computed(() => time.range.value.id),
-    zoom: (from, to) => time.setCustom(from, to),
-    logs: true,
-    live: computed(() => time.state.autoRefresh),
-  }
-}
-
-/** Page data: reread together with the charts and on hub events */
-function usePage(key, topics, read) {
-  const data = shallowRef(/** @type {any} */ (null))
-  const state = ref('loading') // loading | ready | missing
-  const failed = ref('')
-  let round = 0
-  async function load() {
-    const mine = ++round
-    if (!org()) return
-    try {
-      const found = await read()
-      if (mine !== round) return
-      data.value = found
-      state.value = 'ready'
-      failed.value = ''
-    } catch (e) {
-      if (mine !== round) return
-      if (e.status === 404) (data.value = null), (state.value = 'missing')
-      else failed.value = e.text ?? String(e)
-    }
-  }
-  watch([key, () => auth.org.value?.id], () => ((data.value = null), (state.value = 'loading'), load()), { immediate: true })
-  watch(() => time.state.now, load)
-  onChange(topics, load)
-  onScopeDispose(() => round++)
-  return { data, state, failed, load }
-}
-
 const GB = 1024 ** 3
-const MB = 1024 ** 2
 const MBIT = 1e6 / 8
-const scaled = (values, scale) => (scale === 1 ? values : values.map((v) => (v == null ? null : v / scale)))
-
-/**
- * Series of a preset for a chart.
- * @param {Record<string, any>} rows series by legend key
- * @param {{ scale?: number, order?: string[], name?: (key: string) => string }} [how]
- */
-function seriesOf(rows = {}, { scale = 1, order, name = (k) => k } = {}) {
-  const keys = order ? order.filter((k) => rows[k]) : Object.keys(rows).sort()
-  return keys.map((k) => ({ name: name(k), values: scaled(rows[k], scale) }))
-}
-
-/** The previous time as one line: the sum of series or one of them; undefined — there was no data then */
-function prevOf(rows = {}, { scale = 1, key = '' } = {}) {
-  const lists = key ? [rows[key]].filter(Boolean) : Object.values(rows)
-  if (!lists.some((l) => l.some((v) => v != null))) return undefined
-  return scaled(lists[0].map((_, i) => (lists.every((l) => l[i] == null) ? null : lists.reduce((n, l) => n + (l[i] ?? 0), 0))), scale)
-}
 
 const HOST_COMPARE = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds']
 const HOST_PRESETS = ['host_cpu_modes', 'host_load_avg', 'host_mem_kinds', 'host_swap', 'host_disk', 'host_disk_io', 'host_traffic', 'host_tcp', 'host_temp', 'host_disk_temp', 'host_fans', 'host_battery', 'host_procs', 'host_gpu', 'host_gpu_mem', 'host_gpu_temp', 'host_gpu_power']
@@ -150,6 +91,7 @@ function hostSections(host, { byId: p, before }) {
 
 export function useHostPage(id) {
   alertList.use()
+  useServiceRows()
   const { projects } = useProjects()
   const page = usePage(id, ['hosts', 'containers'], async () => {
     const [host, boxes, storage] = await Promise.all([
@@ -178,6 +120,7 @@ export function useHostPage(id) {
     logs,
     /** Disks, arrays and pools: empty if the agent does not know about them */
     storage: computed(() => page.data.value?.storage ?? []),
+    services: computed(() => sortServices(serviceRows.value.filter((s) => s.hosts.includes(row.value?.id)))),
     containers: computed(() => page.data.value.boxes.map((c) => containerRowOf(c, row.value.status))),
     alerts: computed(() =>
       firing.value
@@ -203,7 +146,7 @@ export function useHostPage(id) {
 }
 
 const TONES = { die: 'crit', oom: 'crit', restart: 'warn', start: 'ok', create: 'ok' }
-function eventOf(e, i) {
+export function eventOf(e, i) {
   const bad = e.kind === 'health' && e.detail === 'unhealthy'
   const key = e.kind === 'health' ? (bad ? 'unhealthy' : 'healthy') : e.kind
   return {
@@ -217,7 +160,7 @@ function eventOf(e, i) {
 
 const CALM = 30 * 60_000 // longer without crashes means it is already another failure
 /** A failure still going on: { at, tone }. The start is the first crash in a series or the first failed check */
-function incidentOf(c, events) {
+export function incidentOf(c, events) {
   if (!isProblem(c)) return null
   const tone = c.stateKey === 'unhealthy' ? 'warn' : 'crit'
   const mine = events
@@ -233,8 +176,8 @@ function incidentOf(c, events) {
   return at == null && tone === 'warn' ? null : { at: at ?? Date.now() - c.sinceMin * 60_000, tone }
 }
 
-const CONTAINER_PRESETS = ['ctr_cpu', 'ctr_mem', 'ctr_traffic', 'ctr_disk_io']
-function containerCharts(c, { byId: p, before }) {
+export const CONTAINER_PRESETS = ['ctr_cpu', 'ctr_mem', 'ctr_traffic', 'ctr_disk_io']
+export function containerCharts(c, { byId: p, before }) {
   const ways = { in: t('containers.chart.rx'), out: t('containers.chart.tx'), read: t('hosts.chart.read'), write: t('hosts.chart.write') }
   const name = (k) => ways[k]
   const cap = c.memLimitMb

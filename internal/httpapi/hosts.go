@@ -97,6 +97,42 @@ func (a *api) actOnContainer(ctx context.Context, c *call, in actIn) (empty, err
 	return empty{}, a.Hosts.Act(ctx, c.who, c.org, in.ID, in.Name, in.Action)
 }
 
+func (a *api) services(ctx context.Context, c *call, _ orgPath) (list[hosts.Program], error) {
+	items, err := a.Hosts.Programs(ctx, c.org)
+	return list[hosts.Program]{items}, err
+}
+
+func (a *api) service(ctx context.Context, c *call, in orgItemPath) (hosts.Program, error) {
+	return a.Hosts.Program(ctx, c.org, in.ID)
+}
+
+func (a *api) serviceEvents(ctx context.Context, c *call, in orgItemPath) (list[hosts.ProgramEvent], error) {
+	items, err := a.Hosts.ProgramEvents(ctx, c.org, in.ID)
+	return list[hosts.ProgramEvent]{items}, err
+}
+
+type joinIn struct {
+	orgItemPath
+	Joined bool `json:"joined" description:"One service for all hosts of the project, or one for every host"`
+}
+
+func (a *api) joinServices(ctx context.Context, c *call, in joinIn) (hosts.Program, error) {
+	return a.Hosts.Join(ctx, c.who, c.org, in.ID, in.Joined)
+}
+
+type linkSourceIn struct {
+	orgItemPath
+	Service string `json:"service" description:"Id of a service made of containers; empty if the containers of the program are not known"`
+}
+
+func (a *api) linkSource(ctx context.Context, c *call, in linkSourceIn) (hosts.Program, error) {
+	p, err := a.Hosts.Link(ctx, c.who, c.org, in.ID, in.Service)
+	if err == nil {
+		a.Ingest.ForgetSources(c.org.Org.ID)
+	}
+	return p, err
+}
+
 func (a *api) presets(context.Context, *call, orgPath) (list[presets.Preset], error) {
 	return list[presets.Preset]{presets.All}, nil
 }

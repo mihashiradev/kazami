@@ -134,6 +134,11 @@ func (a *api) routes() []route {
 		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}", inOrg, "", 0, "hosts", "A container", on(a.container)},
 		{"GET", "/orgs/{org}/hosts/{id}/containers/{name}/events", inOrg, "", 0, "hosts", "What has happened to a container in the last 30 days", on(a.containerEvents)},
 		{"POST", "/orgs/{org}/hosts/{id}/containers/{name}/actions", inOrgPerson, "", 0, "hosts", "Start, stop or restart a container, if its host allows it; the answer comes when it is done", on(a.actOnContainer)},
+		{"GET", "/orgs/{org}/services", inOrg, "", 0, "hosts", "Services: programs with all their containers, and programs that send their data themselves", on(a.services)},
+		{"GET", "/orgs/{org}/services/{id}", inOrg, "", 0, "hosts", "A service", on(a.service)},
+		{"GET", "/orgs/{org}/services/{id}/events", inOrg, "", 0, "hosts", "What has happened to the containers of a service in the last 30 days", on(a.serviceEvents)},
+		{"PATCH", "/orgs/{org}/services/{id}", inOrg, "", 0, "hosts", "Join the services with the same name on the hosts of a project, or split them again", on(a.joinServices)},
+		{"PUT", "/orgs/{org}/sources/{id}/service", inOrg, "", 0, "sources", "Tell which service a program that sends its data itself is", on(a.linkSource)},
 		{"GET", "/orgs/{org}/dashboards", inOrg, "", 0, "dashboards", "Dashboards the caller may see", on(a.dashboards)},
 		{"POST", "/orgs/{org}/dashboards", inOrg, "", 0, "dashboards", "Create a dashboard", on(a.createDashboard)},
 		{"POST", "/orgs/{org}/dashboards/render", inOrg, "", 0, "dashboards", "Read the data of a widget, saved or not", on(a.renderWidget)},
@@ -151,7 +156,7 @@ func (a *api) routes() []route {
 		{"POST", "/orgs/{org}/ai/chats/{id}/stop", inOrgPerson, authz.AI, authz.Read, "ai", "Stop the answer, what is written stays", on(a.stopAI)},
 		{"GET", "/orgs/{org}/ai/chats/{id}/messages/{message}/events", inOrgPerson, authz.AI, authz.Read, "ai", "The state of an answer and then its changes until it is ready", stream[answerPath, ai.Update](a.watchAI)},
 
-		{"GET", "/orgs/{org}/search", inOrg, "", 0, "org", "Find hosts, containers, alerts, dashboards, projects, sources and people", on(a.search)},
+		{"GET", "/orgs/{org}/search", inOrg, "", 0, "org", "Find hosts, services, containers, alerts, dashboards, projects, sources and people", on(a.search)},
 		{"GET", "/orgs/{org}/presets", inOrg, "", 0, "metrics", "Queries behind the graphs of the UI", on(a.presets)},
 		{"GET", "/orgs/{org}/events", inOrg, "", 0, "org", "What to read again; the first event and events without a topic mean everything", stream[orgPath, live.Event](a.events)},
 

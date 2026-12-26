@@ -104,7 +104,7 @@ func (t *translator) resource(rm pmetric.ResourceMetrics) []labels.Label {
 		job = ns + "/" + job
 	}
 	var common []labels.Label
-	for _, l := range []labels.Label{{Name: "job", Value: job}, {Name: "instance", Value: get(attrInstance)}, {Name: "host", Value: get(attrHost)}} {
+	for _, l := range []labels.Label{{Name: "job", Value: job}, {Name: "instance", Value: get(attrInstance)}, {Name: "host", Value: get(attrHost)}, {Name: metrics.ServiceLabel, Value: get(attrService)}} {
 		if l.Value != "" {
 			l.Value = long(l.Value)
 			common = append(common, l)
@@ -203,9 +203,12 @@ func (t *translator) add(name string, ts int64, v float64, noValue bool, common,
 	ls = append(append(append(ls, labels.Label{Name: model.MetricNameLabel, Value: name}), extra...), common...)
 	own := len(ls)
 	for _, l := range attrs {
-		if !slices.ContainsFunc(ls[:own], func(o labels.Label) bool { return o.Name == l.Name }) {
-			ls = append(ls, l)
+		if taken := slices.ContainsFunc(ls[:own], func(o labels.Label) bool { return o.Name == l.Name }); taken && l.Name == metrics.ServiceLabel {
+			l.Name = "exported_" + l.Name // the program means something else by it
+		} else if taken {
+			continue
 		}
+		ls = append(ls, l)
 	}
 	if noValue {
 		v = stale

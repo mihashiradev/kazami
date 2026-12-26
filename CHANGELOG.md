@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Stage 14: services
+
+**Read before updating**
+
+- Metrics of containers, counts of logs and OTLP data get the label `service`. An alert that is firing during the update may be sent once more, because its labels are different now. A label `service` that a program sends itself over OTLP becomes `exported_service`.
+- The menu of organizations that exist keeps **Containers**, services are on the next tab. Change it in "Settings → General".
+
+**New**
+
+- A service is one program with all its containers: a service of Compose, Swarm or Podman, a single container or a program that sends OTLP. Nothing has to be set up.
+- The page of a service has requests by status code, errors, response time, the load of its containers and logs on one time axis, with events, frequent errors and where the data comes from.
+- A Swarm service on several servers is one service. The same Compose service on several servers can be joined by hand and split again, old links go on working.
+- OTLP data finds its containers by the container id. Without it the containers are chosen on the page of the service.
+- Search and Kazami AI know services, joining and linking are in the audit log.
+
 ### Stage 13: the agent reads /metrics
 
 - The agent scrapes `/metrics` of programs on its server: a container by its inner address or an address such as `127.0.0.1:9100`. No port has to be opened, and metrics are not lost while the hub is away. Choose it in the wizard of sources or in the settings of a source.

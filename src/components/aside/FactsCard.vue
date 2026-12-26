@@ -29,7 +29,7 @@ dl {
 
 dl > div {
   display: grid;
-  grid-template-columns: minmax(96px, 0.7fr) minmax(0, 1fr);
+  grid-template-columns: minmax(96px, 0.6fr) minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   padding: 6px 0;

@@ -67,7 +67,7 @@ export function sortContainers(rows, sort) {
   })
 }
 
-const serviceName = (r) => r.service && [r.compose, r.service].filter(Boolean).join(' / ')
+const serviceName = (r) => (r.service ? [r.compose, r.service].filter(Boolean).join(' / ') : r.serviceId && r.name)
 
 /**
  * Groups. by: none | host | compose | service | image.

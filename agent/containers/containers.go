@@ -343,7 +343,7 @@ func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
 	var out []wire.Sample
 	var failed error
 	each(all, func(c Container) {
-		labels := wire.Labels("container", c.Name(), "image", c.Image, "compose", c.Compose())
+		labels := wire.Labels("container", c.Name(), "image", c.Image, "compose", c.Compose(), "service", c.Program())
 		var list []wire.Sample
 		add := func(name string, v float64) {
 			list = append(list, wire.Sample{Name: "container_" + name, Value: v, Labels: labels})

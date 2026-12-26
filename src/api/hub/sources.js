@@ -8,6 +8,7 @@ import { INSTANCE } from './instance'
 import { useIngestKeys } from './ingestKeys'
 import { useMetrics } from './metrics'
 import { useProjects } from './projects'
+import { serviceRows, useServiceRows } from './serviceList'
 import { sourceList as list } from './sourceList'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { groupOf, scrapeContainers } from '@/lib/exporters'
@@ -70,8 +71,11 @@ function sourceOf(s) {
 
 const sources = computed(() => list.items.value.filter((s) => s.state !== 'rejected').map(sourceOf))
 
-/** Source services: the hub does not count them yet */
-export const useSourceServices = () => ref([])
+/** Services the source reports on */
+export function useSourceServices(id) {
+  useServiceRows()
+  return computed(() => serviceRows.value.filter((s) => s.sources.some((x) => x.id === id())))
+}
 
 /** Source metrics: loaded when its page is open */
 export function useFamilies(id) {
