@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/backup"
+	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/platform/diskusage"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/manager"
@@ -29,6 +30,8 @@ type Options struct {
 	NoUpdateCheck bool
 	// Releases and Version are the address of the latest release and the version of this hub, tests replace them.
 	Releases, Version string
+	// ChecksSwitched tells other parts that checks of addresses are on or off now.
+	ChecksSwitched func(ctx context.Context, on bool, lang i18n.Lang) error
 }
 
 // Service works with the hub as a whole.
@@ -60,6 +63,9 @@ func New(c *core.Core, o Options) *Service {
 	if s.o.Version == "" {
 		s.o.Version = version.Version
 	}
+	if s.o.ChecksSwitched == nil {
+		s.o.ChecksSwitched = func(context.Context, bool, i18n.Lang) error { return nil }
+	}
 	return s
 }
 
@@ -75,14 +81,25 @@ type HubStatus struct {
 	DiskFree      int64 `json:"diskFree" description:"Free space on the disk of the hub"`
 	DiskTotal     int64 `json:"diskTotal"`
 
-	LogLevel string  `json:"logLevel" enum:"debug,info,warn,error"`
-	Traces   bool    `json:"traces" description:"The hub takes traces"`
-	Updates  Updates `json:"updates"`
+	LogLevel      string  `json:"logLevel" enum:"debug,info,warn,error"`
+	Traces        bool    `json:"traces" description:"The hub takes traces"`
+	Checks        bool    `json:"checks" description:"The hub and the agents check addresses"`
+	ChecksWorking int64   `json:"checksWorking" description:"Checks of all organizations that are not paused"`
+	StatusPages   int64   `json:"statusPages" description:"Open status pages of all organizations"`
+	Updates       Updates `json:"updates"`
 }
 
 // Status measures the hub.
-func (s *Service) Status(_ context.Context) (HubStatus, error) {
-	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Traces: s.Traces.On(), Updates: s.Updates()}
+func (s *Service) Status(ctx context.Context) (HubStatus, error) {
+	out := HubStatus{Version: s.o.Version, StartedAt: s.started.UTC(), LogLevel: levelName(s.o.LogLevel.Level()), Traces: s.Traces.On(), Checks: s.Checks.On(), Updates: s.Updates()}
+	q := s.Store.Read()
+	var err error
+	if out.ChecksWorking, err = q.CountWorkingChecks(ctx); err != nil {
+		return out, err
+	}
+	if out.StatusPages, err = q.CountOpenStatusPages(ctx); err != nil {
+		return out, err
+	}
 	keys, err := s.Stores.Keys()
 	if err != nil {
 		return out, err

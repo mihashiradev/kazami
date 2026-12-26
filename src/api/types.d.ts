@@ -10678,6 +10678,8 @@ export interface components {
         Details: {
             /** @description Kazami AI is on */
             ai: boolean;
+            /** @description The hub and the agents check addresses */
+            checks: boolean;
             contactEmail: string;
             /** Format: date-time */
             createdAt: string;
@@ -10995,6 +10997,13 @@ export interface components {
             system: boolean;
         };
         HubStatus: {
+            /** @description The hub and the agents check addresses */
+            checks: boolean;
+            /**
+             * Format: int64
+             * @description Checks of all organizations that are not paused
+             */
+            checksWorking: number;
             /**
              * Format: int64
              * @description Free space on the disk of the hub
@@ -11021,6 +11030,11 @@ export interface components {
             settingsBytes: number;
             /** Format: date-time */
             startedAt: string;
+            /**
+             * Format: int64
+             * @description Open status pages of all organizations
+             */
+            statusPages: number;
             /** @description The hub takes traces */
             traces: boolean;
             /**
@@ -11064,6 +11078,8 @@ export interface components {
             items: components["schemas"]["Info"][];
         };
         Input: {
+            /** @description Whether the hub and the agents check sites and other addresses, yes by default */
+            checks?: null | boolean;
             org: components["schemas"]["OrgInput"];
             owner: components["schemas"]["OwnerInput"];
             /** @description Whether the hub takes traces, yes by default */
@@ -11681,6 +11697,8 @@ export interface components {
             provider: "anthropic" | "openai" | "google" | "local";
         };
         Modules: {
+            /** @description Check sites and other addresses of all organizations */
+            checks?: null | boolean;
             /** @description Take traces of all organizations */
             traces?: null | boolean;
         };
@@ -11799,6 +11817,8 @@ export interface components {
         OrgInfo: {
             /** @description Kazami AI is on */
             ai: boolean;
+            /** @description The hub and the agents check addresses */
+            checks: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;
@@ -13064,6 +13084,8 @@ export interface components {
         Summary: {
             /** @description Kazami AI is on */
             ai: boolean;
+            /** @description The hub and the agents check addresses */
+            checks: boolean;
             /** Format: date-time */
             createdAt: string;
             id: string;

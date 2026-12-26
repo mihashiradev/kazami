@@ -14,8 +14,9 @@ import (
 type Input struct {
 	Org   OrgInput   `json:"org"`
 	Owner OwnerInput `json:"owner"`
-	// Traces are on for a hub whose owner has not decided otherwise.
+	// Both are on for a hub whose owner has not decided otherwise.
 	Traces *bool `json:"traces,omitempty" description:"Whether the hub takes traces, yes by default"`
+	Checks *bool `json:"checks,omitempty" description:"Whether the hub and the agents check sites and other addresses, yes by default"`
 }
 
 // OrgInput is the first organization.

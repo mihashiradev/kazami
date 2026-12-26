@@ -345,11 +345,11 @@ func (p *plan) repeat(group, route string) (sent bool) {
 	return sent
 }
 
-// Forget drops alerts without telling anybody: their rule was deleted or turned off.
-func (s *State) Forget(gone func(rule string) bool) {
+// Forget drops alerts without telling anybody: nobody looks after them any more.
+func (s *State) Forget(gone func(Alert) bool) {
 	for id, by := range s.Told {
 		for t, told := range by {
-			if gone(told.Alert.Rule) {
+			if gone(told.Alert) {
 				drop(s.Told, id, t)
 			}
 		}

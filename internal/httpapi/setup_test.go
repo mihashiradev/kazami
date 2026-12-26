@@ -82,6 +82,21 @@ func TestSetup(t *testing.T) {
 	require.NotContains(t, h.log.String(), ownerPassword)
 }
 
+// What the wizard turns off is off from the first minute.
+func TestSetupFeatures(t *testing.T) {
+	h := newHub(t)
+	b := h.client()
+	b.ok("POST", "/setup/verify", m{"code": h.setupCode()})
+	in := setupInput()
+	in["traces"], in["checks"] = true, false
+	require.Contains(t, b.do("POST", "/setup/apply", in).text, `"type":"done"`)
+	b.signedIn()
+	me := b.ok("GET", "/me", nil)
+	require.Equal(t, []any{true, false}, []any{me.at("org", "traces"), me.at("org", "checks")})
+	b.do("POST", "/orgs/acme/checks", checkInput(nil)).fails(409, "checks_off")
+	require.Equal(t, "0", h.value("SELECT checks FROM instance"))
+}
+
 func TestSetupCodeLimits(t *testing.T) {
 	h := newHub(t)
 	old := h.setupCode()

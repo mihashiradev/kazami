@@ -86,6 +86,10 @@ func probeOf(c db.Check) (probe.Check, error) {
 }
 
 func (s *Service) reload(ctx context.Context) error {
+	if !s.Checks.On() {
+		s.runner.Set(ctx, nil)
+		return nil
+	}
 	rows, err := s.Store.Read().ListHubChecks(ctx)
 	if err != nil {
 		return err
@@ -113,7 +117,7 @@ func (s *Service) done(ctx context.Context, j probe.Job, r probe.Result) {
 // Report takes the results of an agent and tells it what to check. Results that have come twice
 // are not counted twice.
 func (s *Service) Report(ctx context.Context, org string, in *agentproto.Report) ([]*agentproto.CheckTarget, error) {
-	if in.GetAgent().GetChecks() != agentproto.ChecksOn {
+	if in.GetAgent().GetChecks() != agentproto.ChecksOn || !s.Checks.On() {
 		return nil, nil
 	}
 	type of struct {

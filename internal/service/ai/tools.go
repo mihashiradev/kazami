@@ -103,6 +103,7 @@ type tool struct {
 	logs bool // needs the permission to send logs
 	// traces means that the tool is of no use while the hub does not take traces.
 	traces bool
+	checks bool // it is about checks of addresses
 	run    func(s *Service, ctx context.Context, r *run, args []byte) (string, Step, error)
 }
 
@@ -128,6 +129,11 @@ func forLogs(t tool) tool {
 // Spans have queries, addresses and texts of errors inside, just like logs.
 func forTraces(t tool) tool {
 	t.logs, t.traces = true, true
+	return t
+}
+
+func forChecks(t tool) tool {
+	t.checks = true
 	return t
 }
 
@@ -166,8 +172,8 @@ var tools = []tool{
 	def("list_alerts", "Lists alerts that are on now.", obj{}, nil, (*Service).toolAlerts),
 	def("alert_history", "Lists when alerts fired and ended, and what people did about them.",
 		obj{"from": str("Start: " + timeHelp + ". A day ago by default")}, nil, (*Service).toolHistory),
-	def("list_checks", "Lists sites, ports and other addresses that Kazami asks whether they answer: state, reason of a failure, response time, availability over 30 days, end of the certificate.",
-		obj{"failing": obj{"type": "boolean", "description": "Only those that do not answer"}}, nil, (*Service).toolChecks),
+	forChecks(def("list_checks", "Lists sites, ports and other addresses that Kazami asks whether they answer: state, reason of a failure, response time, availability over 30 days, end of the certificate.",
+		obj{"failing": obj{"type": "boolean", "description": "Only those that do not answer"}}, nil, (*Service).toolChecks)),
 	def("search", "Finds hosts, containers, services, checks, dashboards and projects by a part of the name. Use it when you do not know on which host something runs.",
 		obj{"text": str("At least two letters")}, []string{"text"}, (*Service).toolSearch),
 	def(makeChart, "Shows a chart to the person above your answer. You get only a summary of it. Use it for one or two charts that prove the main point.",
@@ -179,9 +185,9 @@ var tools = []tool{
 }
 
 // toolsFor lists the tools that the settings allow.
-func toolsFor(sendLogs, traces bool) (out []llm.Tool) {
+func toolsFor(sendLogs, traces, checks bool) (out []llm.Tool) {
 	for _, t := range tools {
-		if (sendLogs || !t.logs) && (traces || !t.traces) {
+		if (sendLogs || !t.logs) && (traces || !t.traces) && (checks || !t.checks) {
 			out = append(out, t.Tool)
 		}
 	}
@@ -192,7 +198,7 @@ func toolsFor(sendLogs, traces bool) (out []llm.Tool) {
 func (s *Service) use(ctx context.Context, r *run, call llm.Call) llm.Result {
 	out := llm.Result{ID: call.ID, Name: call.Name}
 	i := slices.IndexFunc(tools, func(t tool) bool { return t.Name == call.Name })
-	if i < 0 || tools[i].logs && !r.setup.settings.SendLogs {
+	if i < 0 || tools[i].logs && !r.setup.settings.SendLogs || tools[i].checks && !s.Checks.On() {
 		out.Text, out.Error = "there is no such tool", true
 		return out
 	}

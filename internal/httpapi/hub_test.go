@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/mihashiradev/kazami/internal/crypto"
+	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/llm/llmtest"
 	"github.com/mihashiradev/kazami/internal/mail/mailtest"
@@ -64,10 +65,42 @@ type hub struct {
 	mail  *mailtest.Server
 	llm   *llmtest.Server
 	log   *lockedBuffer
-	jobs  sync.WaitGroup
+	jobs  background
 	mu    sync.Mutex
 	shift time.Duration
 	full  uint64 // percent of the disk that is used: tests do not depend on the disk of the machine
+}
+
+// background is the work a hub does on its own. Unlike sync.WaitGroup it may get more while a test waits.
+type background struct {
+	mu      sync.Mutex
+	running int
+}
+
+func (b *background) Go(fn func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.running++
+	go func() {
+		defer func() {
+			b.mu.Lock()
+			defer b.mu.Unlock()
+			b.running--
+		}()
+		fn()
+	}()
+}
+
+func (b *background) Wait() {
+	for {
+		b.mu.Lock()
+		n := b.running
+		b.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func (h *hub) disk(string) (diskusage.Usage, error) {
@@ -157,7 +190,12 @@ func newHub(t *testing.T, change ...func(*Deps)) *hub {
 	h.deps = Deps{
 		Dashboards: ds, Search: find, AI: ai.New(c, ai.Options{Telemetry: tel, Hosts: hs, Alerts: al, Checks: ch, Search: find, Endpoint: h.llm.URL}),
 		Core: c, UI: http.HandlerFunc(page), Ready: store.Ping, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")},
-		Setup: setup.New(c, a), Auth: a, Instance: instance.New(c, instance.Options{Dir: filepath.Dir(path), Disk: h.disk}), Account: account.New(c, a), Org: org.New(c, in),
+		Setup: setup.New(c, a), Auth: a, Instance: instance.New(c, instance.Options{Dir: filepath.Dir(path), Disk: h.disk, ChecksSwitched: func(ctx context.Context, on bool, lang i18n.Lang) error {
+			if err := ch.Switched(ctx); err != nil || on {
+				return err
+			}
+			return h.deps.Alerts.EndChecks(ctx, lang)
+		}}), Account: account.New(c, a), Org: org.New(c, in),
 		Alerts: al, Notify: ns, Hosts: hs, Checks: ch, AgentImage: "kazami-agent:dev", Ingest: in, Sources: sources.New(c, in, bus), Telemetry: tel, Live: bus, OTLPGRPCAddr: ":4317", SyslogAddr: ":514",
 	}
 	for _, fn := range change {

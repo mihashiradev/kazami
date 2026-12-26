@@ -1,4 +1,5 @@
 import { computed, reactive, ref, watch } from 'vue'
+import { useSettings } from '@/composables/useSettings'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { metricStore } from '@/data/metricsMock'
 import { evaluateRule, isCountRule, isLogRule, newLogCondition, routeAlert, ruleHistory, silenceActive, silenced, tplText } from '@/lib/alerting'
@@ -135,6 +136,12 @@ watch(
   { deep: true },
 )
 
+// Check rules live together with checks: if checks are off on the hub, there are no rules either
+const OF_CHECKS = ['r-check', 'r-cert']
+const settings = useSettings().state
+const rules = computed(() => (settings.data.checks === false ? state.rules.filter((r) => !OF_CHECKS.includes(r.id)) : state.rules))
+const shown = Object.defineProperties({}, Object.fromEntries(Object.keys(state).map((k) => [k, { enumerable: true, get: () => (k === 'rules' ? rules.value : state[k]), set: (v) => (state[k] = v) }])))
+
 let seq = 0
 const uid = (p) => `${p}${Date.now().toString(36)}${(++seq).toString(36)}`
 const removeById = (list, id) => {
@@ -185,13 +192,13 @@ function build(tel) {
     void tel.state.anchor
     const store = metricStore(tel)
     const logs = logMatrix(tel)
-    return Object.fromEntries(state.rules.map((r) => [r.id, !r.enabled ? null : isLogRule(r) ? runLogRule(r, logs) : isCountRule(r) ? runCountRule(r, logs) : evaluateRule(r, store)]))
+    return Object.fromEntries(rules.value.map((r) => [r.id, !r.enabled ? null : isLogRule(r) ? runLogRule(r, logs) : isCountRule(r) ? runCountRule(r, logs) : evaluateRule(r, store)]))
   })
 
   // Active alerts with silences and acknowledgements taken into account
   const active = computed(() => {
     const now = Date.now()
-    return state.rules
+    return rules.value
       .filter((r) => r.enabled)
       .flatMap((r) =>
         (evaluation.value[r.id]?.instances ?? []).map((inst) => {
@@ -207,7 +214,7 @@ function build(tel) {
   const history = computed(() => {
     void tel.state.anchor
     const store = metricStore(tel)
-    const auto = state.rules.filter((r) => r.enabled).flatMap((r) => (isLogRule(r) || isCountRule(r) ? evaluation.value[r.id].events : ruleHistory(r, store)).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
+    const auto = rules.value.filter((r) => r.enabled).flatMap((r) => (isLogRule(r) || isCountRule(r) ? evaluation.value[r.id].events : ruleHistory(r, store)).map((e) => ({ ...e, id: `${e.key}@${e.ts}`, rule: r })))
     return [...auto, ...pastEvents(store.times[0]), ...state.events].sort((a, b) => b.ts - a.ts).map((e) => ({ ...e, title: e.labels?.alertname ?? '' }))
   })
 
@@ -270,7 +277,7 @@ export function useAlerting() {
   derived ??= build(tel)
 
   return {
-    state,
+    state: shown,
     ...derived,
     ready: ref(true),
     notifyReady: ref(true),
@@ -292,7 +299,7 @@ export function useAlerting() {
       host: HOSTS.map((h) => h.id),
       severity: ['critical', 'warning', 'info'],
       project: PROJECTS.map((p) => p.id),
-      alertname: state.rules.map((r) => r.name),
+      alertname: rules.value.map((r) => r.name),
     })),
 
     // Rules

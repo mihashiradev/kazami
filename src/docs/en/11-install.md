@@ -26,7 +26,7 @@ Multiply the last column by the retention period. An SSD is better. Old metrics 
 curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/install.sh | sh
 ```
 
-The script checks Docker and the ports, asks for the address, makes the key and starts the hub and an agent for this same server. At the end it prints a link with the setup code: open it, name the organization and create the owner. The charts of this server appear at once.
+The script checks Docker and the ports, asks for the address, makes the key and starts the hub and an agent for this same server. At the end it prints a link with the setup code: open it, name the organization, keep the features you need and create the owner. The charts of this server appear at once.
 
 If something is missing, the script says what to do and changes nothing. The settings are in `/opt/kazami`, the data is in Docker volumes. If the machine has only an internal address, the script asks `api.ipify.org` for the outer one; with `--address` there is no such request.
 

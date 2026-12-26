@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Pause, Play, Settings2 } from 'lucide-vue-next'
-import { pauseCheck, useCheckPage } from '@backend/checks'
+import { checksOn, pauseCheck, useCheckPage } from '@backend/checks'
 import { Controls } from '@backend/controls'
 import AsideCard from '@/components/aside/AsideCard.vue'
 import FactsCard from '@/components/aside/FactsCard.vue'
@@ -11,6 +11,7 @@ import PageSplit from '@/components/aside/PageSplit.vue'
 import SelectionBar from '@/components/charts/SelectionBar.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import CheckEditor from '@/components/checks/CheckEditor.vue'
+import ChecksOff from '@/components/checks/ChecksOff.vue'
 import DayBars from '@/components/checks/DayBars.vue'
 import IncidentList from '@/components/checks/IncidentList.vue'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
@@ -72,14 +73,15 @@ const pause = () => run(async () => {
     <Controls class="hide-sm" />
   </PageTopBar>
 
-  <p v-if="failed" class="chk-failed" role="alert">{{ failed }}</p>
-  <div v-if="state === 'missing'" class="chk chk--missing">
+  <div v-if="!checksOn" class="chk"><ChecksOff /></div>
+  <p v-else-if="failed" class="chk-failed" role="alert">{{ failed }}</p>
+  <div v-if="checksOn && state === 'missing'" class="chk chk--missing">
     <h1>{{ t('checks.page.notFound') }}</h1>
     <p>{{ t('checks.page.notFoundText') }}</p>
     <UiButton as="RouterLink" to="/checks" variant="primary">{{ t('checks.page.all') }}</UiButton>
   </div>
 
-  <div v-else-if="c && state === 'ready'" :key="c.id" class="chk">
+  <div v-else-if="checksOn && c && state === 'ready'" :key="c.id" class="chk">
     <header class="chk__head">
       <div class="chk__title">
         <UiStatusDot :status="c.dot" />

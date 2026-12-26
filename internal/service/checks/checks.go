@@ -5,6 +5,7 @@ package checks
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -146,6 +147,33 @@ func changes(m *core.Membership, project *string) error {
 	return nil
 }
 
+// working refuses to change what nobody would check.
+func (s *Service) working() error {
+	if !s.Checks.On() {
+		return apperr.New(http.StatusConflict, "checks_off", "checks.err.off")
+	}
+	return nil
+}
+
+// Switched starts and stops the checks of all organizations after the switch of the hub.
+func (s *Service) Switched(ctx context.Context) error {
+	rows, err := s.Store.Read().ListAllChecks(ctx)
+	if err != nil {
+		return err
+	}
+	orgs := map[string]bool{}
+	for _, r := range rows {
+		orgs[r.OrgID] = true
+		if !s.Checks.On() {
+			s.EndSeries(ctx, r.OrgID, r.ProjectID, checkLabel, r.ID)
+		}
+	}
+	for org := range orgs {
+		s.changed(org)
+	}
+	return nil
+}
+
 func (s *Service) location(zone string) *time.Location {
 	loc, err := time.LoadLocation(zone)
 	if err != nil {
@@ -162,7 +190,7 @@ func (s *Service) firstDay(zone string, n int) string {
 // stateOf tells what is known about a check now.
 func (s *Service) stateOf(c db.Check) string {
 	switch {
-	case c.PausedAt != nil:
+	case c.PausedAt != nil || !s.Checks.On():
 		return Paused
 	case c.LastAt == nil:
 		return Fresh
@@ -407,6 +435,9 @@ func (s *Service) changed(org string) {
 
 // Create adds a check.
 func (s *Service) Create(ctx context.Context, who *core.Identity, m *core.Membership, in Input) (Check, error) {
+	if err := s.working(); err != nil {
+		return Check{}, err
+	}
 	if err := changes(m, in.Project); err != nil {
 		return Check{}, err
 	}
@@ -465,6 +496,9 @@ func textOf(p *string) string {
 
 // Update changes a check.
 func (s *Service) Update(ctx context.Context, who *core.Identity, m *core.Membership, version int64, checkID string, in Input) (Check, error) {
+	if err := s.working(); err != nil {
+		return Check{}, err
+	}
 	var from *string
 	ends := false
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
@@ -585,6 +619,9 @@ func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
 
 // Try asks an address once from the hub and saves nothing: the form shows whether it answers.
 func (s *Service) Try(ctx context.Context, who *core.Identity, m *core.Membership, in Input) (Tried, error) {
+	if err := s.working(); err != nil {
+		return Tried{}, err
+	}
 	if err := changes(m, in.Project); err != nil {
 		return Tried{}, err
 	}

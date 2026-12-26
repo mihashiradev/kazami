@@ -39,23 +39,23 @@ const METRICS = { to: '/metrics', label: t('nav.metrics'), icon: ChartSpline, ke
 const NOTIFICATIONS = { to: '/notifications', label: t('nav.notifications'), icon: Megaphone, keywords: t('nav.kw.notifications') }
 
 // workloads — what the organization put in the menu: services or containers. The other list is on the neighbouring tab
-// traces — the hub accepts traces: this section can be turned off
-export const mainNav = (workloads, traces) => [
+// on — which hub features are enabled: { traces, checks }. Disabled ones are not in the menu or search
+export const mainNav = (workloads, on) => [
   { to: '/', label: t('nav.overview'), icon: House, keywords: t('nav.kw.overview'), also: ['/projects'] },
   { to: '/ai', label: 'Kazami AI', icon: MessageSquareText, keywords: t('nav.kw.ai') },
   { to: '/hosts', label: t('nav.hosts'), icon: Server, keywords: t('nav.kw.hosts') },
   workloads === 'services' ? { ...SERVICES, also: ['/containers'] } : { ...CONTAINERS, also: ['/services'] },
-  { to: '/checks', label: t('nav.checks'), icon: HeartPulse, keywords: t('nav.kw.checks'), also: ['/status-pages'] },
+  ...(on.checks ? [{ to: '/checks', label: t('nav.checks'), icon: HeartPulse, keywords: t('nav.kw.checks'), also: ['/status-pages'] }] : []),
   { to: '/dashboards', label: t('nav.dashboards'), icon: LayoutDashboard, keywords: t('nav.kw.dashboards'), also: ['/metrics'] },
   { to: '/logs', label: t('nav.logs'), icon: ScrollText, keywords: t('nav.kw.logs') },
-  ...(traces ? [{ to: '/traces', label: t('nav.traces'), icon: Workflow, keywords: t('nav.kw.traces') }] : []),
+  ...(on.traces ? [{ to: '/traces', label: t('nav.traces'), icon: Workflow, keywords: t('nav.kw.traces') }] : []),
   { to: '/alerts', label: t('nav.alerts'), icon: Bell, keywords: t('nav.kw.alerts'), also: ['/notifications'] },
 ]
 
 // Pages of one section: switched by tabs in the top bar
-export const pageTabs = (workloads) => [
+export const pageTabs = (workloads, on) => [
   workloads === 'services' ? [SERVICES, { ...CONTAINERS, label: t('nav.allContainers') }] : [CONTAINERS, SERVICES],
-  [{ to: '/checks', label: t('nav.checks') }, STATUS_PAGES],
+  ...(on.checks ? [[{ to: '/checks', label: t('nav.checks') }, STATUS_PAGES]] : []),
   [{ to: '/dashboards', label: t('nav.dashboards') }, METRICS],
   [{ to: '/alerts', label: t('nav.alerts') }, NOTIFICATIONS],
 ]
@@ -68,9 +68,9 @@ export const SETTINGS_NAV = {
 }
 
 // Sections that are not in the menu but are found by search
-export const extraPages = (workloads) => [
+export const extraPages = (workloads, on) => [
   workloads === 'services' ? CONTAINERS : SERVICES,
-  STATUS_PAGES,
+  ...(on.checks ? [STATUS_PAGES] : []),
   METRICS,
   NOTIFICATIONS,
   { to: '/projects', label: t('nav.allProjects'), icon: LayoutGrid },

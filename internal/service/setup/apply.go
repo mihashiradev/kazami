@@ -37,7 +37,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 	if err := in.normalize(); err != nil {
 		return err
 	}
-	traces := in.Traces == nil || *in.Traces
+	traces, checks := in.Traces == nil || *in.Traces, in.Checks == nil || *in.Checks
 	// The wizard ends signed in, "remembered" on this device.
 	orgID, ownerID := id.New(), id.New()
 	sess, session := s.auth.Prepare(c, ownerID, true, 0)
@@ -51,7 +51,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 	var done []string
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		// First of all: a second wizard must fail before it writes anything.
-		if n, err := q.MarkConfigured(ctx, db.MarkConfiguredParams{ConfiguredAt: &ms, DefaultTz: in.Org.Timezone, Traces: traces, UpdatedAt: ms}); err != nil {
+		if n, err := q.MarkConfigured(ctx, db.MarkConfiguredParams{ConfiguredAt: &ms, DefaultTz: in.Org.Timezone, Traces: traces, Checks: checks, UpdatedAt: ms}); err != nil {
 			return err
 		} else if n == 0 {
 			return errConfigured()
@@ -133,6 +133,7 @@ func (s *Service) Apply(ctx context.Context, c core.Client, in Input, begin func
 		return err
 	}
 	s.Traces.Set(traces)
+	s.Checks.Set(checks)
 	s.configured.Store(true)
 	for _, task := range done {
 		progress(task)

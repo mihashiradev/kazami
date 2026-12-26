@@ -52,7 +52,7 @@ func (s *Service) Outside(ctx context.Context, who *core.Identity, m *core.Membe
 
 // Tools lists what the model may use.
 func (o *Outside) Tools() []llm.Tool {
-	return slices.DeleteFunc(toolsFor(o.set.settings.SendLogs, o.s.Traces.On()), func(t llm.Tool) bool { return t.Name == makeChart })
+	return slices.DeleteFunc(toolsFor(o.set.settings.SendLogs, o.s.Traces.On(), o.s.Checks.On()), func(t llm.Tool) bool { return t.Name == makeChart })
 }
 
 // Use runs a tool. ok is false if the text says what is wrong.

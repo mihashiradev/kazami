@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { useRetention } from '@backend/settings'
 import DataBackups from '@/components/settings/DataBackups.vue'
-import DataTraces from '@/components/settings/DataTraces.vue'
 import DataDownsample from '@/components/settings/DataDownsample.vue'
+import DataFeatures from '@/components/settings/DataFeatures.vue'
 import RetentionPicker from '@/components/settings/RetentionPicker.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import SettingRow from '@/components/settings/SettingRow.vue'
@@ -11,7 +11,7 @@ import { useLoad } from '@/composables/useAction'
 import { vColumns } from '@/lib/columns'
 import { t } from '@/i18n'
 
-// Data: how long to keep metrics, logs and traces, downsampling of old metrics, trace ingest and hub backups
+// Data: how long to keep metrics, logs and traces, downsampling of old metrics, hub features and backups
 const store = useRetention()
 const { ready, failed } = useLoad(store.load)
 
@@ -42,7 +42,7 @@ const signals = computed(() => ALL.filter((s) => store.signals.value.includes(s.
       <p class="data__total tnum">{{ store.summary.value }}</p>
     </SettingsSection>
 
-    <DataTraces />
+    <DataFeatures />
 
     <DataBackups />
   </div>

@@ -10,8 +10,9 @@ import { t } from '@/i18n'
 
 // Public status page. It is seen without signing in, so only names, states and days are here
 const route = useRoute()
-const { page, missing, failed } = usePublicStatus(() => route.params.slug)
-watch([page, missing], () => (document.title = page.value?.title ?? (missing.value ? t('checks.public.notFound') : t('nav.page.status'))), { immediate: true })
+const { page, missing, off, failed } = usePublicStatus(() => route.params.slug)
+const notice = computed(() => (missing.value ? 'notFound' : off.value ? 'off' : ''))
+watch([page, notice], () => (document.title = page.value?.title ?? t(notice.value ? `checks.public.${notice.value}` : 'nav.page.status')), { immediate: true })
 
 const overall = computed(() => {
   const list = page.value.checks
@@ -26,9 +27,9 @@ const incidents = computed(() => page.value.incidents.map((i) => ({ at: Date.par
 
 <template>
   <main class="st">
-    <div v-if="missing" class="st__missing">
-      <h1>{{ t('checks.public.notFound') }}</h1>
-      <p>{{ t('checks.public.notFoundText') }}</p>
+    <div v-if="notice" class="st__missing">
+      <h1>{{ t(`checks.public.${notice}`) }}</h1>
+      <p>{{ t(`checks.public.${notice}Text`) }}</p>
     </div>
     <p v-else-if="!page && failed" class="st__missing" role="alert">{{ t('checks.public.failed') }}</p>
 

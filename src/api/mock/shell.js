@@ -6,7 +6,7 @@ import { useAlerting } from '@backend/alerting'
 import { useSources } from './sources'
 import { useDashboards } from './dashboards'
 import { useServices } from './services'
-import { useChecks } from './checks'
+import { checksOn, useChecks } from './checks'
 import { KINDS } from '@/lib/checks'
 import { iconOf, typeLabel } from '@/lib/services'
 import { DASH_ICONS, colorValue } from '@/lib/dashboards/look'
@@ -126,7 +126,7 @@ const serviceItems = () =>
   }))
 
 const checkItems = () =>
-  useChecks().rows.value.map((c) => ({
+  (checksOn.value ? useChecks().rows.value : []).map((c) => ({
     id: `check:${c.id}`, group: 'checks', title: c.name, subtitle: `${c.project.name} · ${c.target}`, to: `/checks/${c.id}`, icon: KINDS[c.kind].icon, status: c.dot, keywords: c.host,
   }))
 

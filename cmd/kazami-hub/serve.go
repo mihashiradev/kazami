@@ -15,6 +15,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/config"
 	"github.com/mihashiradev/kazami/internal/crypto"
 	"github.com/mihashiradev/kazami/internal/httpapi"
+	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/autotls"
 	"github.com/mihashiradev/kazami/internal/platform/datadir"
@@ -146,7 +147,12 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	notifySvc := notify.New(c, bus)
 	alertsSvc = alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
-	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck})
+	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck, ChecksSwitched: func(ctx context.Context, on bool, lang i18n.Lang) error {
+		if err := checksSvc.Switched(ctx); err != nil || on {
+			return err
+		}
+		return alertsSvc.EndChecks(ctx, lang)
+	}})
 	searchSvc := search.New(c, alertsSvc, dashboardsSvc, hostsSvc, checksSvc)
 	aiSvc := ai.New(c, ai.Options{Telemetry: telemetrySvc, Hosts: hostsSvc, Alerts: alertsSvc, Checks: checksSvc, Search: searchSvc})
 	if err := errors.Join(telemetrySvc.Prepare(ctx), alertsSvc.Prepare(ctx), alertsSvc.Load(ctx), dashboardsSvc.Prepare(ctx), aiSvc.Prepare(ctx)); err != nil {

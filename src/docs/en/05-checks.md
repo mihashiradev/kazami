@@ -72,6 +72,17 @@ The address of the page is `/status/` and the name you have set. A hidden page d
 
 > **Important.** The hub itself serves the page. When the hub is down, the page does not open either, so keep the hub apart from what it watches.
 
+## Turning checks off completely
+
+If you do not need checks, the owner of the hub turns them off in **Settings → Data and backups → Features**, for all organizations at once. Then:
+
+- the hub and the agents do not ask the addresses any more;
+- the section **Checks**, the ready rules and the search results are gone;
+- open alerts of checks close without a message about recovery: nobody knows whether the address answers;
+- the status page says that it is off.
+
+The settings of checks and pages and the history stay. When checks are turned on again, the charts have a gap for that time.
+
 ## If a check does not work
 
 | What it says | What to do |

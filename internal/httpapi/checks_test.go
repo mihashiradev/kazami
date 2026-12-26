@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -216,6 +217,95 @@ func TestAgentChecks(t *testing.T) {
 	// Checks outlive their project.
 	b.ok("DELETE", "/orgs/acme/projects/"+blog, m{"name": "Blog"})
 	require.Len(t, items(b.ok("GET", "/orgs/acme/checks", nil)), 2)
+}
+
+// ruleNames are the names of the rules that people see.
+func ruleNames(b *client) (out []string) {
+	for _, r := range items(b.ok("GET", "/orgs/acme/alert-rules", nil)) {
+		out = append(out, r["name"].(string))
+	}
+	return out
+}
+
+func TestChecksOff(t *testing.T) {
+	h, b := ready(t)
+	h.runChecks()
+	k := newHook(t)
+	b.hookFor(k.URL)
+	var asked atomic.Int64
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(site.Close)
+
+	_, key := newAgentKey(b, "agent", nil)
+	report := func(results ...*agentproto.CheckResult) []*agentproto.CheckTarget {
+		return h.reported(key, &agentproto.Report{HostId: "h1", Hostname: "web", Agent: &agentproto.AgentInfo{Checks: agentproto.ChecksOn}, Checks: results}).GetConfig().GetChecks()
+	}
+	report()
+	id := b.ok("POST", "/orgs/acme/checks", checkInput(m{"target": site.URL})).at("id").(string)
+	mine := b.ok("POST", "/orgs/acme/checks", checkInput(m{"name": "Admin", "kind": "tcp", "target": "10.0.0.5:443", "host": "web"})).at("id").(string)
+	b.ok("POST", "/orgs/acme/status-pages", m{"slug": "shop", "title": "Shop", "enabled": true, "checks": []m{{"id": id, "name": "Website"}}})
+	require.Len(t, report(), 1)
+	// People may have rules of their own about checks.
+	b.ok("POST", "/orgs/acme/alert-rules", ruleInput(m{"name": "Own", "query": "probe_success", "op": "==", "threshold": 0, "forMs": 0}))
+	b.checkState(id, "down")
+	var told []string
+	require.Eventually(t, func() bool {
+		h.evaluate()
+		told = append(told, k.take()...)
+		return len(told) == 2
+	}, 5*time.Second, 20*time.Millisecond)
+	require.Len(t, items(b.ok("GET", "/orgs/acme/alerts", nil)), 2)
+	require.Contains(t, ruleNames(b), "Адреса не відповідає")
+	require.Contains(t, b.ok("GET", "/orgs/acme/search?q=Shop", nil).text, id)
+	state := b.ok("GET", "/instance/status", nil)
+	require.Equal(t, []any{true, 2.0, 1.0}, []any{state.at("checks"), state.at("checksWorking"), state.at("statusPages")})
+	b.ok("GET", "/status/shop", nil)
+
+	b.ok("PATCH", "/instance/modules", m{"checks": false}, "Accept-Language", "uk")
+	require.Equal(t, false, b.ok("GET", "/me", nil).at("org", "checks"))
+	require.Empty(t, items(b.ok("GET", "/orgs/acme/alerts", nil)))
+	require.NotContains(t, ruleNames(b), "Адреса не відповідає")
+	require.Contains(t, ruleNames(b), "Own")
+	require.NotContains(t, b.ok("GET", "/orgs/acme/search?q=Shop", nil).text, id)
+	h.client().do("GET", "/status/shop", nil).fails(503, "checks_off")
+	h.client().do("GET", "/status/nothing", nil).fails(404, "not_found")
+	b.do("POST", "/orgs/acme/checks", checkInput(m{"name": "New"})).fails(409, "checks_off")
+	b.do("POST", "/orgs/acme/checks/try", checkInput(m{"target": site.URL})).fails(409, "checks_off")
+	b.do("PUT", "/orgs/acme/alert-rules/templates", m{"project": nil, "templates": []string{"check/down"}, "enabled": true}).fails(409, "checks_off")
+
+	// Nobody asks, and what an agent has not known about yet changes nothing.
+	require.Empty(t, report(&agentproto.CheckResult{Id: mine, Version: 1, AtMs: h.now().UnixMilli(), TookUs: 100}))
+	require.Eventually(t, func() bool { return len(values(b, "probe_success", "check")) == 0 }, 5*time.Second, 20*time.Millisecond)
+	before := asked.Load()
+	h.wait(time.Minute)
+	time.Sleep(300 * time.Millisecond)
+	require.Equal(t, before, asked.Load())
+	for range 6 {
+		h.evaluate()
+	}
+	require.Empty(t, k.take(), "nobody is told that the site is well again")
+	events := items(b.ok("GET", "/orgs/acme/alert-events", nil))
+	for _, e := range events[:2] {
+		require.Equal(t, []any{"resolved", "Перевірки вимкнено на цьому хабі"}, []any{e["kind"], e["note"]})
+	}
+	c := b.ok("GET", "/orgs/acme/checks/"+id, nil)
+	require.Equal(t, "paused", c.at("state"))
+	require.Len(t, c.at("days"), 1, "the history stays")
+	require.NotNil(t, c.at("incidents").([]any)[0].(m)["endedAt"])
+
+	b.ok("PATCH", "/instance/modules", m{"checks": true})
+	require.Contains(t, ruleNames(b), "Адреса не відповідає")
+	b.checkState(id, "down")
+	require.Len(t, b.ok("GET", "/orgs/acme/checks/"+id, nil).at("incidents"), 2, "the pause is not a part of an incident")
+	require.Len(t, report(), 1)
+	require.Eventually(t, func() bool {
+		h.evaluate()
+		return len(items(b.ok("GET", "/orgs/acme/alerts", nil))) == 2
+	}, 5*time.Second, 20*time.Millisecond)
+	h.client().ok("GET", "/status/shop", nil)
 }
 
 func TestStatusPage(t *testing.T) {

@@ -202,6 +202,9 @@ func (s *Service) findPrograms(ctx context.Context, f *finder, _ *core.Identity,
 }
 
 func (s *Service) findChecks(ctx context.Context, f *finder, _ *core.Identity, m *core.Membership) error {
+	if !s.Checks.On() {
+		return nil
+	}
 	list, err := s.checks.List(ctx, m)
 	if err != nil {
 		return err

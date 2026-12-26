@@ -12,6 +12,7 @@ export default {
   steps: {
     welcome: 'Start',
     org: 'Organization',
+    features: 'Features',
     owner: 'Owner',
     finish: 'Launch',
   },
@@ -58,9 +59,21 @@ export default {
     timezone: 'Time zone',
     timezoneHint: 'Used for chart labels and the backup schedule',
     timeFormat: 'Time format',
-    traces: 'Traces of requests',
-    tracesHint: 'They show the path of a request through services for programs with OpenTelemetry. You can change this later in the data settings',
-    tracesOn: 'Accept',
+  },
+
+  features: {
+    title: 'Features',
+    lead: 'Keep what this hub needs. You can change it later in the data settings, and nothing that is stored gets lost.',
+    traces: {
+      name: 'Traces of requests',
+      gives: 'They show which services a request went through, where it waited and what broke it.',
+      costs: 'Your programs need OpenTelemetry. Traces are kept for 7 days and take space on the disk of the hub.',
+    },
+    checks: {
+      name: 'Uptime checks',
+      gives: 'They watch whether sites and ports answer and when a certificate ends. You can open a status page for your customers.',
+      costs: 'The hub and the agents ask your addresses about every half a minute. They take almost no space.',
+    },
   },
 
   owner: {
@@ -94,8 +107,9 @@ export default {
     org: 'Organization',
     owner: 'Owner',
     traces: 'Traces',
-    tracesOn: 'accepted',
-    tracesOff: 'off',
+    checks: 'Checks',
+    on: 'on',
+    off: 'off',
     later: 'in the next steps',
   },
 

@@ -2,11 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
-import { useChecks } from '@backend/checks'
+import { checksOn, useChecks } from '@backend/checks'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import CheckEditor from '@/components/checks/CheckEditor.vue'
+import ChecksOff from '@/components/checks/ChecksOff.vue'
 import ChecksPanel from '@/components/checks/ChecksPanel.vue'
 import { useProjectScope } from '@/composables/useProjectScope'
 import { t } from '@/i18n'
@@ -32,7 +33,7 @@ const adding = ref(false)
 
 <template>
   <PageTopBar :title="t('checks.list.title')">
-    <UiButton v-if="canAdd && every.length" variant="primary" size="sm" :aria-label="t('checks.list.add')" @click="adding = true">
+    <UiButton v-if="checksOn && canAdd && every.length" variant="primary" size="sm" :aria-label="t('checks.list.add')" @click="adding = true">
       <Plus />
       <span class="hide-sm">{{ t('checks.list.add') }}</span>
     </UiButton>
@@ -41,12 +42,13 @@ const adding = ref(false)
   <div class="chks">
     <header>
       <h1>{{ t('checks.list.title') }}</h1>
-      <p v-if="rows.length" class="tnum">
+      <p v-if="checksOn && rows.length" class="tnum">
         {{ t('checks.pages.checksN', rows.length) }}<template v-if="down"> · <span class="is-crit">{{ t('checks.list.downN', { n: down }) }}</span></template>
       </p>
       <p>{{ t('checks.list.intro') }}</p>
     </header>
-    <ScopeEmpty v-if="every.length && !rows.length" />
+    <ChecksOff v-if="!checksOn" />
+    <ScopeEmpty v-else-if="every.length && !rows.length" />
     <ChecksPanel v-else v-model:state="state" :rows="rows" :can-add="canAdd" @add="adding = true" />
     <CheckEditor v-model:open="adding" :project="project?.id" @saved="router.push(`/checks/${$event}`)" />
   </div>

@@ -57,6 +57,8 @@ test('the wizard sets the hub up and lets the owner in at once', async () => {
   await next('Organization')
   await page.getByLabel('Name', { exact: true }).fill('Acme')
 
+  // The features are already chosen: one button gets through the step
+  await next('Features')
   await next('Owner')
   await page.getByLabel('Name', { exact: true }).fill('Olha')
   await page.getByLabel('Work email').fill('olha@example.com')

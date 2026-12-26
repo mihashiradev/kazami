@@ -146,6 +146,15 @@ func TestMCP(t *testing.T) {
 		require.NotContains(t, tool.Name, "logs_")
 		require.NotContains(t, tool.Name, "trace")
 	}
+
+	b.ok("PATCH", "/instance/modules", m{"checks": false})
+	list, err = h.assistant(newAPIToken(b, "read")).ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	for _, tool := range list.Tools {
+		require.NotContains(t, tool.Name, "check")
+	}
+	_, err = s.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_checks"})
+	require.ErrorContains(t, err, "unknown tool")
 }
 
 func TestMCPRights(t *testing.T) {

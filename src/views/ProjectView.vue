@@ -8,6 +8,7 @@ import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import MemberStack from '@/components/projects/MemberStack.vue'
+import { checksOn } from '@backend/checks'
 import { useFleet } from '@backend/fleet'
 import { pages } from '@backend/pages'
 import { projectTools as tools, useProjectSummary } from '@backend/projectSummary'
@@ -38,7 +39,7 @@ const tabs = computed(() => {
     { value: 'hosts', label: `${t('projects.stat.hosts')} · ${s.hosts ?? '…'}` },
     { value: 'services', label: t('nav.services') },
     { value: 'containers', label: `${t('projects.stat.containers')} · ${s.containers ?? '…'}` },
-    { value: 'checks', label: t('nav.checks') },
+    ...(checksOn.value ? [{ value: 'checks', label: t('nav.checks') }] : []),
     { value: 'alerts', label: s.firing ? `${t('projects.stat.alerts')} · ${s.firing}` : t('projects.stat.alerts') },
     { value: 'settings', label: t('common.settings') },
   ].filter((o) => page(o.value))

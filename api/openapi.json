@@ -14453,6 +14453,10 @@
             "description": "Kazami AI is on",
             "type": "boolean"
           },
+          "checks": {
+            "description": "The hub and the agents check addresses",
+            "type": "boolean"
+          },
           "contactEmail": {
             "type": "string"
           },
@@ -14544,6 +14548,7 @@
           "permissions",
           "ai",
           "traces",
+          "checks",
           "version",
           "contactEmail"
         ],
@@ -15461,6 +15466,15 @@
       },
       "HubStatus": {
         "properties": {
+          "checks": {
+            "description": "The hub and the agents check addresses",
+            "type": "boolean"
+          },
+          "checksWorking": {
+            "description": "Checks of all organizations that are not paused",
+            "format": "int64",
+            "type": "integer"
+          },
           "diskFree": {
             "description": "Free space on the disk of the hub",
             "format": "int64",
@@ -15498,6 +15512,11 @@
             "format": "date-time",
             "type": "string"
           },
+          "statusPages": {
+            "description": "Open status pages of all organizations",
+            "format": "int64",
+            "type": "integer"
+          },
           "traces": {
             "description": "The hub takes traces",
             "type": "boolean"
@@ -15525,6 +15544,9 @@
           "diskTotal",
           "logLevel",
           "traces",
+          "checks",
+          "checksWorking",
+          "statusPages",
           "updates"
         ],
         "type": "object"
@@ -15647,6 +15669,13 @@
       },
       "Input": {
         "properties": {
+          "checks": {
+            "description": "Whether the hub and the agents check sites and other addresses, yes by default",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "org": {
             "$ref": "#/components/schemas/OrgInput"
           },
@@ -17775,6 +17804,13 @@
       },
       "Modules": {
         "properties": {
+          "checks": {
+            "description": "Check sites and other addresses of all organizations",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
           "traces": {
             "description": "Take traces of all organizations",
             "type": [
@@ -18164,6 +18200,10 @@
             "description": "Kazami AI is on",
             "type": "boolean"
           },
+          "checks": {
+            "description": "The hub and the agents check addresses",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -18247,7 +18287,8 @@
           "roleName",
           "permissions",
           "ai",
-          "traces"
+          "traces",
+          "checks"
         ],
         "type": "object"
       },
@@ -22343,6 +22384,10 @@
             "description": "Kazami AI is on",
             "type": "boolean"
           },
+          "checks": {
+            "description": "The hub and the agents check addresses",
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -22440,6 +22485,7 @@
           "permissions",
           "ai",
           "traces",
+          "checks",
           "members",
           "ipAllowed",
           "ssoRequired"

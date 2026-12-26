@@ -67,12 +67,34 @@ func (q *Queries) CountChecks(ctx context.Context, orgID string) (int64, error) 
 	return count, err
 }
 
+const countOpenStatusPages = `-- name: CountOpenStatusPages :one
+SELECT count(*) FROM status_pages JOIN orgs ON orgs.id = status_pages.org_id AND orgs.state = 'active' WHERE status_pages.enabled = 1
+`
+
+func (q *Queries) CountOpenStatusPages(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenStatusPages)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countStatusPages = `-- name: CountStatusPages :one
 SELECT count(*) FROM status_pages WHERE org_id = ?
 `
 
 func (q *Queries) CountStatusPages(ctx context.Context, orgID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countStatusPages, orgID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countWorkingChecks = `-- name: CountWorkingChecks :one
+SELECT count(*) FROM checks JOIN orgs ON orgs.id = checks.org_id AND orgs.state = 'active' WHERE checks.paused_at IS NULL
+`
+
+func (q *Queries) CountWorkingChecks(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countWorkingChecks)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -205,6 +227,15 @@ func (q *Queries) DeleteStatusPage(ctx context.Context, arg DeleteStatusPagePara
 	return err
 }
 
+const endAllIncidents = `-- name: EndAllIncidents :exec
+UPDATE check_incidents SET ended_at = ? WHERE ended_at IS NULL
+`
+
+func (q *Queries) EndAllIncidents(ctx context.Context, endedAt *int64) error {
+	_, err := q.db.ExecContext(ctx, endAllIncidents, endedAt)
+	return err
+}
+
 const endIncidents = `-- name: EndIncidents :exec
 UPDATE check_incidents SET ended_at = ? WHERE org_id = ? AND check_id = ? AND ended_at IS NULL
 `
@@ -280,6 +311,17 @@ func (q *Queries) FindStatusPage(ctx context.Context, slug string) (StatusPage, 
 		&i.VersionN,
 	)
 	return i, err
+}
+
+const forgetCheckResults = `-- name: ForgetCheckResults :exec
+UPDATE checks SET state = '', since = NULL, last_at = NULL, code = '', detail = '', cert_from = NULL, cert_to = NULL, version_n = version_n + 1
+WHERE paused_at IS NULL
+`
+
+// When checks are turned off. Results that are on their way do not fit the new version.
+func (q *Queries) ForgetCheckResults(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, forgetCheckResults)
+	return err
 }
 
 const getCheck = `-- name: GetCheck :one
@@ -413,6 +455,47 @@ func (q *Queries) GetWorkingCheck(ctx context.Context, arg GetWorkingCheckParams
 		&i.HostName,
 	)
 	return i, err
+}
+
+const listAllChecks = `-- name: ListAllChecks :many
+SELECT org_id, id, project_id, name, target FROM checks
+`
+
+type ListAllChecksRow struct {
+	OrgID     string
+	ID        string
+	ProjectID *string
+	Name      string
+	Target    string
+}
+
+func (q *Queries) ListAllChecks(ctx context.Context) ([]ListAllChecksRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllChecks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllChecksRow{}
+	for rows.Next() {
+		var i ListAllChecksRow
+		if err := rows.Scan(
+			&i.OrgID,
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.Target,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCheckDays = `-- name: ListCheckDays :many

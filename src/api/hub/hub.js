@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { api } from '../client'
 import { useAuth } from './auth'
 import { savedAt } from './autosave'
+import { checksOn } from './checks'
 import { INSTANCE } from './instance'
 import { tracesOn } from './traces'
 import { bytesText } from '@/lib/format'
@@ -38,24 +39,33 @@ export function useHub() {
   }
 }
 
-/** Trace intake on the whole hub */
-export function useTracesModule() {
+/** Features of the whole hub that can be turned off */
+export function useModules() {
   const auth = useAuth()
   const bytes = ref(0)
+  const used = ref({ working: 0, pages: 0 })
   const load = async () => {
-    if (auth.hubOwner.value) bytes.value = (await api('get', '/instance/status')).tracesBytes
+    if (!auth.hubOwner.value) return
+    const s = await api('get', '/instance/status')
+    bytes.value = s.tracesBytes
+    used.value = { working: s.checksWorking, pages: s.statusPages }
   }
   return {
     hubOwner: auth.hubOwner,
-    on: tracesOn,
+    traces: tracesOn,
+    checks: checksOn,
+    /** How much space traces take */
     bytes,
+    /** How many checks are running and status pages are public — across all organizations */
+    used,
     load,
-    async set(on) {
-      await api('patch', '/instance/modules', { body: { traces: on } })
+    /** @param {{ traces?: boolean, checks?: boolean }} patch */
+    async set(patch) {
+      await api('patch', '/instance/modules', { body: patch })
       await auth.reload() // the section appears in the menu and disappears from it
       savedAt.value = Date.now()
     },
-    async drop() {
+    async dropTraces() {
       await api('delete', '/instance/traces')
       await load()
     },

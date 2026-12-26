@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useChecks } from '@backend/checks'
+import { checksOn, useChecks } from '@backend/checks'
 import CheckEditor from '@/components/checks/CheckEditor.vue'
+import ChecksOff from '@/components/checks/ChecksOff.vue'
 import ChecksPanel from '@/components/checks/ChecksPanel.vue'
 
 // Project uptime checks
@@ -17,6 +18,7 @@ const adding = ref(false)
 </script>
 
 <template>
-  <ChecksPanel :rows="mine" :project="project.id" :can-add="canChange(project.id)" @add="adding = true" />
+  <ChecksOff v-if="!checksOn" />
+  <ChecksPanel v-else :rows="mine" :project="project.id" :can-add="canChange(project.id)" @add="adding = true" />
   <CheckEditor v-model:open="adding" :project="project.id" @saved="router.push(`/checks/${$event}`)" />
 </template>

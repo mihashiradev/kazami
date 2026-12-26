@@ -10,7 +10,7 @@ import { t } from '@/i18n'
 // The draft lives in sessionStorage (it survives a language change, which reloads the page),
 // secrets only in memory: they never get into browser storage.
 
-export const STEPS = ['welcome', 'org', 'owner', 'finish']
+export const STEPS = ['welcome', 'org', 'features', 'owner', 'finish']
 export const PASSWORD_MIN = 12
 
 const DRAFT_KEY = 'kazami:setup:draft'
@@ -24,6 +24,7 @@ function fresh() {
     org: { name: '', slug: '', slugEdited: false, timezone: localTz, timeFormat: '24' },
     owner: { name: '', email: '' },
     traces: true,
+    checks: true,
   }
 }
 

@@ -2,6 +2,9 @@ package alerts
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -37,6 +40,71 @@ var checkRules = []programs.Rule{
 	{Key: "cert", Expr: "(probe_ssl_earliest_cert_expiry - time()) / 86400 and probe_ssl_cert_left_percent < 25", Op: "<", Threshold: 14, Severity: alerting.Warning},
 }
 
+func ofChecks(template string) bool { return strings.HasPrefix(template, "check/") }
+
+// sleeps reports whether a rule has nothing to watch: the ready rules of checks go and come back
+// together with the checks.
+func (s *Service) sleeps(r db.AlertRule) bool { return ofChecks(r.Template) && !s.Checks.On() }
+
+// EndChecks closes the alerts about checks when they are turned off. Nobody is told that the
+// addresses answer again, because nobody knows it. The history says why the alerts have ended.
+func (s *Service) EndChecks(ctx context.Context, lang i18n.Lang) error {
+	rows, err := s.Store.Read().ListAllChecks(ctx)
+	if err != nil {
+		return err
+	}
+	type address struct{ org, name, target string }
+	known := map[address]bool{}
+	for _, r := range rows {
+		known[address{r.OrgID, r.Name, r.Target}] = true
+	}
+	s.mu.Lock()
+	orgs := slices.Collect(maps.Keys(s.orgs))
+	s.mu.Unlock()
+	note := i18n.T(lang, apperr.M("checks.off"))
+	errs := make([]error, 0, len(orgs))
+	for _, org := range orgs {
+		// Rules that people have made may watch checks too.
+		errs = append(errs, s.end(ctx, org, note, func(w *working, i *alerting.Instance) bool {
+			return ofChecks(w.template) || known[address{org, i.Series["check"], i.Series["target"]}]
+		}))
+	}
+	return errors.Join(errs...)
+}
+
+// end closes alerts without waiting for their rules.
+func (s *Service) end(ctx context.Context, org, note string, over func(*working, *alerting.Instance) bool) error {
+	o, now := s.org(org), s.Now()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	var save changes
+	for _, w := range o.rules {
+		for id, i := range w.alerts {
+			if !over(w, i) {
+				continue
+			}
+			save.gone = append(save.gone, id)
+			if i.State == alerting.Firing {
+				save.events = append(save.events, eventOf(org, w, i, EventResolved, now, "", note))
+			}
+		}
+	}
+	if len(save.gone) == 0 {
+		return nil
+	}
+	if err := s.save(ctx, org, save); err != nil {
+		return err
+	}
+	for _, w := range o.rules {
+		for _, id := range save.gone {
+			delete(w.alerts, id)
+			delete(w.acks, id)
+		}
+	}
+	s.publish(org)
+	return s.notify.Forget(ctx, org, func(a alerting.Alert) bool { return slices.Contains(save.gone, a.ID) })
+}
+
 func templateOf(name string) (programs.Rule, bool) {
 	kind, key, _ := strings.Cut(name, "/")
 	if kind == "check" {
@@ -66,6 +134,9 @@ func (s *Service) SetTemplates(ctx context.Context, who *core.Identity, m *core.
 	ids := make([]string, len(in.Templates))
 	var changed []string
 	now, by := s.Now().UnixMilli(), who.Actor().Name
+	if !s.Checks.On() && slices.ContainsFunc(in.Templates, ofChecks) {
+		return nil, apperr.New(http.StatusConflict, "checks_off", "checks.err.off")
+	}
 	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		changed = nil
 		if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {

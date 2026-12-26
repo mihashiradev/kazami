@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Features of the hub
+
+- The setup wizard has a step **Features**: keep traces and uptime checks or turn them off. Everything is chosen already, so one button passes the step.
+- Later the owner of the hub changes this in "Settings → Data and backups", in the block **Features**.
+- With checks off the hub and the agents ask nobody. The section, the ready rules, the search results and the tool of Kazami AI are gone, open alerts of checks close without a message about recovery, and status pages say that they are off. The settings and the history stay.
+- After an update checks stay on.
+
 ### Traces
 
 **Read before updating**

@@ -147,6 +147,7 @@ function seeds() {
     },
     data: {
       traces: true, // the hub accepts traces
+      checks: true, // the hub and agents check addresses
       retention: { metrics: 30, logs: 14, traces: 7 },
       downsample: { enabled: true, afterDays: 7, step: '5m' },
       backups: {

@@ -23,8 +23,11 @@ const org = () => auth.org.value?.slug ?? ''
 const at = (id) => ({ org: org(), id })
 const today = () => todayIn(auth.org.value?.timezone)
 
-const checkList = useList(['checks', 'hosts'], async (slug) => (mayAnywhere('hosts', 'read') ? (await api('get', '/orgs/{org}/checks', { params: { org: slug } })).items : []))
-const pageList = useList(['checks'], async (slug) => (auth.allowed('sources') ? (await api('get', '/orgs/{org}/status-pages', { params: { org: slug } })).items : []))
+/** The hub and agents check addresses: checks can be turned off for the whole hub */
+export const checksOn = computed(() => auth.org.value?.checks !== false)
+
+const checkList = useList(['checks', 'hosts'], async (slug) => (checksOn.value && mayAnywhere('hosts', 'read') ? (await api('get', '/orgs/{org}/checks', { params: { org: slug } })).items : []))
+const pageList = useList(['checks'], async (slug) => (checksOn.value && auth.allowed('sources') ? (await api('get', '/orgs/{org}/status-pages', { params: { org: slug } })).items : []))
 
 const rows = computed(() => checkList.items.value.map((c) => rowOf(c, projectOf, today())))
 const canChange = (project) => mayIn('sources', project, 'write')
@@ -165,13 +168,15 @@ const MINUTE = 60_000
 export function usePublicStatus(slug) {
   const page = shallowRef(/** @type {any} */ (null))
   const missing = ref(false)
+  const off = ref(false)
   const failed = ref(false)
   async function load() {
     try {
       page.value = await api('get', '/status/{slug}', { params: { slug: slug() } })
-      missing.value = failed.value = false
+      missing.value = off.value = failed.value = false
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) (page.value = null), (missing.value = true)
+      if (e instanceof ApiError && e.status === 404) (page.value = null), (missing.value = true), (off.value = false)
+      else if (e.code === 'checks_off') (page.value = null), (off.value = true), (missing.value = false)
       else failed.value = true
     }
   }
@@ -183,5 +188,5 @@ export function usePublicStatus(slug) {
     clearInterval(timer)
     document.removeEventListener('visibilitychange', wake)
   })
-  return { page, missing, failed }
+  return { page, missing, off, failed }
 }

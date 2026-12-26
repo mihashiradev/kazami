@@ -194,7 +194,7 @@ func TestPlanForPeople(t *testing.T) {
 	quiet = false
 	require.Equal(t, []string{"fired user b"}, w.run(time.Hour, a, b))
 
-	w.st.Forget(func(rule string) bool { return rule == "r1" })
+	w.st.Forget(func(a Alert) bool { return a.Rule == "r1" })
 	require.Empty(t, w.run(time.Hour), "a deleted rule sends nothing")
 }
 

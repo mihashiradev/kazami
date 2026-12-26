@@ -3,14 +3,13 @@ import { onMounted, ref } from 'vue'
 import SetupField from '@/components/setup/SetupField.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useSetup } from '@/composables/useSetup'
 import { INSTANCE } from '@/data/instance'
 import { slugify } from '@/lib/slug'
 import { tzOptions } from '@/lib/timezones'
 import { t } from '@/i18n'
 
-// Organization: name, short name, time zone, time format and whether traces are needed
+// Organization: name, short name, time zone and time format
 const setup = useSetup()
 const { draft, err } = setup
 const org = draft.org
@@ -60,9 +59,6 @@ onMounted(() => nameInput.value?.focus())
       </SetupField>
       <SetupField :label="t('setup.org.timeFormat')" tag="div">
         <UiSegmented v-model="org.timeFormat" :options="timeOptions" size="sm" :label="t('setup.org.timeFormat')" />
-      </SetupField>
-      <SetupField :label="t('setup.org.traces')" :hint="t('setup.org.tracesHint')" tag="div" wide>
-        <UiSwitch v-model="draft.traces">{{ t('setup.org.tracesOn') }}</UiSwitch>
       </SetupField>
     </div>
   </section>

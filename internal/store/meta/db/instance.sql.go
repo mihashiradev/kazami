@@ -176,7 +176,7 @@ func (q *Queries) GetBackupSettings(ctx context.Context) (BackupSetting, error) 
 }
 
 const getInstance = `-- name: GetInstance :one
-SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key, traces FROM instance WHERE id = 1
+SELECT id, configured_at, created_at, updated_at, version, key_check, key_id, default_tz, setup_code_hash, setup_code_expires_at, uid, push_key, traces, checks FROM instance WHERE id = 1
 `
 
 func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
@@ -196,6 +196,7 @@ func (q *Queries) GetInstance(ctx context.Context) (Instance, error) {
 		&i.Uid,
 		&i.PushKey,
 		&i.Traces,
+		&i.Checks,
 	)
 	return i, err
 }
@@ -437,7 +438,7 @@ func (q *Queries) ListRetiredKeys(ctx context.Context) ([]RetiredKey, error) {
 
 const markConfigured = `-- name: MarkConfigured :execrows
 UPDATE instance
-SET configured_at = ?, default_tz = ?, traces = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
+SET configured_at = ?, default_tz = ?, traces = ?, checks = ?, setup_code_hash = NULL, setup_code_expires_at = NULL,
     updated_at = ?, version = version + 1
 WHERE id = 1 AND configured_at IS NULL
 `
@@ -446,6 +447,7 @@ type MarkConfiguredParams struct {
 	ConfiguredAt *int64
 	DefaultTz    string
 	Traces       bool
+	Checks       bool
 	UpdatedAt    int64
 }
 
@@ -454,6 +456,7 @@ func (q *Queries) MarkConfigured(ctx context.Context, arg MarkConfiguredParams) 
 		arg.ConfiguredAt,
 		arg.DefaultTz,
 		arg.Traces,
+		arg.Checks,
 		arg.UpdatedAt,
 	)
 	if err != nil {
@@ -495,6 +498,21 @@ func (q *Queries) SetInstanceUID(ctx context.Context, uid string) error {
 	return err
 }
 
+const setModules = `-- name: SetModules :exec
+UPDATE instance SET traces = ?, checks = ?, updated_at = ?, version = version + 1 WHERE id = 1
+`
+
+type SetModulesParams struct {
+	Traces    bool
+	Checks    bool
+	UpdatedAt int64
+}
+
+func (q *Queries) SetModules(ctx context.Context, arg SetModulesParams) error {
+	_, err := q.db.ExecContext(ctx, setModules, arg.Traces, arg.Checks, arg.UpdatedAt)
+	return err
+}
+
 const setSetupCode = `-- name: SetSetupCode :exec
 UPDATE instance SET setup_code_hash = ?, setup_code_expires_at = ?, updated_at = ? WHERE id = 1
 `
@@ -507,20 +525,6 @@ type SetSetupCodeParams struct {
 
 func (q *Queries) SetSetupCode(ctx context.Context, arg SetSetupCodeParams) error {
 	_, err := q.db.ExecContext(ctx, setSetupCode, arg.SetupCodeHash, arg.SetupCodeExpiresAt, arg.UpdatedAt)
-	return err
-}
-
-const setTraces = `-- name: SetTraces :exec
-UPDATE instance SET traces = ?, updated_at = ?, version = version + 1 WHERE id = 1
-`
-
-type SetTracesParams struct {
-	Traces    bool
-	UpdatedAt int64
-}
-
-func (q *Queries) SetTraces(ctx context.Context, arg SetTracesParams) error {
-	_, err := q.db.ExecContext(ctx, setTraces, arg.Traces, arg.UpdatedAt)
 	return err
 }
 

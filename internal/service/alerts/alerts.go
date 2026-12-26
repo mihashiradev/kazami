@@ -253,7 +253,7 @@ func (s *Service) Rules(ctx context.Context, m *core.Membership) ([]Rule, error)
 	defer o.mu.Unlock()
 	out := []Rule{}
 	for _, r := range rows {
-		if !may(m, textOf(r.ProjectID), authz.Alerts, authz.Read) {
+		if s.sleeps(r) || !may(m, textOf(r.ProjectID), authz.Alerts, authz.Read) {
 			continue
 		}
 		one, err := ruleOf(r)
@@ -502,7 +502,7 @@ func (s *Service) drop(ctx context.Context, org, ruleID, by string) error {
 		}
 		delete(o.rules, ruleID)
 	}
-	return s.notify.Forget(ctx, org, ruleID)
+	return s.notify.Forget(ctx, org, func(a alerting.Alert) bool { return a.Rule == ruleID })
 }
 
 // DeleteRule removes a rule.

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -166,6 +167,9 @@ func freeSlug(ctx context.Context, q *db.Queries, slug, pageID string) error {
 
 // CreatePage adds a status page.
 func (s *Service) CreatePage(ctx context.Context, who *core.Identity, m *core.Membership, in PageInput) (Page, error) {
+	if err := s.working(); err != nil {
+		return Page{}, err
+	}
 	if err := pageRight(m, authz.Write); err != nil {
 		return Page{}, err
 	}
@@ -203,6 +207,9 @@ func (s *Service) CreatePage(ctx context.Context, who *core.Identity, m *core.Me
 
 // UpdatePage changes a status page.
 func (s *Service) UpdatePage(ctx context.Context, who *core.Identity, m *core.Membership, version int64, pageID string, in PageInput) (Page, error) {
+	if err := s.working(); err != nil {
+		return Page{}, err
+	}
 	if err := pageRight(m, authz.Write); err != nil {
 		return Page{}, err
 	}
@@ -322,7 +329,7 @@ func (s *Service) Public(ctx context.Context, slug string) (PublicPage, error) {
 	s.mu.Lock()
 	old, ok := s.shown[slug]
 	s.mu.Unlock()
-	if ok && now.Before(old.until) {
+	if ok && s.Checks.On() && now.Before(old.until) {
 		return old.page, nil
 	}
 	q := s.Store.Read()
@@ -332,6 +339,9 @@ func (s *Service) Public(ctx context.Context, slug string) (PublicPage, error) {
 	}
 	if err != nil {
 		return PublicPage{}, err
+	}
+	if !s.Checks.On() { // what it showed last is not true any more
+		return PublicPage{}, apperr.New(http.StatusServiceUnavailable, "checks_off", "checks.err.pageOff")
 	}
 	org, err := q.GetOrg(ctx, r.OrgID)
 	if err != nil {

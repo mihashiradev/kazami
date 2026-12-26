@@ -74,7 +74,7 @@ var builtIn = map[string]working{
 // working is a rule with its alerts.
 type working struct {
 	id, name, severity, summary, project string
-	kind                                 string
+	kind, template                       string
 	query, op                            string
 	threshold                            float64
 	hold                                 time.Duration
@@ -118,7 +118,7 @@ func (s *Service) org(id string) *orgState {
 
 func workingOf(r db.AlertRule) (*working, error) {
 	w := &working{
-		id: r.ID, name: r.Name, kind: r.Kind, severity: r.Severity, summary: r.Summary, query: r.Query, op: r.Op, threshold: r.Threshold, hold: time.Duration(r.ForMs) * time.Millisecond,
+		id: r.ID, name: r.Name, kind: r.Kind, template: r.Template, severity: r.Severity, summary: r.Summary, query: r.Query, op: r.Op, threshold: r.Threshold, hold: time.Duration(r.ForMs) * time.Millisecond,
 		labels: map[string]string{}, alerts: map[string]*alerting.Instance{}, acks: map[string]*Ack{},
 	}
 	if r.ProjectID != nil {
@@ -406,7 +406,7 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 	var save changes
 	alive := map[string]bool{}
 	failing := []alerting.Sample{}
-	rows = slices.DeleteFunc(rows, func(r db.AlertRule) bool { return !r.Enabled })
+	rows = slices.DeleteFunc(rows, func(r db.AlertRule) bool { return !r.Enabled || s.sleeps(r) })
 	working, watched := make([]*working, len(rows)), []logwatch.Rule{}
 	for i, r := range rows {
 		if working[i], err = workingOf(r); err != nil {

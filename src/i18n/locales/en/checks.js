@@ -182,7 +182,10 @@ export default {
       removeSure: 'Delete it?',
     },
   },
+  off: { title: 'Checks are off', text: 'The hub and the agents do not ask the addresses. The settings and the history are kept. The owner of the hub can turn them on in the data settings.', settings: 'Data settings' },
   public: {
+    off: 'This status page is off',
+    offText: 'The state of the services is not being updated now.',
     allUp: 'Everything works',
     allDown: 'Nothing works',
     someDown: '{n} of {total} is down',

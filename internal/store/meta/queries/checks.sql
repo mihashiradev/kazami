@@ -34,6 +34,23 @@ DELETE FROM checks WHERE org_id = ? AND id = ?;
 -- name: UnbindChecks :exec
 UPDATE checks SET project_id = NULL, version_n = version_n + 1 WHERE org_id = ? AND project_id = ?;
 
+-- name: ListAllChecks :many
+SELECT org_id, id, project_id, name, target FROM checks;
+
+-- name: ForgetCheckResults :exec
+-- When checks are turned off. Results that are on their way do not fit the new version.
+UPDATE checks SET state = '', since = NULL, last_at = NULL, code = '', detail = '', cert_from = NULL, cert_to = NULL, version_n = version_n + 1
+WHERE paused_at IS NULL;
+
+-- name: EndAllIncidents :exec
+UPDATE check_incidents SET ended_at = ? WHERE ended_at IS NULL;
+
+-- name: CountWorkingChecks :one
+SELECT count(*) FROM checks JOIN orgs ON orgs.id = checks.org_id AND orgs.state = 'active' WHERE checks.paused_at IS NULL;
+
+-- name: CountOpenStatusPages :one
+SELECT count(*) FROM status_pages JOIN orgs ON orgs.id = status_pages.org_id AND orgs.state = 'active' WHERE status_pages.enabled = 1;
+
 -- name: ListHubChecks :many
 -- What the hub itself has to ask.
 SELECT checks.* FROM checks JOIN orgs ON orgs.id = checks.org_id AND orgs.state = 'active'

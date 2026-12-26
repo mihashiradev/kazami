@@ -5,6 +5,7 @@ import { HUB } from '@/data/mock'
 import { HAS_TRACES } from '@/data/tracesMock'
 import { bytesText } from '@/lib/format'
 import { t } from '@/i18n'
+import { checksOn, checksUsed } from './checks'
 import { TRACES_GB } from './settings'
 import { tracesOn } from './traces'
 
@@ -30,16 +31,18 @@ export const useHub = () => ({
   load: async () => {},
 })
 
-export const useTracesModule = () => ({
+export const useModules = () => ({
   hubOwner: computed(() => useAuth().user.value?.role === 'owner'),
-  on: tracesOn,
+  traces: tracesOn,
+  checks: checksOn,
   bytes: stored,
+  used: checksUsed,
   load: async () => {},
-  async set(on) {
-    st.state.data.traces = on
+  async set(patch) {
+    Object.assign(st.state.data, patch)
     st.log('settings.audit.modulesChanged')
   },
-  async drop() {
+  async dropTraces() {
     dropped.value = true
     st.log('settings.audit.tracesDeleted')
   },

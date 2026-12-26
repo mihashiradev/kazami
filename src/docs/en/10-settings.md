@@ -49,7 +49,9 @@ The **Audit log** page shows who changed what in the organization, as well as si
 ## Data
 
 - **Retention** — how many days to keep metrics, logs and traces. A project can have its own retention period for metrics and logs.
-- **Traces of requests** turns [traces](data#traces) on for the whole hub, for all its organizations. When it is off, the section leaves the menu and the hub refuses traces from programs. Traces that are stored already stay until their term ends, **Delete now** erases them at once. The owners of the organization that was created first see it.
+- **Features** — what is on for the whole hub, for all its organizations. You choose it first in the setup wizard and change it here. The owners of the organization that was created first see this block.
+  - **[Traces](data#traces)**. When they are off, the section leaves the menu and the hub refuses traces from programs. Traces that are stored already stay until their term ends, **Delete now** erases them at once.
+  - **[Uptime checks](checks)**. When they are off, nobody asks the addresses, and the section, the ready rules and the status pages are off too. The settings and the history stay.
 - **Downsample old metrics** — points older than the chosen term are replaced with averages over 5 minutes or an hour. Charts for months load faster and take several times less space. Maximums are kept separately, so `max_over_time` still shows short spikes.
 
 In new organizations downsampling is on, after 7 days with a step of 5 minutes. In organizations that existed before the update you have to turn it on yourself.

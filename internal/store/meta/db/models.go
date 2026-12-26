@@ -410,6 +410,7 @@ type Instance struct {
 	Uid                string
 	PushKey            crypto.Secret
 	Traces             bool
+	Checks             bool
 }
 
 type Invite struct {

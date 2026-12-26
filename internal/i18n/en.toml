@@ -549,7 +549,12 @@ metadata = "Couldn’t read the provider metadata. Check the address."
 [updates]
 off = "The update check is turned off with --no-update-check"
 
+[checks]
+off = "Checks are turned off on this hub"
+
 [checks.err]
+off = "Checks are off: the owner of the hub can turn them on in the data settings"
+pageOff = "This status page is off"
 hostOff = "Checks are forbidden on this host: KAZAMI_CHECKS_ALLOW=off"
 hostOld = "The agent on this host is too old for that, update it"
 name = "There is a check with this name already"

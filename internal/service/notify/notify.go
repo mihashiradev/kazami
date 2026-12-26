@@ -108,14 +108,13 @@ func (s *Service) Update(ctx context.Context, org string, alerts []alerting.Aler
 	return s.plan(ctx, org, o, nil)
 }
 
-// Forget drops the alerts of rules that were deleted or turned off. Nobody is told that they are
-// over: the trouble may still be there.
-func (s *Service) Forget(ctx context.Context, org string, rules ...string) error {
+// Forget drops alerts that nobody looks after any more: their rule was deleted or turned off. Nobody
+// is told that they are over: the trouble may still be there.
+func (s *Service) Forget(ctx context.Context, org string, gone func(alerting.Alert) bool) error {
 	o := s.org(org)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	gone := func(rule string) bool { return slices.Contains(rules, rule) }
-	o.alerts = slices.DeleteFunc(slices.Clone(o.alerts), func(a alerting.Alert) bool { return gone(a.Rule) })
+	o.alerts = slices.DeleteFunc(slices.Clone(o.alerts), gone)
 	if !o.known {
 		return nil
 	}
@@ -194,7 +193,7 @@ func Silenced(ctx context.Context, q *db.Queries, org string, now time.Time) (fu
 }
 
 // plan runs under the lock of the organization. gone names rules to forget.
-func (s *Service) plan(ctx context.Context, org string, o *orgState, gone func(string) bool) error {
+func (s *Service) plan(ctx context.Context, org string, o *orgState, gone func(alerting.Alert) bool) error {
 	q, now := s.Store.Read(), s.Now()
 	raw, err := q.GetNotifyState(ctx, org)
 	if err != nil && !meta.NotFound(err) {

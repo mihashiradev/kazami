@@ -1,4 +1,5 @@
 import { computed, reactive, ref } from 'vue'
+import { useSettings } from '@/composables/useSettings'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { useAlerting } from '@backend/alerting'
 import { CHECKS, STATUS_PAGES, TODAY, phasesAt, tookAt, upAt } from '@/data/checksMock'
@@ -12,6 +13,10 @@ import { t } from '@/i18n'
 // The same checks and status pages as in hub/checks.js, on demo data. Edits live until the page is reloaded
 const checks = reactive(CHECKS)
 const pages = reactive(STATUS_PAGES)
+
+const { state: settings } = useSettings()
+export const checksOn = computed(() => settings.data.checks !== false)
+export const checksUsed = computed(() => ({ working: checks.filter((c) => c.state !== 'paused').length, pages: pages.filter((p) => p.enabled).length }))
 
 const NO_PROJECT = { id: null, name: t('sources.tokens.noProject'), letter: '–', tint: 'ink' }
 const projectOf = (id) => projectById(id) ?? NO_PROJECT
@@ -115,7 +120,7 @@ export function usePublicStatus(slug) {
   const mine = computed(() => pages.find((p) => p.slug === slug() && p.enabled))
   const month = Date.now() - 30 * 86_400_000
   const page = computed(() => {
-    if (!mine.value) return null
+    if (!mine.value || !checksOn.value) return null
     const shown = mine.value.checks.map((x) => ({ name: x.name, c: checks.find((c) => c.id === x.id) })).filter((x) => x.c)
     return {
       title: mine.value.title, text: mine.value.text, today: TODAY, updatedAt: new Date().toISOString(),
@@ -123,5 +128,5 @@ export function usePublicStatus(slug) {
       incidents: shown.flatMap(({ name, c }) => c.incidents.filter((i) => !i.endedAt || Date.parse(i.endedAt) > month).map(({ startedAt, endedAt }) => ({ name, startedAt, endedAt }))).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
     }
   })
-  return { page, missing: computed(() => !mine.value), failed: ref(false) }
+  return { page, missing: computed(() => !mine.value), off: computed(() => !!mine.value && !checksOn.value), failed: ref(false) }
 }

@@ -7,6 +7,7 @@ import SetupSummary from '@/components/setup/SetupSummary.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import StepWelcome from '@/components/setup/steps/StepWelcome.vue'
 import StepOrg from '@/components/setup/steps/StepOrg.vue'
+import StepFeatures from '@/components/setup/steps/StepFeatures.vue'
 import StepOwner from '@/components/setup/steps/StepOwner.vue'
 import StepFinish from '@/components/setup/steps/StepFinish.vue'
 import { STEPS, useSetup } from '@/composables/useSetup'
@@ -26,7 +27,7 @@ if (route.hash) {
   router.replace({ hash: '' })
 }
 
-const VIEWS = { welcome: StepWelcome, org: StepOrg, owner: StepOwner, finish: StepFinish }
+const VIEWS = { welcome: StepWelcome, org: StepOrg, features: StepFeatures, owner: StepOwner, finish: StepFinish }
 const step = computed(() => STEPS[draft.step])
 const phase = ref('review') // on the last step: review | applying | done
 

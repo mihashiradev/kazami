@@ -1,7 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { ExternalLink, Lock, PanelTop, Plus } from 'lucide-vue-next'
-import { useStatusPages } from '@backend/checks'
+import { checksOn, useStatusPages } from '@backend/checks'
+import ChecksOff from '@/components/checks/ChecksOff.vue'
 import StatusPageEditor from '@/components/checks/StatusPageEditor.vue'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiAddTile from '@/components/ui/UiAddTile.vue'
@@ -28,7 +29,7 @@ const urlOf = (p) => `${window.location.origin}/status/${p.slug}`
 
 <template>
   <PageTopBar :title="t('checks.pages.title')">
-    <UiButton v-if="canChange && pages.length" variant="primary" size="sm" :aria-label="t('checks.pages.add')" @click="edit(null)"><Plus /><span class="hide-sm">{{ t('checks.pages.add') }}</span></UiButton>
+    <UiButton v-if="checksOn && canChange && pages.length" variant="primary" size="sm" :aria-label="t('checks.pages.add')" @click="edit(null)"><Plus /><span class="hide-sm">{{ t('checks.pages.add') }}</span></UiButton>
   </PageTopBar>
 
   <div class="sps">
@@ -38,7 +39,8 @@ const urlOf = (p) => `${window.location.origin}/status/${p.slug}`
       <p v-if="canRead && !canChange">{{ t('checks.pages.readOnly') }}</p>
     </header>
     <p v-if="failed" class="sps__failed" role="alert">{{ failed }}</p>
-    <UiEmpty v-if="!canRead" :icon="Lock" :text="t('checks.pages.noAccess')" />
+    <ChecksOff v-if="!checksOn" />
+    <UiEmpty v-else-if="!canRead" :icon="Lock" :text="t('checks.pages.noAccess')" />
     <UiEmpty v-else-if="ready && !pages.length" :icon="PanelTop" :title="t('checks.pages.noneTitle')" :text="t(checks.length ? 'checks.pages.none' : 'checks.pages.noChecks')">
       <UiButton v-if="!checks.length" as="RouterLink" to="/checks" variant="primary">{{ t('checks.pages.toChecks') }}</UiButton>
       <UiButton v-else-if="canChange" variant="primary" @click="edit(null)"><Plus />{{ t('checks.pages.add') }}</UiButton>
