@@ -6,7 +6,7 @@ import { projectById } from '@/data/fleetMock'
 import { fine, finePoints, pagePoints } from '@/data/laneMock'
 import { byAmount } from '@/data/amountMock'
 import { HUB } from '@/data/mock'
-import { CLUSTER_STATE, clusterEvent, clusterLanes, phraseOf, sortNodes, swarmCommand } from '@/lib/clusters'
+import { CLUSTER_STATE, clusterEvent, clusterLanes, kubeCommands, phraseOf, sortNodes, swarmCommand } from '@/lib/clusters'
 import { stateParts } from '@/lib/lanes'
 import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
@@ -70,9 +70,10 @@ export function useClusterConnect() {
   return {
     projects: computed(() => ['edge', 'prod', 'stage'].map((p) => ({ value: p, label: projectById(p)?.name ?? p }))),
     found: computed(() => null),
-    async command() {
+    async command({ kind, cluster, place }) {
       await sleep(500)
-      return swarmCommand({ url: HUB.url, token: 'kz_ing_demo…', image: HUB.agentImage })
+      const about = { url: HUB.url, token: 'kz_ing_demo…', image: HUB.agentImage }
+      return kind === 'swarm' ? [{ value: 'docker', label: 'Docker', code: swarmCommand(about) }] : kubeCommands({ ...about, image: 'ghcr.io/kazami/kazami-agent:0.4.2', chart: HUB.agentChart, chartVersion: HUB.chartVersion, manifest: HUB.agentManifest, cluster, place })
     },
     note: t('clusters.connect.demo'),
   }

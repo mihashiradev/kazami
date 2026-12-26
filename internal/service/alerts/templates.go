@@ -47,11 +47,21 @@ var clusterRules = []programs.Rule{
 	{Key: "place", Expr: "cluster_service_waiting", Op: ">", Threshold: 0, ForS: 120, Severity: alerting.Critical},
 	// Swarm often starts a container again on the same machine, and then the rule about restarts tells more.
 	{Key: "crash", Expr: "cluster_service_failures unless on (project, service) increase(container_restarts_total[15m]) > 2", Op: ">", Threshold: 2, Severity: alerting.Critical},
-	// An update that ends in this time is not a trouble.
-	{Key: "service", Expr: "cluster_service_replicas_desired - cluster_service_replicas_running unless cluster_service_waiting > 0 unless cluster_service_failures > 2", Op: ">", Threshold: 0, ForS: 300, Severity: alerting.Warning},
+	{Key: "image", Expr: "cluster_service_image_errors", Op: ">", Threshold: 0, ForS: 120, Severity: alerting.Critical},
+	// An update that ends in this time is not a trouble. The rules about restarts and health tell more, and
+	// a migration has the same text.
+	{Key: "service", Expr: "cluster_service_replicas_desired - cluster_service_replicas_running unless cluster_service_waiting > 0 unless cluster_service_image_errors > 0 unless cluster_service_failures > 2 " +
+		"unless on (project, service) increase(container_restarts_total[15m]) > 2 unless on (project, service) container_health_ok == 0", Op: ">", Threshold: 0, ForS: 300, Severity: alerting.Warning},
+	{Key: "update", Expr: "cluster_service_update_stuck", Op: ">", Threshold: 0, ForS: 300, Severity: alerting.Warning},
+	// A volume on the disk of a node is full when the disk is, and there is a rule about disks.
+	{Key: "volume", Expr: `max by (project, cluster, namespace, volume) (cluster_volume_used_bytes{disk!="node"} / cluster_volume_capacity_bytes) * 100`, Op: ">", Threshold: 90, ForS: 300, Severity: alerting.Warning},
+	{Key: "job", Expr: "cluster_job_failed", Op: ">", Threshold: 0, Severity: alerting.Warning},
 	// If the agent on the machine is silent too, there is an alert about the host already.
 	{Key: "node", Expr: "cluster_node_ready unless on (host) (host_up == 0)", Op: "==", Threshold: 0, ForS: 120, Severity: alerting.Critical},
 }
+
+// kubeRules are those that came with Kubernetes: who had clusters before gets only them.
+var kubeRules = []string{"image", "update", "volume", "job"}
 
 // ofHub are the ready rules that every organization has, by the first part of their names.
 var ofHub = map[string][]programs.Rule{"check": checkRules, "cluster": clusterRules}

@@ -1,0 +1,12 @@
+The agents are starting. The cluster appears in Kazami within a minute: {{ .Values.hub | default "your hub" }}/clusters
+
+  kubectl -n {{ .Release.Namespace }} get pods
+{{- if .Values.node.enabled }}
+
+If the pods of kazami-node are forbidden by PodSecurity, let them read the folders of the nodes:
+
+  kubectl label namespace {{ .Release.Namespace }} pod-security.kubernetes.io/enforce=privileged
+{{- else }}
+
+There is no agent on the nodes: their load and the logs of pods are not seen.
+{{- end }}

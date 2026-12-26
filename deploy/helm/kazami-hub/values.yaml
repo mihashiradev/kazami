@@ -1,0 +1,49 @@
+# The address that people and agents open, for example https://kazami.example.com
+publicUrl: ""
+
+# The key that encrypts passwords and tokens in the database: openssl rand -base64 32
+# Empty makes a new one at the first installation and keeps it, also after helm uninstall.
+# Without it a backup cannot be read, so keep a copy somewhere else.
+secretKey: ""
+# Name of your own Secret with KAZAMI_SECRET_KEY instead.
+existingSecret: ""
+
+image:
+  repository: ghcr.io/mihashiradev/kazami-hub
+  # The version of the chart by default.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# All data of the hub. It stays after helm uninstall.
+storage:
+  size: 20Gi
+  # The default class of the cluster if it is empty.
+  className: ""
+  # Your own claim instead of a new one.
+  existingClaim: ""
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Name of a Secret with a certificate for the host of publicUrl, for example made by cert-manager.
+  tlsSecret: ""
+
+service:
+  type: ClusterIP
+  annotations: {}
+  # OTLP without encryption for programs of the cluster. Others send it to publicUrl/otlp.
+  otlp: true
+  # Syslog of routers and other devices, over UDP and TCP.
+  syslog: false
+
+# More flags of the hub, like --trusted-proxies=10.0.0.0/8: see kazami-hub serve --help
+args: []
+
+resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 2Gi } }
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# OpenShift chooses users itself.
+openshift: false

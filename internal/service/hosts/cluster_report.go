@@ -546,18 +546,24 @@ func clusterSeries(c db.Cluster, st clusterState, hosts map[string]string, now t
 		add("node_ready", flag(n.State == agentproto.NodeReady), "node", n.Name, metrics.HostLabel, hosts[n.ID])
 	}
 	for _, v := range st.Services {
+		who := []string{"namespace", v.Stack, metrics.ServiceLabel, v.Name}
 		if v.Mode == agentproto.ModeJob || v.Mode == agentproto.ModeCron {
+			if v.Job != nil {
+				add("job_failed", flag(v.Job.Failed && !v.Job.Suspended), who...)
+			}
 			continue
 		}
-		who := []string{"namespace", v.Stack, metrics.ServiceLabel, v.Name}
 		add("service_replicas_desired", float64(v.Desired), who...)
 		add("service_replicas_running", float64(v.Running), who...)
 		add("service_failures", float64(v.Failures), who...)
-		waiting := 0
-		if v.short() && v.Reason == agentproto.TroubleNoPlace {
-			waiting = v.Desired - v.Running
+		for name, reason := range map[string]string{"service_waiting": agentproto.TroubleNoPlace, "service_image_errors": agentproto.TroubleImage} {
+			n := 0
+			if v.short() && v.Reason == reason {
+				n = v.Desired - v.Running
+			}
+			add(name, float64(n), who...)
 		}
-		add("service_waiting", float64(waiting), who...)
+		add("service_update_stuck", flag(v.stuck()), who...)
 	}
 	return out
 }

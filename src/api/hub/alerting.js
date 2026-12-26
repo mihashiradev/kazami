@@ -74,6 +74,7 @@ function alertOf(a) {
     firedAt: ms(a.firedAt) ?? ms(a.since),
     ack: a.ack && { by: a.ack.by, at: ms(a.ack.at), comment: a.ack.note },
     line: a.line,
+    cause: a.cause,
     silence: a.silence && (silences.value.find((s) => s.id === a.silence) ?? { id: a.silence, endsAt: null, comment: '', author: '' }),
     route: { channels: a.channels },
   }

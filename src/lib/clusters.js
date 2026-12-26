@@ -111,3 +111,32 @@ export const swarmCommand = ({ url, token, pin, image }) => [
   ...(pin ? [`  -e KAZAMI_HUB_PIN=${pin} \\`] : []),
   `  ${image}`,
 ].join('\n')
+
+/** Where Kubernetes runs: this decides what the agent is allowed to do */
+export const PLACES = ['plain', 'managed', 'openshift']
+const quote = (v) => (/^[\w@%+=:,./-]*$/.test(v) ? v : `'${v.replaceAll("'", `'\\''`)}'`)
+/** Value for --set-string: a comma separates settings in Helm */
+const set = (name, v) => `  --set-string ${quote(`${name}=${v.replace(/[\\,]/g, '\\$&')}`)}`
+const chain = (lines) => lines.filter(Boolean).join(' \\\n')
+
+/** Kubernetes: one Helm command or three kubectl ones. Without Helm the file is the same, so a cloud without nodes and OpenShift need Helm */
+export function kubeCommands({ url, token, pin, image, chart, chartVersion, manifest, cluster, place }) {
+  const at = image.lastIndexOf(':')
+  const own = !chartVersion || !image.endsWith(`kazami-agent:${chartVersion}`) // the image is not the one in the chart: a build from source or your own registry
+  const helm = chain([
+    'helm upgrade --install kazami-agent', `  ${chart}${chartVersion ? ` --version ${chartVersion}` : ''}`,
+    '  --namespace kazami --create-namespace', set('hub', url), set('token', token), pin && set('hubPin', pin), cluster && set('cluster', cluster),
+    ...(own ? [set('image.repository', image.slice(0, at)), set('image.tag', image.slice(at + 1))] : []),
+    place === 'managed' && '  --set node.enabled=false', place === 'openshift' && '  --set openshift=true',
+  ])
+  const list = [{ value: 'helm', label: 'Helm', code: helm }]
+  if (place === 'plain') {
+    const literal = (name, v) => v && `  --from-literal=${quote(`${name}=${v}`)}`
+    list.push({ value: 'kubectl', label: 'kubectl', code: [
+      'kubectl create namespace kazami',
+      chain(['kubectl -n kazami create secret generic kazami-agent', literal('KAZAMI_HUB', url), literal('KAZAMI_TOKEN', token), literal('KAZAMI_HUB_PIN', pin), literal('KAZAMI_CLUSTER', cluster)]),
+      `kubectl apply -f ${manifest}`,
+    ].join('\n') })
+  }
+  return list
+}

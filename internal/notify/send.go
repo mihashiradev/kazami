@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -413,7 +414,8 @@ type HookAlert struct {
 	StartsAt  time.Time         `json:"startsAt"`
 	EndsAt    *time.Time        `json:"endsAt,omitempty"`
 	URL       string            `json:"url"`
-	Line      *alerting.Line    `json:"line,omitempty"` // of a log, for alerts on logs
+	Line      *alerting.Line    `json:"line,omitempty"`  // of a log, for alerts on logs
+	Cause     *alerting.Cause   `json:"cause,omitempty"` // why a container or a service of a cluster has failed
 }
 
 // Sign makes the signature of a webhook.
@@ -429,7 +431,7 @@ func (s Sender) webhook(ctx context.Context, c Channel, m Message, a alerting.Al
 	body := HookBody{Version: 1, Kind: m.Kind, Org: m.Org, Project: a.Project, Alert: HookAlert{
 		Key: a.ID, Rule: a.Rule, Name: Name(a, c.Lang), Severity: a.Severity, State: "firing", Value: a.Value,
 		ValueText: alerting.FormatValue(a.Value, a.Unit, string(c.Lang)), Summary: Summary(a, c.Lang),
-		Labels: a.Labels, StartsAt: a.FiredAt.UTC(), URL: m.link(&a), Line: a.Line,
+		Labels: a.Labels, StartsAt: a.FiredAt.UTC(), URL: m.link(&a), Line: a.Line, Cause: a.Cause,
 	}}
 	if m.Kind == alerting.KindResolved {
 		at := m.At.UTC()
@@ -453,7 +455,7 @@ func (s Sender) pagerDuty(ctx context.Context, c Channel, m Message, a alerting.
 		if open {
 			body["event_action"], body["client"], body["client_url"] = "trigger", "Kazami", m.link(&a)
 			body["payload"] = object{
-				"summary": short(Name(a, c.Lang)+": "+withLine(Summary(a, c.Lang), a), 1000), "source": cmp.Or(a.Labels["host"], a.Labels["service"], m.Org),
+				"summary": short(Name(a, c.Lang)+": "+withLine(Summary(a, c.Lang), a, c.Lang), 1000), "source": cmp.Or(a.Labels["host"], a.Labels["service"], m.Org),
 				"severity": a.Severity, "timestamp": a.FiredAt.UTC().Format(time.RFC3339), "custom_details": a.Labels,
 			}
 		}
@@ -469,18 +471,22 @@ func (s Sender) incidentIO(ctx context.Context, c Channel, m Message, a alerting
 			status = "firing"
 		}
 		_, err := s.post(ctx, c.Lang, s.IncidentIO+"/v2/alert_events/http/"+url.PathEscape(c.Config.Source), object{
-			"title": Name(a, c.Lang), "description": withLine(Summary(a, c.Lang), a), "deduplication_key": a.ID, "status": status, "source_url": m.link(&a), "metadata": a.Labels,
+			"title": Name(a, c.Lang), "description": withLine(Summary(a, c.Lang), a, c.Lang), "deduplication_key": a.ID, "status": status, "source_url": m.link(&a), "metadata": a.Labels,
 		}, map[string]string{"Authorization": "Bearer " + c.Secret})
 		return err
 	})
 }
 
-// withLine adds the line of a log to the text of an alert.
-func withLine(text string, a alerting.Alert) string {
-	if a.Line == nil {
-		return text
+// withLine adds the cause and the line of a log to the text of an alert.
+func withLine(text string, a alerting.Alert, lang i18n.Lang) string {
+	parts := []string{text, Cause(a, lang)}
+	switch {
+	case a.Line != nil:
+		parts = append(parts, a.Line.Text)
+	case a.Cause != nil:
+		parts = append(parts, a.Cause.Line)
 	}
-	return text + "\n" + a.Line.Text
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "\n")
 }
 
 // incident opens or closes an incident. A test does both, so that nothing stays open.

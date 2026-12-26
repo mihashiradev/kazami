@@ -28,24 +28,17 @@ If several managers have agents, one of them tells about the cluster. When it fa
 
 Two parts of one agent work there: a pod on every node and one more, `kazami-cluster`, that tells about the cluster as a whole.
 
-1. Take a key: **Hosts → Add host**. It is in the command after `KAZAMI_TOKEN=`, and you don’t need to run the command itself. One key is enough for all nodes.
-2. Take the file [agent.yaml](https://github.com/mihashiradev/kazami/blob/main/deploy/kubernetes/agent.yaml).
-3. Run:
+Open **Clusters → Connect a cluster → Kubernetes**, choose a project and the place where the cluster runs, and run the command where `kubectl` is set up. The window waits for the first data and opens the page of the cluster, usually in less than a minute.
 
-```sh
-kubectl create namespace kazami
-kubectl -n kazami create secret generic kazami-agent \
-  --from-literal=KAZAMI_HUB=https://kazami.example.com \
-  --from-literal=KAZAMI_TOKEN=kz_ing_… \
-  --from-literal=KAZAMI_CLUSTER=production
-kubectl apply -f agent.yaml
-```
-
-Nodes and pods appear within a minute. `KAZAMI_CLUSTER` is the name of the cluster in Kazami, you may leave it out.
+- **Helm** is one command. It also updates the agent. All settings are in [values.yaml](https://github.com/mihashiradev/kazami/blob/main/deploy/helm/kazami-agent/values.yaml).
+- **kubectl** is the same without Helm: a ready file and the key in a Secret.
 
 > The agent only reads. It has no access to Secrets and ConfigMaps, cannot run commands in pods and changes nothing. It drops variables and arguments of pods and never sends them to the hub.
 
-The agent of a node needs the folders of the server: it takes metrics and logs from them. That is why the namespace `kazami` is marked as privileged.
+The agent of a node needs the folders of the server: it takes metrics and logs from them. If the cluster forbids it to pods, allow it for the namespace `kazami`: the command is in the same window.
+
+- **GKE Autopilot, EKS Fargate.** They let nobody install anything on nodes, so only `kazami-cluster` works. The state, events and reasons are seen, the load of nodes and logs of pods are not.
+- **OpenShift.** Choose it in the window: the chart adds the permission it needs.
 
 ### What is different from Swarm
 
@@ -59,7 +52,7 @@ The agent of a node needs the folders of the server: it takes metrics and logs f
 ### If something is missing
 
 - **"Nobody has told about the whole cluster yet"**: check the pod `kazami-cluster` in the namespace `kazami`.
-- **"The cluster does not let the agent read"**: the role `kazami-cluster` was cut. Bring back the rights from the file.
+- **"The cluster does not let the agent read"**: the role `kazami-cluster` was cut. Run the command of the window once more.
 - **"Another agent watches the node"**: an agent in Docker is still on the server. Remove it, otherwise the data comes twice.
 - **Containers have no charts**: the agent of the node cannot ask kubelet. The reason is on the page of the host.
 
@@ -85,16 +78,26 @@ The page of a service gets "2 of 3 needed are running", the page of a host gets 
 
 ## Alerts
 
-The rules are ready from the start, one for a kind of trouble:
+The rules are ready from the start, one for a kind of trouble. The message has the reason, the exit code and the last line that the program wrote:
 
 - **No server for a service** for more than two minutes.
 - **A container keeps crashing**: three crashes in 10 minutes.
 - **A service is not at full strength** for more than five minutes. A usual update takes less.
+- **An image cannot be downloaded** for more than two minutes.
+- **An update is stuck**: the new version does not start for more than five minutes, and the old one works.
+- **A volume is filling up**: more than 90% is taken for more than five minutes. A volume on the disk of a node does not count, the rule about disks tells about it.
+- **A job has failed**: the last run ended with an error.
 - **A server of a cluster does not respond** for more than two minutes. If its agent is silent too, you get one alert, about the host.
+
+One trouble gives one alert: if a pod restarts often or fails its probe, there is no separate alert that the service is not at full strength.
 
 A server that you have taken out of the cluster and turned off is not an incident: it leaves the list of hosts without an alert. Turn it on again and it comes back by itself with all of its history.
 
 Your own rules and charts can use the metrics `cluster_service_replicas_desired`, `cluster_service_replicas_running`, `cluster_service_failures`, `cluster_service_waiting` and `cluster_node_ready` with the labels `cluster`, `namespace` and `service`.
+
+## Kazami AI
+
+Ask in plain words: "why does api not start in production?". The assistant sees the state of the cluster, reasons, volumes, jobs and events, as much as you may see yourself.
 
 ## Name and removal
 

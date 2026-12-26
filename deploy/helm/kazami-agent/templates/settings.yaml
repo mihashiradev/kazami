@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kazami-agent
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "agent.labels" . | nindent 4 }}
+data:
+  {{- range $name, $value := dict "KAZAMI_CLUSTER" .Values.cluster "KAZAMI_PROJECT" .Values.project "KAZAMI_HUB_PIN" .Values.hubPin }}
+  {{- if $value }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+  {{- range $name, $value := .Values.env }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}

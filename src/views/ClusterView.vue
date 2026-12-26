@@ -50,6 +50,8 @@ const tab = computed({
   get: () => (tabs.value.some((x) => x.value === route.query.tab) ? route.query.tab : 'summary'),
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'summary' ? undefined : v } }),
 })
+// No agent on the nodes: this happens in the cloud, where nothing can be installed on them
+const noNodes = computed(() => isKube(kind.value) && !c.value.problem && c.value.nodes.length > 0 && c.value.nodes.every((n) => !n.host))
 const services = computed(() => sortClusterServices(c.value.services))
 const near = computed(() => c.value.nodes.map((n) => ({ id: n.id, to: n.host ? `/hosts/${n.host}` : { query: { tab: 'nodes' } }, dot: nodeState(n, kind.value).dot, name: n.name, note: nodeState(n, kind.value).tone === 'ok' ? roleText(n, kind.value) : nodeState(n, kind.value).label })))
 const facts = computed(() => {
@@ -128,6 +130,7 @@ async function confirm() {
       <p v-else-if="c.state === 'silent'" class="clu__note">{{ t(isKube(kind) ? 'clusters.page.silentKube' : 'clusters.page.silent', { ago: agoText(c.reportedAt), host: c.speaker || '—' }) }}</p>
       <p v-else-if="c.problem === 'no_leader'" class="clu__note is-crit">{{ t('clusters.page.noLeader') }}</p>
       <p v-if="c.denied?.length" class="clu__note">{{ t('clusters.page.denied', { what: c.denied.join(', ') }) }}</p>
+      <p v-if="noNodes" class="clu__note">{{ t('clusters.page.noNodes') }}</p>
       <p v-if="c.twice?.length" class="clu__note">{{ t('clusters.page.twice', { hosts: c.twice.join(', ') }, c.twice.length) }}</p>
       <ClusterTroubles v-if="c.troubles.length" :items="c.troubles" :kind="kind" />
 

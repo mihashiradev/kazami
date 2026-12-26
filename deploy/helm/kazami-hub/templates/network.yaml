@@ -1,0 +1,46 @@
+{{- $name := include "hub.name" . }}
+{{- $url := urlParse (include "hub.url" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "hub.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "hub.select" . | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+    {{- if .Values.service.otlp }}
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }
+    {{- end }}
+    {{- if .Values.service.syslog }}
+    - { name: syslog-udp, port: 514, targetPort: syslog-udp, protocol: UDP }
+    - { name: syslog-tcp, port: 514, targetPort: syslog-tcp }
+    {{- end }}
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "hub.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tlsSecret }}
+  tls: [{ hosts: [{{ $url.hostname | quote }}], secretName: {{ .Values.ingress.tlsSecret }} }]
+  {{- end }}
+  rules:
+    - host: {{ $url.hostname | quote }}
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: {{ $name }}, port: { name: http } } } }] }
+{{- end }}

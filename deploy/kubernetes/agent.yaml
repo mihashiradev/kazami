@@ -1,5 +1,6 @@
 # Kazami in Kubernetes: an agent on every node, and one more that tells about the cluster as a whole.
 # Both only read. Neither may see Secrets and ConfigMaps, run commands in pods or change anything.
+# This file is made of the chart deploy/helm/kazami-agent: change it there and run deploy/helm/manifest.sh.
 #
 #   kubectl create namespace kazami
 #   kubectl -n kazami create secret generic kazami-agent \
@@ -18,69 +19,118 @@ metadata:
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: { name: kazami-node, namespace: kazami }
+metadata:
+  name: kazami-node
+  namespace: kazami
+  labels:
+    app.kubernetes.io/name: kazami-agent
 ---
 apiVersion: v1
 kind: ServiceAccount
-metadata: { name: kazami-cluster, namespace: kazami }
+metadata:
+  name: kazami-cluster
+  namespace: kazami
+  labels:
+    app.kubernetes.io/name: kazami-agent
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kazami-agent
+  namespace: kazami
+  labels:
+    app.kubernetes.io/name: kazami-agent
+data:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
-metadata: { name: kazami-node }
+metadata:
+  name: kazami-node
+  labels:
+    app.kubernetes.io/name: kazami-agent
 rules:
-  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
-  - { apiGroups: [""], resources: [nodes], verbs: [get] }
-  - { apiGroups: [""], resources: [nodes/stats], verbs: [get] }
   # The id of this namespace is the id of the cluster.
   - { apiGroups: [""], resources: [namespaces], resourceNames: [kube-system], verbs: [get] }
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [nodes, nodes/stats], verbs: [get] }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
-metadata: { name: kazami-cluster }
+metadata:
+  name: kazami-cluster
+  labels:
+    app.kubernetes.io/name: kazami-agent
 rules:
+  # The id of this namespace is the id of the cluster.
+  - { apiGroups: [""], resources: [namespaces], resourceNames: [kube-system], verbs: [get] }
   - { apiGroups: [""], resources: [nodes, pods, events, persistentvolumeclaims], verbs: [get, list, watch] }
   - { apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [get, list, watch] }
   - { apiGroups: [batch], resources: [jobs, cronjobs], verbs: [get, list, watch] }
-  - { apiGroups: [""], resources: [namespaces], resourceNames: [kube-system], verbs: [get] }
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
-metadata: { name: kazami-node }
+metadata:
+  name: kazami-node
+  labels:
+    app.kubernetes.io/name: kazami-agent
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kazami-node }
 subjects: [{ kind: ServiceAccount, name: kazami-node, namespace: kazami }]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
-metadata: { name: kazami-cluster }
+metadata:
+  name: kazami-cluster
+  labels:
+    app.kubernetes.io/name: kazami-agent
 roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kazami-cluster }
 subjects: [{ kind: ServiceAccount, name: kazami-cluster, namespace: kazami }]
 ---
 apiVersion: apps/v1
 kind: DaemonSet
-metadata: { name: kazami-node, namespace: kazami, labels: { app: kazami-node } }
+metadata:
+  name: kazami-node
+  namespace: kazami
+  labels:
+    app.kubernetes.io/name: kazami-agent
 spec:
   selector: { matchLabels: { app: kazami-node } }
   updateStrategy: { rollingUpdate: { maxUnavailable: 10% } }
   template:
-    metadata: { labels: { app: kazami-node, kazami.logs: "false" } } # not its own log
+    metadata:
+      labels:
+        app: kazami-node
+        # It must not collect its own log.
+        kazami.logs: "false"
+      annotations:
+        checksum/settings: 48ace2d76d3c4dc2e92fe91094e1a492fe9e7886891068cbe2da4d2a8c2cad41
     spec:
       serviceAccountName: kazami-node
       # The network of the machine is what the agent measures. Kubelet is asked only on the same machine.
       hostNetwork: true
       dnsPolicy: ClusterFirstWithHostNet
       priorityClassName: system-node-critical
-      tolerations: [{ operator: Exists }]
+      tolerations:
+        - operator: Exists
       containers:
         - name: agent
           image: ghcr.io/mihashiradev/kazami-agent:1
-          envFrom: [{ secretRef: { name: kazami-agent } }]
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: kazami-agent }
+            - secretRef: { name: kazami-agent }
           env:
             - { name: KAZAMI_KUBERNETES, value: node }
             - { name: KAZAMI_NODE_NAME, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
-          resources: { requests: { cpu: 20m, memory: 48Mi }, limits: { memory: 128Mi } }
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 20m
+              memory: 48Mi
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
+            runAsUser: 0
             capabilities: { drop: [ALL], add: [DAC_READ_SEARCH] }
           volumeMounts:
             - { name: host, mountPath: /host, readOnly: true, mountPropagation: HostToContainer }
@@ -92,21 +142,39 @@ spec:
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: { name: kazami-cluster, namespace: kazami, labels: { app: kazami-cluster } }
+metadata:
+  name: kazami-cluster
+  namespace: kazami
+  labels:
+    app.kubernetes.io/name: kazami-agent
 spec:
   replicas: 1
   strategy: { type: Recreate }
   selector: { matchLabels: { app: kazami-cluster } }
   template:
-    metadata: { labels: { app: kazami-cluster, kazami.logs: "false" } }
+    metadata:
+      labels:
+        app: kazami-cluster
+        # It must not collect its own log.
+        kazami.logs: "false"
+      annotations:
+        checksum/settings: 48ace2d76d3c4dc2e92fe91094e1a492fe9e7886891068cbe2da4d2a8c2cad41
     spec:
       serviceAccountName: kazami-cluster
       containers:
         - name: agent
           image: ghcr.io/mihashiradev/kazami-agent:1
-          envFrom: [{ secretRef: { name: kazami-agent } }]
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: kazami-agent }
+            - secretRef: { name: kazami-agent }
           env: [{ name: KAZAMI_KUBERNETES, value: cluster }]
-          resources: { requests: { cpu: 20m, memory: 48Mi }, limits: { memory: 128Mi } }
+          resources:
+            limits:
+              memory: 192Mi
+            requests:
+              cpu: 20m
+              memory: 48Mi
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false

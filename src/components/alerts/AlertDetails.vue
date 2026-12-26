@@ -10,7 +10,7 @@ import AlertLabels from './AlertLabels.vue'
 import { useAlertDetails, useAlerting } from '@backend/alerting'
 import { useAction } from '@/composables/useAction'
 import { useAuth } from '@/composables/useAuth'
-import { countLink, forLabel, isLogRule, renderTemplate, ruleText, ruleWhen, severityInfo, situationLink } from '@/lib/alerting'
+import { causeText, countLink, forLabel, isLogRule, renderTemplate, ruleText, ruleWhen, severityInfo, situationLink } from '@/lib/alerting'
 import { unitFormat } from '@/lib/promql/format'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
@@ -127,6 +127,14 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
               <b class="tnum">{{ t('alerts.log.lines', { n: a.value }, a.value) }}</b>
               <RouterLink :to="logsLink">{{ t('alerts.log.situation') }}</RouterLink>
             </p>
+          </div>
+          <div v-if="causeText(a.cause) || a.cause?.line" class="adet__line">
+            <div><span>{{ t('alerts.cause.title') }}</span></div>
+            <p v-if="causeText(a.cause)" class="adet__why">{{ causeText(a.cause) }}</p>
+            <template v-if="a.cause.line">
+              <div><span>{{ t('alerts.cause.wrote') }}</span></div>
+              <pre>{{ a.cause.line }}</pre>
+            </template>
           </div>
           <div v-if="chart" class="adet__chart">
             <div class="adet__chart-head">
@@ -269,6 +277,11 @@ const minutes = (ms) => Math.max(1, Math.round((Date.now() - ms) / 60000))
   gap: 4px 12px;
   font-size: 12px;
   color: var(--color-slate-gray);
+}
+
+.adet__line .adet__why {
+  font-size: 13.5px;
+  color: var(--color-ink-black);
 }
 
 .adet__line pre {

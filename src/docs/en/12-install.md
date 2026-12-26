@@ -75,6 +75,21 @@ The code is valid for 24 hours. `docker compose exec hub kazami-hub setup-code` 
 
 > **Important.** Keep a copy of `KAZAMI_SECRET_KEY` away from this machine. It encrypts passwords, tokens and backups. They cannot be read without the key.
 
+## Installing in Kubernetes
+
+```sh
+helm upgrade --install kazami oci://ghcr.io/mihashiradev/charts/kazami-hub \
+  --namespace kazami --create-namespace \
+  --set publicUrl=https://kazami.example.com \
+  --set ingress.enabled=true --set ingress.tlsSecret=kazami-tls
+```
+
+The hub works as one pod with a volume. The link for the first setup is in its log, Helm shows the command.
+
+> The chart makes `KAZAMI_SECRET_KEY` itself and keeps it in a Secret. Save a copy somewhere else: without the key neither the data nor backups can be read. Helm prints how to get it. An update or removal of the chart leaves the key and the volume.
+
+Without an Ingress, lead the address to the service `kazami`, port 80. Other settings are in [values.yaml](https://github.com/mihashiradev/kazami/blob/main/deploy/helm/kazami-hub/values.yaml). To let Kazami watch the cluster itself, [connect it](clusters).
+
 ## HTTPS without a proxy
 
 The hub can get a certificate from Let's Encrypt itself, without Caddy or nginx:

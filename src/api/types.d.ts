@@ -10294,6 +10294,8 @@ export interface components {
         };
         Alert: {
             ack: components["schemas"]["Ack"];
+            /** @description Why a container or a service of a cluster has failed, as it was known when the alert fired; null if nobody knows */
+            cause: components["schemas"]["Cause"];
             /** @description Ids of the channels where it goes */
             channels: string[];
             /** Format: date-time */
@@ -10485,6 +10487,18 @@ export interface components {
             items: components["schemas"]["Metric"][];
             /** @description There are more metrics than fit into the answer */
             truncated: boolean;
+        };
+        Cause: {
+            code: number;
+            /** @description In the words of Docker or of the cluster */
+            detail: string;
+            /** @description What the program wrote last. Empty for those who may not read logs */
+            line: string;
+            /**
+             * @description As in the trouble of a service of a cluster; oom means that memory ran out
+             * @enum {string}
+             */
+            reason: "no_place" | "image" | "exit" | "oom" | "start" | "health" | "node" | "other";
         };
         Cert: {
             /** Format: date-time */
@@ -11271,6 +11285,8 @@ export interface components {
         };
         DetailsType2: {
             ack: components["schemas"]["Ack"];
+            /** @description Why a container or a service of a cluster has failed, as it was known when the alert fired; null if nobody knows */
+            cause: components["schemas"]["Cause"];
             /** @description Ids of the channels where it goes */
             channels: string[];
             /** @description null for alerts of the hub itself */
@@ -11339,8 +11355,14 @@ export interface components {
             email: string;
         };
         Endpoints: {
+            /** @description Helm chart that installs the agent in Kubernetes: an address, or a folder of the sources if the hub is not a release */
+            agentChart: string;
             /** @description Container image of the agent */
             agentImage: string;
+            /** @description The same for kubectl, without Helm: an address or a file of the sources */
+            agentManifest: string;
+            /** @description Empty if the chart is a folder */
+            chartVersion: string;
             /** @description Host and port of OTLP/gRPC without TLS, empty if it is off */
             otlpGrpc: string;
             /** @description Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it */
@@ -13657,7 +13679,7 @@ export interface components {
         };
         StepType2: {
             /** @enum {string} */
-            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "traces" | "trace" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "checks" | "search" | "chart";
+            kind: "metrics" | "catalog" | "logs" | "histogram" | "count" | "traces" | "trace" | "hosts" | "host" | "containers" | "container" | "events" | "alerts" | "history" | "checks" | "clusters" | "search" | "chart";
             link: components["schemas"]["Link"];
             /** @description The query or the name of what was looked at, may be empty */
             text: string;

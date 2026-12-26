@@ -11,7 +11,7 @@ import { useMetrics } from './metrics'
 import { usePage, usePoints } from './page'
 import { useProjects } from './projects'
 import { useTimeRange } from '@/composables/useTimeRange'
-import { CLUSTER_STATE, clusterEvent, clusterLanes, phraseOf, sortNodes, swarmCommand } from '@/lib/clusters'
+import { CLUSTER_STATE, clusterEvent, clusterLanes, phraseOf, kubeCommands, sortNodes, swarmCommand } from '@/lib/clusters'
 import { stateParts } from '@/lib/lanes'
 import { t } from '@/i18n'
 
@@ -138,11 +138,13 @@ export function useClusterConnect() {
     projects: computed(() => [...projects.value.filter((p) => mayIn('sources', p.id, 'write')).map((p) => ({ value: p.id, label: p.name })), ...(mayIn('sources', null, 'write') ? [{ value: '', label: t('sources.tokens.noProject') }] : [])]),
     /** A cluster that was not there before the command */
     found: computed(() => (before.value && rows.value.find((c) => !before.value?.includes(c.id))?.id) || null),
-    async command(project) {
-      const key = await api('post', '/orgs/{org}/ingest-keys', { params: { org: org() }, body: { kind: 'agent', name: 'swarm', project: project || null } })
+    /** Commands to choose from: { value, label, code } */
+    async command({ kind, project, cluster, place }) {
+      const key = await api('post', '/orgs/{org}/ingest-keys', { params: { org: org() }, body: { kind: 'agent', name: cluster || kind, project: project || null } })
       before.value = rows.value.map((c) => c.id)
-      const { agentImage, pin } = INSTANCE.endpoints
-      return swarmCommand({ url: INSTANCE.publicUrl, pin, token: key.token, image: agentImage })
+      const { agentImage: image, agentChart: chart, chartVersion, agentManifest: manifest, pin } = INSTANCE.endpoints
+      const about = { url: INSTANCE.publicUrl, pin, token: key.token, image }
+      return kind === 'swarm' ? [{ value: 'docker', label: 'Docker', code: swarmCommand(about) }] : kubeCommands({ ...about, chart, chartVersion, manifest, cluster, place })
     },
   }
 }

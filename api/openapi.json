@@ -12496,6 +12496,10 @@
           "ack": {
             "$ref": "#/components/schemas/Ack"
           },
+          "cause": {
+            "$ref": "#/components/schemas/Cause",
+            "description": "Why a container or a service of a cluster has failed, as it was known when the alert fired; null if nobody knows"
+          },
           "channels": {
             "description": "Ids of the channels where it goes",
             "items": {
@@ -12601,7 +12605,8 @@
           "ack",
           "silence",
           "channels",
-          "line"
+          "line",
+          "cause"
         ],
         "type": "object"
       },
@@ -13092,6 +13097,42 @@
         "required": [
           "items",
           "truncated"
+        ],
+        "type": "object"
+      },
+      "Cause": {
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "detail": {
+            "description": "In the words of Docker or of the cluster",
+            "type": "string"
+          },
+          "line": {
+            "description": "What the program wrote last. Empty for those who may not read logs",
+            "type": "string"
+          },
+          "reason": {
+            "description": "As in the trouble of a service of a cluster; oom means that memory ran out",
+            "enum": [
+              "no_place",
+              "image",
+              "exit",
+              "oom",
+              "start",
+              "health",
+              "node",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "code",
+          "detail",
+          "line"
         ],
         "type": "object"
       },
@@ -15646,6 +15687,10 @@
           "ack": {
             "$ref": "#/components/schemas/Ack"
           },
+          "cause": {
+            "$ref": "#/components/schemas/Cause",
+            "description": "Why a container or a service of a cluster has failed, as it was known when the alert fired; null if nobody knows"
+          },
           "channels": {
             "description": "Ids of the channels where it goes",
             "items": {
@@ -15788,6 +15833,7 @@
           "silence",
           "channels",
           "line",
+          "cause",
           "query",
           "op",
           "threshold",
@@ -15867,8 +15913,20 @@
       },
       "Endpoints": {
         "properties": {
+          "agentChart": {
+            "description": "Helm chart that installs the agent in Kubernetes: an address, or a folder of the sources if the hub is not a release",
+            "type": "string"
+          },
           "agentImage": {
             "description": "Container image of the agent",
+            "type": "string"
+          },
+          "agentManifest": {
+            "description": "The same for kubectl, without Helm: an address or a file of the sources",
+            "type": "string"
+          },
+          "chartVersion": {
+            "description": "Empty if the chart is a folder",
             "type": "string"
           },
           "otlpGrpc": {
@@ -15898,6 +15956,9 @@
           "otlpGrpc",
           "syslog",
           "agentImage",
+          "agentChart",
+          "chartVersion",
+          "agentManifest",
           "pin"
         ],
         "type": "object"
@@ -23475,6 +23536,7 @@
               "alerts",
               "history",
               "checks",
+              "clusters",
               "search",
               "chart"
             ],

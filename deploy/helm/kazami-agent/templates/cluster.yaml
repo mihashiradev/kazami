@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kazami-cluster
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "agent.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: kazami-cluster } }
+  template:
+    {{- include "agent.pod" (dict "root" . "part" "kazami-cluster") | nindent 4 }}
+    spec:
+      serviceAccountName: kazami-cluster
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.clusterAgent.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.clusterAgent.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: {{ include "agent.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef: { name: kazami-agent }
+            - secretRef: { name: {{ include "agent.secret" . }} }
+          env: [{ name: KAZAMI_KUBERNETES, value: cluster }]
+          resources: {{- toYaml .Values.clusterAgent.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            {{- if not .Values.openshift }}
+            runAsUser: 65532
+            {{- end }}
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }

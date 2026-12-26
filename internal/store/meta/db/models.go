@@ -85,6 +85,7 @@ type Alert struct {
 	AckedAt *int64
 	AckNote string
 	Line    string
+	Cause   string
 }
 
 type AlertEvent struct {
@@ -560,6 +561,7 @@ type Org struct {
 	Workloads       string
 	ChecksReady     bool
 	ClustersReady   bool
+	KubernetesReady bool
 }
 
 type OrgMember struct {

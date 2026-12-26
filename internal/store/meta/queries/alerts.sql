@@ -35,8 +35,8 @@ UPDATE alert_rules SET last_eval_at = ?, last_error = ? WHERE org_id = ? AND id 
 SELECT * FROM alerts;
 
 -- name: PutAlert :exec
-INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (org_id, id) DO UPDATE SET state = excluded.state, since = excluded.since, fired_at = excluded.fired_at, value = excluded.value;
+INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value, line, cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (org_id, id) DO UPDATE SET state = excluded.state, since = excluded.since, fired_at = excluded.fired_at, value = excluded.value, cause = excluded.cause;
 
 -- name: AckAlert :exec
 UPDATE alerts SET acked_by = ?, acked_at = ?, ack_note = ? WHERE org_id = ? AND id = ?;
@@ -88,7 +88,7 @@ SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON 
 FROM orgs WHERE orgs.alerts_ready = 0 AND orgs.state = 'active';
 
 -- name: SetAlertsReady :exec
-UPDATE orgs SET alerts_ready = 1, checks_ready = 1, clusters_ready = 1 WHERE id = ?;
+UPDATE orgs SET alerts_ready = 1, checks_ready = 1, clusters_ready = 1, kubernetes_ready = 1 WHERE id = ?;
 
 -- name: ListOrgsWithoutCheckRules :many
 -- They are older than checks.
@@ -101,3 +101,9 @@ FROM orgs WHERE orgs.checks_ready = 0 AND orgs.state = 'active';
 SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
     WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
 FROM orgs WHERE orgs.clusters_ready = 0 AND orgs.state = 'active';
+
+-- name: ListOrgsWithoutKubernetesRules :many
+-- They are older than Kubernetes.
+SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
+    WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
+FROM orgs WHERE orgs.kubernetes_ready = 0 AND orgs.state = 'active';

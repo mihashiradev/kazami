@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { Bell, ChartSpline, ChevronRight, Container, HeartPulse, History, ScrollText, Search, Server, Workflow, Zap } from 'lucide-vue-next'
+import { Bell, Boxes, ChartSpline, ChevronRight, Container, HeartPulse, History, ScrollText, Search, Server, Workflow, Zap } from 'lucide-vue-next'
 import AiMarkup from './AiMarkup.vue'
 import { t } from '@/i18n'
 
@@ -14,7 +14,7 @@ const open = ref(false)
 const thinking = computed(() => props.msg.status === 'thinking')
 const ICONS = {
   metrics: ChartSpline, chart: ChartSpline, catalog: Search, search: Search, logs: ScrollText, histogram: ScrollText, count: ScrollText,
-  hosts: Server, host: Server, containers: Container, container: Container, events: Zap, alerts: Bell, history: History, checks: HeartPulse,
+  hosts: Server, host: Server, containers: Container, container: Container, events: Zap, alerts: Bell, history: History, checks: HeartPulse, clusters: Boxes,
   traces: Workflow, trace: Workflow,
 }
 const seconds = computed(() => (props.msg.finishedAt ? Math.max(1, Math.round((props.msg.finishedAt - props.msg.startedAt) / 1000)) : 0))

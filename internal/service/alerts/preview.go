@@ -172,10 +172,13 @@ func AddStarters(ctx context.Context, q *db.Queries, org string, lang i18n.Lang,
 	return errors.Join(append(errs, addHubRules(ctx, q, "check", org, lang, by, now), addHubRules(ctx, q, "cluster", org, lang, by, now))...)
 }
 
-// addHubRules gives an organization the ready rules of one kind: check or cluster.
-func addHubRules(ctx context.Context, q *db.Queries, kind, org string, lang i18n.Lang, by string, now int64) error {
+// addHubRules gives an organization the ready rules of one kind, check or cluster: all of them, or only some.
+func addHubRules(ctx context.Context, q *db.Queries, kind, org string, lang i18n.Lang, by string, now int64, only ...string) error {
 	var errs []error
 	for i, r := range ofHub[kind] {
+		if len(only) > 0 && !slices.Contains(only, r.Key) {
+			continue
+		}
 		row := templateRow(kind+"/"+r.Key, lang)
 		row.OrgID, row.ID, row.CreatedBy, row.CreatedAt, row.UpdatedAt = org, id.New(), by, now-int64(i), now
 		errs = append(errs, q.CreateAlertRule(ctx, row))
@@ -188,6 +191,10 @@ func (s *Service) Prepare(ctx context.Context) error {
 	return s.Store.Tx(ctx, func(q *db.Queries) error {
 		// Who has just got everything is not older than clusters any more.
 		oldest, err := q.ListOrgsWithoutClusterRules(ctx)
+		if err != nil {
+			return err
+		}
+		kube, err := q.ListOrgsWithoutKubernetesRules(ctx)
 		if err != nil {
 			return err
 		}
@@ -215,7 +222,16 @@ func (s *Service) Prepare(ctx context.Context) error {
 			if given[o.ID] {
 				continue
 			}
+			given[o.ID] = true
 			if err := errors.Join(addHubRules(ctx, q, "cluster", o.ID, i18n.Lang(o.Lang), "Kazami", s.Now().UnixMilli()), q.SetAlertsReady(ctx, o.ID)); err != nil {
+				return err
+			}
+		}
+		for _, o := range kube {
+			if given[o.ID] {
+				continue
+			}
+			if err := errors.Join(addHubRules(ctx, q, "cluster", o.ID, i18n.Lang(o.Lang), "Kazami", s.Now().UnixMilli(), kubeRules...), q.SetAlertsReady(ctx, o.ID)); err != nil {
 				return err
 			}
 		}

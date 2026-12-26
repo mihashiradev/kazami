@@ -1,0 +1,42 @@
+# Address of the hub, for example https://kazami.example.com
+hub: ""
+# Key of an agent: Kazami → Clusters → Connect a cluster. It is kept in a Secret.
+token: ""
+# Name of your own Secret with KAZAMI_HUB and KAZAMI_TOKEN instead of the two above.
+existingSecret: ""
+# Name of the cluster in Kazami. People can change it there later.
+cluster: ""
+# Short name of a project, if the key belongs to none.
+project: ""
+# Key of a hub that signs its certificate itself; the wizard shows it.
+hubPin: ""
+# Other settings of the agent, like KAZAMI_TAGS or KAZAMI_PROCESSES.
+env: {}
+
+image:
+  repository: ghcr.io/mihashiradev/kazami-agent
+  # The version of the chart by default.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# An agent on every node: numbers of the machine, its pods and their logs. It needs folders of the machine.
+# Turn it off where they are not given: GKE Autopilot, EKS Fargate. Then the cluster, its state and events are
+# seen, but not the load of nodes and logs.
+node:
+  enabled: true
+  # Its own state: how far logs are read, and what waits for the hub.
+  statePath: /var/lib/kazami-kubernetes
+  tolerations: [{ operator: Exists }]
+  nodeSelector: {}
+  priorityClassName: system-node-critical
+  resources: { requests: { cpu: 20m, memory: 48Mi }, limits: { memory: 128Mi } }
+
+# One more agent tells about the cluster as a whole.
+clusterAgent:
+  tolerations: []
+  nodeSelector: {}
+  resources: { requests: { cpu: 20m, memory: 48Mi }, limits: { memory: 192Mi } }
+
+# OpenShift gives folders of the machine only to who is named in its rules.
+openshift: false

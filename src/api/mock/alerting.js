@@ -185,6 +185,14 @@ function pastEvents(windowStart) {
   })
 }
 
+/** Why the container crashed: on the hub the agent and the cluster tell this */
+const CAUSES = {
+  'queue-consumer': { reason: 'oom', code: 0, detail: '', line: 'fatal error: runtime: out of memory' },
+  mailer: { reason: 'exit', code: 1, detail: '', line: 'fatal: cannot start without SMTP transport' },
+  'billing-api': { reason: 'health', code: 0, detail: 'Readiness probe failed: HTTP probe failed with statuscode: 503', line: '' },
+}
+const causeOf = (labels) => CAUSES[labels.container] ?? null
+
 // ——— Computed ———
 let derived = null
 function build(tel) {
@@ -205,7 +213,7 @@ function build(tel) {
           const sil = silenced(state.silences, inst.labels, now)
           const ack = state.acks[inst.key] ?? null
           const route = routeAlert(state.routes, state.defaultRoute, inst.labels)
-          return { ...inst, rule: r, silence: sil, ack, route, status: sil ? 'silenced' : ack ? 'acked' : inst.state }
+          return { ...inst, rule: r, cause: isLogRule(r) || isCountRule(r) ? null : causeOf(inst.labels), silence: sil, ack, route, status: sil ? 'silenced' : ack ? 'acked' : inst.state }
         }),
       )
   })

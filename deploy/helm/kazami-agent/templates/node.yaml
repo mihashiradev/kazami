@@ -1,0 +1,56 @@
+{{- if .Values.node.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kazami-node
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "agent.labels" . | nindent 4 }}
+spec:
+  selector: { matchLabels: { app: kazami-node } }
+  updateStrategy: { rollingUpdate: { maxUnavailable: 10% } }
+  template:
+    {{- include "agent.pod" (dict "root" . "part" "kazami-node") | nindent 4 }}
+    spec:
+      serviceAccountName: kazami-node
+      # The network of the machine is what the agent measures. Kubelet is asked only on the same machine.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- with .Values.node.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.node.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.node.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: agent
+          image: {{ include "agent.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef: { name: kazami-agent }
+            - secretRef: { name: {{ include "agent.secret" . }} }
+          env:
+            - { name: KAZAMI_KUBERNETES, value: node }
+            - { name: KAZAMI_NODE_NAME, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
+          resources: {{- toYaml .Values.node.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsUser: 0
+            capabilities: { drop: [ALL], add: [DAC_READ_SEARCH] }
+            {{- if .Values.openshift }}
+            seLinuxOptions: { type: spc_t }
+            {{- end }}
+          volumeMounts:
+            - { name: host, mountPath: /host, readOnly: true, mountPropagation: HostToContainer }
+            - { name: state, mountPath: /var/lib/kazami-agent }
+      volumes:
+        - { name: host, hostPath: { path: / } }
+        # Not the folder of an agent that works without Kubernetes.
+        - { name: state, hostPath: { path: {{ .Values.node.statePath }}, type: DirectoryOrCreate } }
+{{- end }}

@@ -78,7 +78,7 @@ jobs:
   # The real programs: in a browser, with containers and as images.
   app:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -101,6 +101,14 @@ jobs:
       - run: make agent-image
       - run: make smoke
       - run: make install-test
+      # Three versions of Kubernetes are supported at a time. kubectl and helm are on the machine already.
+      - uses: helm/kind-action@v1
+        with: { install_only: true }
+      - name: Kubernetes
+        run: |
+          for node in v1.37.0 v1.36.4 v1.35.8; do
+            sh deploy/kubernetes-test.sh kazami-hub:dev kazami-agent:dev "kindest/node:$node"
+          done
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: e2e, path: test-results, retention-days: 7, if-no-files-found: ignore }

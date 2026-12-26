@@ -47,8 +47,9 @@ type Instance struct {
 	Since   time.Time // when the condition became true
 	FiredAt time.Time // zero while it is pending
 	Value   float64
-	Missing int   // evaluations without data in a row
-	Line    *Line // the line that has raised it, only for rules on logs
+	Missing int    // evaluations without data in a row
+	Line    *Line  // the line that has raised it, only for rules on logs
+	Cause   *Cause // why, nil if nobody knows
 }
 
 // InstanceID names the alert of a series. It does not change while the rule and the labels stay

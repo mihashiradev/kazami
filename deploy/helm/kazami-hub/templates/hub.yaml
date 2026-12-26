@@ -1,0 +1,100 @@
+{{- $name := include "hub.name" . }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "hub.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  # The hub keeps its data in its own files, so there is always one.
+  replicas: 1
+  selector:
+    matchLabels: {{- include "hub.select" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "hub.select" . | nindent 8 }}
+      annotations:
+        checksum/key: {{ print .Values.secretKey .Values.existingSecret | sha256sum }}
+    spec:
+      # Writing everything to the disk after a stop may take a while.
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      # Kubernetes adds KAZAMI_PORT and others for a service with this name, and they are not settings.
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        {{- if not .Values.openshift }}
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        # Changing the owner of every file at every start takes minutes when there is much data.
+        fsGroupChangePolicy: OnRootMismatch
+        {{- end }}
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: hub
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - serve
+            - --syslog-addr={{ if .Values.service.syslog }}:5514{{ end }}
+            {{- if not .Values.service.otlp }}
+            - --otlp-grpc-addr=
+            - --otlp-http-addr=
+            {{- end }}
+            {{- range .Values.args }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - { name: KAZAMI_PUBLIC_URL, value: {{ include "hub.url" . | quote }} }
+            - { name: KAZAMI_SECRET_KEY, valueFrom: { secretKeyRef: { name: {{ include "hub.secret" . }}, key: KAZAMI_SECRET_KEY } } }
+          ports:
+            - { name: http, containerPort: 8080 }
+            {{- if .Values.service.otlp }}
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            {{- end }}
+            {{- if .Values.service.syslog }}
+            - { name: syslog-udp, containerPort: 5514, protocol: UDP }
+            - { name: syslog-tcp, containerPort: 5514 }
+            {{- end }}
+          # An update of the database may take minutes after a new version is installed.
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5, failureThreshold: 120 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 6 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5 }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/kazami }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        {{- with .Values.storage.existingClaim }}
+        - { name: data, persistentVolumeClaim: { claimName: {{ . }} } }
+        {{- end }}
+  {{- if not .Values.storage.existingClaim }}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.storage.className }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.storage.size }} } }
+  {{- end }}

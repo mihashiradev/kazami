@@ -212,7 +212,7 @@ func (s *Service) converse(ctx context.Context, r *run) (err error) {
 
 func (s *Service) loop(ctx context.Context, r *run, use llm.Access, messages []llm.Message) error {
 	p := use.Open(s.Net)
-	req := llm.Request{System: instructions, Tools: toolsFor(r.setup.settings.SendLogs, s.Traces.On(), s.Checks.On()), Messages: messages, MaxTokens: r.limits.tokens}
+	req := llm.Request{System: instructions, Tools: toolsFor(r.setup.settings.SendLogs, s.Traces.On(), s.Checks.On(), s.Clusters.On()), Messages: messages, MaxTokens: r.limits.tokens}
 	for step := 1; ; step++ {
 		if step > 1 && (step >= maxSteps || time.Since(r.started) > r.limits.soft) {
 			req.Final = true

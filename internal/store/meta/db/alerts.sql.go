@@ -482,7 +482,7 @@ func (q *Queries) ListAlertRules(ctx context.Context, orgID string) ([]AlertRule
 }
 
 const listAlerts = `-- name: ListAlerts :many
-SELECT org_id, id, rule_id, series, state, since, fired_at, value, acked_by, acked_at, ack_note, line FROM alerts
+SELECT org_id, id, rule_id, series, state, since, fired_at, value, acked_by, acked_at, ack_note, line, cause FROM alerts
 `
 
 func (q *Queries) ListAlerts(ctx context.Context) ([]Alert, error) {
@@ -507,6 +507,7 @@ func (q *Queries) ListAlerts(ctx context.Context) ([]Alert, error) {
 			&i.AckedAt,
 			&i.AckNote,
 			&i.Line,
+			&i.Cause,
 		); err != nil {
 			return nil, err
 		}
@@ -623,6 +624,41 @@ func (q *Queries) ListOrgsWithoutClusterRules(ctx context.Context) ([]ListOrgsWi
 	items := []ListOrgsWithoutClusterRulesRow{}
 	for rows.Next() {
 		var i ListOrgsWithoutClusterRulesRow
+		if err := rows.Scan(&i.ID, &i.Lang); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrgsWithoutKubernetesRules = `-- name: ListOrgsWithoutKubernetesRules :many
+SELECT orgs.id, CAST(COALESCE((SELECT users.lang FROM org_members JOIN users ON users.id = org_members.user_id
+    WHERE org_members.org_id = orgs.id AND org_members.role_id = 'owner' ORDER BY org_members.joined_at LIMIT 1), 'en') AS TEXT) AS lang
+FROM orgs WHERE orgs.kubernetes_ready = 0 AND orgs.state = 'active'
+`
+
+type ListOrgsWithoutKubernetesRulesRow struct {
+	ID   string
+	Lang string
+}
+
+// They are older than Kubernetes.
+func (q *Queries) ListOrgsWithoutKubernetesRules(ctx context.Context) ([]ListOrgsWithoutKubernetesRulesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOrgsWithoutKubernetesRules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrgsWithoutKubernetesRulesRow{}
+	for rows.Next() {
+		var i ListOrgsWithoutKubernetesRulesRow
 		if err := rows.Scan(&i.ID, &i.Lang); err != nil {
 			return nil, err
 		}
@@ -758,8 +794,8 @@ func (q *Queries) ListWorkingRules(ctx context.Context) ([]AlertRule, error) {
 }
 
 const putAlert = `-- name: PutAlert :exec
-INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (org_id, id) DO UPDATE SET state = excluded.state, since = excluded.since, fired_at = excluded.fired_at, value = excluded.value
+INSERT INTO alerts (org_id, id, rule_id, series, state, since, fired_at, value, line, cause) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (org_id, id) DO UPDATE SET state = excluded.state, since = excluded.since, fired_at = excluded.fired_at, value = excluded.value, cause = excluded.cause
 `
 
 type PutAlertParams struct {
@@ -772,6 +808,7 @@ type PutAlertParams struct {
 	FiredAt *int64
 	Value   float64
 	Line    string
+	Cause   string
 }
 
 func (q *Queries) PutAlert(ctx context.Context, arg PutAlertParams) error {
@@ -785,6 +822,7 @@ func (q *Queries) PutAlert(ctx context.Context, arg PutAlertParams) error {
 		arg.FiredAt,
 		arg.Value,
 		arg.Line,
+		arg.Cause,
 	)
 	return err
 }
@@ -811,7 +849,7 @@ func (q *Queries) SetAlertRuleEnabled(ctx context.Context, arg SetAlertRuleEnabl
 }
 
 const setAlertsReady = `-- name: SetAlertsReady :exec
-UPDATE orgs SET alerts_ready = 1, checks_ready = 1, clusters_ready = 1 WHERE id = ?
+UPDATE orgs SET alerts_ready = 1, checks_ready = 1, clusters_ready = 1, kubernetes_ready = 1 WHERE id = ?
 `
 
 func (q *Queries) SetAlertsReady(ctx context.Context, id string) error {

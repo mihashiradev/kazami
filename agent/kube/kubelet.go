@@ -37,7 +37,10 @@ type kubelet struct {
 }
 
 type stats struct {
-	Node struct{ Memory memoryStats }
+	Node struct {
+		Memory memoryStats
+		FS     struct{ CapacityBytes uint64 }
+	}
 	Pods []struct {
 		PodRef     struct{ Name, Namespace string }
 		Containers []struct {
@@ -205,7 +208,11 @@ func (e *Engine) Volumes(ctx context.Context) (out []wire.Sample, err error) {
 				continue
 			}
 			seen[who] = true
-			labels := wire.Labels("namespace", who[0], "volume", who[1])
+			disk := ""
+			if *v.CapacityBytes == all.Node.FS.CapacityBytes { // it is a folder there, so its numbers are those of the disk
+				disk = "node"
+			}
+			labels := wire.Labels("namespace", who[0], "volume", who[1], "disk", disk)
 			out = append(out, wire.Sample{Name: "cluster_volume_used_bytes", Value: float64(*v.UsedBytes), Labels: labels},
 				wire.Sample{Name: "cluster_volume_capacity_bytes", Value: float64(*v.CapacityBytes), Labels: labels})
 		}

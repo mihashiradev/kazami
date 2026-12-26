@@ -44,6 +44,17 @@ summary = "The rule “{{rule}}” cannot be evaluated. Open it to see the error
 name = "The data of a project cannot be opened"
 summary = "The store {{store}} cannot be opened, new data is not written. The log of the hub has the reason."
 
+[alerts.cause]
+no_place = "No suitable server"
+image = "The image cannot be downloaded"
+exit = "The program ended with an error"
+oom = "Memory ran out, the system stopped the program"
+start = "The container does not start"
+health = "The health check fails"
+node = "The server does not respond"
+other = "The cause"
+code = ", code {n}"
+
 [alerts.starter.disk]
 name = "Disk is almost full"
 summary = "{{mount}} on {{host}} is {{value}} full"
@@ -83,6 +94,22 @@ summary = "{{check}}: {{target}} does not answer"
 [alerts.type.cluster.crash]
 name = "A container keeps crashing"
 summary = "{{service}} in {{cluster}}: {{value}} crashes in 10 minutes"
+
+[alerts.type.cluster.image]
+name = "An image cannot be downloaded"
+summary = "{{service}} in {{cluster}}: do not start without it — {{value}}"
+
+[alerts.type.cluster.job]
+name = "A job has failed"
+summary = "{{service}} in {{cluster}}: the last run ended with an error"
+
+[alerts.type.cluster.update]
+name = "An update is stuck"
+summary = "{{service}} in {{cluster}}: the new version does not start, the old one works"
+
+[alerts.type.cluster.volume]
+name = "A volume is filling up"
+summary = "{{volume}} in {{cluster}}: {{value}}% is taken"
 
 [alerts.type.cluster.node]
 name = "A server of a cluster does not respond"

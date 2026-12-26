@@ -75,6 +75,21 @@ services:
 
 > **Важно.** Сохраните копию `KAZAMI_SECRET_KEY` отдельно от этой машины. Им зашифрованы пароли, токены и бэкапы. Без ключа их не прочитать.
 
+## Установка в Kubernetes
+
+```sh
+helm upgrade --install kazami oci://ghcr.io/mihashiradev/charts/kazami-hub \
+  --namespace kazami --create-namespace \
+  --set publicUrl=https://kazami.example.com \
+  --set ingress.enabled=true --set ingress.tlsSecret=kazami-tls
+```
+
+Хаб работает одним подом с томом. Ссылка для первой настройки — в его логе, команду покажет Helm.
+
+> Чарт сам создаёт `KAZAMI_SECRET_KEY` и хранит его в Secret. Сохраните копию в другом месте: без ключа не прочитать ни данные, ни копии. Helm напечатает, как его достать. При обновлении и удалении чарта ключ и том остаются.
+
+Без Ingress направьте адрес на сервис `kazami`, порт 80. Остальные настройки — в [values.yaml](https://github.com/mihashiradev/kazami/blob/main/deploy/helm/kazami-hub/values.yaml). Чтобы Kazami следил и за самим кластером, [подключите его](clusters).
+
 ## HTTPS без прокси
 
 Хаб может получить сертификат Let's Encrypt сам, без Caddy или nginx:

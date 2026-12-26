@@ -59,6 +59,7 @@ type Alert struct {
 	Acked    bool              `json:"-"`
 	Line     *Line             `json:"line,omitempty"`   // only for rules on logs
 	Search   *Search           `json:"search,omitempty"` // only for rules on counts of lines
+	Cause    *Cause            `json:"cause,omitempty"`  // only for containers and services
 }
 
 // Target is where messages go: a channel or a person.

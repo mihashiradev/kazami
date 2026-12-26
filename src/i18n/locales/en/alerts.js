@@ -1,5 +1,18 @@
 // Alerts: rules, active alerts, silences and history
 export default {
+  cause: {
+    title: 'Why',
+    wrote: 'The last thing the program wrote',
+    no_place: 'No suitable server',
+    image: 'The image cannot be downloaded',
+    exit: 'The program ended with an error',
+    oom: 'Memory ran out, the system stopped the program',
+    start: 'The container does not start',
+    health: 'The health check fails',
+    node: 'The server does not respond',
+    other: 'The cause',
+    code: ', code {n}',
+  },
   title: 'Alerts',
   severity: {
     critical: 'Critical',

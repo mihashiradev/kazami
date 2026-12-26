@@ -45,6 +45,7 @@ sql:
           - { column: "orgs.dashboards_ready", go_type: bool }
           - { column: "orgs.checks_ready", go_type: bool }
           - { column: "orgs.clusters_ready", go_type: bool }
+          - { column: "orgs.kubernetes_ready", go_type: bool }
           - { column: "orgs.syslog_unknown", go_type: bool }
           - { column: "ai_settings.send_logs", go_type: bool }
           - { column: "ai_settings.mask_secrets", go_type: bool }

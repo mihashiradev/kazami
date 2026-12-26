@@ -43,6 +43,9 @@ const (
 	keepEvents = 90 * 24 * time.Hour
 
 	diskFull = 85.0 // percent
+
+	// maxCauses is how many alerts of one evaluation are explained: when everything falls, there is one cause.
+	maxCauses = 50
 )
 
 // Rules of the hub itself. They cannot be changed, only silenced.
@@ -180,6 +183,11 @@ func (s *Service) Load(ctx context.Context) error {
 		}
 		if r.Line != "" {
 			if err := json.Unmarshal([]byte(r.Line), &i.Line); err != nil {
+				return err
+			}
+		}
+		if r.Cause != "" {
+			if err := json.Unmarshal([]byte(r.Cause), &i.Cause); err != nil {
 				return err
 			}
 		}
@@ -447,6 +455,7 @@ func (s *Service) evaluate(ctx context.Context, org string, disk float64, only s
 			at := now.UnixMilli()
 			save.results = append(save.results, db.SetRuleEvaluatedParams{LastEvalAt: &at, LastError: text, OrgID: org, ID: r.ID})
 			if err == nil || errors.Is(err, errTooMany) { // otherwise the alerts stay as they are
+				s.explain(ctx, org, w, step.Fired)
 				s.apply(org, w, step, now, &save)
 			}
 		}
@@ -557,6 +566,23 @@ func (s *Service) hubSamples(ctx context.Context, q *db.Queries, org string, dis
 	return out, nil
 }
 
+// explain finds out why the things have failed that alerts are about.
+func (s *Service) explain(ctx context.Context, org string, w *working, fired []*alerting.Instance) {
+	if s.cause == nil || w.kind != KindMetric {
+		return
+	}
+	for _, i := range fired[:min(len(fired), maxCauses)] {
+		c, err := s.cause(ctx, org, i.Series)
+		if err != nil {
+			if ctx.Err() == nil {
+				s.Log.WarnContext(ctx, "the cause of an alert is not found", "rule", w.id, "error", err)
+			}
+			continue // the alert is worth more than its cause
+		}
+		i.Cause = c
+	}
+}
+
 // apply takes the result of an evaluation and notes what has to be saved.
 func (s *Service) apply(org string, w *working, step alerting.Step, now time.Time, save *changes) {
 	event := func(kind string, i *alerting.Instance) {
@@ -578,6 +604,8 @@ func (s *Service) apply(org string, w *working, step alerting.Step, now time.Tim
 		event(EventFired, i)
 		if i.Line != nil {
 			save.events[len(save.events)-1].Note = i.Line.Text
+		} else if i.Cause != nil {
+			save.events[len(save.events)-1].Note = i.Cause.Line
 		}
 	}
 	for _, i := range step.Resolved {
@@ -596,6 +624,10 @@ func putOf(org, rule string, i *alerting.Instance) db.PutAlertParams {
 	if i.Line != nil {
 		line, _ := json.Marshal(i.Line) // it always encodes
 		p.Line = string(line)
+	}
+	if i.Cause != nil {
+		cause, _ := json.Marshal(i.Cause) // it always encodes
+		p.Cause = string(cause)
 	}
 	return p
 }
@@ -659,7 +691,7 @@ func (o *orgState) firing() []alerting.Alert {
 			all := w.labelsOf(i.Series)
 			out = append(out, alerting.Alert{
 				ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Project: all[alerting.LabelProject], Labels: all, Summary: w.summary,
-				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil, Line: i.Line, Search: w.search(),
+				Value: finite(i.Value), Unit: w.unit, FiredAt: i.FiredAt.UTC(), Acked: w.acks[i.ID] != nil, Line: i.Line, Search: w.search(), Cause: i.Cause,
 			})
 		}
 	}

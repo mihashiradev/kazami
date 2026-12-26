@@ -1,0 +1,17 @@
+{{- $name := include "hub.name" . -}}
+Kazami is starting. When its pod is ready, the log has a link for the first setup:
+
+  kubectl -n {{ .Release.Namespace }} rollout status statefulset/{{ $name }}
+  kubectl -n {{ .Release.Namespace }} logs statefulset/{{ $name }} | grep "setup code"
+{{- if not .Values.ingress.enabled }}
+
+There is no Ingress. {{ .Values.publicUrl }} must lead to the service {{ $name }}, port 80. To look at it now:
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ $name }} 8080:80
+{{- end }}
+{{- if not .Values.existingSecret }}
+
+Keep a copy of the key somewhere else. Without it a backup cannot be read:
+
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "hub.secret" . }} -o jsonpath='{.data.KAZAMI_SECRET_KEY}' | base64 -d
+{{- end }}

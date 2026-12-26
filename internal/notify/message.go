@@ -13,6 +13,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/alerting"
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // KindTest is a message that checks a channel.
@@ -82,6 +83,22 @@ func Summary(a alerting.Alert, lang i18n.Lang) string {
 		text = a.Summary
 	}
 	return alerting.Render(text, a.Labels, alerting.FormatValue(a.Value, a.Unit, string(lang)))
+}
+
+// Cause says why something has failed, empty if nobody knows.
+func Cause(a alerting.Alert, lang i18n.Lang) string {
+	c := a.Cause
+	if c == nil || c.Reason == agentproto.TroubleOther && c.Detail == "" {
+		return ""
+	}
+	text := i18n.T(lang, apperr.M("alerts.cause."+c.Reason))
+	if c.Code != 0 {
+		text += i18n.T(lang, apperr.M("alerts.cause.code", "n", c.Code))
+	}
+	if c.Detail != "" {
+		text += ": " + c.Detail
+	}
+	return text
 }
 
 func short(s string, n int) string {
@@ -197,6 +214,11 @@ func (m Message) card(lang i18n.Lang) card {
 					i.Text = t("lines", "n", alerting.FormatValue(a.Value, a.Unit, string(lang)))
 				}
 				i.Line = short(a.Line.Text, maxLine/min(len(m.Alerts), 3))
+			} else if a.Cause != nil {
+				if why := Cause(a, lang); why != "" {
+					i.Text += "\n" + short(why, maxText)
+				}
+				i.Line = short(a.Cause.Line, maxLine/min(len(m.Alerts), 3))
 			}
 		}
 		if (a.Line != nil || a.Search != nil) && len(m.Alerts) > 1 {

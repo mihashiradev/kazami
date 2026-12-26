@@ -103,7 +103,7 @@ func TestClusters(t *testing.T) {
 
 	b.ok("PATCH", "/instance/modules", m{"clusters": true})
 	require.Equal(t, true, b.ok("GET", "/me", nil).at("org", "clusters"))
-	require.Equal(t, 4, rules())
+	require.Equal(t, 8, rules())
 	require.Empty(t, items(b.ok("GET", "/orgs/acme/clusters", nil)))
 
 	// A worker alone knows nothing about the cluster, and the page says so.
@@ -297,11 +297,21 @@ func TestClusterAlerts(t *testing.T) {
 	for range 12 { // three minutes
 		step(true)
 	}
-	require.Equal(t, []string{"critical cache"}, firing(), "it has no place; the other one may still be updating")
+	require.ElementsMatch(t, []string{"critical cache", "critical api"}, firing(), "one has no place, the other one no image")
+	cause := func(service string) m {
+		for _, a := range items(b.ok("GET", "/orgs/acme/alerts", nil)) {
+			if a["labels"].(m)["service"] == service {
+				return a["cause"].(m)
+			}
+		}
+		return nil
+	}
+	require.Equal(t, m{"reason": "no_place", "code": 0.0, "detail": "insufficient memory", "line": ""}, cause("cache"))
+	require.Equal(t, "image", cause("api")["reason"])
 	for range 12 {
 		step(true)
 	}
-	require.ElementsMatch(t, []string{"critical cache", "warning api"}, firing())
+	require.Len(t, firing(), 2, "nobody is told about the same trouble twice")
 
 	// The machine is off together with its agent: one alert is enough.
 	down := func(r *agentproto.ClusterReport) {
@@ -322,7 +332,7 @@ func TestOldOrganizationsGetClusterRules(t *testing.T) {
 	h, b := ready(t)
 	b.ok("PATCH", "/instance/modules", m{"clusters": true})
 	count := func() string { return h.value("SELECT count(*) FROM alert_rules WHERE template LIKE 'cluster/%'") }
-	require.Equal(t, "4", count())
+	require.Equal(t, "8", count())
 	_, err := sqlExec(h, "DELETE FROM alert_rules WHERE template LIKE 'cluster/%'")
 	require.NoError(t, err)
 	require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
@@ -331,6 +341,16 @@ func TestOldOrganizationsGetClusterRules(t *testing.T) {
 	require.NoError(t, err)
 	for range 2 {
 		require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
-		require.Equal(t, "4", count())
+		require.Equal(t, "8", count())
+	}
+
+	// Who had clusters before Kubernetes gets only the new ones, and what they have deleted stays deleted.
+	_, err = sqlExec(h, "DELETE FROM alert_rules WHERE template IN ('cluster/image', 'cluster/update', 'cluster/volume', 'cluster/job', 'cluster/node')")
+	require.NoError(t, err)
+	_, err = sqlExec(h, "UPDATE orgs SET kubernetes_ready = 0")
+	require.NoError(t, err)
+	for range 2 {
+		require.NoError(t, h.deps.Alerts.Prepare(t.Context()))
+		require.Equal(t, "7", count())
 	}
 }

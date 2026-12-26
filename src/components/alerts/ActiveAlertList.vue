@@ -5,7 +5,7 @@ import UiBadge from '@/components/ui/UiBadge.vue'
 import AlertLabels from './AlertLabels.vue'
 import ChannelBadge from '@/components/notifications/ChannelBadge.vue'
 import { useAlerting } from '@backend/alerting'
-import { forLabel, renderTemplate, severityInfo } from '@/lib/alerting'
+import { causeText, forLabel, renderTemplate, severityInfo } from '@/lib/alerting'
 import { useAction } from '@/composables/useAction'
 import { duration } from '@/lib/format'
 import { clock, stamp } from '@/lib/time'
@@ -50,7 +50,8 @@ const sevColor = (a) => (a.status === 'firing' || a.status === 'pending' ? sever
             <UiBadge v-if="a.rule.severity === 'critical'" tone="crit">{{ t('alerts.severity.criticalBadge') }}</UiBadge>
           </div>
           <p v-if="!a.line || a.rule.summary" class="arow__summary">{{ summary(a) }}</p>
-          <code v-if="a.line" class="arow__line" :title="a.line.text">{{ a.line.text }}</code>
+          <p v-if="causeText(a.cause)" class="arow__summary">{{ causeText(a.cause) }}</p>
+          <code v-if="a.line || a.cause?.line" class="arow__line" :title="a.line?.text ?? a.cause.line">{{ a.line?.text ?? a.cause.line }}</code>
           <AlertLabels :labels="a.labels" :limit="labelLimit" />
         </div>
         <div class="arow__meta">

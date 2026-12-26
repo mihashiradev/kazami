@@ -88,6 +88,9 @@ func TestMCP(t *testing.T) {
 	_, traced := newKey(b, "traces", nil)
 	require.Equal(t, 200, h.spans(traced, 1, h.now().Add(-time.Minute), "api", nil, testSpan{id: 1, name: "GET /cart", kind: ptrace.SpanKindServer, took: 100 * ms, failed: true, more: m{"db": "postgres://app:hunter2@10.1.2.3/shop"}}).code)
 	h.flushTraces()
+	b.ok("PATCH", "/instance/modules", m{"clusters": true})
+	_, agents := newAgentKey(b, "kubernetes", nil)
+	require.True(t, h.told(agents, kubeCluster("uid-1")).GetOn())
 	s := h.assistant(newAPIToken(b, "admin"))
 	require.Contains(t, s.InitializeResult().Instructions, "container_events first")
 
@@ -97,7 +100,7 @@ func TestMCP(t *testing.T) {
 		"promql_query": {"query": `container_memory_rss_bytes{container="api"}`}, "promql_range": {"query": "container_memory_rss_bytes", "from": "-10m"},
 		"find_metrics": {}, "logs_search": {"name": []string{"api"}}, "logs_histogram": {"name": "api"}, "logs_count": {"query": "| count, uniq(host) by name every auto"}, "list_hosts": {}, "get_host": {"host": "worker-01"}, "top_processes": {"host": "worker-01", "from": "-1h"},
 		"list_containers": {"failing": true}, "get_container": {"host": "worker-01", "name": "api"}, "container_events": {"host": "worker-01", "name": "api"},
-		"search_traces": {"service": []string{"api"}, "order": "slow"}, "get_trace": {"id": traceID(1)}, "list_alerts": {}, "alert_history": {}, "list_checks": {}, "search": {"text": "worker"},
+		"search_traces": {"service": []string{"api"}, "order": "slow"}, "get_trace": {"id": traceID(1)}, "list_alerts": {}, "alert_history": {}, "list_checks": {}, "get_clusters": {"namespace": "shop"}, "search": {"text": "worker"},
 	}
 	before, answers := h.contents(), map[string]string{}
 	for _, tool := range list.Tools {
@@ -125,6 +128,12 @@ func TestMCP(t *testing.T) {
 	require.Contains(t, answers["logs_count"], "api count every 30s:")
 	require.Contains(t, answers["logs_count"], "q=%7C+count", "the page shows the same count")
 
+	require.Contains(t, answers["get_clusters"], "shop/api: 1 of 2, image shop/api:2, reason exit: OOMKilled")
+	require.Contains(t, answers["get_clusters"], "shop/web: 1 of 1, image shop/web:2, reason image: not found; the update is stuck, the old version works")
+	require.Contains(t, answers["get_clusters"], "shop/backup: CronJob, the last run has failed")
+	require.Contains(t, answers["get_clusters"], "n2: worker, ready, runs out of disk")
+	require.Contains(t, answers["get_clusters"], "The agent may not read jobs")
+
 	for _, name := range []string{"make_chart", "restart_container"} {
 		res, err := s.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: m{}})
 		require.True(t, err != nil || res.IsError, name)
@@ -147,11 +156,12 @@ func TestMCP(t *testing.T) {
 		require.NotContains(t, tool.Name, "trace")
 	}
 
-	b.ok("PATCH", "/instance/modules", m{"checks": false})
+	b.ok("PATCH", "/instance/modules", m{"checks": false, "clusters": false})
 	list, err = h.assistant(newAPIToken(b, "read")).ListTools(t.Context(), nil)
 	require.NoError(t, err)
 	for _, tool := range list.Tools {
 		require.NotContains(t, tool.Name, "check")
+		require.NotContains(t, tool.Name, "cluster")
 	}
 	_, err = s.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_checks"})
 	require.ErrorContains(t, err, "unknown tool")

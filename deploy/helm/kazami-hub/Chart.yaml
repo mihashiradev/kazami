@@ -1,0 +1,10 @@
+apiVersion: v2
+name: kazami-hub
+description: Kazami, a self-hosted system that watches servers, containers and clusters.
+type: application
+# A release sets both.
+version: 0.0.0
+appVersion: dev
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/mihashiradev/kazami
+sources: [https://github.com/mihashiradev/kazami]

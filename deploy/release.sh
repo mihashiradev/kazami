@@ -2,7 +2,9 @@
 # Builds the files of a release. It publishes nothing. The UI must be built already (make ui).
 #   sh deploy/release.sh 1.0.0                    everything, into dist/
 #   sh deploy/release.sh 1.0.0 build linux/arm64  the programs of one platform, into bin/release/linux/arm64
-#   sh deploy/release.sh 1.0.0 pack               archives of bin/release into dist/, with the install script and SHA256SUMS
+#   sh deploy/release.sh 1.0.0 pack               archives of bin/release into dist/, with the install script, the manifest
+#                                                 for Kubernetes and SHA256SUMS
+#   sh deploy/release.sh 1.0.0 charts             both Helm charts into bin/charts
 # Images take the programs from bin/release too, so nothing is compiled twice.
 set -eu
 
@@ -50,14 +52,25 @@ pack() {
     done
   done
   cp deploy/install.sh dist/
+  # The image of this very version and not of the last one.
+  sed "s,\(kazami-agent:\)1\$,\1$version," deploy/kubernetes/agent.yaml >dist/kubernetes-agent.yaml
+  grep -q "kazami-agent:$version\$" dist/kubernetes-agent.yaml || { echo "the manifest has another image" >&2; exit 1; }
   cd dist
-  sha256sum -- *.tar.gz install.sh >SHA256SUMS
+  sha256sum -- *.tar.gz install.sh kubernetes-agent.yaml >SHA256SUMS
   cat SHA256SUMS
+}
+
+charts() {
+  rm -rf bin/charts
+  for chart in deploy/helm/kazami-hub deploy/helm/kazami-agent; do
+    helm package "$chart" --version "$version" --app-version "$version" --destination bin/charts
+  done
 }
 
 case ${2:-all} in
   build) build "${3:?which platform: $platforms}" ;;
   pack) pack ;;
+  charts) charts ;;
   all)
     for platform in $platforms; do (build "$platform"); done
     pack

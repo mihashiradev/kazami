@@ -40,6 +40,12 @@ jobs:
       - run: npm run steps:check
       - run: npm run types:check
       - run: npm run build
+      - name: Helm charts, and the manifest that is made of one of them
+        run: |
+          helm lint --strict deploy/helm/kazami-hub --set publicUrl=https://kazami.example.com
+          helm lint --strict deploy/helm/kazami-agent --set hub=https://kazami.example.com,token=kz_ing_x
+          sh deploy/helm/manifest.sh
+          git diff --exit-code deploy/kubernetes
       - uses: golangci/golangci-lint-action@v10.0.0
         id: lint
         with: { version: v2.16.0 }

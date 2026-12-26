@@ -44,6 +44,17 @@ summary = "Правило «{{rule}}» не вдається обчислити.
 name = "Дані проєкту не відкриваються"
 summary = "Сховище {{store}} не відкривається: нові дані не записуються. Причина — у журналі хаба."
 
+[alerts.cause]
+no_place = "Немає відповідного сервера"
+image = "Не завантажується образ"
+exit = "Програма завершилася з помилкою"
+oom = "Забракло пам’яті, система зупинила програму"
+start = "Контейнер не запускається"
+health = "Не проходить перевірка"
+node = "Сервер не відповідає"
+other = "Причина"
+code = ", код {n}"
+
 [alerts.starter.disk]
 name = "Диск майже заповнений"
 summary = "Розділ {{mount}} на {{host}} зайнятий на {{value}}"
@@ -83,6 +94,22 @@ summary = "{{check}}: {{target}} не відповідає"
 [alerts.type.cluster.crash]
 name = "Контейнер падає по колу"
 summary = "{{service}} у {{cluster}}: падінь за 10 хвилин — {{value}}"
+
+[alerts.type.cluster.image]
+name = "Сервісу не завантажити образ"
+summary = "{{service}} у {{cluster}}: без образу не запускаються — {{value}}"
+
+[alerts.type.cluster.job]
+name = "Завдання не виконалося"
+summary = "{{service}} у {{cluster}}: останній запуск завершився помилкою"
+
+[alerts.type.cluster.update]
+name = "Оновлення сервісу стоїть"
+summary = "{{service}} у {{cluster}}: нова версія не запускається, працює попередня"
+
+[alerts.type.cluster.volume]
+name = "Том заповнюється"
+summary = "{{volume}} у {{cluster}}: зайнято {{value}}%"
 
 [alerts.type.cluster.node]
 name = "Сервер кластера не відповідає"

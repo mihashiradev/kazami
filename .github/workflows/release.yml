@@ -1,5 +1,5 @@
-# A tag like v1.0.0 makes a release: archives, images for three platforms, lists of components and
-# signatures. Every platform is compiled once, on a machine of its own: archives and images take the same
+# A tag like v1.0.0 makes a release: archives, images for three platforms, Helm charts, lists of components
+# and signatures. Every platform is compiled once, on a machine of its own: archives and images take the same
 # programs. The Go compiler starts without a cache on purpose, so other workflows cannot change what is
 # signed here. The release on GitHub stays a draft until a person publishes it.
 # Without a tag the same steps run as a rehearsal and publish nothing: when the way of building
@@ -169,3 +169,34 @@ jobs:
       - name: Sign
         if: env.REAL == 'true'
         run: cosign sign --yes "$IMAGE@${{ steps.build.outputs.digest }}"
+
+  # The charts name the images of their own version, so the images go first.
+  charts:
+    needs: [version, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CHARTS: ghcr.io/${{ github.repository_owner }}/charts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - run: sh deploy/release.sh "$VERSION" charts
+      - name: The charts name the right images
+        run: |
+          helm template x "bin/charts/kazami-hub-$VERSION.tgz" --set publicUrl=https://kazami.example.com | grep -F "kazami-hub:$VERSION"
+          helm template x "bin/charts/kazami-agent-$VERSION.tgz" --set hub=https://kazami.example.com,token=x | grep -F "kazami-agent:$VERSION"
+      - name: Publish and sign
+        if: env.REAL == 'true'
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          echo "$TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          echo "$TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for chart in kazami-hub kazami-agent; do
+            digest=$(helm push "bin/charts/$chart-$VERSION.tgz" "oci://$CHARTS" 2>&1 | tee /dev/stderr | sed -n 's/^Digest: //p')
+            cosign sign --yes "$CHARTS/$chart@$digest"
+          done

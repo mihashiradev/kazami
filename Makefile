@@ -15,7 +15,7 @@ GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub agent exporters image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
+.PHONY: all ui hub agent exporters image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files kubernetes-test manifest lint vuln check
 
 all: ui hub agent
 
@@ -48,6 +48,14 @@ smoke:
 
 install-test:
 	sh deploy/install-test.sh $(IMAGE) $(AGENT_IMAGE)
+
+# Both charts in a cluster made with kind. Needs kind, kubectl and helm.
+kubernetes-test:
+	sh deploy/kubernetes-test.sh $(IMAGE) $(AGENT_IMAGE)
+
+# The manifest for those who live without Helm is made of the chart. Needs helm.
+manifest:
+	sh deploy/helm/manifest.sh
 
 # Generated files are committed, CI checks that they are fresh.
 generate: sqlc proto openapi rbac

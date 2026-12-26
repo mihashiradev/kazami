@@ -71,6 +71,14 @@ export const ruleWhen = (rule) =>
  * Link to the situation: logs around the line that made the alert fire, with that line open.
  * The hub puts the same links in notifications (internal/notify/message.go).
  */
+const CAUSES = ['no_place', 'image', 'exit', 'oom', 'start', 'health', 'node']
+/** Why it failed, in one phrase: "The program exited with an error, code 3". Empty — nobody knows */
+export function causeText(cause) {
+  if (!cause || (!CAUSES.includes(cause.reason) && !cause.detail)) return ''
+  const why = t(`alerts.cause.${CAUSES.includes(cause.reason) ? cause.reason : 'other'}`)
+  return [cause.code ? why + t('alerts.cause.code', { n: cause.code }) : why, cause.detail].filter(Boolean).join(': ')
+}
+
 export function situationLink(line) {
   const at = Date.parse(line.time)
   const { type, host, name, project } = line

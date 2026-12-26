@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -145,7 +144,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	last = ingestSvc.WriteCounts // the lines of the last seconds are in the logs, so the metrics must know them too
 	orgSvc := org.New(c, ingestSvc)
 	notifySvc := notify.New(c, bus)
-	alertsSvc = alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Certificate: secure})
+	alertsSvc = alerts.New(c, alerts.Options{Telemetry: telemetrySvc, Notify: notifySvc, Bus: bus, Registry: registry, Dir: dir.Path(), Memory: memory, Refusals: ingestSvc.Refusals, Lines: ingestSvc.Watch, Cause: hostsSvc.Cause, Certificate: secure})
 	dashboardsSvc := dashboards.New(c, telemetrySvc, bus)
 	instanceSvc := instance.New(c, instance.Options{Dir: dir.Path(), LogLevel: cfg.LogLevel, NoUpdateCheck: cfg.NoUpdateCheck, ChecksSwitched: func(ctx context.Context, on bool, lang i18n.Lang) error {
 		if err := checksSvc.Switched(ctx); err != nil || on {
@@ -271,7 +270,7 @@ func agentImage(set string) string {
 	if set != "" {
 		return set
 	}
-	if v, ok := strings.CutPrefix(version.Version, "v"); ok && !strings.Contains(v, "-") {
+	if v := version.Release(); v != "" {
 		return "ghcr.io/mihashiradev/kazami-agent:" + v
 	}
 	return "kazami-agent:dev"

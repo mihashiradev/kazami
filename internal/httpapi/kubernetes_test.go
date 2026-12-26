@@ -114,6 +114,7 @@ func TestKubernetes(t *testing.T) {
 	h.fromNode(key, "uid-1-n1", sample(h.now(), 5, "__name__", "container_cpu_usage_percent", "container", "shop_api.1", "namespace", "shop", "cluster", "forged"))
 	require.Equal(t, map[string]string{"prod": "5"}, values(b, `container_cpu_usage_percent{host="n1"}`, "cluster"))
 	b.ok("PATCH", "/orgs/acme/clusters/"+id, m{"name": "main"})
+	h.wait(15 * time.Second) // the old series end a millisecond later
 	h.fromNode(key, "uid-1-n1", sample(h.now(), 6, "__name__", "container_cpu_usage_percent", "container", "shop_api.1", "namespace", "shop"))
 	require.Equal(t, map[string]string{"main": "6"}, values(b, `container_cpu_usage_percent{host="n1"}`, "cluster"))
 
@@ -193,4 +194,61 @@ func (h *hub) fromNode(key, host string, series ...prompb.TimeSeries) {
 	raw, err := (&prompb.WriteRequest{Timeseries: series}).Marshal()
 	require.NoError(h.t, err)
 	require.Equal(h.t, 204, h.request(agentproto.PathMetrics, key, "application/x-protobuf", snappy.Encode(nil, raw), "Content-Encoding", "snappy", agentproto.HeaderHost, host).code)
+}
+
+// A pod that falls gives one alert, and it tells why: the exit code and what the program wrote last.
+func TestKubernetesAlerts(t *testing.T) {
+	h, b := ready(t)
+	b.ok("PATCH", "/instance/modules", m{"clusters": true})
+	_, key := newAgentKey(b, "agent", nil)
+	broken := func(r *agentproto.ClusterReport) {
+		r.Services = []*agentproto.ClusterService{
+			{Id: "shop/api", Stack: "shop", Name: "api", Mode: "replicated", Image: "shop/api:2", Desired: 1, Failures: 1, Trouble: &agentproto.ClusterTrouble{Reason: "exit", Detail: "exit 3", Count: 1}},
+			{Id: "shop/web", Stack: "shop", Name: "web", Mode: "replicated", Image: "shop/web:2", Running: 1, Desired: 1, Update: "stuck", Trouble: &agentproto.ClusterTrouble{Reason: "image", Detail: "not found"}},
+			{Id: "shop/backup", Stack: "shop", Name: "backup", Mode: "cron", Image: "x", Job: &agentproto.ClusterJob{Schedule: "0 3 * * *", Failed: true}},
+			{Id: "shop/off", Stack: "shop", Name: "off", Mode: "cron", Image: "x", Job: &agentproto.ClusterJob{Schedule: "0 3 * * *", Failed: true, Suspended: true}},
+			{Id: "shop/sick", Stack: "shop", Name: "sick", Mode: "replicated", Image: "x", Desired: 1, Trouble: &agentproto.ClusterTrouble{Reason: "health", Detail: "Readiness probe failed", Count: 1}},
+		}
+	}
+	crashed := podBox("shop", "api", "shop_api.1", "api-1")
+	crashed.State, crashed.ExitCode, crashed.LastLine, crashed.FinishedAtMs = "restarting", 3, "panic: no database", h.now().UnixMilli()
+	job := podBox("shop", "backup", "shop_backup.1", "backup-1")
+	job.State, job.OomKilled, job.ExitCode, job.FinishedAtMs = "exited", true, 137, h.now().UnixMilli()
+	sick := podBox("shop", "sick", "shop_sick.1", "sick-1")
+	sick.Health = "unhealthy"
+	for range 26 { // six and a half minutes
+		h.wait(15 * time.Second)
+		h.reported(key, kubeHost("uid-1", "n1", crashed, job, sick))
+		at := h.now()
+		h.fromNode(key, "uid-1-n1",
+			sample(at, 0, "__name__", "container_health_ok", "container", "shop_sick.1", "namespace", "shop", "service", "sick"),
+			sample(at, 95, "__name__", "cluster_volume_used_bytes", "namespace", "shop", "volume", "data"), sample(at, 100, "__name__", "cluster_volume_capacity_bytes", "namespace", "shop", "volume", "data"),
+			sample(at, 95, "__name__", "cluster_volume_used_bytes", "namespace", "shop", "volume", "folder", "disk", "node"), sample(at, 100, "__name__", "cluster_volume_capacity_bytes", "namespace", "shop", "volume", "folder", "disk", "node"))
+		h.told(key, kubeCluster("uid-1", broken))
+		h.evaluate()
+	}
+	got := map[string]m{}
+	for _, a := range items(b.ok("GET", "/orgs/acme/alerts", nil)) {
+		if a["state"] != "firing" {
+			continue
+		}
+		ls := a["labels"].(m)
+		who, _ := ls["service"].(string)
+		if who == "" {
+			who, _ = ls["volume"].(string)
+		}
+		require.Nil(t, got[who], "%s has two alerts", who)
+		got[who], _ = a["cause"].(m)
+		if got[who] == nil {
+			got[who] = m{}
+		}
+	}
+	require.Equal(t, map[string]m{
+		"api":    {"reason": "exit", "code": 3.0, "detail": "", "line": "panic: no database"},
+		"web":    {"reason": "image", "code": 0.0, "detail": "not found", "line": ""},
+		"backup": {"reason": "oom", "code": 0.0, "detail": "", "line": ""},
+		"sick":   {"reason": "health", "code": 0.0, "detail": "Readiness probe failed", "line": ""},
+		"data":   {},
+	}, got)
+	require.Equal(t, "1", h.value("SELECT count(*) FROM alert_events WHERE note = 'panic: no database'"))
 }

@@ -1,0 +1,48 @@
+{{- /* Only reading. No Secrets, no ConfigMaps, no nodes/proxy: with that one could run commands in pods. */ -}}
+{{- range $part := list "node" "cluster" }}
+{{- if or (eq $part "cluster") $.Values.node.enabled }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kazami-{{ $part }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {{- include "agent.labels" $ | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kazami-{{ $part }}
+  labels: {{- include "agent.labels" $ | nindent 4 }}
+rules:
+  # The id of this namespace is the id of the cluster.
+  - { apiGroups: [""], resources: [namespaces], resourceNames: [kube-system], verbs: [get] }
+  {{- if eq $part "node" }}
+  - { apiGroups: [""], resources: [pods], verbs: [get, list, watch] }
+  - { apiGroups: [""], resources: [nodes, nodes/stats], verbs: [get] }
+  {{- else }}
+  - { apiGroups: [""], resources: [nodes, pods, events, persistentvolumeclaims], verbs: [get, list, watch] }
+  - { apiGroups: [apps], resources: [deployments, statefulsets, daemonsets], verbs: [get, list, watch] }
+  - { apiGroups: [batch], resources: [jobs, cronjobs], verbs: [get, list, watch] }
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kazami-{{ $part }}
+  labels: {{- include "agent.labels" $ | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kazami-{{ $part }} }
+subjects: [{ kind: ServiceAccount, name: kazami-{{ $part }}, namespace: {{ $.Release.Namespace }} }]
+{{- end }}
+{{- end }}
+{{- if and .Values.openshift .Values.node.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kazami-node-privileged
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "agent.labels" . | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "system:openshift:scc:privileged" }
+subjects: [{ kind: ServiceAccount, name: kazami-node, namespace: {{ .Release.Namespace }} }]
+{{- end }}

@@ -289,16 +289,23 @@ type instanceOut struct {
 }
 
 type endpoints struct {
-	RemoteWrite string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
-	OTLPHTTP    string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it"`
-	OTLPGRPC    string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
-	Syslog      string `json:"syslog" description:"Host and port of syslog over UDP and TCP, empty if it is off"`
-	AgentImage  string `json:"agentImage" description:"Container image of the agent"`
-	Pin         string `json:"pin" description:"Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub"`
+	RemoteWrite   string `json:"remoteWrite" description:"Prometheus remote write 1.0"`
+	OTLPHTTP      string `json:"otlpHttp" description:"Base address of OTLP/HTTP, programs add /v1/metrics, /v1/logs and /v1/traces to it"`
+	OTLPGRPC      string `json:"otlpGrpc" description:"Host and port of OTLP/gRPC without TLS, empty if it is off"`
+	Syslog        string `json:"syslog" description:"Host and port of syslog over UDP and TCP, empty if it is off"`
+	AgentImage    string `json:"agentImage" description:"Container image of the agent"`
+	AgentChart    string `json:"agentChart" description:"Helm chart that installs the agent in Kubernetes: an address, or a folder of the sources if the hub is not a release"`
+	ChartVersion  string `json:"chartVersion" description:"Empty if the chart is a folder"`
+	AgentManifest string `json:"agentManifest" description:"The same for kubectl, without Helm: an address or a file of the sources"`
+	Pin           string `json:"pin" description:"Key of a hub that signs its certificate itself, for KAZAMI_HUB_PIN of agents. Empty when an authority vouches for the hub"`
 }
 
 func (a *api) endpoints() endpoints {
-	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage, Pin: a.OwnPin}
+	out := endpoints{RemoteWrite: a.Link(agentproto.PathMetrics), OTLPHTTP: a.Link("/otlp"), AgentImage: a.AgentImage, Pin: a.OwnPin, AgentChart: "deploy/helm/kazami-agent", AgentManifest: "deploy/kubernetes/agent.yaml"}
+	if v := version.Release(); v != "" {
+		out.AgentChart, out.ChartVersion = "oci://ghcr.io/mihashiradev/charts/kazami-agent", v
+		out.AgentManifest = version.Repository + "/releases/download/v" + v + "/kubernetes-agent.yaml"
+	}
 	if _, port, err := net.SplitHostPort(a.OTLPGRPCAddr); err == nil {
 		out.OTLPGRPC = net.JoinHostPort(a.PublicURL.Hostname(), port)
 	}

@@ -65,6 +65,7 @@ type Service struct {
 	dir       string
 	disk      func(dir string) (diskusage.Usage, error)
 	refusals  func(org string, since time.Time) []ingest.Refusal
+	cause     func(ctx context.Context, org string, labels map[string]string) (*alerting.Cause, error)
 	lines     *logwatch.Watcher
 	cert      *autotls.TLS
 	started   time.Time
@@ -93,6 +94,8 @@ type Options struct {
 	Memory int64
 	// Refusals tells whose data the hub does not take.
 	Refusals func(org string, since time.Time) []ingest.Refusal
+	// Cause tells why something has failed by the labels of its alert, nil if nobody knows.
+	Cause func(ctx context.Context, org string, labels map[string]string) (*alerting.Cause, error)
 	// Lines compares new lines of logs with the rules.
 	Lines *logwatch.Watcher
 	// Certificate is the one that the hub renews itself, nil behind a reverse proxy.
@@ -113,7 +116,7 @@ func New(c *core.Core, o Options) *Service {
 		o.Lines = logwatch.New()
 	}
 	s := &Service{
-		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals,
+		Core: c, engine: metrics.NewEngine(c.Log, queriesAtOnce, o.Memory), telemetry: o.Telemetry, notify: o.Notify, bus: o.Bus, dir: o.Dir, disk: o.Disk, refusals: o.Refusals, cause: o.Cause,
 		lines: o.Lines, cert: o.Certificate, started: c.Now(), orgs: map[string]*orgState{}, hurried: map[string]bool{},
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
 			Name: "kazami_rule_eval_duration_seconds", Help: "Time to evaluate the rules of an organization.", Buckets: []float64{.01, .03, .1, .3, 1, 3, 10, 30},
@@ -552,6 +555,7 @@ type Alert struct {
 	Silence  *string           `json:"silence" description:"Id of the silence that mutes it"`
 	Channels []string          `json:"channels" description:"Ids of the channels where it goes"`
 	Line     *alerting.Line    `json:"line" description:"The line that has raised an alert on logs, null for other alerts and for those who may not read logs"`
+	Cause    *alerting.Cause   `json:"cause" description:"Why a container or a service of a cluster has failed, as it was known when the alert fired; null if nobody knows"`
 }
 
 func (s *Service) alertOf(w *working, i *alerting.Instance, silenced func(map[string]string) string, way func(map[string]string) notify.Way) Alert {
@@ -559,7 +563,7 @@ func (s *Service) alertOf(w *working, i *alerting.Instance, silenced func(map[st
 	a := Alert{
 		ID: i.ID, Rule: w.id, Name: w.name, Severity: w.severity, Summary: w.summary, Labels: all, State: i.State, Status: i.State, Since: i.Since.UTC(),
 		Value: finite(i.Value), Unit: cmp.Or(w.unit, "none"), Ack: w.acks[i.ID], Channels: way(all).Channels,
-		Line: i.Line,
+		Line: i.Line, Cause: i.Cause,
 	}
 	if w.id == hubChannel { // it does not get the news about itself
 		a.Channels = slices.DeleteFunc(a.Channels, func(c string) bool { return c == all[notify.LabelOfChannelID] })
@@ -605,6 +609,10 @@ func (s *Service) list(ctx context.Context, m *core.Membership, fits func(*alert
 			if a := s.alertOf(w, i, silenced, way); may(m, textOf(a.Project), authz.Alerts, authz.Read) {
 				if !may(m, textOf(a.Project), authz.Telemetry, authz.Read) {
 					a.Line = nil
+					if a.Cause != nil {
+						a.Cause = new(*a.Cause)
+						a.Cause.Line = ""
+					}
 				}
 				out = append(out, a)
 			}
