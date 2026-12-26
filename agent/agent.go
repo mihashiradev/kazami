@@ -113,6 +113,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	}
 	a.logs = logs.New(logs.Options{
 		Docker: engine, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
+		Folders: conf.LogFolders, Changed: a.reportSoon,
 	})
 	if conf.SMART {
 		a.smart = smart.New(conf.HostRoot, log)
@@ -164,7 +165,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	}
 	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopLimit)
 	defer cancel()
-	return errors.Join(err, sources.Stop(stop), queues.Stop(stop))
+	err = errors.Join(err, sources.Stop(stop), queues.Stop(stop))
+	// The queues have just got rid of the last lines, so they must not be read again.
+	return errors.Join(err, positions.Save())
 }
 
 func (a *agent) reportSoon() {
@@ -300,7 +303,13 @@ func (a *agent) state() *agentproto.Report {
 		info.Scrape, reads = agentproto.ScrapeOn, a.reads.Report()
 		info.Types = a.reads.Types()
 	}
-	r := &agentproto.Report{Scrapes: reads, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	info.LogFiles, info.LogFolders = agentproto.LogFilesOff, a.conf.LogFolders
+	if len(a.conf.LogFolders) > 0 {
+		info.LogFiles = agentproto.LogFilesOn
+	}
+	files, found := a.logs.Files()
+	info.FoundLogs = found
+	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
 	for i := range all {
 		r.Containers = append(r.Containers, all[i].Report())
 	}

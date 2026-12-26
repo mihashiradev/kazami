@@ -49,11 +49,13 @@ func (a *api) updateHost(ctx context.Context, c *call, in updateHostIn) (hosts.H
 
 type hostLogsIn struct {
 	orgItemPath
-	hosts.Logs
+	Containers bool            `json:"containers"`
+	System     bool            `json:"system"`
+	Files      []hosts.LogFile `json:"files,omitempty" description:"The whole list. Without it the files stay as they are"`
 }
 
 func (a *api) setHostLogs(ctx context.Context, c *call, in hostLogsIn) (hosts.Host, error) {
-	return a.Hosts.SetLogs(ctx, c.who, c.org, in.ID, in.Logs)
+	return a.Hosts.SetLogs(ctx, c.who, c.org, in.ID, hosts.Logs{Containers: in.Containers, System: in.System, Files: in.Files})
 }
 
 func (a *api) removeHost(ctx context.Context, c *call, in orgItemPath) (empty, error) {

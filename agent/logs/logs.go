@@ -40,8 +40,12 @@ type Options struct {
 	Push func(body []byte, saved func())
 	// HostRoot is where the root of the machine is mounted.
 	HostRoot string
-	HostID   string
-	Log      *slog.Logger
+	// Folders are the folders of the machine whose files may be read.
+	Folders []string
+	HostID  string
+	// Changed is called when the state of files is another one.
+	Changed func()
+	Log     *slog.Logger
 }
 
 // Collector reads the logs that the hub asks for.
@@ -57,6 +61,8 @@ type Collector struct {
 	active   map[string]context.CancelFunc
 	done     map[string]time.Time // which run of a container has been read to the end
 	problems map[string]string
+	status   []*agentproto.LogFilesStatus
+	found    []string // files that look like logs
 }
 
 // New makes a collector that does nothing until Apply.
@@ -92,6 +98,9 @@ func (c *Collector) Run(ctx context.Context) error {
 		c.save()
 	}()
 	wg.Go(func() { c.batch.run(ctx) })
+	if len(c.Folders) > 0 {
+		wg.Go(func() { c.discover(ctx) })
+	}
 	check, save := time.NewTicker(checkEvery), time.NewTicker(saveEvery)
 	defer check.Stop()
 	defer save.Stop()
@@ -190,6 +199,11 @@ func (c *Collector) reconcile(ctx context.Context, wg *sync.WaitGroup) {
 	if conf.GetJournal() {
 		c.start(ctx, wg, keyJournal, func(ctx context.Context) { c.system(ctx, since) })
 	}
+	files := len(conf.GetFiles()) > 0 && len(c.Folders) > 0
+	if files {
+		c.start(ctx, wg, keyFiles, c.follow)
+	}
+	keep := func(key string) bool { return key == keyJournal && conf.GetJournal() || key == keyFiles && files }
 	all, _, err := c.Containers.All()
 	wanted := map[string]bool{}
 	if conf.GetContainers() && err == nil {
@@ -207,10 +221,11 @@ func (c *Collector) reconcile(ctx context.Context, wg *sync.WaitGroup) {
 			}
 		}
 	}
-	if err != nil && conf.GetContainers() {
-		return // the containers are still there, only the connection is not
+	if err != nil && conf.GetContainers() { // the containers are still there, only the connection is not
+		c.stop(func(key string) bool { return keep(key) || strings.HasPrefix(key, prefixContainer) })
+		return
 	}
-	c.stop(func(key string) bool { return wanted[key] || key == keyJournal && conf.GetJournal() })
+	c.stop(func(key string) bool { return wanted[key] || keep(key) })
 	if conf.GetContainers() {
 		known := map[string]bool{}
 		for _, one := range all {

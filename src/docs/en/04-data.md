@@ -87,11 +87,11 @@ If a line is plain text, explain once what is where:
 2. Click a word or select a part of the line with the mouse and name it: `ip`, `path`, `status`.
 3. Check the table below: it shows what will be found in the lines nearby. Save.
 
-You get a pattern like `<ip> - "<method> <path>" <status>`. It works for all lines of this container or service in the project. Making patterns takes the right to change metrics and logs.
+You get a pattern like `<ip> - "<method> <path>" <status>`. It works for all lines of this container, file or service in the project. For usual lines of nginx, Postgres and MySQL there is a ready pattern: Kazami offers it in the same window. Making patterns takes the right to change metrics and logs.
 
 ### Which logs are collected
 
-An agent sends the logs of containers and the system journal of the server from the moment it connected. Either can be turned off on the host page: **Manage → Collect logs**. The label `kazami.logs=false` leaves out a single container.
+An agent sends the logs of containers and the system journal of the server from the moment it connected. Either can be turned off on the host page: **Logs → Set up**. [Files with logs](hosts#logs-from-files) are chosen there too. The label `kazami.logs=false` leaves out a single container.
 
 Programs without an agent send logs over OTLP with a key from **Sources**.
 

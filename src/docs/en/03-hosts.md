@@ -53,6 +53,7 @@ They are environment variables in the command. Only the first two are required.
 | `KAZAMI_ACTIONS` | `true` lets people start, stop and restart containers of this server, see below |
 | `KAZAMI_DOCKER_SOCKET` | Where to find Docker or Podman, `/var/run/docker.sock` by default |
 | `KAZAMI_SCRAPE_ALLOW` | What else the agent may scrape, for example `10.0.5.0/24,10.0.7.3`. By default only its own server. `off` forbids scraping at all |
+| `KAZAMI_LOGS_ALLOW` | Other folders where the agent may read files with logs, for example `/srv/shop/logs,/opt/app/logs`. By default only `/var/log`. `off` forbids reading files at all |
 | `KAZAMI_SMART` | `true` asks the disks about their health. It needs more rights, see below |
 | `KAZAMI_HUB_CONNECT` | Where to connect instead of the address of the hub, for example `127.0.0.1:443` for an agent next to the hub |
 
@@ -128,7 +129,32 @@ The **Zoom in** button shows only that range.
 
 The charts sit one under another on a shared time axis: hover over any of them to see what the rest were doing at that moment. The dotted line is the same time yesterday, or a week ago for ranges longer than a day. If the host went silent, that time is highlighted in red on every chart.
 
-To the right of the charts are the host's events, the containers that load it the most, the state of its disks and details about the server.
+To the right of the charts are the host's events, the containers that load it the most, the state of its disks, the logs that are collected and details about the server.
+
+### Logs from files
+
+Does a program write its logs to a file and not to the stdout of a container? The agent reads those too.
+
+1. Press **Set up** in the **Logs** card on the page of the host.
+2. Choose a file among those the agent has found, or press **Add a file** and enter the full path. It may contain `*` and `?`: `/var/log/nginx/*.log`.
+3. Check the name: the lines are in **Logs** under it. If it is the name of a service without a container, the lines are on the page of that service too.
+4. Save. In half a minute you see next to the file whether the agent reads it and, if not, why.
+
+Kazami reads fields from files of nginx, Postgres and MySQL at once: you can search for `status:>=500` or count lines by `path`. That is the switch under the file, it is needed once.
+
+- **Old lines** aren't sent: only the last hour and then everything new.
+- **Rotation** loses no lines. With `copytruncate` don't compress the copy at once (`delaycompress`): the agent reads the last lines from it. After a restart it goes on from the same place.
+- **Records of several lines**, such as an error with its stack, come as one line.
+- **Compressed files** (`.gz`) and binary files aren't read.
+- A host can have up to 20 paths and 100 files.
+
+**Other folders.** The agent reads only `/var/log`: otherwise whoever gets into the hub could read any file of the server. The owner of the server allows other folders, on the server itself:
+
+- **A new host** — enter them in **Folders with logs** in the wizard.
+- **The server with the hub** — add the line `KAZAMI_LOGS_ALLOW=/srv/shop/logs` to `/opt/kazami/.env` and run `docker compose up -d` there.
+- **An agent that runs already** — remove its container and run the same command with `-e KAZAMI_LOGS_ALLOW=/srv/shop/logs` added. The key and the volume stay the same.
+
+The agent doesn't open a link that leads out of an allowed folder.
 
 ### Disks and arrays
 

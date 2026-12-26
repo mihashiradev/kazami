@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -302,6 +304,51 @@ func TestActions(t *testing.T) {
 	require.Contains(t, ask("def", "stop"), "kazami.actions=false")
 	require.NoError(t, stop())
 	require.Equal(t, []string{"/containers/abc/restart", "/containers/abc/stop"}, w.acts)
+}
+
+// The hub names files, the agent follows them if the owner of the machine lets it.
+func TestLogFiles(t *testing.T) {
+	w, conf, _ := start(t)
+	conf.HostRoot = t.TempDir()
+	require.NoError(t, os.CopyFS(conf.HostRoot, os.DirFS("hoststat/testdata/debian13")))
+	path := filepath.Join(conf.HostRoot, "var", "log", "shop", "app.log")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+	require.NoError(t, os.WriteFile(path, []byte("an old line\n"), 0o600))
+	w.config.Logs = &agentproto.LogConfig{Files: []*agentproto.LogFiles{{Path: "/var/log/shop/*.log", Name: "shop"}}}
+	stop := runner(t, conf)()
+	w.eventually("nothing is read without a folder", func() bool { return len(w.reports) >= 2 })
+	require.NoError(t, stop())
+	w.mu.Lock()
+	require.Equal(t, agentproto.LogFilesOff, w.last().GetAgent().GetLogFiles())
+	w.reports = nil
+	w.mu.Unlock()
+
+	conf.LogFolders = []string{"/var/log"}
+	stop = runner(t, conf)()
+	w.eventually("the state of the mask", func() bool {
+		list := w.last().GetLogFiles()
+		return len(list) == 1 && list[0].GetFiles() == 1 && list[0].GetCode() == "" && slices.Equal(w.last().GetAgent().GetFoundLogs(), []string{"/var/log/shop/app.log"})
+	})
+	write := func(line string) {
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+		require.NoError(t, err)
+		_, err = f.WriteString(line + "\n")
+		require.NoError(t, errors.Join(err, f.Close()))
+	}
+	write("a new line")
+	w.eventually("a line of the file", func() bool { return slices.Equal(w.lines, []string{": a new line"}) })
+
+	// The last lines before a stop are sent at the stop, they do not come again after it.
+	for _, line := range []string{"one", "two", "three"} {
+		write(line)
+		time.Sleep(400 * time.Millisecond)
+	}
+	require.NoError(t, stop())
+	stop = runner(t, conf)()
+	write("after the stop")
+	w.eventually("a line after the stop", func() bool { return slices.Contains(w.lines, ": after the stop") })
+	require.NoError(t, stop())
+	require.Equal(t, []string{": a new line", ": one", ": two", ": three", ": after the stop"}, w.lines)
 }
 
 // The hub names a program, the agent reads it, sends its metrics and tells how it went.

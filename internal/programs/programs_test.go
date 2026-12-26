@@ -1,13 +1,16 @@
 package programs
 
 import (
+	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/prometheus/prometheus/promql/parser"
 	"github.com/stretchr/testify/require"
 
+	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
@@ -36,6 +39,14 @@ func TestTypes(t *testing.T) {
 		for _, r := range one.Rules {
 			require.Contains(t, []string{"critical", "warning"}, r.Severity)
 			exprs = append(exprs, r.Expr)
+		}
+		require.True(t, agentproto.ValidLogPath(one.Logs.Folder))
+		require.True(t, strings.HasPrefix(one.Logs.Folder, agentproto.LogFolder+"/"), "agents may read it")
+		for _, l := range one.Logs.Patterns {
+			require.NoError(t, logs.Pattern{Text: l.Pattern}.Check(), l.Pattern)
+			for _, text := range regexp.MustCompile("<[^>]+>").Split(l.Pattern, -1) {
+				require.Contains(t, l.Example, text)
+			}
 		}
 		p := parser.NewParser(parser.Options{})
 		for _, e := range exprs {

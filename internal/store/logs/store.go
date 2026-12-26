@@ -18,7 +18,11 @@ const (
 	Container = "container"
 	System    = "system"
 	Program   = "service"
+	File      = "file"
 )
+
+// Types lists them all.
+var Types = []string{Container, System, Program, File}
 
 // Fields that lines are filtered and counted by. A project is a store, so this field is only in
 // queries.
@@ -70,7 +74,7 @@ var (
 	ErrCrashes = errors.New("the hub has crashed several times while opening these logs")
 )
 
-// Source is where lines come from: a container, the log of a system or a service.
+// Source is where lines come from: a container, the log of a system, a service or files of a host.
 type Source struct {
 	Type string
 	Host string // empty for services that do not name it
@@ -97,7 +101,7 @@ type Row struct {
 // Program tells which service has written the line, and its project of Compose or stack of Swarm.
 func (r *Row) Program() (service, compose string) {
 	switch r.Type {
-	case Program:
+	case Program, File:
 		return r.Name, ""
 	case Container:
 		for _, a := range r.Shared {

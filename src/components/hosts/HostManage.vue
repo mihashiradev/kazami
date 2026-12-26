@@ -1,19 +1,18 @@
 <script setup>
 import { ref, watch } from 'vue'
-import { Check, Settings2, Trash2 } from 'lucide-vue-next'
+import { Check, ScrollText, Settings2, Trash2 } from 'lucide-vue-next'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
 import UiPopover from '@/components/ui/UiPopover.vue'
-import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { useAction } from '@/composables/useAction'
 import { t } from '@/i18n'
 
-// Host management: which logs to collect, move to another project, remove from Kazami
+// Host management: move to another project, choose logs, remove from Kazami
 const props = defineProps({
-  api: { type: Object, required: true }, // { projects, move, logs, setLogs, remove } from @backend/hostPage
+  api: { type: Object, required: true }, // { projects, move, remove } from @backend/hostPage
   project: { type: String, default: null },
 })
-const emit = defineEmits(['removed'])
+const emit = defineEmits(['removed', 'logs'])
 
 const open = ref(false)
 const sure = ref(false)
@@ -25,7 +24,10 @@ watch(open, () => {
 async function move(p) {
   if (p.id !== props.project && (await act.run(() => props.api.move(p.id)))) open.value = false
 }
-const setLogs = (key, on) => act.run(() => props.api.setLogs({ ...props.api.logs, [key]: on }))
+function logs() {
+  open.value = false
+  emit('logs')
+}
 async function remove() {
   if (!sure.value) return void (sure.value = true)
   if (await act.run(props.api.remove)) emit('removed')
@@ -49,16 +51,10 @@ async function remove() {
       </ul>
       <p>{{ t('hosts.host.moveNote') }}</p>
       <hr />
-      <h3>{{ t('hosts.host.logsTitle') }}</h3>
-      <div class="hmanage__logs">
-        <UiSwitch v-for="key in ['containers', 'system']" :key="key" :model-value="api.logs[key]" :disabled="act.busy.value" @update:model-value="setLogs(key, $event)">
-          {{ t(`hosts.host.logs.${key}`) }}
-        </UiSwitch>
-      </div>
-      <p>{{ t('hosts.host.logsNote') }}</p>
+      <UiButton size="sm" variant="quiet" class="hmanage__act" @click="logs"><ScrollText />{{ t('hosts.logs.open') }}</UiButton>
       <hr />
       <p v-if="sure">{{ t('hosts.simple.removeNote') }}</p>
-      <UiButton size="sm" :variant="sure ? 'primary' : 'quiet'" :disabled="act.busy.value" class="hmanage__remove" @click="remove">
+      <UiButton size="sm" :variant="sure ? 'primary' : 'quiet'" :disabled="act.busy.value" class="hmanage__act" @click="remove">
         <Trash2 />{{ t(sure ? 'hosts.simple.removeSure' : 'hosts.simple.remove') }}
       </UiButton>
       <p v-if="act.error.value" class="hmanage__err" role="alert">{{ act.error.value }}</p>
@@ -123,16 +119,7 @@ async function remove() {
   border-top: 1px solid var(--border-hairline);
 }
 
-.hmanage__logs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 0 6px;
-  font-size: 13px;
-}
-
-.hmanage__remove {
+.hmanage__act {
   align-self: flex-start;
 }
 

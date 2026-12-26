@@ -10,7 +10,9 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,6 +52,9 @@ type Config struct {
 	// Exporters are the programs that read databases, by the type of a database. A program that is not
 	// there is left out.
 	Exporters map[string]string
+	// LogFolders are the folders of the machine whose files the hub may read as logs, none if its owner
+	// has forbidden it.
+	LogFolders []string
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
 }
@@ -152,6 +157,18 @@ func Load(getenv func(string) string) (Config, error) {
 				bad("SCRAPE_ALLOW", "must be networks or addresses like 10.0.5.0/24,10.0.6.7, or off")
 			}
 			c.Allow = append(c.Allow, p)
+		}
+	}
+	c.LogFolders = []string{agentproto.LogFolder}
+	for one := range strings.SplitSeq(get("LOGS_ALLOW", ""), ",") {
+		switch one = strings.TrimSpace(one); {
+		case one == "":
+		case strings.EqualFold(one, "off"):
+			c.LogFolders = nil
+		case !path.IsAbs(one) || path.Clean(one) == "/":
+			bad("LOGS_ALLOW", "must be folders like /srv/shop/logs,/opt/app/log, or off")
+		case c.LogFolders != nil && !slices.Contains(c.LogFolders, path.Clean(one)):
+			c.LogFolders = append(c.LogFolders, path.Clean(one))
 		}
 	}
 	if err := c.LogLevel.UnmarshalText([]byte(get("LOG_LEVEL", "info"))); err != nil {

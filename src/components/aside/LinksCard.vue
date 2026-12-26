@@ -7,7 +7,7 @@ import { t } from '@/i18n'
 // Neighbours: services of the same stack or host. The whole row is a link
 const props = defineProps({
   title: { type: String, required: true },
-  items: { type: Array, required: true }, // [{ id, to, dot, name, note }]
+  items: { type: Array, required: true }, // [{ id, to, dot, name, note, title }]
 })
 const SHORT = 8
 const all = ref(false)
@@ -16,9 +16,10 @@ const shown = computed(() => (all.value ? props.items : props.items.slice(0, SHO
 
 <template>
   <AsideCard :title="title">
+    <template #action><slot name="action" /></template>
     <ul>
       <li v-for="i in shown" :key="i.id">
-        <RouterLink :to="i.to"><UiStatusDot :status="i.dot" /><b>{{ i.name }}</b><small>{{ i.note }}</small></RouterLink>
+        <RouterLink :to="i.to" :title="i.title"><UiStatusDot :status="i.dot" /><b>{{ i.name }}</b><small>{{ i.note }}</small></RouterLink>
       </li>
     </ul>
     <button v-if="items.length > shown.length" type="button" class="acard__more" @click="all = true">{{ t('charts.timeline.more', { n: items.length - shown.length }) }}</button>

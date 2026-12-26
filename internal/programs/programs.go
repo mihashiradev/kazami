@@ -27,6 +27,18 @@ type Type struct {
 	Numbers []Number `json:"numbers"`
 	Charts  []Chart  `json:"charts"`
 	Rules   []Rule   `json:"rules"`
+	Logs    Logs     `json:"logs"`
+}
+
+// Logs tells about the logs of a program: the usual folder of its files and how to read fields from
+// lines of the usual format. The patterns are offered to people, nothing is applied without them.
+type Logs struct {
+	Folder   string `json:"folder"`
+	Patterns []struct {
+		Pattern string `json:"pattern"`
+		// Example is a line that the pattern fits.
+		Example string `json:"example"`
+	} `json:"patterns"`
 }
 
 // Number is one of the main numbers of a program; the first two are in the list of services.

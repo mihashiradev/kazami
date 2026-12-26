@@ -54,5 +54,14 @@
     { "key": "longQuery", "expr": "max $by (pg_stat_activity_max_tx_duration{state=\"active\",backend_type=~\"client backend|\",$filter})", "op": ">", "threshold": 300, "forS": 0, "severity": "warning" },
     { "key": "cacheLow", "expr": "100 * sum $by (rate(pg_stat_database_blks_hit{$filter}[10m])) / (sum $by (rate(pg_stat_database_blks_hit{$filter}[10m])) + sum $by (rate(pg_stat_database_blks_read{$filter}[10m])) > 100)", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" },
     { "key": "deadlocks", "expr": "sum $by (increase(pg_stat_database_deadlocks{$filter}[10m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" }
-  ]
+  ],
+  "logs": {
+    "folder": "/var/log/postgresql",
+    "patterns": [
+      {
+        "pattern": "duration: <duration> ms  <_>: <statement>",
+        "example": "2026-01-02 15:04:05.123 UTC [812] shop@shop LOG:  duration: 1520.101 ms  statement: SELECT * FROM orders WHERE paid"
+      }
+    ]
+  }
 }

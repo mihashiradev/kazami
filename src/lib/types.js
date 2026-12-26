@@ -9,6 +9,7 @@ import { bytesMb, bytesText, num } from '@/lib/format'
 import { byRatio } from '@/lib/lanes'
 import { uid } from '@/lib/dashboards/look'
 import { defaultOptions } from '@/lib/dashboards/widgets'
+import { partsOf } from '@/lib/logPattern'
 import { rate, scrapeError } from '@/lib/sources'
 import { t } from '@/i18n'
 
@@ -18,6 +19,15 @@ export const TYPES = Object.fromEntries([postgres, mysql, redis, nginx].map((x) 
 export const typeOptions = Object.values(TYPES).map((x) => ({ value: x.id, label: x.label }))
 
 export const typeOfImage = (repo) => Object.values(TYPES).find((x) => x.images.includes(repo.slice(repo.lastIndexOf('/') + 1)))?.id ?? null
+
+/** A ready field pattern for a line, if a familiar program writes it */
+export function readyPattern(line) {
+  for (const { label, logs } of Object.values(TYPES)) {
+    const found = logs.patterns.find((p) => partsOf(p.pattern, line))
+    if (found) return { label, pattern: found.pattern }
+  }
+  return null
+}
 
 const M = (key) => t(`services.m.${key}`)
 const MB = 1024 ** 2

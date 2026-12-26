@@ -32,7 +32,7 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Control of containers** | Start, stop and restart from the page of a container. Off until you allow it on the server itself, with a right of its own and a record in the audit log | ✅ |
 | **Hardware** | Health of disks (SMART), RAID arrays and ZFS pools, temperatures, fans, battery and graphics cards of NVIDIA, AMD and Intel | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |
-| **Logs** | Containers, system journals and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
+| **Logs** | Containers, system journals, files and services in one search, with filters and a live stream. Counts, percentiles and top lists over fields of the lines, as widgets, alerts and metrics too | ✅ |
 | **Alerts** | Rules in PromQL, silences and routes to Telegram, Slack, Discord, Teams, Mattermost, Matrix, ntfy, Gotify, Pushover, email, webhooks, PagerDuty and incident.io | ✅ |
 | **Phone** | The site is installed on the home screen and shows alerts as notifications, no app store is needed | ✅ |
 | **Dashboards** | Graphs, gauges, tables, logs and text, built with a wizard | ✅ |
@@ -42,7 +42,6 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | **Teams** | Organizations, projects, roles, two-factor sign-in, OpenID Connect and SAML | ✅ |
 | **Backups** | The whole hub to any S3-compatible storage, every day | ✅ |
 | **Traces** | The path of a request through services, with its logs next to it | 🗓️ 1.1 |
-| **Logs from files** | The agent reads files by a mask, not only containers and the journal | 🗓️ 1.1 |
 | **Top processes** | What takes the processor and memory of a host | 🗓️ 1.1 |
 | **Import and export of dashboards** | Dashboards as JSON files | 🗓️ 1.1 |
 | **Kubernetes** | The agent on every node, workloads and their pods, events of the cluster and a Helm chart | 🗓️ later |

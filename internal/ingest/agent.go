@@ -130,7 +130,7 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 		Config: &agentproto.AgentConfig{
 			MetricsIntervalS: uint32(metricsInterval / time.Second),
 			ReportIntervalS:  uint32(interval / time.Second),
-			Logs:             &agentproto.LogConfig{Containers: place.Logs.Containers, Journal: place.Logs.System, LinesPerSecond: logLinesPerSec},
+			Logs:             place.Logs.Config(logLinesPerSec),
 			Scrapes:          targets,
 		},
 		Warnings: warnings,
@@ -238,5 +238,5 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request) (place hosts.Pl
 	}
 	s.remember(hostKey{k.org, in.GetHostId()}, place)
 	targets, soon, more, err := s.hostTargets(ctx, k, place, &in)
-	return place, targets, soon, append(warnings, more...), err
+	return place, targets, soon || place.Logs.New(&in), append(warnings, more...), err
 }

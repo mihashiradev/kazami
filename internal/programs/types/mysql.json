@@ -46,5 +46,14 @@
     { "key": "connections", "expr": "sum $by (mysql_global_status_threads_connected{$filter}) / (sum $by (mysql_global_variables_max_connections{$filter}) > 0) * 100", "op": ">", "threshold": 80, "forS": 300, "severity": "warning" },
     { "key": "slow", "expr": "sum $by (rate(mysql_global_status_slow_queries{$filter}[5m]))", "op": ">", "threshold": 1, "forS": 300, "severity": "warning" },
     { "key": "cacheLow", "expr": "100 * (1 - sum $by (rate(mysql_global_status_innodb_buffer_pool_reads{$filter}[10m])) / (sum $by (rate(mysql_global_status_innodb_buffer_pool_read_requests{$filter}[10m])) > 100))", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" }
-  ]
+  ],
+  "logs": {
+    "folder": "/var/log/mysql",
+    "patterns": [
+      {
+        "pattern": "<_> <thread> [<_>] [<code>] [<subsystem>] <_>",
+        "example": "2026-01-02T15:04:05.123456Z 11 [Warning] [MY-010055] [Server] IP address could not be resolved"
+      }
+    ]
+  }
 }

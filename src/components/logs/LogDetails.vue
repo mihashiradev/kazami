@@ -85,7 +85,7 @@ watch(
 
     <div class="log-details__actions">
       <button type="button" @click="emit('only-source')"><Filter :size="13" />{{ t('logs.details.onlySource') }}</button>
-      <RouterLink v-if="src.link" :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'system' ? t('logs.details.host') : t('logs.details.source') }}</RouterLink>
+      <RouterLink v-if="src.link" :to="src.link"><ArrowUpRight :size="13" />{{ src.type === 'container' ? t('logs.details.container') : src.type === 'service' ? t('logs.details.source') : t('logs.details.host') }}</RouterLink>
       <button v-if="canEdit(projectId)" type="button" @click="editor = true"><TextSelect :size="13" />{{ t('logs.pattern.make') }}</button>
     </div>
 

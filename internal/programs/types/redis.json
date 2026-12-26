@@ -46,5 +46,9 @@
     { "key": "memory", "expr": "sum $by (redis_memory_used_bytes{$filter}) / sum $by (redis_memory_max_bytes{$filter} > 0) * 100", "op": ">", "threshold": 90, "forS": 300, "severity": "critical" },
     { "key": "evicted", "expr": "sum $by (increase(redis_evicted_keys_total{$filter}[10m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" },
     { "key": "cacheLow", "expr": "100 * sum $by (rate(redis_keyspace_hits_total{$filter}[10m])) / (sum $by (rate(redis_keyspace_hits_total{$filter}[10m])) + sum $by (rate(redis_keyspace_misses_total{$filter}[10m])) > 10)", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" }
-  ]
+  ],
+  "logs": {
+    "folder": "/var/log/redis",
+    "patterns": []
+  }
 }

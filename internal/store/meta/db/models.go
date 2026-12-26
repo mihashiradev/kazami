@@ -322,6 +322,8 @@ type Host struct {
 	Actions           bool
 	Scrape            string
 	Programs          string
+	LogFiles          string
+	LogAccess         string
 }
 
 type HostAlias struct {

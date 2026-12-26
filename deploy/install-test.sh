@@ -60,10 +60,12 @@ api GET /orgs/acme/hosts | grep -q '"name":"web-01"' || fail "the second run los
 
 rights() { in_server "docker inspect -f '{{.HostConfig.CapAdd}} {{.HostConfig.DeviceCgroupRules}} {{.Config.Env}}' kazami-agent"; }
 case $(rights) in *SYS_ADMIN* | *KAZAMI_SMART* | *KAZAMI_ACTIONS*) fail "the agent has rights that nobody gave: $(rights)" ;; esac
+in_server 'echo KAZAMI_LOGS_ALLOW=/srv/shop/logs >>/opt/kazami/.env'
 for option in '--smart --actions' ''; do
   out=$(install $option) || fail "the run with '$option' failed: $out"
   case $(rights) in *SYS_ADMIN*SYS_RAWIO*'b 259:* r'*KAZAMI_SMART=true*) ;; *) fail "no rights to ask disks after '$option': $(rights)" ;; esac
   case $(rights) in *KAZAMI_ACTIONS=true*) ;; *) fail "no permission to control containers after '$option': $(rights)" ;; esac
+  case $(rights) in *KAZAMI_LOGS_ALLOW=/srv/shop/logs*) ;; *) fail "the folder of logs from .env is lost after '$option': $(rights)" ;; esac
   [ "$(in_server 'docker inspect -f {{.State.Running}} kazami-agent')" = true ] || fail "the agent does not run with these rights"
 done
 echo "OK"

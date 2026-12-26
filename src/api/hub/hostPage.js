@@ -127,17 +127,25 @@ export function useHostPage(id) {
         .filter((a) => a.labels.host === row.value?.id)
         .map((a) => ({ id: a.id, name: a.name, severity: a.severity, value: valueText(a.value, a.unit), sinceMin: Math.max(0, Math.round((time.state.now - Date.parse(a.firedAt ?? a.since)) / 60_000)) })),
     ),
+    /** Which logs to collect and what the agent says about files */
+    logSettings: computed(() => {
+      if (!row.value) return null
+      const { logs: now, logAccess: access } = page.data.value.host
+      const { id: name, host } = row.value
+      return {
+        ...now, access, online: host.online, project: host.project, canEdit: may(host.project, 'write'),
+        save: async (want) => {
+          await api('put', '/orgs/{org}/hosts/{id}/logs', { params: { org: org(), id: name }, body: want })
+          await page.load()
+        },
+      }
+    }),
     /** Move to another project or remove; null — no rights */
     manage: computed(() =>
       row.value && may(row.value.host.project, 'write')
         ? {
             projects: [...projects.value.filter((p) => may(p.id, 'write')), ...(may(null, 'write') ? [NO_PROJECT] : [])],
             move: change,
-            logs: page.data.value.host.logs,
-            setLogs: async (logs) => {
-              await api('put', '/orgs/{org}/hosts/{id}/logs', { params: { org: org(), id: row.value.id }, body: logs })
-              await page.load()
-            },
             remove: () => api('delete', '/orgs/{org}/hosts/{id}', { params: { org: org(), id: row.value.id } }),
           }
         : null,

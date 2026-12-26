@@ -166,6 +166,10 @@ func sourceOf(res pcommon.Map, host string) (logs.Source, attrList, bool) {
 			return logs.Source{Type: logs.Container, Host: host, Name: name}, common, name != ""
 		case logs.System:
 			return logs.Source{Type: logs.System, Host: host, Name: logs.Journal}, common, true
+		case logs.File:
+			name := clip(attribute(res, "kazami.log.name"), maxSource)
+			common.add("file", attribute(res, "log.file.path"))
+			return logs.Source{Type: logs.File, Host: host, Name: name}, common, name != ""
 		}
 		return logs.Source{}, nil, false
 	}

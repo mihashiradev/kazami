@@ -277,6 +277,8 @@ export function useServicePage(id) {
     return [
       ...(s.containers.length ? [{ type: ['container'], host: s.hosts, name: s.containers.map((c) => c.name) }] : []),
       ...(names.length ? [{ type: ['service'], name: names, ...(s.project.id && { project: [s.project.id] }) }] : []),
+      // A program on the host itself: the agent reads its lines from files of the same name
+      ...(!s.containers.length && s.hosts.length ? [{ type: ['file'], host: s.hosts, name: [s.name] }] : []),
     ]
   })
 

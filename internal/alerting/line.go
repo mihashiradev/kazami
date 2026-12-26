@@ -7,7 +7,7 @@ type Line struct {
 	ID      string    `json:"id"`
 	Time    time.Time `json:"time"`
 	Level   string    `json:"level" enum:"error,warn,info,debug"`
-	Type    string    `json:"type" enum:"container,system,service"`
+	Type    string    `json:"type" enum:"container,system,service,file"`
 	Host    string    `json:"host"`
 	Name    string    `json:"name"`
 	Project string    `json:"project" description:"Empty if there is none"`

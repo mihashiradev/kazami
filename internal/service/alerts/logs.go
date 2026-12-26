@@ -75,7 +75,7 @@ func checkSources(c *logwatch.Cond, f apperr.Fields) {
 		}
 	}
 	choice("level", &c.Level, logs.Levels...)
-	choice("type", &c.Type, logs.Container, logs.System, logs.Program)
+	choice("type", &c.Type, logs.Types...)
 	choice("host", &c.Host)
 	choice("name", &c.Name)
 	if c.WindowMs < minWindow.Milliseconds() || c.WindowMs > logwatch.MaxWindow.Milliseconds() {

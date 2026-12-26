@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"github.com/mihashiradev/kazami/internal/ingest"
+	"github.com/mihashiradev/kazami/internal/programs"
 	"github.com/mihashiradev/kazami/internal/store/logs"
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
@@ -171,7 +173,7 @@ func TestLogsOfAgent(t *testing.T) {
 	require.Equal(t, map[string]string{"error": "2"}, values(b, `log_lines_total{host="web-01",source="api",type="container",level="error",project="`+shop+`"}`, "level"))
 
 	// People choose what is collected.
-	require.Equal(t, m{"containers": true, "system": true}, hostList(b)["web-01"]["logs"])
+	require.Equal(t, m{"containers": true, "system": true, "files": []any{}}, hostList(b)["web-01"]["logs"])
 	b.ok("PUT", "/orgs/acme/hosts/web-01/logs", m{"containers": true, "system": false})
 	conf = h.reported(key, &agentproto.Report{HostId: "h1", Hostname: "web-01"}).GetConfig().GetLogs()
 	require.True(t, conf.GetContainers())
@@ -257,6 +259,79 @@ func TestLogsOverOTLP(t *testing.T) {
 	require.Equal(t, 200, h.request("/otlp/v1/logs", key, "application/json", raw).code)
 	h.flushLogs()
 	require.ElementsMatch(t, []string{"over grpc", "in json"}, h.messages(b, m{"name": []string{"unknown_service"}}))
+}
+
+func TestLogFiles(t *testing.T) {
+	h, b := ready(t)
+	shop := newProject(b, "Shop")
+	_, key := newAgentKey(b, "agent", shop)
+	say := func(change func(*agentproto.Report)) *agentproto.AgentConfig {
+		r := &agentproto.Report{HostId: "h1", Hostname: "web-01", Agent: &agentproto.AgentInfo{}}
+		change(r)
+		return h.reported(key, r).GetConfig()
+	}
+	host := func() m { return hostList(b)["web-01"] }
+	say(func(*agentproto.Report) {})
+	require.Equal(t, m{"state": "", "folders": []any{}, "found": []any{}, "status": []any{}}, host()["logAccess"], "the agent is too old")
+
+	const path = "/orgs/acme/hosts/web-01/logs"
+	set := func(files any) result {
+		return b.do("PUT", path, m{"containers": true, "system": true, "files": files})
+	}
+	nginx := m{"path": "/var/log/nginx/*.log", "name": "nginx"}
+	for _, bad := range []any{
+		[]m{{"path": "nginx.log", "name": "x"}}, []m{{"path": "/var/log/../../etc/shadow", "name": "x"}}, []m{{"path": "/var/log/[a", "name": "x"}}, []m{{"path": "/*/*/*/*.log", "name": "x"}},
+		[]m{{"path": "/var/log/a\nb", "name": "x"}}, []m{{"path": "/var/log/a.log", "name": " "}}, []m{nginx, nginx}, slices.Repeat([]m{nginx}, 21),
+	} {
+		set(bad).fails(422, "validation_failed")
+	}
+	require.Contains(t, set([]m{nginx, nginx}).text, "files.1.path")
+	require.Equal(t, 200, set([]m{nginx, {"path": " /srv/shop/app.log ", "name": "shop"}}).code)
+	b.ok("PUT", path, m{"containers": true, "system": false})
+	require.Len(t, host()["logs"].(m)["files"], 2, "without a list the files stay")
+
+	told := func(r *agentproto.Report) {
+		r.Agent.LogFiles, r.Agent.LogFolders, r.Agent.FoundLogs = agentproto.LogFilesOn, []string{"/var/log"}, []string{"/var/log/app.log", "bad\nname"}
+	}
+	conf := say(told)
+	require.EqualValues(t, 5, conf.GetReportIntervalS(), "a person is waiting")
+	files := conf.GetLogs().GetFiles()
+	require.Len(t, files, 2)
+	require.Equal(t, []string{"/srv/shop/app.log", "shop"}, []string{files[1].GetPath(), files[1].GetName()})
+	conf = say(func(r *agentproto.Report) {
+		told(r)
+		r.LogFiles = []*agentproto.LogFilesStatus{{Path: "/var/log/nginx/*.log", Files: 2}, {Path: "/srv/shop/app.log", Code: agentproto.LogFilesForbidden}}
+	})
+	require.EqualValues(t, 30, conf.GetReportIntervalS())
+	require.Equal(t, m{
+		"state": "on", "folders": []any{"/var/log"}, "found": []any{"/var/log/app.log"},
+		"status": []any{m{"path": "/var/log/nginx/*.log", "files": 2.0, "code": ""}, m{"path": "/srv/shop/app.log", "files": 0.0, "code": "forbidden"}},
+	}, host()["logAccess"])
+
+	// Lines of files are a source of their own.
+	ld := plog.NewLogs()
+	res := ld.ResourceLogs().AppendEmpty()
+	for name, v := range map[string]string{"kazami.source": "file", "host.id": "h1", "kazami.log.name": "nginx", "log.file.path": "/var/log/nginx/access.log"} {
+		res.Resource().Attributes().PutStr(name, v)
+	}
+	r := res.ScopeLogs().AppendEmpty().LogRecords().AppendEmpty()
+	r.SetTimestamp(pcommon.NewTimestampFromTime(h.now()))
+	usual := programs.Find("nginx").Logs.Patterns[0]
+	r.Body().SetStr(usual.Example)
+	raw, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+	require.NoError(t, err)
+	require.Equal(t, 200, h.request(agentproto.PathLogs, key, "application/x-protobuf", raw, agentproto.HeaderHost, "h1", agentproto.HeaderBatch, "F1").code)
+	h.flushLogs()
+	line := b.ok("POST", "/orgs/acme/logs/search", h.around(m{"type": []string{"file"}})).at("lines").([]any)[0].(m)
+	require.Equal(t, []any{"file", "web-01", "nginx", m{"file": "/var/log/nginx/access.log"}}, []any{line["type"], line["host"], line["name"], line["attrs"]})
+	h.deps.Ingest.WriteCounts(t.Context())
+	require.Equal(t, map[string]string{"nginx": "1"}, values(b, `log_lines_total{type="file",project="`+shop+`"}`, "service"))
+
+	// The description of nginx knows how to read this line.
+	b.ok("POST", "/orgs/acme/logs/patterns", m{"project": shop, "type": "file", "name": "nginx", "pattern": usual.Pattern})
+	require.Len(t, h.messages(b, m{"query": "status:>=500 method:GET path:/cart*"}), 1)
+	require.Empty(t, h.messages(b, m{"query": "status:<500"}))
+	require.Contains(t, b.ok("GET", "/orgs/acme/audit", nil).text, "nginx: /var/log/nginx/*.log")
 }
 
 func TestLogRights(t *testing.T) {

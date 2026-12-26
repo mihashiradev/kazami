@@ -21,6 +21,8 @@ message Report {
   AgentInfo agent = 7;
   // How the last reading of every target of AgentConfig went.
   repeated ScrapeStatus scrapes = 8;
+  // What became of every mask of LogConfig.files.
+  repeated LogFilesStatus log_files = 9;
 }
 
 message HostFacts {
@@ -89,6 +91,12 @@ message AgentInfo {
   string scrape = 8;
   // Types of programs that the agent can read here, see ScrapeTarget.type.
   repeated string types = 9;
+  // on or off: whether the agent reads files with logs for the hub. Empty if it is too old to know them.
+  string log_files = 10;
+  // Folders of the machine whose files it may read.
+  repeated string log_folders = 11;
+  // Files in these folders that look like living logs.
+  repeated string found_logs = 12;
 }
 
 message Problem {
@@ -174,6 +182,21 @@ message LogConfig {
   bool containers = 1;
   bool journal = 2;
   repeated string exclude_containers = 3;
-  // For one container, 0 means no limit.
+  // For one container or file, 0 means no limit.
   uint32 lines_per_second = 4;
+  // Always the whole list.
+  repeated LogFiles files = 5;
+}
+
+// LogFiles are text files that the agent follows.
+message LogFiles {
+  string path = 1; // may be a mask: /var/log/nginx/*.log
+  string name = 2; // of the source of their lines
+}
+
+message LogFilesStatus {
+  string path = 1;
+  uint32 files = 2; // that are read now
+  // Empty if all is well, otherwise one of the codes LogFiles… of this package.
+  string code = 3;
 }

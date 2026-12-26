@@ -26,7 +26,7 @@ const iso = (ms) => new Date(ms).toISOString()
 export function lineOf(l) {
   const { image, compose, stream, ...rest } = l.attrs
   const link =
-    l.type === 'container' ? `/hosts/${encodeURIComponent(l.host)}/containers/${encodeURIComponent(l.name)}` : l.type === 'system' ? `/hosts/${encodeURIComponent(l.host)}` : null
+    l.type === 'container' ? `/hosts/${encodeURIComponent(l.host)}/containers/${encodeURIComponent(l.name)}` : l.host && l.type !== 'service' ? `/hosts/${encodeURIComponent(l.host)}` : null
   return {
     id: l.id, at: l.time, ts: Date.parse(l.time), level: l.level, msg: l.message,
     src: { type: l.type, name: l.name, host: l.host || null, project: l.project ? projectOf(l.project) : null, projectId: l.project ?? '', image, compose, link },

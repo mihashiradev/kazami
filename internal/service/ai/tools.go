@@ -79,7 +79,7 @@ const timeHelp = `"now", "-30m", "-6h", "-7d" or "2006-01-02 15:04" in the time 
 var logFilter = obj{
 	"query": str(`Words that all have to be in the line, "a phrase", prefix*, -without or /regexp/. Empty means any line`),
 	"level": list("Only these levels", "error", "warn", "info", "debug"), "host": list("Names of hosts"),
-	"name": list("Names of containers and services; journald is the log of a system, also of its kernel"), "project": list("Short names of projects"),
+	"name": list("Names of containers, services and files; journald is the log of a system, also of its kernel"), "project": list("Short names of projects"),
 	"from": str("Start: " + timeHelp + ". An hour ago by default"), "to": str("End, now by default"),
 }
 

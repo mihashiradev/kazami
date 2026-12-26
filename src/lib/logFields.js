@@ -11,6 +11,7 @@ export const LEVEL_LABEL = {
 export const TYPES = [
   { key: 'container', label: t('logs.type.container') },
   { key: 'system', label: t('logs.type.system') },
+  { key: 'file', label: t('logs.type.file') },
   { key: 'service', label: t('logs.type.service') },
 ]
 export const BUCKETS = 60 // histogram bars

@@ -79,15 +79,20 @@ type Host struct {
 	Problems      []Problem  `json:"problems"`
 	Metrics       Metrics    `json:"metrics"`
 	Logs          Logs       `json:"logs"`
+	LogAccess     LogAccess  `json:"logAccess"`
 }
 
 // Logs tells what the agent of a host collects.
 type Logs struct {
-	Containers bool `json:"containers"`
-	System     bool `json:"system"`
+	Containers bool      `json:"containers"`
+	System     bool      `json:"system"`
+	Files      []LogFile `json:"files"`
 }
 
-func logsOf(h db.Host) Logs { return Logs{h.LogsContainers, h.LogsSystem} }
+func logsOf(h db.Host) (Logs, error) {
+	l := Logs{h.LogsContainers, h.LogsSystem, []LogFile{}}
+	return l, json.Unmarshal([]byte(h.LogFiles), &l.Files)
+}
 
 // Metrics are the present values of a host; null means that there is no fresh one.
 type Metrics struct {
@@ -113,9 +118,13 @@ type Problem struct {
 }
 
 func (s *Service) hostOf(r db.Host) (Host, error) {
+	logs, err := logsOf(r)
+	if err != nil {
+		return Host{}, err
+	}
 	h := Host{
 		ID: r.ID, Name: r.Name, Hostname: r.Hostname, Project: r.ProjectID, Online: r.Online, StatusSince: core.Millis(r.StatusSince),
-		LastSeenAt: core.Millis(r.LastReportAt), Logs: logsOf(r), LastMetricsAt: core.MillisPtr(r.LastSampleAt), FirstSeenAt: core.Millis(r.FirstSeenAt),
+		LastSeenAt: core.Millis(r.LastReportAt), Logs: logs, LogAccess: LogAccess{Folders: []string{}, Found: []string{}, Status: []LogFileStatus{}}, LastMetricsAt: core.MillisPtr(r.LastSampleAt), FirstSeenAt: core.Millis(r.FirstSeenAt),
 		BootAt: core.MillisPtr(r.BootAt), OS: r.Os, Kernel: r.Kernel, Arch: r.Arch, CPUModel: r.CpuModel, CPUCores: r.CpuCores,
 		MemoryBytes: r.MemoryBytes, AgentVersion: r.AgentVersion, DockerVersion: r.DockerVersion, InsecureTLS: r.InsecureTls, Actions: r.Actions, Scrape: r.Scrape, Programs: strings.FieldsFunc(r.Programs, func(c rune) bool { return c == ',' }),
 		Containers: Containers{Running: r.ContainersRunning, Total: r.ContainersTotal}, IPs: []string{}, Tags: []string{}, Problems: []Problem{},
@@ -123,7 +132,7 @@ func (s *Service) hostOf(r db.Host) (Host, error) {
 	if r.ProjectID == nil {
 		h.UnknownHint = r.ProjectHint
 	}
-	for raw, to := range map[string]any{r.Ips: &h.IPs, r.Tags: &h.Tags, r.Problems: &h.Problems} {
+	for raw, to := range map[string]any{r.Ips: &h.IPs, r.Tags: &h.Tags, r.Problems: &h.Problems, r.LogAccess: &h.LogAccess} {
 		if err := json.Unmarshal([]byte(raw), to); err != nil {
 			return h, err
 		}
@@ -332,35 +341,6 @@ func (s *Service) Update(ctx context.Context, who *core.Identity, m *core.Member
 		s.publish(topic, m.Org.ID, h.ProjectID)
 		s.publish(topic, m.Org.ID, in.Project)
 	}
-	return s.Get(ctx, m, h.Name)
-}
-
-// SetLogs chooses which logs the agent of a host collects. It learns that with its next report.
-func (s *Service) SetLogs(ctx context.Context, who *core.Identity, m *core.Membership, name string, want Logs) (Host, error) {
-	var h db.Host
-	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
-		if h, err = s.find(ctx, q, m, name); err != nil {
-			return err
-		}
-		diff := map[string]audit.Change{}
-		if h.LogsContainers != want.Containers {
-			diff["containers"] = audit.Change{From: h.LogsContainers, To: want.Containers}
-		}
-		if h.LogsSystem != want.System {
-			diff["system"] = audit.Change{From: h.LogsSystem, To: want.System}
-		}
-		if len(diff) == 0 {
-			return nil
-		}
-		if err := q.SetHostLogs(ctx, db.SetHostLogsParams{LogsContainers: want.Containers, LogsSystem: want.System, OrgID: m.Org.ID, ID: h.ID}); err != nil {
-			return err
-		}
-		return s.record(ctx, q, who, h, audit.HostLogs, diff)
-	})
-	if err != nil {
-		return Host{}, err
-	}
-	s.publish(live.Hosts, m.Org.ID, h.ProjectID)
 	return s.Get(ctx, m, h.Name)
 }
 

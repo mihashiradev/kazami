@@ -8,6 +8,7 @@
 // Incidents from the mocks (OOM, unhealthy, a crashed mailer, a full disk, a silent
 // agent) show up in the logs too, and the line flow follows the host CPU load.
 import { HOSTS, SOURCES } from '@/data/mock'
+import { LOG_FILES } from '@/data/hostLogsMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { hash, seeded } from '@/lib/random'
@@ -93,6 +94,23 @@ const KINDS = {
       error: () => 'kernel: ata1.00: failed command: READ FPDMA QUEUED',
     },
   },
+  nginx: {
+    rate: 6,
+    mix: { error: 0.004, warn: 0.03, debug: 0 },
+    msg: {
+      info: (r, ts) => webLine(r, pick(r, [200, 200, 200, 304, 201]), ts),
+      warn: (r, ts) => webLine(r, 404, ts),
+      error: (r, ts) => webLine(r, 502, ts),
+    },
+  },
+  backup: {
+    rate: 0.3,
+    mix: { error: 0, warn: 0.02, debug: 0 },
+    msg: {
+      info: (r) => `P00   INFO: ${pick(r, ['archive-push:async command end: completed successfully', `pushed WAL file '0000000100000${hex(r, 3).toUpperCase()}' to the archive`, `backup file /var/lib/postgresql/16/main/base/${int(r, 1, 9)}/${int(r, 16000, 99000)} (${int(r, 1, 900)}MB, ${int(r, 1, 99)}%)`])}`,
+      warn: () => 'P00   WARN: a timeline switch has occurred since the last backup, enabling delta checksum',
+    },
+  },
   service: {
     rate: 5,
     mix: { error: 0.02, warn: 0.05, debug: 0.1 },
@@ -152,6 +170,14 @@ const KINDS = {
   },
 }
 
+/** A line in the common nginx format */
+const webTime = (ts) => {
+  const [, day, month, year, time] = /^\w+, (\d+) (\w+) (\d+) ([\d:]+)/.exec(new Date(ts).toUTCString()) ?? []
+  return `${day}/${month}/${year}:${time} +0000`
+}
+const webLine = (r, status, ts) =>
+  `${ip(r)} - - [${webTime(ts)}] "${pick(r, ['GET', 'GET', 'POST'])} ${pick(r, ['/', '/catalog', '/api/cart', '/api/orders?page=2'])} HTTP/1.1" ${status} ${int(r, 180, 24000)} "https://shop.example.com/" "Mozilla/5.0"`
+
 function containerKind(c) {
   if (/postgres|pgbouncer/.test(c.name)) return 'postgres'
   if (/redis/.test(c.name)) return 'redis'
@@ -199,6 +225,13 @@ function buildSources() {
       stopMin: hostSilent[h.id] ?? null,
       incident: h.id === 'db-01' ? { kind: 'diskfull', sinceMin: 42 } : h.id === 'worker-01' ? { kind: 'oomkill', sinceMin: 18 } : null,
     })
+  }
+
+  for (const h of HOSTS) {
+    for (const f of LOG_FILES[h.id] ?? []) {
+      if (f.code) continue
+      out.push({ id: `file:${h.id}:${f.path}`, type: 'file', name: f.name, host: h.id, project: h.project, link: `/hosts/${h.id}`, kind: f.kind, stopMin: hostSilent[h.id] ?? null, incident: null, file: f.path.replace('*', 'access') })
+    }
   }
 
   // OTLP: services that send logs through collectors from "Sources"
@@ -344,12 +377,14 @@ function sliceLines(M, src, s) {
     const level = LEVELS[l]
     const make = kind.msg[level] ?? kind.msg.info
     for (let n = 0; n < M.counts[o + l]; n++) {
+      const ts = from + rnd() * M.sliceMs
       lines.push({
         id: `${src.idx}:${s}:${k++}`,
-        ts: from + rnd() * M.sliceMs,
+        ts,
         level,
-        msg: make(rnd),
+        msg: make(rnd, ts),
         src,
+        ...(src.file && { attrs: [['file', src.file]] }),
       })
     }
   }

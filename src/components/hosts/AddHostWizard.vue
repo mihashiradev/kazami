@@ -12,6 +12,7 @@ import UiCopyButton from '@/components/ui/UiCopyButton.vue'
 import UiAutoHeight from '@/components/ui/UiAutoHeight.vue'
 import UiTag from '@/components/ui/UiTag.vue'
 import { useAction } from '@/composables/useAction'
+import { foldersOf } from '@/lib/hostLogs'
 import { t } from '@/i18n'
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -49,6 +50,7 @@ const method = ref('run')
 const name = ref('')
 const picked = ref() // the project the person chose; null means no project
 const tagsText = ref('')
+const foldersText = ref('')
 const protocol = ref('grpc')
 const smart = ref(false) // the agent needs extra permissions, so only on request
 const nvidia = ref(false)
@@ -76,7 +78,7 @@ const nameError = computed(() => {
 })
 const nameValue = computed(() => name.value.trim() || (isOtlp.value ? 'my-service' : 'my-host'))
 
-const canNext = computed(() => !issuing.busy.value && (step.value === 1 ? !!name.value.trim() && !nameError.value && project.value !== undefined : true))
+const canNext = computed(() => !issuing.busy.value && (step.value === 1 ? !!name.value.trim() && !nameError.value && (isOtlp.value || !foldersError.value) && project.value !== undefined : true))
 
 /** The key is issued before showing the command, and again if the parameters changed */
 async function issueKey() {
@@ -136,6 +138,7 @@ function reset() {
   name.value = ''
   picked.value = undefined
   tagsText.value = ''
+  foldersText.value = ''
   smart.value = nvidia.value = actions.value = false
   protocol.value = api.grpcTls ? 'grpc' : 'http'
   check.value = 'idle'
@@ -147,7 +150,11 @@ function reset() {
 watch(open, (v) => (v ? reset() : stopCheck()), { immediate: true })
 onBeforeUnmount(stopCheck)
 
+const folders = computed(() => foldersOf(foldersText.value))
+const foldersError = computed(() => (folders.value.bad ? t('hosts.wizard.foldersBad', { path: folders.value.bad }) : ''))
+
 // ─── Texts to copy ───
+const foldersEnv = computed(() => folders.value.list.join(','))
 const tagsEnv = computed(() => tags.value.join(','))
 
 // SATA disks, NVMe disks and ZFS: read, but not write
@@ -162,6 +169,7 @@ const runCmd = computed(() =>
     ...(smart.value ? ['  --cap-add SYS_RAWIO --cap-add SYS_ADMIN \\', ...DISK_RULES.map((r) => `  --device-cgroup-rule '${r}' \\`), '  -e KAZAMI_SMART=true \\'] : []),
     ...(nvidia.value ? ['  --gpus all \\'] : []),
     ...(actions.value ? ['  -e KAZAMI_ACTIONS=true \\'] : []),
+    ...(foldersEnv.value ? [`  -e KAZAMI_LOGS_ALLOW=${foldersEnv.value} \\`] : []),
     '  -v /:/host:ro \\',
     '  -v /var/run/docker.sock:/var/run/docker.sock:ro \\',
     '  -v kazami-agent:/var/lib/kazami-agent \\',
@@ -202,6 +210,7 @@ const composeYaml = computed(() =>
     ...(tags.value.length ? [`      KAZAMI_TAGS: ${tagsEnv.value}`] : []),
     ...(smart.value ? ['      KAZAMI_SMART: "true"'] : []),
     ...(actions.value ? ['      KAZAMI_ACTIONS: "true"'] : []),
+    ...(foldersEnv.value ? [`      KAZAMI_LOGS_ALLOW: ${foldersEnv.value}`] : []),
     '',
     'volumes:',
     '  kazami-agent:',
@@ -381,6 +390,13 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                   <span v-if="actions" class="field__hint">{{ t('hosts.wizard.actionsHint') }}</span>
                 </div>
               </div>
+              <label v-if="!isOtlp" class="field">
+                <span class="field__label">{{ t('hosts.wizard.folders') }} <em>{{ t('hosts.wizard.optional') }}</em></span>
+                <span class="field__box">
+                  <input v-model="foldersText" class="field__input" placeholder="/srv/shop/logs, /opt/app/logs" autocomplete="off" spellcheck="false" />
+                </span>
+                <span class="field__hint" :class="{ 'is-error': foldersError }">{{ foldersError || t('hosts.wizard.foldersHint') }}</span>
+              </label>
               <p v-if="issuing.error.value" class="field__hint is-error" role="alert">{{ issuing.error.value }}</p>
             </section>
 

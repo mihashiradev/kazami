@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Logs from files
+
+- The agent reads files with logs, by a path or a mask such as `/var/log/nginx/*.log`. Choose them in the card **Logs** on the page of the host: the agent offers the files it has found and tells about every path whether it is read and why not.
+- Rotation by renaming and by copying loses no lines, and after a restart the agent goes on from the same place. Records of several lines come as one, the time is taken from the line.
+- Lines of nginx, PostgreSQL and MySQL are split into fields with ready patterns, which are also offered in the window "Fields from the line".
+- The agent reads only `/var/log`. `KAZAMI_LOGS_ALLOW` on the machine allows other folders, `off` forbids reading files. Links that lead out of an allowed folder are not followed.
+- A restart of the agent no longer repeats the last second of logs, of containers too.
+- Files are a type of source of their own in search, counts, alerts, widgets and metrics from logs.
+- Agents have to be updated before they can read files.
+
 ### Stage 15: databases and nginx
 
 - Kazami recognizes PostgreSQL, MySQL and MariaDB, Redis and Valkey, and nginx, and offers to connect their metrics on the page of the service. It shows a command that creates a user who can only read statistics, checks the access in words and draws ready-made charts.

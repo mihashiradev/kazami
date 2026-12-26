@@ -26,9 +26,9 @@ type Cond struct {
 	Words    []string `json:"words" description:"Words and phrases, any of them is enough. * is one character, 5** is 500 and 502, a separate * is any word"`
 	Without  []string `json:"without" description:"Lines with any of these are left out"`
 	Level    []string `json:"level" items.enum:"error,warn,info,debug" description:"Empty means any, as in the other filters"`
-	Type     []string `json:"type" items.enum:"container,system,service"`
+	Type     []string `json:"type" items.enum:"container,system,service,file"`
 	Host     []string `json:"host"`
-	Name     []string `json:"name" description:"Names of containers and services"`
+	Name     []string `json:"name" description:"Names of containers, services and files"`
 	WindowMs int64    `json:"windowMs" description:"The time in which the lines are counted"`
 }
 

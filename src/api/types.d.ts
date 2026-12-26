@@ -4722,7 +4722,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "container" | "system" | "service";
+                    type?: "container" | "system" | "service" | "file";
                     host?: string;
                     name?: string;
                     /** @description Of the line, empty if there is none */
@@ -5490,7 +5490,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "container" | "system" | "service";
+                    type?: "container" | "system" | "service" | "file";
                     host?: string;
                     name?: string;
                 };
@@ -9465,9 +9465,9 @@ export interface components {
             host: string[];
             /** @description Empty means any, as in the other filters */
             level: ("error" | "warn" | "info" | "debug")[];
-            /** @description Names of containers and services */
+            /** @description Names of containers, services and files */
             name: string[];
-            type: ("container" | "system" | "service")[];
+            type: ("container" | "system" | "service" | "file")[];
             /**
              * Format: int64
              * @description The time in which the lines are counted
@@ -9654,7 +9654,7 @@ export interface components {
             /** @description null for data without a project */
             project: null | string;
             /** @enum {string} */
-            type: "container" | "system" | "service";
+            type: "container" | "system" | "service" | "file";
         };
         CreateProjectIn: {
             description?: string;
@@ -10099,6 +10099,7 @@ export interface components {
             lastMetricsAt: null | string;
             /** Format: date-time */
             lastSeenAt: string;
+            logAccess: components["schemas"]["LogAccess"];
             logs: components["schemas"]["Logs"];
             /** Format: int64 */
             memoryBytes: number;
@@ -10130,6 +10131,8 @@ export interface components {
         };
         HostLogsIn: {
             containers: boolean;
+            /** @description The whole list. Without it the files stay as they are */
+            files?: components["schemas"]["LogFile"][];
             system: boolean;
         };
         HubStatus: {
@@ -10325,7 +10328,7 @@ export interface components {
             /** Format: date-time */
             time: string;
             /** @enum {string} */
-            type: "container" | "system" | "service";
+            type: "container" | "system" | "service" | "file";
         };
         Link: {
             path: string;
@@ -10337,16 +10340,28 @@ export interface components {
             /** @description Id of a service made of containers; empty if it is not known */
             service: string;
         };
+        LogAccess: {
+            /** @description Where the agent may read */
+            folders: string[];
+            /** @description Files there that look like logs */
+            found: string[];
+            /**
+             * @description off if the owner of the machine forbade to read files, empty if the agent is too old
+             * @enum {string}
+             */
+            state: "" | "on" | "off";
+            status: components["schemas"]["LogFileStatus"][];
+        };
         LogChoice: {
             host?: string[];
             level?: ("error" | "warn" | "info" | "debug")[];
-            /** @description Names of containers and services, journald for the log of a system */
+            /** @description Names of containers, services and files, journald for the log of a system */
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
             /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
             query?: string;
-            type?: ("container" | "system" | "service")[];
+            type?: ("container" | "system" | "service" | "file")[];
         };
         LogFacets: {
             host: components["schemas"]["Facet"];
@@ -10365,7 +10380,7 @@ export interface components {
             from: string;
             host?: string[];
             level?: ("error" | "warn" | "info" | "debug")[];
-            /** @description Names of containers and services, journald for the log of a system */
+            /** @description Names of containers, services and files, journald for the log of a system */
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
@@ -10376,7 +10391,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service")[];
+            type?: ("container" | "system" | "service" | "file")[];
         };
         LogField: {
             example: string;
@@ -10391,6 +10406,25 @@ export interface components {
         };
         LogFieldList: {
             items: components["schemas"]["LogField"][];
+        };
+        LogFile: {
+            /** @description Name of the source of the lines */
+            name: string;
+            /** @description Full path on the host; * and ? in it make a mask */
+            path: string;
+        };
+        LogFileStatus: {
+            /**
+             * @description Empty if all is well
+             * @enum {string}
+             */
+            code: "" | "none" | "forbidden" | "denied" | "outside" | "binary" | "too_many" | "behind" | "failed";
+            /**
+             * Format: int64
+             * @description That are read now
+             */
+            files: number;
+            path: string;
         };
         LogFunction: {
             /** @description Empty if lines are counted */
@@ -10422,7 +10456,7 @@ export interface components {
             from: string;
             host?: string[];
             level?: ("error" | "warn" | "info" | "debug")[];
-            /** @description Names of containers and services, journald for the log of a system */
+            /** @description Names of containers, services and files, journald for the log of a system */
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
@@ -10433,7 +10467,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service")[];
+            type?: ("container" | "system" | "service" | "file")[];
         };
         LogLevelIn: {
             /** @enum {string} */
@@ -10456,7 +10490,7 @@ export interface components {
             time: string;
             traceId: string;
             /** @enum {string} */
-            type: "container" | "system" | "service";
+            type: "container" | "system" | "service" | "file";
         };
         LogLineList: {
             items: components["schemas"]["LogLine"][];
@@ -10514,7 +10548,7 @@ export interface components {
             /** @description null for data without a project */
             project: null | string;
             /** @enum {string} */
-            type: "container" | "system" | "service";
+            type: "container" | "system" | "service" | "file";
         };
         LogPatternList: {
             items: components["schemas"]["LogPattern"][];
@@ -10559,7 +10593,7 @@ export interface components {
             from: string;
             host?: string[];
             level?: ("error" | "warn" | "info" | "debug")[];
-            /** @description Names of containers and services, journald for the log of a system */
+            /** @description Names of containers, services and files, journald for the log of a system */
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
@@ -10570,7 +10604,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service")[];
+            type?: ("container" | "system" | "service" | "file")[];
             /** @description The clock of the reader in minutes from UTC, so that days begin at their midnight */
             utcOffset?: number;
         };
@@ -10588,6 +10622,7 @@ export interface components {
         };
         Logs: {
             containers: boolean;
+            files: components["schemas"]["LogFile"][];
             system: boolean;
         };
         MFAState: {
@@ -11572,7 +11607,7 @@ export interface components {
             level?: ("error" | "warn" | "info" | "debug")[];
             /** @description 200 by default */
             limit?: number;
-            /** @description Names of containers and services, journald for the log of a system */
+            /** @description Names of containers, services and files, journald for the log of a system */
             name?: string[];
             /** @description Short names of projects, - for data without a project */
             project?: string[];
@@ -11583,7 +11618,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service")[];
+            type?: ("container" | "system" | "service" | "file")[];
         };
         SecretKey: {
             bits: number;

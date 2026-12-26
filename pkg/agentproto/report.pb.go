@@ -39,7 +39,9 @@ type Report struct {
 	Containers  []*Container `protobuf:"bytes,6,rep,name=containers,proto3" json:"containers,omitempty"`
 	Agent       *AgentInfo   `protobuf:"bytes,7,opt,name=agent,proto3" json:"agent,omitempty"`
 	// How the last reading of every target of AgentConfig went.
-	Scrapes       []*ScrapeStatus `protobuf:"bytes,8,rep,name=scrapes,proto3" json:"scrapes,omitempty"`
+	Scrapes []*ScrapeStatus `protobuf:"bytes,8,rep,name=scrapes,proto3" json:"scrapes,omitempty"`
+	// What became of every mask of LogConfig.files.
+	LogFiles      []*LogFilesStatus `protobuf:"bytes,9,rep,name=log_files,json=logFiles,proto3" json:"log_files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -126,6 +128,13 @@ func (x *Report) GetAgent() *AgentInfo {
 func (x *Report) GetScrapes() []*ScrapeStatus {
 	if x != nil {
 		return x.Scrapes
+	}
+	return nil
+}
+
+func (x *Report) GetLogFiles() []*LogFilesStatus {
+	if x != nil {
+		return x.LogFiles
 	}
 	return nil
 }
@@ -554,7 +563,13 @@ type AgentInfo struct {
 	// on or off: whether the agent reads targets for the hub. Empty if it is too old to know them.
 	Scrape string `protobuf:"bytes,8,opt,name=scrape,proto3" json:"scrape,omitempty"`
 	// Types of programs that the agent can read here, see ScrapeTarget.type.
-	Types         []string `protobuf:"bytes,9,rep,name=types,proto3" json:"types,omitempty"`
+	Types []string `protobuf:"bytes,9,rep,name=types,proto3" json:"types,omitempty"`
+	// on or off: whether the agent reads files with logs for the hub. Empty if it is too old to know them.
+	LogFiles string `protobuf:"bytes,10,opt,name=log_files,json=logFiles,proto3" json:"log_files,omitempty"`
+	// Folders of the machine whose files it may read.
+	LogFolders []string `protobuf:"bytes,11,rep,name=log_folders,json=logFolders,proto3" json:"log_folders,omitempty"`
+	// Files in these folders that look like living logs.
+	FoundLogs     []string `protobuf:"bytes,12,rep,name=found_logs,json=foundLogs,proto3" json:"found_logs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -648,6 +663,27 @@ func (x *AgentInfo) GetScrape() string {
 func (x *AgentInfo) GetTypes() []string {
 	if x != nil {
 		return x.Types
+	}
+	return nil
+}
+
+func (x *AgentInfo) GetLogFiles() string {
+	if x != nil {
+		return x.LogFiles
+	}
+	return ""
+}
+
+func (x *AgentInfo) GetLogFolders() []string {
+	if x != nil {
+		return x.LogFolders
+	}
+	return nil
+}
+
+func (x *AgentInfo) GetFoundLogs() []string {
+	if x != nil {
+		return x.FoundLogs
 	}
 	return nil
 }
@@ -1271,10 +1307,12 @@ type LogConfig struct {
 	Containers        bool                   `protobuf:"varint,1,opt,name=containers,proto3" json:"containers,omitempty"`
 	Journal           bool                   `protobuf:"varint,2,opt,name=journal,proto3" json:"journal,omitempty"`
 	ExcludeContainers []string               `protobuf:"bytes,3,rep,name=exclude_containers,json=excludeContainers,proto3" json:"exclude_containers,omitempty"`
-	// For one container, 0 means no limit.
+	// For one container or file, 0 means no limit.
 	LinesPerSecond uint32 `protobuf:"varint,4,opt,name=lines_per_second,json=linesPerSecond,proto3" json:"lines_per_second,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Always the whole list.
+	Files         []*LogFiles `protobuf:"bytes,5,rep,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LogConfig) Reset() {
@@ -1335,11 +1373,132 @@ func (x *LogConfig) GetLinesPerSecond() uint32 {
 	return 0
 }
 
+func (x *LogConfig) GetFiles() []*LogFiles {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+// LogFiles are text files that the agent follows.
+type LogFiles struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"` // may be a mask: /var/log/nginx/*.log
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"` // of the source of their lines
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogFiles) Reset() {
+	*x = LogFiles{}
+	mi := &file_report_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogFiles) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogFiles) ProtoMessage() {}
+
+func (x *LogFiles) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogFiles.ProtoReflect.Descriptor instead.
+func (*LogFiles) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LogFiles) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *LogFiles) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type LogFilesStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Files uint32                 `protobuf:"varint,2,opt,name=files,proto3" json:"files,omitempty"` // that are read now
+	// Empty if all is well, otherwise one of the codes LogFiles… of this package.
+	Code          string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LogFilesStatus) Reset() {
+	*x = LogFilesStatus{}
+	mi := &file_report_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LogFilesStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LogFilesStatus) ProtoMessage() {}
+
+func (x *LogFilesStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_report_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LogFilesStatus.ProtoReflect.Descriptor instead.
+func (*LogFilesStatus) Descriptor() ([]byte, []int) {
+	return file_report_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LogFilesStatus) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *LogFilesStatus) GetFiles() uint32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *LogFilesStatus) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
 var File_report_proto protoreflect.FileDescriptor
 
 const file_report_proto_rawDesc = "" +
 	"\n" +
-	"\freport.proto\x12\x0fkazami.agent.v1\"\xcd\x02\n" +
+	"\freport.proto\x12\x0fkazami.agent.v1\"\x8b\x03\n" +
 	"\x06Report\x12\x17\n" +
 	"\ahost_id\x18\x01 \x01(\tR\x06hostId\x12\x1a\n" +
 	"\bhostname\x18\x02 \x01(\tR\bhostname\x12\x12\n" +
@@ -1350,7 +1509,8 @@ const file_report_proto_rawDesc = "" +
 	"containers\x18\x06 \x03(\v2\x1a.kazami.agent.v1.ContainerR\n" +
 	"containers\x120\n" +
 	"\x05agent\x18\a \x01(\v2\x1a.kazami.agent.v1.AgentInfoR\x05agent\x127\n" +
-	"\ascrapes\x18\b \x03(\v2\x1d.kazami.agent.v1.ScrapeStatusR\ascrapes\"\xff\x01\n" +
+	"\ascrapes\x18\b \x03(\v2\x1d.kazami.agent.v1.ScrapeStatusR\ascrapes\x12<\n" +
+	"\tlog_files\x18\t \x03(\v2\x1f.kazami.agent.v1.LogFilesStatusR\blogFiles\"\xff\x01\n" +
 	"\tHostFacts\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x16\n" +
 	"\x06kernel\x18\x02 \x01(\tR\x06kernel\x12\x12\n" +
@@ -1395,7 +1555,7 @@ const file_report_proto_rawDesc = "" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +
 	"\ahost_ip\x18\x03 \x01(\tR\x06hostIp\x12\x1a\n" +
-	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xb6\x02\n" +
+	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\x93\x03\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
 	"\rstarted_at_ms\x18\x02 \x01(\x03R\vstartedAtMs\x12!\n" +
@@ -1405,7 +1565,13 @@ const file_report_proto_rawDesc = "" +
 	"\bproblems\x18\x06 \x03(\v2\x18.kazami.agent.v1.ProblemR\bproblems\x12\x18\n" +
 	"\aactions\x18\a \x01(\bR\aactions\x12\x16\n" +
 	"\x06scrape\x18\b \x01(\tR\x06scrape\x12\x14\n" +
-	"\x05types\x18\t \x03(\tR\x05types\"5\n" +
+	"\x05types\x18\t \x03(\tR\x05types\x12\x1b\n" +
+	"\tlog_files\x18\n" +
+	" \x01(\tR\blogFiles\x12\x1f\n" +
+	"\vlog_folders\x18\v \x03(\tR\n" +
+	"logFolders\x12\x1d\n" +
+	"\n" +
+	"found_logs\x18\f \x03(\tR\tfoundLogs\"5\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"v\n" +
@@ -1453,14 +1619,22 @@ const file_report_proto_rawDesc = "" +
 	"\x06Action\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fcontainer_id\x18\x02 \x01(\tR\vcontainerId\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x9e\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xcf\x01\n" +
 	"\tLogConfig\x12\x1e\n" +
 	"\n" +
 	"containers\x18\x01 \x01(\bR\n" +
 	"containers\x12\x18\n" +
 	"\ajournal\x18\x02 \x01(\bR\ajournal\x12-\n" +
 	"\x12exclude_containers\x18\x03 \x03(\tR\x11excludeContainers\x12(\n" +
-	"\x10lines_per_second\x18\x04 \x01(\rR\x0elinesPerSecondB/Z-github.com/mihashiradev/kazami/pkg/agentprotob\x06proto3"
+	"\x10lines_per_second\x18\x04 \x01(\rR\x0elinesPerSecond\x12/\n" +
+	"\x05files\x18\x05 \x03(\v2\x19.kazami.agent.v1.LogFilesR\x05files\"2\n" +
+	"\bLogFiles\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"N\n" +
+	"\x0eLogFilesStatus\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
+	"\x05files\x18\x02 \x01(\rR\x05files\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04codeB/Z-github.com/mihashiradev/kazami/pkg/agentprotob\x06proto3"
 
 var (
 	file_report_proto_rawDescOnce sync.Once
@@ -1474,7 +1648,7 @@ func file_report_proto_rawDescGZIP() []byte {
 	return file_report_proto_rawDescData
 }
 
-var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_report_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_report_proto_goTypes = []any{
 	(*Report)(nil),         // 0: kazami.agent.v1.Report
 	(*HostFacts)(nil),      // 1: kazami.agent.v1.HostFacts
@@ -1491,24 +1665,28 @@ var file_report_proto_goTypes = []any{
 	(*ActionOrders)(nil),   // 12: kazami.agent.v1.ActionOrders
 	(*Action)(nil),         // 13: kazami.agent.v1.Action
 	(*LogConfig)(nil),      // 14: kazami.agent.v1.LogConfig
+	(*LogFiles)(nil),       // 15: kazami.agent.v1.LogFiles
+	(*LogFilesStatus)(nil), // 16: kazami.agent.v1.LogFilesStatus
 }
 var file_report_proto_depIdxs = []int32{
 	1,  // 0: kazami.agent.v1.Report.facts:type_name -> kazami.agent.v1.HostFacts
 	2,  // 1: kazami.agent.v1.Report.containers:type_name -> kazami.agent.v1.Container
 	4,  // 2: kazami.agent.v1.Report.agent:type_name -> kazami.agent.v1.AgentInfo
 	9,  // 3: kazami.agent.v1.Report.scrapes:type_name -> kazami.agent.v1.ScrapeStatus
-	3,  // 4: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
-	5,  // 5: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
-	7,  // 6: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
-	14, // 7: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
-	8,  // 8: kazami.agent.v1.AgentConfig.scrapes:type_name -> kazami.agent.v1.ScrapeTarget
-	11, // 9: kazami.agent.v1.ActionPoll.done:type_name -> kazami.agent.v1.ActionResult
-	13, // 10: kazami.agent.v1.ActionOrders.actions:type_name -> kazami.agent.v1.Action
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	16, // 4: kazami.agent.v1.Report.log_files:type_name -> kazami.agent.v1.LogFilesStatus
+	3,  // 5: kazami.agent.v1.Container.ports:type_name -> kazami.agent.v1.Port
+	5,  // 6: kazami.agent.v1.AgentInfo.problems:type_name -> kazami.agent.v1.Problem
+	7,  // 7: kazami.agent.v1.ReportResponse.config:type_name -> kazami.agent.v1.AgentConfig
+	14, // 8: kazami.agent.v1.AgentConfig.logs:type_name -> kazami.agent.v1.LogConfig
+	8,  // 9: kazami.agent.v1.AgentConfig.scrapes:type_name -> kazami.agent.v1.ScrapeTarget
+	11, // 10: kazami.agent.v1.ActionPoll.done:type_name -> kazami.agent.v1.ActionResult
+	13, // 11: kazami.agent.v1.ActionOrders.actions:type_name -> kazami.agent.v1.Action
+	15, // 12: kazami.agent.v1.LogConfig.files:type_name -> kazami.agent.v1.LogFiles
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_report_proto_init() }
@@ -1522,7 +1700,7 @@ func file_report_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_report_proto_rawDesc), len(file_report_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

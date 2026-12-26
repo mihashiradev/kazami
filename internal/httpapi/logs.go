@@ -45,7 +45,7 @@ func (a *api) logFacets(ctx context.Context, c *call, in logFacetsIn) (telemetry
 
 type logSourceIn struct {
 	orgPath
-	Type string `query:"type" json:"-" enum:"container,system,service"`
+	Type string `query:"type" json:"-" enum:"container,system,service,file"`
 	Host string `query:"host" json:"-"`
 	Name string `query:"name" json:"-"`
 }

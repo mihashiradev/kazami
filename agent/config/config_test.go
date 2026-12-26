@@ -46,6 +46,21 @@ func TestScrapeAllow(t *testing.T) {
 	require.ErrorContains(t, err, "KAZAMI_SCRAPE_ALLOW")
 }
 
+func TestLogsAllow(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	for value, want := range map[string][]string{
+		"": {"/var/log"}, "/srv/shop/logs/, /opt/app/../app/log,/var/log": {"/var/log", "/srv/shop/logs", "/opt/app/log"}, "OFF": nil, "off,/srv/logs": nil, "/srv/logs,off": nil,
+	} {
+		c, err := Load(env(append(base, "LOGS_ALLOW", value)...))
+		require.NoError(t, err)
+		require.Equal(t, want, c.LogFolders, value)
+	}
+	for _, bad := range []string{"/", "/srv/..", "logs", "none"} {
+		_, err := Load(env(append(base, "LOGS_ALLOW", bad)...))
+		require.ErrorContains(t, err, "KAZAMI_LOGS_ALLOW", bad)
+	}
+}
+
 func TestLoad(t *testing.T) {
 	c, err := Load(env("HUB", "https://hub.example.com/", "TOKEN", "kz_ing_x"))
 	require.NoError(t, err)

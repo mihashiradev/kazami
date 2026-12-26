@@ -52,6 +52,7 @@ const open = ref('')
 const text = (v) => {
   if (v === null || v === undefined || v === '') return '—'
   if (typeof v === 'boolean') return t(v ? 'common.yes' : 'common.no')
+  if (Array.isArray(v) && v.every((x) => typeof x === 'string')) return v.join(', ') || '—'
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
 </script>

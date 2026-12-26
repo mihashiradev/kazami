@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { actOn, useFleet, useFleetContainers } from './fleet'
+import { useHostLogs } from './hostLogs'
 import { useServices } from './services'
 import { ALERTS } from '@/data/mock'
 import { useTelemetry } from '@/composables/useTelemetry'
@@ -32,6 +33,7 @@ export function useHostPage(id) {
     containers: computed(() => all.rows.value.filter((c) => c.host === id())),
     services: computed(() => sortServices(services.value.filter((s) => s.hosts.includes(id())))),
     alerts: computed(() => ALERTS.filter((a) => a.host === id() && a.state === 'firing')),
+    logSettings: useHostLogs(() => row.value?.host),
     manage: null,
   }
 }

@@ -7,6 +7,7 @@ import UiModal from '@/components/ui/UiModal.vue'
 import { useAction } from '@/composables/useAction'
 import { nameLabel } from '@/lib/logFields'
 import { PART_NAME, TAKEN, partsOf, patternFrom, patternProblem } from '@/lib/logPattern'
+import { readyPattern } from '@/lib/types'
 import { t } from '@/i18n'
 
 // Field pattern: parts of a line are selected with the mouse (or by tapping a word) and named, the pattern text
@@ -34,6 +35,10 @@ watch(open, (v) => v && start(), { immediate: true })
 watch(text, action.clear)
 
 const msg = computed(() => props.line.msg)
+const ready = computed(() => {
+  const found = !text.value && readyPattern(msg.value)
+  return found && !props.patterns.some((p) => p.pattern === found.pattern) ? found : null
+})
 const others = computed(() => [...new Set(props.samples.map((l) => l.msg))].filter((m) => m !== msg.value).slice(0, 50))
 const marks = computed(() => (text.value ? partsOf(text.value, msg.value) : null) ?? [])
 
@@ -160,6 +165,11 @@ async function removeOne(p) {
           <pre ref="box" class="pat__line" @pointerup="onSelect"><template v-for="s in segments" :key="s.at"><button v-if="s.kind === 'mark'" type="button" class="pat__mark" :title="t('logs.pattern.drop')" @pointerup.stop @click="drop(s.name)">{{ s.text }}<small>{{ s.name }}</small></button><mark v-else-if="s.kind === 'pick'">{{ s.text }}</mark><span v-else :data-at="s.at">{{ s.text }}</span></template></pre>
         </div>
 
+        <p v-if="ready && !pick" class="pat__ready">
+          {{ t('logs.pattern.ready', { type: ready.label }) }}
+          <UiButton size="sm" @click="text = ready.pattern">{{ t('logs.pattern.useReady') }}</UiButton>
+        </p>
+
         <div v-if="pick" class="pat__name">
           <label class="k-field">
             <span>{{ t('logs.pattern.partName') }}</span>
@@ -251,6 +261,15 @@ async function removeOne(p) {
   min-height: 0;
   padding: 6px 24px 18px;
   overflow-y: auto;
+}
+
+.pat__ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--color-slate-gray);
 }
 
 .pat__list {

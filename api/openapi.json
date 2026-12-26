@@ -5305,7 +5305,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             }
@@ -6312,7 +6313,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             }
@@ -12093,7 +12095,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Names of containers and services",
+            "description": "Names of containers, services and files",
             "items": {
               "type": "string"
             },
@@ -12104,7 +12106,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },
@@ -12669,7 +12672,8 @@
             "enum": [
               "container",
               "system",
-              "service"
+              "service",
+              "file"
             ],
             "type": "string"
           }
@@ -14115,6 +14119,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "logAccess": {
+            "$ref": "#/components/schemas/LogAccess"
+          },
           "logs": {
             "$ref": "#/components/schemas/Logs"
           },
@@ -14208,7 +14215,8 @@
           "containers",
           "problems",
           "metrics",
-          "logs"
+          "logs",
+          "logAccess"
         ],
         "type": "object"
       },
@@ -14230,6 +14238,13 @@
         "properties": {
           "containers": {
             "type": "boolean"
+          },
+          "files": {
+            "description": "The whole list. Without it the files stay as they are",
+            "items": {
+              "$ref": "#/components/schemas/LogFile"
+            },
+            "type": "array"
           },
           "system": {
             "type": "boolean"
@@ -14842,7 +14857,8 @@
             "enum": [
               "container",
               "system",
-              "service"
+              "service",
+              "file"
             ],
             "type": "string"
           }
@@ -14888,6 +14904,46 @@
         ],
         "type": "object"
       },
+      "LogAccess": {
+        "properties": {
+          "folders": {
+            "description": "Where the agent may read",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "found": {
+            "description": "Files there that look like logs",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "off if the owner of the machine forbade to read files, empty if the agent is too old",
+            "enum": [
+              "",
+              "on",
+              "off"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "items": {
+              "$ref": "#/components/schemas/LogFileStatus"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "folders",
+          "found",
+          "status"
+        ],
+        "type": "object"
+      },
       "LogChoice": {
         "properties": {
           "host": {
@@ -14909,7 +14965,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Names of containers and services, journald for the log of a system",
+            "description": "Names of containers, services and files, journald for the log of a system",
             "items": {
               "type": "string"
             },
@@ -14931,7 +14987,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },
@@ -14998,7 +15055,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Names of containers and services, journald for the log of a system",
+            "description": "Names of containers, services and files, journald for the log of a system",
             "items": {
               "type": "string"
             },
@@ -15025,7 +15082,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },
@@ -15084,6 +15142,56 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "LogFile": {
+        "properties": {
+          "name": {
+            "description": "Name of the source of the lines",
+            "type": "string"
+          },
+          "path": {
+            "description": "Full path on the host; * and ? in it make a mask",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name"
+        ],
+        "type": "object"
+      },
+      "LogFileStatus": {
+        "properties": {
+          "code": {
+            "description": "Empty if all is well",
+            "enum": [
+              "",
+              "none",
+              "forbidden",
+              "denied",
+              "outside",
+              "binary",
+              "too_many",
+              "behind",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "files": {
+            "description": "That are read now",
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "files",
+          "code"
         ],
         "type": "object"
       },
@@ -15207,7 +15315,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Names of containers and services, journald for the log of a system",
+            "description": "Names of containers, services and files, journald for the log of a system",
             "items": {
               "type": "string"
             },
@@ -15234,7 +15342,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },
@@ -15315,7 +15424,8 @@
             "enum": [
               "container",
               "system",
-              "service"
+              "service",
+              "file"
             ],
             "type": "string"
           }
@@ -15515,7 +15625,8 @@
             "enum": [
               "container",
               "system",
-              "service"
+              "service",
+              "file"
             ],
             "type": "string"
           }
@@ -15674,7 +15785,7 @@
             "type": "array"
           },
           "name": {
-            "description": "Names of containers and services, journald for the log of a system",
+            "description": "Names of containers, services and files, journald for the log of a system",
             "items": {
               "type": "string"
             },
@@ -15701,7 +15812,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },
@@ -15762,13 +15874,20 @@
           "containers": {
             "type": "boolean"
           },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/LogFile"
+            },
+            "type": "array"
+          },
           "system": {
             "type": "boolean"
           }
         },
         "required": [
           "containers",
-          "system"
+          "system",
+          "files"
         ],
         "type": "object"
       },
@@ -18997,7 +19116,7 @@
             "type": "integer"
           },
           "name": {
-            "description": "Names of containers and services, journald for the log of a system",
+            "description": "Names of containers, services and files, journald for the log of a system",
             "items": {
               "type": "string"
             },
@@ -19024,7 +19143,8 @@
               "enum": [
                 "container",
                 "system",
-                "service"
+                "service",
+                "file"
               ],
               "type": "string"
             },

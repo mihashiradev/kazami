@@ -22,14 +22,14 @@ var (
 	// {"level":"warn"}, {"severity":"ERROR"}, {"level":50}, level=info
 	field = regexp.MustCompile(`(?i)(?:"(?:level|lvl|severity|log\.level|levelname|loglevel)"\s*:\s*"?|(?:^|\s)(?:level|lvl|severity)=\s*"?)([a-z]+|\d+)`)
 	// ERROR something, [error] something, 2026-01-02 WARN something
-	word = regexp.MustCompile(`\b(?:TRACE|DEBUG|DBG|INFO|NOTICE|WARN|WARNING|WRN|ERR|ERROR|SEVERE|CRIT|CRITICAL|ALERT|EMERG|FATAL|PANIC)\b|\[(?:trace|debug|info|notice|warn|warning|error|crit|alert|emerg|fatal)\]|^(?:[Tt]race|[Dd]ebug|[Ii]nfo|[Ww]arning|[Ww]arn|[Ee]rror|[Ff]atal|[Pp]anic|panic):`)
+	word = regexp.MustCompile(`\b(?:TRACE|DEBUG|DBG|INFO|NOTICE|WARN|WARNING|WRN|ERR|ERROR|SEVERE|CRIT|CRITICAL|ALERT|EMERG|FATAL|PANIC)\b|\[(?:trace|debug|info|notice|warn|warning|error|crit|alert|emerg|fatal|Warning|Note|Error)\]|^(?:[Tt]race|[Dd]ebug|[Ii]nfo|[Ww]arning|[Ww]arn|[Ee]rror|[Ff]atal|[Pp]anic|panic):`)
 	// I0102 15:04:05 of Kubernetes, E/Tag of Android
 	letter = regexp.MustCompile(`^([TDIWEF])(?:\d{4}\s|/)`)
 )
 
 var levels = map[string]wire.Severity{
 	"trace": wire.Debug, "debug": wire.Debug, "dbg": wire.Debug, "t": wire.Debug, "d": wire.Debug, "verbose": wire.Debug,
-	"info": wire.Info, "notice": wire.Info, "i": wire.Info, "information": wire.Info, "informational": wire.Info,
+	"info": wire.Info, "notice": wire.Info, "note": wire.Info, "i": wire.Info, "information": wire.Info, "informational": wire.Info,
 	"warn": wire.Warn, "warning": wire.Warn, "wrn": wire.Warn, "w": wire.Warn,
 	"err": wire.Error, "error": wire.Error, "severe": wire.Error, "crit": wire.Error, "critical": wire.Error, "alert": wire.Error,
 	"emerg": wire.Error, "emergency": wire.Error, "fatal": wire.Error, "panic": wire.Error, "dpanic": wire.Error, "e": wire.Error, "f": wire.Error,
@@ -77,6 +77,8 @@ func goesOn(line string) bool {
 type joiner struct {
 	attrs []wire.Label
 	emit  func(wire.Record, string)
+	// more tells which lines go on with the previous one, goesOn if it is not set.
+	more func(line string) bool
 
 	open    bool
 	text    strings.Builder
@@ -90,7 +92,11 @@ type joiner struct {
 func (j *joiner) add(at time.Time, text string, partial bool, mark string) {
 	text = wire.Plain(text)
 	piece := j.open && j.partial
-	if j.open && !piece && (!goesOn(text) || at.Sub(j.last) > joinWithin) {
+	next := goesOn
+	if j.more != nil {
+		next = j.more
+	}
+	if j.open && !piece && (!next(text) || at.Sub(j.last) > joinWithin) {
 		j.flush()
 	}
 	if !j.open {

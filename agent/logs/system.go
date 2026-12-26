@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -205,58 +206,48 @@ func priority(p string) wire.Severity {
 	return wire.Info
 }
 
-// file follows a text file and notices when it is replaced by a new one.
+// syslogFile is where syslog writes.
+type syslogFile struct{ path, saved string }
+
+func (s syslogFile) open() (*os.File, error)    { return os.Open(s.path) }
+func (s syslogFile) stat() (fs.FileInfo, error) { return os.Stat(s.path) }
+
+func (s syslogFile) begin(f *os.File, info fs.FileInfo, first bool) (int64, error) {
+	saved, ok := parsePlace(s.saved)
+	switch {
+	case first && !ok:
+		return info.Size(), nil // the first time only new lines are read
+	case first && saved.fits(f, info.Size()):
+		return saved.at, nil
+	}
+	return 0, nil // it is another file already
+}
+
+// part finds nothing: syslog gives its old file another name and goes on in a new one.
+func (s syslogFile) part(place) (*os.File, fs.FileInfo) { return nil, nil }
+
+// file follows the file of syslog.
 func (c *Collector) file(ctx context.Context, path string) error {
 	key := keyFile + path
-	f, err := os.Open(path) //nolint:gosec // a log of the machine
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	at := info.Size() // the first time only new lines are read
-	if saved, err := strconv.ParseInt(c.Positions.Get(key), 10, 64); err == nil {
-		if at = saved; at > info.Size() {
-			at = 0 // it is another file already
-		}
-	}
-	c.problem(agentproto.ProblemJournal, nil)
-	resource, zone := c.systemResource(), c.zone()
-	read := func() error {
-		if _, err := f.Seek(at, io.SeekStart); err != nil {
-			return err
-		}
-		in := bufio.NewReaderSize(f, 64<<10)
-		for ctx.Err() == nil {
-			line, err := in.ReadString('\n')
-			if err != nil { // the line is not finished yet
-				return nil
-			}
-			at += int64(len(line))
-			c.batch.add(key, resource, syslogLine(strings.TrimRight(line, "\r\n"), time.Now().In(zone)), strconv.FormatInt(at, 10))
-		}
-		return nil
-	}
+	t := tail{source: syslogFile{path, c.Positions.Get(key)}}
+	defer t.close()
+	resource, zone, in := c.systemResource(), c.zone(), bufio.NewReaderSize(nil, maxRecord)
 	for {
-		if err := read(); err != nil {
+		is, err := t.poll(in, perPoll, func(line string, _ bool, mark place, _ bool, _ time.Time) bool {
+			c.batch.add(key, resource, syslogLine(line, time.Now().In(zone)), mark.String())
+			return ctx.Err() == nil
+		})
+		if err != nil {
 			return err
+		}
+		c.problem(agentproto.ProblemJournal, nil)
+		if is == more {
+			continue
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(pollFile):
-		}
-		now, err := os.Stat(path)
-		if err != nil {
-			continue // it is being replaced
-		}
-		if !os.SameFile(info, now) || now.Size() < at {
-			_ = read() // the last lines of the old file
-			c.Positions.Set(map[string]string{key: "0"})
-			return c.file(ctx, path)
 		}
 	}
 }
@@ -287,11 +278,7 @@ func syslogLine(line string, now time.Time) wire.Record {
 		if err != nil {
 			return r
 		}
-		at = at.AddDate(now.Year()-at.Year(), 0, 0)
-		if at.After(now.Add(24 * time.Hour)) { // December seen in January
-			at = at.AddDate(-1, 0, 0)
-		}
-		r.TimeNs, rest = at.UnixNano(), line[16:]
+		r.TimeNs, rest = yearOf(at, now).UnixNano(), line[16:]
 	}
 	_, rest, _ = strings.Cut(rest, " ") // the name of the machine
 	program, text, ok := strings.Cut(rest, ": ")

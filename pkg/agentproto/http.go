@@ -2,8 +2,12 @@
 package agentproto
 
 import (
+	"path"
 	"regexp"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Addresses of the hub that agents use, relative to its public address.
@@ -95,6 +99,51 @@ const (
 	TypeRedis    = "redis"
 	TypeNginx    = "nginx"
 )
+
+// Whether an agent reads files with logs, see AgentInfo.
+const (
+	LogFilesOn  = "on"
+	LogFilesOff = "off"
+)
+
+// Codes of LogFilesStatus.
+const (
+	LogFilesNone = "none" // nothing fits the mask
+	// LogFilesForbidden means that the owner of the machine has not allowed this folder.
+	LogFilesForbidden = "forbidden"
+	LogFilesDenied    = "denied"   // the system does not let the agent read it
+	LogFilesOutside   = "outside"  // a link leads out of the allowed folder
+	LogFilesBinary    = "binary"   // it is not a text
+	LogFilesTooMany   = "too_many" // only the newest files are read
+	LogFilesBehind    = "behind"   // they grow faster than they are read, a part was left out
+	LogFilesFailed    = "failed"
+)
+
+// LogFolder is the folder that every agent may read unless its owner forbids it.
+const LogFolder = "/var/log"
+
+const (
+	maxLogPath = 300
+	// Every one of them multiplies the folders that have to be looked through.
+	maxLogMasks = 3
+)
+
+// ValidLogPath checks the path of a file with a log. Every part of it may be a mask for path.Match.
+func ValidLogPath(p string) bool {
+	if len(p) > maxLogPath || !path.IsAbs(p) || path.Clean(p) != p || p == "/" || !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl) {
+		return false
+	}
+	if _, err := path.Match(p, ""); err != nil {
+		return false
+	}
+	masks := 0
+	for part := range strings.SplitSeq(p, "/") {
+		if strings.ContainsAny(part, "*?[") {
+			masks++
+		}
+	}
+	return masks <= maxLogMasks
+}
 
 // SecretFolder is where files with passwords are on a machine, see ScrapeTarget.secret_file.
 const SecretFolder = "/etc/kazami/secrets" //nolint:gosec // it is a path

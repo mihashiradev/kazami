@@ -17,6 +17,8 @@ import LinksCard from '@/components/aside/LinksCard.vue'
 import PageSplit from '@/components/aside/PageSplit.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
 import ContainersTable from '@/components/hosts/ContainersTable.vue'
+import HostLogsCard from '@/components/hosts/HostLogsCard.vue'
+import HostLogsModal from '@/components/hosts/HostLogsModal.vue'
 import HostManage from '@/components/hosts/HostManage.vue'
 import StorageCard from '@/components/hosts/StorageCard.vue'
 import TopContainers from '@/components/hosts/TopContainers.vue'
@@ -34,7 +36,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, row, points, sections, logs, storage, containers, services, alerts, manage } = useHostPage(() => route.params.id)
+const { state, failed, renamed, row, points, sections, logs, storage, containers, services, alerts, logSettings, manage } = useHostPage(() => route.params.id)
 const host = computed(() => row.value?.host)
 const project = computed(() => row.value?.project)
 // A link with the old host name opens it under the new one
@@ -128,6 +130,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('scrollend', unlock, true)
 })
 
+const logsOpen = ref(false)
+
 // The host was removed: go back to the list
 const removed = () => nextTick(() => router.push('/hosts'))
 
@@ -137,7 +141,7 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
 <template>
   <PageTopBar :title="host?.id ?? t('hosts.host.fallbackTitle')" :crumbs="crumbs">
     <Controls class="hide-sm" />
-    <HostManage v-if="host && manage" :api="manage" :project="host.project" @removed="removed" />
+    <HostManage v-if="host && manage" :api="manage" :project="host.project" @removed="removed" @logs="logsOpen = true" />
   </PageTopBar>
 
   <p v-if="failed" class="host-failed" role="alert">{{ failed }}</p>
@@ -188,11 +192,13 @@ const crumbs = [{ label: t('hosts.list.title'), to: '/hosts' }]
         <EventsCard :events="events" :empty="t('hosts.host.event.noEvents')" />
         <TopContainers v-if="containers.some((c) => c.cpuNow != null)" :containers="containers" />
         <StorageCard v-if="storage.length" :items="storage" />
+        <HostLogsCard v-if="logSettings" :host="host.id" :logs="logSettings" @edit="logsOpen = true" />
         <LinksCard v-if="near.length" :title="t('services.host.title')" :items="near" />
         <FactsCard :facts="facts" />
       </template>
     </PageSplit>
 
+    <HostLogsModal v-if="logSettings?.canEdit" v-model:open="logsOpen" :host="host.id" :logs="logSettings" />
     <SelectionBar v-if="sections.length" :points="points" :query="{ host: host.id }" />
 
     <section id="sec-containers" class="host-sec" data-sec="containers">

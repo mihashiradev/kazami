@@ -33,5 +33,18 @@
   "rules": [
     { "key": "down", "expr": "max $by (nginx_up{$filter})", "op": "<", "threshold": 1, "forS": 60, "severity": "critical" },
     { "key": "dropped", "expr": "sum $by (increase(nginx_connections_accepted{$filter}[5m]) - increase(nginx_connections_handled{$filter}[5m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" }
-  ]
+  ],
+  "logs": {
+    "folder": "/var/log/nginx",
+    "patterns": [
+      {
+        "pattern": "<ip> - <user> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<referer>\" \"<agent>\"",
+        "example": "203.0.113.7 - - [02/Jan/2026:15:04:05 +0000] \"GET /cart?id=7 HTTP/1.1\" 502 157 \"https://shop.example.com/\" \"Mozilla/5.0\""
+      },
+      {
+        "pattern": "client: <ip>, server: <server>, request: \"<method> <path> <_>\", upstream: \"<upstream>\"",
+        "example": "2026/01/02 15:04:05 [error] 29#29: *8 connect() failed (111: Connection refused) while connecting to upstream, client: 203.0.113.7, server: shop.example.com, request: \"GET /cart HTTP/1.1\", upstream: \"http://172.18.0.4:8080/cart\", host: \"shop.example.com\""
+      }
+    ]
+  }
 }

@@ -217,7 +217,9 @@ services:
       KAZAMI_TOKEN: \${KAZAMI_AGENT_TOKEN:-}
       # A server often cannot reach itself through its outer address.
       KAZAMI_HUB_CONNECT: 127.0.0.1:443
-      KAZAMI_HUB_PIN: \${KAZAMI_HUB_PIN:-}$health$control
+      KAZAMI_HUB_PIN: \${KAZAMI_HUB_PIN:-}
+      # Other folders with logs, set it in .env: KAZAMI_LOGS_ALLOW=/srv/shop/logs,/opt/app/logs
+      KAZAMI_LOGS_ALLOW: \${KAZAMI_LOGS_ALLOW:-}$health$control
     volumes:
       - /:/host:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -28,7 +28,7 @@ const (
 type LogPattern struct {
 	ID        string    `json:"id"`
 	Project   *string   `json:"project" description:"null for data without a project"`
-	Type      string    `json:"type" enum:"container,system,service"`
+	Type      string    `json:"type" enum:"container,system,service,file"`
 	Name      string    `json:"name" description:"Of the container or the service, on any host"`
 	Pattern   string    `json:"pattern"`
 	Fields    []string  `json:"fields" description:"Names of the parts"`
@@ -40,7 +40,7 @@ type LogPattern struct {
 // PatternInput is a new pattern.
 type PatternInput struct {
 	Project *string `json:"project" description:"null for data without a project"`
-	Type    string  `json:"type" enum:"container,system,service"`
+	Type    string  `json:"type" enum:"container,system,service,file"`
 	Name    string  `json:"name" maxLength:"255"`
 	Pattern string  `json:"pattern" maxLength:"1000" description:"Text of a line with named parts: <ip> - \"<method> <path>\" <status>. <_> is a part without a name"`
 }
@@ -141,7 +141,7 @@ func (s *Service) CreateLogPattern(ctx context.Context, who *core.Identity, m *c
 	if !valid.Text(in.Name, 1, maxSourceName) {
 		f.Add("name", "err.value")
 	}
-	if !slices.Contains([]string{logs.Container, logs.System, logs.Program}, in.Type) {
+	if !slices.Contains(logs.Types, in.Type) {
 		f.Add("type", "err.value")
 	}
 	if err := f.Err(); err != nil {

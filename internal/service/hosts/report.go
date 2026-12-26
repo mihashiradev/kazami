@@ -113,6 +113,11 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		row.Scrape = on
 	}
 	row.Programs = strings.Join(slices.DeleteFunc(slices.Clone(agentproto.Types), func(t string) bool { return !slices.Contains(agent.GetTypes(), t) }), ",")
+	access, err := json.Marshal(accessOf(r))
+	if err != nil {
+		return Place{}, nil, err
+	}
+	row.LogAccess = string(access)
 	if boot := facts.GetBootTimeMs(); boot > 0 {
 		row.BootAt = &boot
 	}
@@ -195,9 +200,11 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 		}
 		place.Key = from.KeyID
 		place.Host, place.Sampled = row.Name, known && old.Host.LastSampleAt != nil
-		row.StatusSince, place.Logs = now, Logs{true, true}
+		row.StatusSince, place.Logs = now, Logs{Containers: true, System: true}
 		if active {
-			place.Logs = logsOf(old.Host)
+			if place.Logs, err = logsOf(old.Host); err != nil {
+				return err
+			}
 			before = old.Host.ProjectID
 			if old.Host.Online {
 				row.StatusSince = old.Host.StatusSince
@@ -211,7 +218,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				}
 			}
 		}
-		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs || old.Host.LogAccess != row.LogAccess
 		if err := q.PutHost(ctx, row); err != nil {
 			return err
 		}
@@ -281,7 +288,10 @@ func (s *Service) Find(ctx context.Context, org, hostID string) (Place, error) {
 	if r.Host.RemovedAt != nil {
 		return Place{}, ErrRemoved
 	}
-	p := Place{Key: textOf(r.Host.IngestKeyID), Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil, Logs: logsOf(r.Host)}
+	p := Place{Key: textOf(r.Host.IngestKeyID), Host: r.Host.Name, Sampled: r.Host.LastSampleAt != nil}
+	if p.Logs, err = logsOf(r.Host); err != nil {
+		return Place{}, err
+	}
 	if r.Host.ProjectID != nil && r.StoreID != nil {
 		p.Project, p.Store = *r.Host.ProjectID, *r.StoreID
 	}
