@@ -4,10 +4,12 @@ import { X } from 'lucide-vue-next'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
+import AccessFields from '@/components/services/AccessFields.vue'
 import ScrapeFields from './ScrapeFields.vue'
 import { useSources } from '@backend/sources'
 import { useAction } from '@/composables/useAction'
 import { scrapeBody, scrapeFormOf, scrapeValid } from '@/lib/exporters'
+import { accessBody, accessOf, accessValid } from '@/lib/types'
 import { t } from '@/i18n'
 
 // Who scrapes the source and how. An address set by container labels is not changed here, only the interval.
@@ -17,18 +19,21 @@ const props = defineProps({ source: { type: Object, default: null } })
 const src = useSources()
 const { busy, error, fields, run, clear } = useAction()
 const form = ref(null)
+const typed = computed(() => !!props.source?.scrape?.type)
+const valid = computed(() => (typed.value ? accessValid(form.value) : scrapeValid(form.value)))
+const bodyOf = () => (typed.value ? accessBody(form.value, { host: props.source.via[0], container: props.source.scrape.container }) : scrapeBody(form.value))
 const labeled = computed(() => !!props.source?.scrape?.labeled)
 watch(
   open,
   (v) => {
     if (!v || !props.source?.scrape) return
     clear()
-    form.value = scrapeFormOf(props.source)
+    form.value = typed.value ? accessOf(props.source) : scrapeFormOf(props.source)
   },
   { immediate: true },
 )
 async function save() {
-  if (await run(() => src.update(props.source.id, { scrape: scrapeBody(form.value) }))) open.value = false
+  if (await run(() => src.update(props.source.id, { scrape: bodyOf() }))) open.value = false
 }
 </script>
 
@@ -40,8 +45,9 @@ async function save() {
         <button type="button" :aria-label="t('common.close')" @click="open = false"><X :size="18" /></button>
       </header>
       <div class="smodal__body">
-        <template v-if="labeled">
-          <p class="smodal__note">{{ t('sources.scrape.labeledHint') }}</p>
+        <template v-if="labeled || typed">
+          <p v-if="labeled" class="smodal__note">{{ t('sources.scrape.labeledHint') }}</p>
+          <AccessFields v-else v-model:form="form" expand :fields="fields" :saved="!!source.scrape.hasSecret" />
           <div class="k-field smodal__every">
             <span>{{ t('sources.wizard.scrapeEvery') }}</span>
             <UiSegmented
@@ -61,7 +67,7 @@ async function save() {
       </div>
       <footer>
         <UiButton variant="ghost" @click="open = false">{{ t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="busy || !scrapeValid(form)" @click="save">{{ t('common.save') }}</UiButton>
+        <UiButton variant="primary" :disabled="busy || !valid" @click="save">{{ t('common.save') }}</UiButton>
       </footer>
     </div>
   </UiModal>

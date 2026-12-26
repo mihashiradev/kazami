@@ -11,14 +11,14 @@ import { t } from '@/i18n'
 const props = defineProps({
   service: { type: Object, required: true },
   hosts: { type: Array, required: true },
-  sources: { type: Array, default: () => [] }, // [{ id, name, dot, kind }]
+  sources: { type: Array, default: () => [] }, // [{ id, name, dot, kind, cut }], cut: the link was set by a person
   canLink: { type: Boolean, default: false },
 })
 defineEmits(['containers', 'link', 'unlink'])
 
 const MAX = 4
 const containers = computed(() => props.service.containers)
-const note = (s) => (s.kind === 'typed' ? t('services.page.typedNote', { type: typeLabel(props.service) }) : t(`services.page.${s.kind}Note`))
+const note = (s) => (s.kind === 'typed' || (s.cut && s.kind === 'scrape' && props.service.type) ? t('services.page.typedNote', { type: typeLabel(props.service) }) : t(`services.page.${s.kind}Note`))
 const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.cpu)} % · ${t('hosts.chart.disk')} ${num(h.disk)} %`)
 </script>
 
@@ -55,7 +55,7 @@ const host = (h) => (h.cpu == null ? t('services.state.silent') : `CPU ${num(h.c
         <li v-if="service.origin !== 'otlp'" class="sl__plain"><Bot :size="14" /><b>{{ t('services.page.agent') }}</b><small>{{ t('services.page.agentNote') }}</small></li>
         <li v-for="s in sources" :key="s.id" class="sl__source">
           <RouterLink :to="`/settings/sources/${s.id}`"><UiStatusDot :status="s.dot" /><b>{{ s.name }}</b><small>{{ note(s) }}</small></RouterLink>
-          <button v-if="canLink && s.kind === 'otlp' && service.origin !== 'otlp'" type="button" class="sl__cut" :title="t('services.link.cut')" :aria-label="t('services.link.cut')" @click="$emit('unlink', s)"><Unlink :size="14" /></button>
+          <button v-if="canLink && s.cut" type="button" class="sl__cut" :title="t('services.link.cut')" :aria-label="t('services.link.cut')" @click="$emit('unlink', s)"><Unlink :size="14" /></button>
         </li>
       </ul>
     </div>

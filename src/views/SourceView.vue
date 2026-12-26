@@ -174,6 +174,7 @@ const connectSnippet = computed(() => {
     return { lang: 'yaml', title: t('sources.view.snippetExporter'), code: ['exporters:', `  ${exp}:`, `    endpoint: ${grpc ? HUB.value.otlpGrpc : HUB.value.otlpHttp}`, '    headers:', `      Authorization: Bearer ${token}`].join('\n') }
   }
   if (x.kind === 'remote_write') return { lang: 'yaml', title: 'prometheus.yml', code: ['remote_write:', `  - url: ${HUB.value.remoteWrite}`, '    authorization:', `      credentials: ${token}`].join('\n') }
+  if (x.scrape?.type) return null // the agent reads the program itself: another Prometheus has no use for this address
   if (x.kind === 'scrape') {
     return {
       lang: 'yaml',
@@ -413,6 +414,10 @@ async function drop() {
           </template>
           <dt>{{ t('sources.view.address') }}</dt>
           <dd class="is-mono">{{ s.scrape.url }}</dd>
+          <template v-if="s.scrape.type && s.scrape.auth !== 'none'">
+            <dt>{{ t('sources.scrape.auth') }}</dt>
+            <dd>{{ [s.scrape.username, s.scrape.secretFile ? t('sources.view.secretFile', { path: `/etc/kazami/secrets/${s.scrape.secretFile}` }) : t('sources.view.secretHub'), s.scrape.tls && 'TLS'].filter(Boolean).join(' · ') }}</dd>
+          </template>
           <template v-if="s.scrape.params">
             <dt>{{ t('sources.view.params') }}</dt>
             <dd class="is-mono">{{ s.scrape.params }}</dd>

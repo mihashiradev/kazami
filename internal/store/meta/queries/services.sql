@@ -12,10 +12,21 @@ DELETE FROM joined_services WHERE org_id = ? AND project_id IS ? AND name = ?;
 SELECT * FROM sources WHERE org_id = ? AND kind = 'otlp' AND project_id IS NOT NULL AND rejected_at IS NULL ORDER BY created_at, id;
 
 -- name: ListServiceTargets :many
--- Targets that agents read from containers.
-SELECT sources.id, sources.name, sources.project_id, scrape_targets.host_id, scrape_targets.container FROM scrape_targets
+-- Targets of containers, and programs of hosts without a container. A person may say that the metrics
+-- of a target are about another service: an exporter has a container of its own.
+SELECT sqlc.embed(sources), sqlc.embed(scrape_targets) FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
-WHERE scrape_targets.org_id = ? AND scrape_targets.host_id IS NOT NULL AND scrape_targets.container <> '' ORDER BY sources.created_at, sources.id;
+WHERE scrape_targets.org_id = ? AND sources.rejected_at IS NULL AND (scrape_targets.container <> '' OR scrape_targets.type <> '' OR sources.linked = 1)
+ORDER BY sources.created_at, sources.id;
+
+-- name: ListServiceTypes :many
+SELECT project_id, name, type FROM service_types WHERE org_id = ?;
+
+-- name: ClearServiceType :exec
+DELETE FROM service_types WHERE org_id = ? AND project_id IS ? AND name = ?;
+
+-- name: AddServiceType :exec
+INSERT INTO service_types (org_id, project_id, name, type) VALUES (?, ?, ?, ?);
 
 -- name: FindDockerContainer :one
 -- A container by the beginning of its id, on the hosts of a project.

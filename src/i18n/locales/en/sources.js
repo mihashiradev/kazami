@@ -135,6 +135,8 @@ export default {
   },
 
   view: {
+    secretFile: 'password in the file {path}',
+    secretHub: 'Kazami keeps the password',
     notFound: 'Source not found',
     notFoundText: 'It may have been rejected or deleted.',
     allSources: 'All sources',
@@ -331,6 +333,16 @@ export default {
     too_many: 'The answer has more than {detail} series',
     failed: 'The connection broke',
     host: 'The host that scraped this target was removed. Choose another one',
+    password: 'The user name {user} or the password is wrong',
+    grant: 'The user {user} may not read statistics',
+    denied: 'The database does not let this user in from the address of the agent',
+    database: 'There is no such database',
+    full: 'The database has no free connections left',
+    secret: 'The agent cannot read the password file /etc/kazami/secrets/{file}',
+    exporter: 'The exporter on the host does not respond: see the log of the agent',
+    exporterMissing: 'The agent on the host has no exporter for this program',
+    exporterKernel: 'The kernel of the host is too old to run the exporter safely: 5.13 or newer is needed',
+    notStatus: 'This is not a stub_status page: check the path',
   },
   polledBy: 'Polled by the agent on {hosts}',
   help: {

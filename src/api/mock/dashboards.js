@@ -16,6 +16,7 @@ import { unitOf } from '@/lib/promql/format'
 import { PromqlError, parse } from '@/lib/promql/parse'
 import { t } from '@/i18n'
 import { countChoice, countedProject } from './logCounts'
+import { typeAnswer } from './services'
 
 // The same dashboards as in hub/dashboards.js, on demo data: stored in this browser's localStorage
 const KEY = amountKey('kazami:dashboards:v1')
@@ -130,6 +131,12 @@ function run(widget, tel, vars) {
   const answers = []
   const queries = widgetQueries(widget).map((q) => ({ ...q, resolved: substitute(q.expr, vars) }))
   for (const [k, q] of queries.entries()) {
+    const own = typeAnswer(q.resolved)
+    if (own) {
+      const { points, step } = tel.period.value
+      answers.push({ times: Array.from({ length: points }, (_, i) => tel.timeAt(0) + i * step * 60_000), unit: 'none', legend: q.legend, series: [{ labels: {}, values: own }] })
+      continue
+    }
     try {
       const ast = parse(q.resolved)
       const res = evaluate(ast, store)

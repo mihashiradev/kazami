@@ -18,6 +18,7 @@ import (
 
 	"github.com/mihashiradev/kazami/agent"
 	"github.com/mihashiradev/kazami/agent/config"
+	"github.com/mihashiradev/kazami/agent/exporter"
 	"github.com/mihashiradev/kazami/internal/version"
 )
 
@@ -49,6 +50,8 @@ The agent is set up by environment variables:
   KAZAMI_ACTIONS    true lets people start, stop and restart containers from the hub
   KAZAMI_SCRAPE_ALLOW  networks outside of this machine whose /metrics the hub may ask the agent
                        to read, for example 10.0.5.0/24; off forbids to read anything at all
+  KAZAMI_EXPORTER_POSTGRES, KAZAMI_EXPORTER_MYSQL, KAZAMI_EXPORTER_REDIS
+                       paths of your own exporters instead of those that come with the agent
   KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL
 `
 
@@ -62,6 +65,9 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	case len(args) == 1 && (args[0] == "help" || args[0] == "--help" || args[0] == "-h"):
 		_, _ = io.WriteString(stdout, usage)
 		return exitOK
+	case len(args) > 0 && args[0] == exporter.GuardCommand: // the agent starts itself so, see the package
+		_, _ = fmt.Fprintln(stderr, exporter.Guard(args[1:]))
+		return exitError
 	case len(args) > 0:
 		_, _ = fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
 		return exitUsage

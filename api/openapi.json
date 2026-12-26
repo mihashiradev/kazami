@@ -2565,6 +2565,65 @@
         ]
       }
     },
+    "/orgs/{org}/alert-rules/templates": {
+      "put": {
+        "tags": [
+          "alerts"
+        ],
+        "summary": "Turn on or off the ready rules of a type of programs in a project",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "description": "Short name of the organization",
+            "required": true,
+            "schema": {
+              "description": "Short name of the organization",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateRulesIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "token": []
+          }
+        ]
+      }
+    },
     "/orgs/{org}/alert-rules/{id}": {
       "put": {
         "tags": [
@@ -8392,7 +8451,7 @@
         "tags": [
           "hosts"
         ],
-        "summary": "Join the services with the same name on the hosts of a project, or split them again",
+        "summary": "Join the services with the same name on the hosts of a project or split them again, or tell what the program is",
         "parameters": [
           {
             "name": "org",
@@ -8417,7 +8476,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinIn"
+                "$ref": "#/components/schemas/ChangeServiceIn"
               }
             }
           }
@@ -10352,7 +10411,7 @@
         "tags": [
           "sources"
         ],
-        "summary": "Tell which service a program that sends its data itself is",
+        "summary": "Tell which service a program that sends its data itself is, or which one the metrics of an exporter are about",
         "parameters": [
           {
             "name": "org",
@@ -11659,6 +11718,33 @@
           "current",
           "next"
         ],
+        "type": "object"
+      },
+      "ChangeServiceIn": {
+        "properties": {
+          "joined": {
+            "description": "One service for all hosts of the project, or one for every host",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "type": {
+            "description": "What the program is; auto forgets the choice of a person. For all services with this name in the project",
+            "enum": [
+              "auto",
+              "none",
+              "postgres",
+              "mysql",
+              "redis",
+              "nginx"
+            ],
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
         "type": "object"
       },
       "Channel": {
@@ -14055,6 +14141,13 @@
             },
             "type": "array"
           },
+          "programs": {
+            "description": "Types of programs that the agent can read here without an exporter",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "project": {
             "type": [
               "null",
@@ -14110,6 +14203,7 @@
           "dockerVersion",
           "insecureTls",
           "actions",
+          "programs",
           "scrape",
           "containers",
           "problems",
@@ -14572,18 +14666,6 @@
         ],
         "type": "object"
       },
-      "JoinIn": {
-        "properties": {
-          "joined": {
-            "description": "One service for all hosts of the project, or one for every host",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "joined"
-        ],
-        "type": "object"
-      },
       "Key": {
         "properties": {
           "createdAt": {
@@ -14797,7 +14879,7 @@
       "LinkSourceIn": {
         "properties": {
           "service": {
-            "description": "Id of a service made of containers; empty if the containers of the program are not known",
+            "description": "Id of a service made of containers; empty if it is not known",
             "type": "string"
           }
         },
@@ -17102,11 +17184,19 @@
           "name": {
             "type": "string"
           },
+          "numbers": {
+            "description": "The main numbers of a program of a known type; the list of services has only the first two",
+            "items": {
+              "$ref": "#/components/schemas/ProgramNumber"
+            },
+            "type": "array"
+          },
           "origin": {
-            "description": "otlp is a program that sends its data itself, and nobody knows its containers",
+            "description": "otlp is a program that sends its data itself, and nobody knows its containers; program works on a host without a container and was added by hand",
             "enum": [
               "container",
-              "otlp"
+              "otlp",
+              "program"
             ],
             "type": "string"
           },
@@ -17160,6 +17250,21 @@
           "twins": {
             "description": "How many other services of the project have the same name and stack on other hosts",
             "type": "integer"
+          },
+          "type": {
+            "description": "What the program is, if Kazami knows it: by the choice of a person, the label kazami.type or the image",
+            "enum": [
+              "",
+              "postgres",
+              "mysql",
+              "redis",
+              "nginx"
+            ],
+            "type": "string"
+          },
+          "typeChosen": {
+            "description": "A person has chosen the type or told that there is none",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17171,6 +17276,8 @@
           "swarm",
           "joined",
           "twins",
+          "type",
+          "typeChosen",
           "state",
           "hosts",
           "containers",
@@ -17181,7 +17288,8 @@
           "sources",
           "restarts",
           "metrics",
-          "requests"
+          "requests",
+          "numbers"
         ],
         "type": "object"
       },
@@ -17263,6 +17371,32 @@
         ],
         "type": "object"
       },
+      "ProgramNumber": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "max": {
+            "description": "The limit, null if there is none",
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "max"
+        ],
+        "type": "object"
+      },
       "ProgramPart": {
         "properties": {
           "host": {
@@ -17280,6 +17414,14 @@
       },
       "ProgramSource": {
         "properties": {
+          "code": {
+            "description": "Why the last reading failed, as in the source",
+            "type": "string"
+          },
+          "host": {
+            "description": "Whose agent reads it, empty for the hub",
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -17294,11 +17436,33 @@
             ],
             "type": "string"
           },
+          "lastAt": {
+            "description": "The last reading, for scrape",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "name": {
             "type": "string"
           },
+          "paused": {
+            "type": "boolean"
+          },
           "service": {
             "description": "The name of the program in logs, for otlp",
+            "type": "string"
+          },
+          "type": {
+            "description": "The agent reads the program itself; empty for an address with metrics",
+            "enum": [
+              "",
+              "postgres",
+              "mysql",
+              "redis",
+              "nginx"
+            ],
             "type": "string"
           }
         },
@@ -17307,7 +17471,12 @@
           "name",
           "kind",
           "job",
-          "service"
+          "service",
+          "type",
+          "host",
+          "lastAt",
+          "code",
+          "paused"
         ],
         "type": "object"
       },
@@ -18171,6 +18340,10 @@
             "maxLength": 500,
             "type": "string"
           },
+          "template": {
+            "description": "A ready rule for a type of programs, like postgres/down; there is one for a project",
+            "type": "string"
+          },
           "threshold": {
             "description": "For a rule on logs, how many lines of one source are an alert",
             "format": "double",
@@ -18193,6 +18366,7 @@
           "labels",
           "enabled",
           "id",
+          "template",
           "builtIn",
           "createdBy",
           "createdAt",
@@ -18612,7 +18786,14 @@
               "too_big",
               "too_many",
               "failed",
-              "host"
+              "host",
+              "password",
+              "grant",
+              "denied",
+              "database",
+              "full",
+              "secret",
+              "exporter"
             ],
             "type": "string"
           },
@@ -18628,12 +18809,31 @@
             "format": "int64",
             "type": "integer"
           },
+          "secretFile": {
+            "description": "Name of a file with the password in /etc/kazami/secrets of the host",
+            "type": "string"
+          },
           "secretLast4": {
             "type": "string"
           },
           "timeoutS": {
             "format": "int64",
             "type": "integer"
+          },
+          "tls": {
+            "description": "For a database: encrypt the connection",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "What the agent reads without an exporter; empty for an address with metrics",
+            "enum": [
+              "",
+              "postgres",
+              "mysql",
+              "redis",
+              "nginx"
+            ],
+            "type": "string"
           },
           "url": {
             "type": "string"
@@ -18651,6 +18851,9 @@
           "timeoutS",
           "auth",
           "username",
+          "type",
+          "tls",
+          "secretFile",
           "hasSecret",
           "secretLast4",
           "lastAt",
@@ -18692,10 +18895,29 @@
             "description": "Password or token; without a value the saved one stays",
             "type": "string"
           },
+          "secretFile": {
+            "description": "Name of a file in /etc/kazami/secrets of the host with the password, instead of secret",
+            "type": "string"
+          },
           "timeoutS": {
             "description": "10 seconds by default, no longer than the interval",
             "format": "int64",
             "type": "integer"
+          },
+          "tls": {
+            "description": "Encrypt the connection to a database, its certificate is not checked",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "The url is then like postgres://127.0.0.1:5432/database, mysql://…, redis://… or an address of stub_status. Only with a host",
+            "enum": [
+              "",
+              "postgres",
+              "mysql",
+              "redis",
+              "nginx"
+            ],
+            "type": "string"
           },
           "url": {
             "type": "string"
@@ -20375,6 +20597,33 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "TemplateRulesIn": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "project": {
+            "description": "The rules see only the data of this project; null means the whole organization",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "templates": {
+            "description": "Names like postgres/down: a type and a rule of its description",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "templates",
+          "enabled"
         ],
         "type": "object"
       },

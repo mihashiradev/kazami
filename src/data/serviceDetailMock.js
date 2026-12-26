@@ -3,14 +3,15 @@
 import { foldLines } from '@/lib/logLines'
 import { LOG_SOURCES, logMatrix, scanLogs } from '@/lib/logStore'
 import { add, containerLanes, logsLane, stackOf, stateParts } from '@/lib/lanes'
+import { typeLabel } from '@/lib/services'
 import { before, containerCharts, containerEvents, fine, logBars, troubleOf } from './laneMock'
 import { t } from '@/i18n'
 
 // ——— Lanes ———
 
 /** Ready-made charts of the type */
-function typedLanes(s) {
-  return s.charts.map((c) => {
+function typedLanes(s, charts) {
+  return charts.map((c) => {
     const main = s.main.find((m) => m.key === c.of)
     const series = c.series.map((x) => ({ name: x.name, values: fine(x.values, `${c.id}${x.name}`) }))
     return {
@@ -18,7 +19,6 @@ function typedLanes(s) {
       series,
       prev: c.compare ? before(c.stacked ? add(series.map((x) => x.values)) : series[0].values, c.id) : null,
       level: main?.level ?? 'ok',
-      sub: main?.ratio != null && c.threshold ? main.sub : '',
     }
   })
 }
@@ -56,11 +56,12 @@ function resourceLanes(s, tel) {
 
 const logsOf = (s) => (x) => (s.origin === 'otlp' ? x.id === `svc:${s.name}` : s.containers.some((c) => x.id === `ctr:${c.id}`) || x.id === `svc:${s.told?.name}`)
 
-export function lanesOf(s, tel, typedTitle) {
+export function lanesOf(s, tel) {
   const resources = resourceLanes(s, tel)
   const logs = logBars(tel, logsOf(s))
   return [
-    { key: 'typed', title: typedTitle, lanes: typedLanes(s) },
+    { key: 'requests', title: t('services.page.requests'), lanes: typedLanes(s, s.asked) },
+    { key: 'typed', title: s.type ? t('services.page.typed', { type: typeLabel(s) }) : '', lanes: typedLanes(s, s.own) },
     {
       key: 'resources',
       title: t('services.page.resources'),

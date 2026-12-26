@@ -31,6 +31,7 @@ sql:
           - { column: "containers.locked", go_type: bool }
           - { column: "containers.stopped", go_type: bool }
           - { column: "scrape_targets.labeled", go_type: bool }
+          - { column: "scrape_targets.tls", go_type: bool }
           - { column: "channels.send_resolved", go_type: bool }
           - { column: "routes.continues", go_type: bool }
           - { column: "routes.is_default", go_type: bool }

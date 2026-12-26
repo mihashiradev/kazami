@@ -1,0 +1,50 @@
+{
+  "id": "mysql",
+  "label": "MySQL",
+  "kind": "data",
+  "scheme": "mysql",
+  "port": 3306,
+  "images": ["mysql", "mysql-server", "mariadb", "percona", "percona-server"],
+  "up": "mysql_up",
+  "numbers": [
+    { "key": "conn", "label": "connections", "expr": "sum $by (mysql_global_status_threads_connected{$filter})", "max": "sum $by (mysql_global_variables_max_connections{$filter})", "format": "count", "levels": [0.75, 0.9] },
+    { "key": "qps", "label": "queries", "expr": "sum $by (rate(mysql_global_status_questions{$filter}[$window]))", "format": "rate", "sub": "nowSub" },
+    { "key": "hit", "label": "cacheMain", "expr": "100 * (1 - sum $by (rate(mysql_global_status_innodb_buffer_pool_reads{$filter}[$window])) / (sum $by (rate(mysql_global_status_innodb_buffer_pool_read_requests{$filter}[$window])) > 0))", "format": "percent", "sub": "cacheSub" },
+    { "key": "slow", "label": "slowQueries", "expr": "sum $by (rate(mysql_global_status_slow_queries{$filter}[$window]))", "format": "rate", "sub": "nowSub" }
+  ],
+  "charts": [
+    {
+      "id": "connections", "of": "conn", "unit": "none", "limit": "sum $by (mysql_global_variables_max_connections{$filter})",
+      "series": [
+        { "name": "open", "expr": "sum $by (mysql_global_status_threads_connected{$filter})" },
+        { "name": "active", "expr": "sum $by (mysql_global_status_threads_running{$filter})" }
+      ]
+    },
+    {
+      "id": "queries", "of": "qps", "unit": "per_sec", "compare": true,
+      "series": [
+        { "name": "allQueries", "expr": "sum $by (rate(mysql_global_status_questions{$filter}[$window]))" },
+        { "name": "read", "expr": "sum $by (rate(mysql_global_status_commands_total{command=\"select\",$filter}[$window]))" },
+        { "name": "written", "expr": "sum $by (rate(mysql_global_status_commands_total{command=~\"(insert|update|delete|replace)(_select|_multi)?\",$filter}[$window]))" }
+      ]
+    },
+    {
+      "id": "cacheHit", "of": "hit", "unit": "percent", "min": 90, "max": 100,
+      "series": [{ "name": "fromCache", "expr": "100 * (1 - sum $by (rate(mysql_global_status_innodb_buffer_pool_reads{$filter}[$window])) / (sum $by (rate(mysql_global_status_innodb_buffer_pool_read_requests{$filter}[$window])) > 0))" }]
+    },
+    { "id": "slowQueries", "of": "slow", "unit": "per_sec", "kind": "bars", "series": [{ "name": "slowQueries", "expr": "sum $by (rate(mysql_global_status_slow_queries{$filter}[$window]))" }] },
+    {
+      "id": "traffic", "unit": "bytes_rate", "kind": "mirror",
+      "series": [
+        { "name": "in", "expr": "sum $by (rate(mysql_global_status_bytes_received{$filter}[$window]))" },
+        { "name": "sent", "expr": "sum $by (rate(mysql_global_status_bytes_sent{$filter}[$window]))" }
+      ]
+    }
+  ],
+  "rules": [
+    { "key": "down", "expr": "max $by (mysql_up{$filter})", "op": "<", "threshold": 1, "forS": 60, "severity": "critical" },
+    { "key": "connections", "expr": "sum $by (mysql_global_status_threads_connected{$filter}) / (sum $by (mysql_global_variables_max_connections{$filter}) > 0) * 100", "op": ">", "threshold": 80, "forS": 300, "severity": "warning" },
+    { "key": "slow", "expr": "sum $by (rate(mysql_global_status_slow_queries{$filter}[5m]))", "op": ">", "threshold": 1, "forS": 300, "severity": "warning" },
+    { "key": "cacheLow", "expr": "100 * (1 - sum $by (rate(mysql_global_status_innodb_buffer_pool_reads{$filter}[10m])) / (sum $by (rate(mysql_global_status_innodb_buffer_pool_read_requests{$filter}[10m])) > 100))", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" }
+  ]
+}

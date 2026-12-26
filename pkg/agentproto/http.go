@@ -1,7 +1,10 @@
 // Package agentproto is what the agent and the hub agree on: messages, addresses and headers.
 package agentproto
 
-import "time"
+import (
+	"regexp"
+	"time"
+)
 
 // Addresses of the hub that agents use, relative to its public address.
 const (
@@ -72,7 +75,37 @@ const (
 	ScrapeTooBig    = "too_big"
 	ScrapeTooMany   = "too_many" // series
 	ScrapeFailed    = "failed"
+
+	// These are only for programs with a type.
+
+	ScrapePassword = "password"
+	ScrapeGrant    = "grant"    // the user may not read statistics; a part of the metrics may still come
+	ScrapeDenied   = "denied"   // the database does not let anybody in from the machine
+	ScrapeDatabase = "database" // there is no such database
+	ScrapeFull     = "full"     // no free connections
+	ScrapeSecret   = "secret"   // the file with the password cannot be read
+	// ScrapeExporter means that the exporter does not work. The detail is kernel, missing or empty.
+	ScrapeExporter = "exporter"
 )
+
+// Types of programs that an agent knows how to read, see ScrapeTarget.
+const (
+	TypePostgres = "postgres"
+	TypeMySQL    = "mysql"
+	TypeRedis    = "redis"
+	TypeNginx    = "nginx"
+)
+
+// SecretFolder is where files with passwords are on a machine, see ScrapeTarget.secret_file.
+const SecretFolder = "/etc/kazami/secrets" //nolint:gosec // it is a path
+
+var secretFile = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+
+// ValidSecretFile checks the name of a file with a password.
+func ValidSecretFile(name string) bool { return secretFile.MatchString(name) }
+
+// Types lists them all.
+var Types = []string{TypePostgres, TypeMySQL, TypeRedis, TypeNginx}
 
 // ServiceSeparator joins the project and the service in ScrapeTarget.container. Names of
 // containers cannot have it.

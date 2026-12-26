@@ -47,11 +47,18 @@ type Config struct {
 	// networks.
 	Scrape bool
 	Allow  []netip.Prefix
+	// Exporters are the programs that read databases, by the type of a database. A program that is not
+	// there is left out.
+	Exporters map[string]string
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
 }
 
-const maxBufferMB = 1 << 20
+const (
+	maxBufferMB = 1 << 20
+	exporters   = "/usr/local/lib/kazami-agent" // where the image and the archive of a release have them
+	maxSecret   = 4 << 10
+)
 
 // Load reads the environment and reports all problems at once.
 func Load(getenv func(string) string) (Config, error) {
@@ -118,6 +125,21 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.Actions, err = strconv.ParseBool(get("ACTIONS", "false")); err != nil {
 		bad("ACTIONS", "must be true or false")
 	}
+	c.Exporters = map[string]string{}
+	for kind, file := range map[string]string{agentproto.TypePostgres: "postgres_exporter", agentproto.TypeMySQL: "mysqld_exporter", agentproto.TypeRedis: "redis_exporter"} {
+		name := "EXPORTER_" + strings.ToUpper(kind)
+		path := get(name, "")
+		if own := path != ""; !own {
+			path = filepath.Join(exporters, file)
+		} else if !filepath.IsAbs(path) {
+			bad(name, "must be a full path of a program")
+		} else if _, err := os.Stat(path); err != nil {
+			bad(name, "is a program that is not there: %s", path)
+		}
+		if _, err := os.Stat(path); err == nil {
+			c.Exporters[kind] = path
+		}
+	}
 	c.Scrape = true
 	for one := range strings.SplitSeq(get("SCRAPE_ALLOW", ""), ",") {
 		switch one = strings.TrimSpace(one); strings.ToLower(one) {
@@ -154,6 +176,28 @@ func defaultRoot() string {
 		return "/host"
 	}
 	return "/"
+}
+
+// Secret reads a password from a file of one folder of the machine. Only its owner puts files there,
+// so the hub cannot ask for any other file.
+func (c Config) Secret(name string) (string, error) {
+	if !agentproto.ValidSecretFile(name) {
+		return "", errors.New("not a name of a file")
+	}
+	root, err := os.OpenRoot(c.OnHost(agentproto.SecretFolder))
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = root.Close() }()
+	info, err := root.Stat(name)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxSecret {
+		return "", fmt.Errorf("%s is not a small file", name)
+	}
+	raw, err := root.ReadFile(name)
+	return strings.TrimRight(string(raw), "\r\n"), err
 }
 
 // OnHost returns the path of a file of the machine.

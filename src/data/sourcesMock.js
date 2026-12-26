@@ -19,30 +19,31 @@ const byAgent = (via, version, url, families, more = {}) => ({
 
 // Details by source id
 export const SOURCE_DETAILS = {
-  'postgres-db-01': byAgent(['db-01'], 'postgres_exporter 0.21.1', 'http://127.0.0.1:9187/probe', [
+  'postgres-db-01': byAgent(['db-01'], 'postgres_exporter 0.21.1', 'postgres://127.0.0.1:5432', [
     f('pg_stat_activity_count', 'gauge', 84, t('sources.help.pgActivity'), ['datname', 'state', 'usename']),
     f('pg_stat_database_xact_commit', 'counter', 6, t('sources.help.pgCommits'), ['datname']),
     f('pg_stat_database_blks_hit', 'counter', 6, t('sources.help.pgHits'), ['datname']),
     f('pg_database_size_bytes', 'gauge', 6, t('sources.help.pgSize'), ['datname']),
     f('pg_locks_count', 'gauge', 54, t('sources.help.pgLocks'), ['datname', 'mode']),
-  ]),
-  'redis-cache-01': byAgent(['cache-01'], 'redis_exporter 1.100.0', 'http://127.0.0.1:9121/scrape', [
+  ], { type: 'postgres', auth: 'basic', username: 'kazami', hasSecret: true }),
+  'redis-cache-01': byAgent(['cache-01'], 'redis_exporter 1.100.0', 'redis://127.0.0.1:6379', [
     f('redis_memory_used_bytes', 'gauge', 1, t('sources.help.redisMemory')),
     f('redis_commands_processed_total', 'counter', 1, t('sources.help.redisCommands')),
     f('redis_keyspace_hits_total', 'counter', 1, t('sources.help.redisHits')),
     f('redis_evicted_keys_total', 'counter', 1, t('sources.help.redisEvicted')),
-  ]),
-  'nginx-prod': byAgent(['web-01', 'web-02', 'api-01', 'worker-01'], 'nginx stub_status', 'http://127.0.0.1:8080/stub_status', [
-    f('nginx_http_requests_total', 'counter', 64, t('sources.help.nginxRequests'), ['host', 'status']),
-    f('nginx_connections_active', 'gauge', 4, t('sources.help.nginxActive'), ['host']),
-    f('nginx_request_duration_seconds', 'histogram', 176, t('sources.help.nginxDuration'), ['host', 'le']),
-  ]),
-  'mysql-web-02': byAgent(['web-02'], 'mysqld_exporter 0.21.0', 'http://127.0.0.1:9104/probe', [
+  ], { type: 'redis', auth: 'basic', username: 'kazami', hasSecret: true }),
+  'nginx-prod': byAgent(['web-01', 'web-02', 'api-01', 'worker-01'], 'nginx stub_status', 'http://nginx:8089/kazami_status', [
+    f('nginx_http_requests_total', 'counter', 4, t('sources.help.nginxRequests')),
+    f('nginx_connections_active', 'gauge', 4, t('sources.help.nginxActive')),
+    f('nginx_connections_waiting', 'gauge', 4, t('sources.help.nginxActive')),
+    f('nginx_connections_accepted', 'counter', 4, t('sources.help.nginxActive')),
+  ], { type: 'nginx', container: 'proxy/nginx' }),
+  'mysql-web-02': byAgent(['web-02'], 'mysqld_exporter 0.21.0', 'mysql://127.0.0.1:3306', [
     f('mysql_global_status_threads_connected', 'gauge', 1, t('sources.help.mysqlThreads')),
     f('mysql_global_status_queries', 'counter', 1, t('sources.help.mysqlQueries')),
     f('mysql_global_status_slow_queries', 'counter', 1, t('sources.help.mysqlSlow')),
     f('mysql_global_status_innodb_buffer_pool_reads', 'counter', 1, t('sources.help.mysqlPool')),
-  ]),
+  ], { type: 'mysql', auth: 'basic', username: 'kazami', hasSecret: true }),
   // Caddy serves metrics itself: container labels asked for it to be polled
   'caddy-edge': byAgent(['edge-fra-1'], 'caddy 2.8', 'http://caddy:2019/metrics', [
     f('caddy_http_requests_total', 'counter', 18, t('sources.help.nginxRequests'), ['server', 'code']),

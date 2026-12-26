@@ -18,6 +18,8 @@ import (
 const (
 	metricsInterval = 15 * time.Second
 	logLinesPerSec  = 2000
+	// soonInterval is for reports while a person waits for the first reading of a target.
+	soonInterval = 5 * time.Second
 )
 
 // ErrNotAgent means that the key was issued for another program.
@@ -100,7 +102,7 @@ func (s *Service) sampled(ctx context.Context, org, hostID string) {
 func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	w.Header().Set(agentproto.HeaderBoot, s.boot)
-	place, targets, warnings, err := s.report(w, r)
+	place, targets, soon, warnings, err := s.report(w, r)
 	switch status := refusal(err); {
 	case status != 0:
 		http.Error(w, err.Error(), status)
@@ -119,11 +121,15 @@ func (s *Service) Report(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the hub could not save the report", http.StatusServiceUnavailable)
 		return
 	}
+	interval := hosts.Interval
+	if soon {
+		interval = soonInterval
+	}
 	body, err := proto.Marshal(&agentproto.ReportResponse{
 		Host: place.Host,
 		Config: &agentproto.AgentConfig{
 			MetricsIntervalS: uint32(metricsInterval / time.Second),
-			ReportIntervalS:  uint32(hosts.Interval / time.Second),
+			ReportIntervalS:  uint32(interval / time.Second),
 			Logs:             &agentproto.LogConfig{Containers: place.Logs.Containers, Journal: place.Logs.System, LinesPerSecond: logLinesPerSec},
 			Scrapes:          targets,
 		},
@@ -201,36 +207,36 @@ func (s *Service) question(w http.ResponseWriter, r *http.Request) (org, host st
 	return k.org, host, in, nil
 }
 
-func (s *Service) report(w http.ResponseWriter, r *http.Request) (place hosts.Place, targets []*agentproto.ScrapeTarget, warnings []string, err error) {
+func (s *Service) report(w http.ResponseWriter, r *http.Request) (place hosts.Place, targets []*agentproto.ScrapeTarget, soon bool, warnings []string, err error) {
 	ctx := r.Context()
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
 	if err != nil {
-		return place, nil, nil, err
+		return place, nil, false, nil, err
 	}
 	if !k.agent {
-		return place, nil, nil, ErrNotAgent
+		return place, nil, false, nil, ErrNotAgent
 	}
 	release, err := s.slot(ctx)
 	if err != nil {
-		return place, nil, nil, err
+		return place, nil, false, nil, err
 	}
 	defer release()
 	raw, err := readBody(w, r)
 	if errors.Is(err, errTooLarge) {
-		return place, nil, nil, err
+		return place, nil, false, nil, err
 	}
 	var in agentproto.Report
 	if len(raw) > maxReport || errors.Is(checkProto(raw, reportShape, minParts), errTooLarge) {
-		return place, nil, nil, errTooLarge
+		return place, nil, false, nil, errTooLarge
 	}
 	if err != nil || proto.Unmarshal(raw, &in) != nil {
-		return place, nil, nil, errUnreadable
+		return place, nil, false, nil, errUnreadable
 	}
 	place, warnings, err = s.hosts.Report(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, &in)
 	if err != nil {
-		return place, nil, nil, err
+		return place, nil, false, nil, err
 	}
 	s.remember(hostKey{k.org, in.GetHostId()}, place)
-	targets, more, err := s.hostTargets(ctx, k, place, &in)
-	return place, targets, append(warnings, more...), err
+	targets, soon, more, err := s.hostTargets(ctx, k, place, &in)
+	return place, targets, soon, append(warnings, more...), err
 }

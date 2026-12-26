@@ -79,7 +79,7 @@ WHERE scrape_targets.host_id IS NULL;
 
 -- name: ListHostTargets :many
 -- Targets that the agent of a host reads.
-SELECT sqlc.embed(scrape_targets), sources.identity, sources.name, sources.paused_at, sources.rejected_at FROM scrape_targets
+SELECT sqlc.embed(scrape_targets), sources.identity, sources.name, sources.paused_at, sources.rejected_at, sources.updated_at FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
 WHERE scrape_targets.org_id = ? AND scrape_targets.host_id = ? ORDER BY scrape_targets.source_id;
 
@@ -93,10 +93,12 @@ WHERE scrape_targets.org_id = ? AND scrape_targets.source_id = ? AND scrape_targ
 UPDATE scrape_targets SET url = ? WHERE org_id = ? AND source_id = ?;
 
 -- name: PutScrapeTarget :exec
-INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, host_id, container, labeled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, host_id, container, labeled, type, tls, secret_file)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (org_id, source_id) DO UPDATE SET url = excluded.url, interval_s = excluded.interval_s, timeout_s = excluded.timeout_s, auth = excluded.auth,
     username = excluded.username, secret = excluded.secret, secret_last4 = excluded.secret_last4,
-    host_id = excluded.host_id, container = excluded.container, labeled = excluded.labeled;
+    host_id = excluded.host_id, container = excluded.container, labeled = excluded.labeled,
+    type = excluded.type, tls = excluded.tls, secret_file = excluded.secret_file;
 
 -- name: SetScrapeResult :exec
 UPDATE scrape_targets SET last_at = ?, last_ms = ?, last_samples = ?, last_error = ?, last_code = ? WHERE org_id = ? AND source_id = ?;

@@ -7,5 +7,10 @@ the terms of the GNU Affero General Public License, version 3 only, as
 published by the Free Software Foundation. It comes without any warranty. See
 the LICENSE file.
 
+The image of the agent and the archive kazami-exporters contain other programs,
+which the agent starts as separate processes. Their licenses are next to them:
+postgres_exporter (Apache License 2.0), mysqld_exporter (Apache License 2.0),
+redis_exporter (MIT License).
+
 The interface contains the Source Serif 4 font, which has its own license:
 SIL Open Font License 1.1, see src/assets/fonts/OFL-source-serif-4.txt.

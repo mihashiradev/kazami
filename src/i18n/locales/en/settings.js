@@ -585,6 +585,7 @@ export default {
     linkSource: 'changed the service that a source belongs to',
     joinServices: 'joined a service of different hosts',
     splitServices: 'split a service by host',
+    serviceType: 'set what program a service is',
     startContainer: 'started a container on {host}',
     stopContainer: 'stopped a container on {host}',
     restartContainer: 'restarted a container on {host}',

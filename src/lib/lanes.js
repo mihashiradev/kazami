@@ -30,7 +30,7 @@ export function headAt(lane, i) {
   return { value: (lane.head ?? (lane.stacked ? 'sum' : 'first')) === 'sum' ? sum(values) : values[0], name: lane.series[0].name }
 }
 
-const byRatio = (max, warn, crit) => (v) => (v == null || !max ? 'ok' : v / max >= crit ? 'crit' : v / max >= warn ? 'warn' : 'ok')
+export const byRatio = (max, warn, crit) => (v) => (v == null || !max ? 'ok' : v / max >= crit ? 'crit' : v / max >= warn ? 'warn' : 'ok')
 
 // ——— Container ———
 

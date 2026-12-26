@@ -82,11 +82,12 @@ const localized = (s) => ({ ...s, families: (s.families ?? []).map((fam) => (HEL
 // Sources that appeared together with service metrics: like the services, they live until reload
 const fromServices = reactive([])
 const LIKE = { postgres: 'postgres-db-01', mysql: 'mysql-web-02', redis: 'redis-cache-01', nginx: 'nginx-prod' }
-export function addServiceSource({ id, name, type, project, address, via }) {
+export function addServiceSource({ id, name, type, project, scrape, via }) {
   const like = SOURCE_DETAILS[LIKE[type]]
   fromServices.push({
-    ...localized(like), id, name, project, via, protocol: 'prometheus', addr: address, signals: ['metrics'], lastMin: 0, tags: [type], addedAt: Date.now(),
-    firstSeen: new Date().toISOString().slice(0, 10), resource: { job: type, instance: via.join(', ') },
+    ...localized(like), id, name, project, via, protocol: 'prometheus', signals: ['metrics'], lastMin: 0, tags: [type], addedAt: Date.now(),
+    ...polled({ name }, scrape),
+    firstSeen: new Date().toISOString().slice(0, 10), via,
   })
 }
 
@@ -200,11 +201,11 @@ function build(tel) {
 
 /** Scrape settings, as the hub would return them */
 function polled(s, x) {
-  const addr = new URL(x.url).host
+  const addr = new URL(x.url.replace(/^\w+:/, 'http:')).host
   const port = addr.split(':')[1]
   return {
     addr, via: x.host ? [x.host] : undefined, interval: x.intervalS,
-    scrape: { url: x.url, timeout: x.timeoutS ?? 10, durationMs: 34, container: x.container ?? '', labeled: !!s.scrape?.labeled, auth: x.auth ?? 'none', username: x.username ?? '', hasSecret: x.auth && x.auth !== 'none', lastAt: x.at, lastCode: x.host && port === '9999' ? 'refused' : '', lastError: '' },
+    scrape: { url: x.url, timeout: x.timeoutS ?? 10, durationMs: 34, container: x.container ?? '', labeled: !!s.scrape?.labeled, auth: x.auth ?? 'none', username: x.username ?? '', hasSecret: !!x.auth && x.auth !== 'none' && !x.secretFile, type: x.type ?? '', tls: !!x.tls, secretFile: x.secretFile ?? '', lastAt: x.at, lastCode: x.host && port === '9999' ? 'refused' : '', lastError: '' },
     resource: { job: s.name, ...(!x.container && { instance: addr }) },
   }
 }
@@ -213,7 +214,7 @@ function polled(s, x) {
 export function useScrapeTargets() {
   const REASONS = { 'rpi-gw': 'old', 'edge-sg-1': 'off' }
   const boxes = scrapeContainers(allContainers().map((c) => ({ host: c.host, group: groupOf(c.name, c.compose, c.service), image: c.image, ports: (c.ports ?? []).map((p) => Number(String(p).split(':').at(-1))).filter(Boolean) })))
-  return { hosts: computed(() => HOSTS.map((h) => ({ name: h.id, project: h.project, reason: REASONS[h.id] ?? '' }))), containers: computed(() => boxes) }
+  return { hosts: computed(() => HOSTS.map((h) => ({ name: h.id, project: h.project, reason: REASONS[h.id] ?? '', programs: h.id === 'rpi-gw' ? [] : Object.keys(LIKE) }))), containers: computed(() => boxes) }
 }
 
 const override = (id) => (state.overrides[id] ??= {})

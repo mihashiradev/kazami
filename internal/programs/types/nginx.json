@@ -1,0 +1,37 @@
+{
+  "id": "nginx",
+  "label": "nginx",
+  "kind": "web",
+  "scheme": "http",
+  "port": 80,
+  "images": ["nginx", "nginx-unprivileged", "openresty"],
+  "up": "nginx_up",
+  "numbers": [
+    { "key": "rps", "label": "requests", "expr": "sum $by (rate(nginx_http_requests_total{$filter}[$window]))", "format": "rate", "sub": "nowSub" },
+    { "key": "active", "label": "connections", "expr": "sum $by (nginx_connections_active{$filter})", "format": "count", "sub": "nowSub" },
+    { "key": "waiting", "label": "keepAlive", "expr": "sum $by (nginx_connections_waiting{$filter})", "format": "count", "sub": "nowSub" },
+    { "key": "accepted", "label": "newConnections", "expr": "sum $by (rate(nginx_connections_accepted{$filter}[$window]))", "format": "rate", "sub": "nowSub" }
+  ],
+  "charts": [
+    { "id": "requests", "of": "rps", "unit": "per_sec", "compare": true, "series": [{ "name": "requests", "expr": "sum $by (rate(nginx_http_requests_total{$filter}[$window]))" }] },
+    {
+      "id": "connections", "of": "active", "unit": "none", "stacked": true,
+      "series": [
+        { "name": "reading", "expr": "sum $by (nginx_connections_reading{$filter})" },
+        { "name": "writing", "expr": "sum $by (nginx_connections_writing{$filter})" },
+        { "name": "keepAlive", "expr": "sum $by (nginx_connections_waiting{$filter})" }
+      ]
+    },
+    {
+      "id": "newConnections", "of": "accepted", "unit": "per_sec",
+      "series": [
+        { "name": "accepted", "expr": "sum $by (rate(nginx_connections_accepted{$filter}[$window]))" },
+        { "name": "dropped", "expr": "sum $by (rate(nginx_connections_accepted{$filter}[$window]) - rate(nginx_connections_handled{$filter}[$window]))" }
+      ]
+    }
+  ],
+  "rules": [
+    { "key": "down", "expr": "max $by (nginx_up{$filter})", "op": "<", "threshold": 1, "forS": 60, "severity": "critical" },
+    { "key": "dropped", "expr": "sum $by (increase(nginx_connections_accepted{$filter}[5m]) - increase(nginx_connections_handled{$filter}[5m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" }
+  ]
+}

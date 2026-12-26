@@ -111,18 +111,28 @@ func (a *api) serviceEvents(ctx context.Context, c *call, in orgItemPath) (list[
 	return list[hosts.ProgramEvent]{items}, err
 }
 
-type joinIn struct {
+type changeServiceIn struct {
 	orgItemPath
-	Joined bool `json:"joined" description:"One service for all hosts of the project, or one for every host"`
+	Joined *bool   `json:"joined,omitempty" description:"One service for all hosts of the project, or one for every host"`
+	Type   *string `json:"type,omitempty" enum:"auto,none,postgres,mysql,redis,nginx" description:"What the program is; auto forgets the choice of a person. For all services with this name in the project"`
 }
 
-func (a *api) joinServices(ctx context.Context, c *call, in joinIn) (hosts.Program, error) {
-	return a.Hosts.Join(ctx, c.who, c.org, in.ID, in.Joined)
+func (a *api) changeService(ctx context.Context, c *call, in changeServiceIn) (hosts.Program, error) {
+	if in.Type != nil {
+		p, err := a.Hosts.SetType(ctx, c.who, c.org, in.ID, *in.Type)
+		if err != nil || in.Joined == nil {
+			return p, err
+		}
+	}
+	if in.Joined != nil {
+		return a.Hosts.Join(ctx, c.who, c.org, in.ID, *in.Joined)
+	}
+	return a.Hosts.Program(ctx, c.org, in.ID)
 }
 
 type linkSourceIn struct {
 	orgItemPath
-	Service string `json:"service" description:"Id of a service made of containers; empty if the containers of the program are not known"`
+	Service string `json:"service" description:"Id of a service made of containers; empty if it is not known"`
 }
 
 func (a *api) linkSource(ctx context.Context, c *call, in linkSourceIn) (hosts.Program, error) {

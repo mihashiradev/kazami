@@ -59,6 +59,10 @@ type Options struct {
 	Gateways func(ctx context.Context) (map[string]string, error)
 	// Allow are networks outside of the machine that may be read.
 	Allow []netip.Prefix
+	// Exporters read databases, nil if there are none.
+	Exporters Exporters
+	// Secret reads a password from a file of the machine by its name.
+	Secret func(name string) (string, error)
 	// Push sends metrics of a source.
 	Push func(source string, body []byte)
 	// Changed is called when a target begins to answer or stops.
@@ -75,6 +79,7 @@ type Collector struct {
 	mu      sync.Mutex
 	want    []*agentproto.ScrapeTarget
 	status  map[string]*agentproto.ScrapeStatus
+	last    map[string][]place // where a target was the last time
 	changed chan struct{}
 }
 
@@ -82,7 +87,7 @@ type Collector struct {
 func New(o Options) *Collector {
 	return &Collector{
 		Options: o, slots: make(chan struct{}, atOnce), reads: make(chan struct{}, readAtOnce), local: interfaces,
-		status: map[string]*agentproto.ScrapeStatus{}, changed: make(chan struct{}, 1),
+		status: map[string]*agentproto.ScrapeStatus{}, last: map[string][]place{}, changed: make(chan struct{}, 1),
 	}
 }
 
@@ -153,7 +158,11 @@ func (c *Collector) Run(ctx context.Context) error {
 			}
 			own, stop := context.WithCancel(ctx)
 			now[id] = running{t, stop}
-			wg.Go(func() { defer stop(); c.follow(own, t) })
+			wg.Go(func() {
+				defer stop()
+				c.follow(own, t)
+				c.forget(t)
+			})
 		}
 		select {
 		case <-ctx.Done():
@@ -200,6 +209,9 @@ func (f *failure) Error() string { return strings.TrimSpace(f.code + " " + f.det
 func (c *Collector) read(ctx context.Context, t *agentproto.ScrapeTarget, meta bool) bool {
 	at := time.Now()
 	places, err := c.places(ctx, t)
+	if err == nil && isDatabase(t) {
+		err = c.databases(ctx, t, places)
+	}
 	n := 0
 	if err == nil {
 		type result struct {
@@ -222,6 +234,7 @@ func (c *Collector) read(ctx context.Context, t *agentproto.ScrapeTarget, meta b
 	if ctx.Err() != nil || errors.Is(err, errNotYet) {
 		return false
 	}
+	c.nobody(t, places, at)
 	s := &agentproto.ScrapeStatus{Id: t.GetId(), AtMs: at.UnixMilli(), DurationMs: time.Since(at).Milliseconds(), Samples: uint32(n)}
 	var why *failure
 	if errors.As(err, &why) {
@@ -257,13 +270,16 @@ func (c *Collector) one(ctx context.Context, t *agentproto.ScrapeTarget, p place
 		return 0, ctx.Err()
 	}
 	up := 0.0
-	if err == nil {
+	if len(batches) > 0 || err == nil { // a user without some rights gives a part
 		up = 1
 		for _, b := range batches {
 			c.Push(t.GetId(), b)
 		}
 	}
 	var own []wire.Sample
+	if k, ok := kinds[t.GetType()]; ok && up == 0 {
+		own = append(own, wire.Sample{Name: k.up})
+	}
 	for name, v := range map[string]float64{"up": up, "scrape_duration_seconds": time.Since(started).Seconds(), "scrape_samples_scraped": float64(n)} {
 		own = append(own, wire.Sample{Name: name, Value: v})
 	}
@@ -273,18 +289,25 @@ func (c *Collector) one(ctx context.Context, t *agentproto.ScrapeTarget, p place
 
 var ownLabels = promtext.Exported("job", "instance", "container", "service", "compose")
 
-// fetch reads an address and encodes the answer for the hub. Nothing of a broken answer is sent.
+// fetch reads a place and encodes the answer for the hub. Nothing of a broken answer is sent.
 func (c *Collector) fetch(ctx context.Context, t *agentproto.ScrapeTarget, p place, at time.Time, meta bool) (int, [][]byte, error) {
-	timeout := min(max(time.Duration(t.GetTimeoutS())*time.Second, time.Second), time.Minute)
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeoutOf(t))
 	defer cancel()
+	if isDatabase(t) {
+		raw, why := c.ask(ctx, t, p)
+		if len(raw) == 0 {
+			return 0, nil, why
+		}
+		n, out, err := c.encode(raw, plainText, p, at, meta)
+		return n, out, cmp.Or(err, why)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.GetUrl(), nil)
 	if err != nil {
 		return 0, nil, &failure{code: agentproto.ScrapeFailed}
 	}
 	req.Header.Set("Accept", promtext.Accept)
 	req.Header.Set("User-Agent", "Kazami")
-	req.Header.Set("X-Prometheus-Scrape-Timeout-Seconds", fmt.Sprint(timeout.Seconds()))
+	req.Header.Set("X-Prometheus-Scrape-Timeout-Seconds", fmt.Sprint(timeoutOf(t).Seconds()))
 	switch t.GetAuth() {
 	case "basic":
 		req.SetBasicAuth(t.GetUsername(), t.GetSecret())
@@ -312,6 +335,18 @@ func (c *Collector) fetch(ctx context.Context, t *agentproto.ScrapeTarget, p pla
 	if len(raw) > maxAnswer {
 		return 0, nil, &failure{agentproto.ScrapeTooBig, strconv.Itoa(maxAnswer >> 20)}
 	}
+	kind := res.Header.Get("Content-Type")
+	if t.GetType() == agentproto.TypeNginx {
+		kind = plainText
+		if raw, err = nginxMetrics(raw); err != nil {
+			return 0, nil, err
+		}
+	}
+	return c.encode(raw, kind, p, at, meta)
+}
+
+// encode turns an answer into requests to the hub.
+func (c *Collector) encode(raw []byte, contentType string, p place, at time.Time, meta bool) (int, [][]byte, error) {
 	var out [][]byte
 	var body wire.Request
 	n := 0
@@ -322,7 +357,7 @@ func (c *Collector) fetch(ctx context.Context, t *agentproto.ScrapeTarget, p pla
 		}
 	}
 	now := at.UnixMilli()
-	described, err := promtext.Read(raw, res.Header.Get("Content-Type"), maxSeries, func(ls labels.Labels, ts *int64, v float64) {
+	described, err := promtext.Read(raw, contentType, maxSeries, func(ls labels.Labels, ts *int64, v float64) {
 		ls.Range(func(l labels.Label) { body.Label(ownLabels(ls, l.Name), l.Value) })
 		for _, l := range p.labels {
 			body.Label(l.Name, l.Value)
@@ -354,5 +389,5 @@ func (c *Collector) fetch(ctx context.Context, t *agentproto.ScrapeTarget, p pla
 
 // portOf is the port of an address.
 func portOf(u *url.URL) string {
-	return cmp.Or(u.Port(), map[string]string{"https": "443"}[u.Scheme], "80")
+	return cmp.Or(u.Port(), kinds[u.Scheme].port, map[string]string{"https": "443"}[u.Scheme], "80")
 }

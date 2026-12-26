@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mihashiradev/kazami/internal/platform/id"
@@ -26,6 +27,8 @@ const (
 	labeledInterval = 15
 	labeledTimeout  = 10
 	maxTargetDetail = 200
+	// waiting is for how long after a change a person may be looking at the first reading.
+	waiting = 10 * time.Minute
 )
 
 // TargetHost is the name of a target in its address: only people see it, the agent finds the
@@ -59,14 +62,14 @@ func labeled(list []*agentproto.Container) []labeledTarget {
 
 // hostTargets saves how the targets of a host answer, makes sources for the containers whose labels
 // ask for it, and returns what the agent has to read.
-func (s *Service) hostTargets(ctx context.Context, k *key, place hosts.Place, in *agentproto.Report) ([]*agentproto.ScrapeTarget, []string, error) {
+// soon means that a person is waiting for the first reading of a target.
+func (s *Service) hostTargets(ctx context.Context, k *key, place hosts.Place, in *agentproto.Report) (out []*agentproto.ScrapeTarget, soon bool, warnings []string, err error) {
 	hostID := in.GetHostId()
 	if in.GetAgent().GetScrape() != agentproto.ScrapeOn {
-		return nil, nil, nil
+		return nil, false, nil, nil
 	}
 	mine := db.ListHostTargetsParams{OrgID: k.org, HostID: &hostID}
 	asked := labeled(in.GetContainers())
-	var warnings []string
 	news, full := false, false
 	save := func(q *db.Queries) error {
 		news, full = false, false
@@ -117,7 +120,7 @@ func (s *Service) hostTargets(ctx context.Context, k *key, place hosts.Place, in
 	}
 	if len(asked)+len(in.GetScrapes()) > 0 {
 		if err := s.Store.Tx(ctx, save); err != nil {
-			return nil, nil, err
+			return nil, false, nil, err
 		}
 	}
 	if full {
@@ -128,26 +131,31 @@ func (s *Service) hostTargets(ctx context.Context, k *key, place hosts.Place, in
 	}
 	rows, err := s.Store.Read().ListHostTargets(ctx, mine)
 	if err != nil {
-		return nil, nil, err
+		return nil, false, nil, err
 	}
-	var out []*agentproto.ScrapeTarget
+	fresh := s.Now().Add(-waiting).UnixMilli()
 	for _, r := range rows {
 		t := r.ScrapeTarget
 		// Labels are the permission of the owner: without them nothing is read.
 		if r.PausedAt != nil || r.RejectedAt != nil || t.Labeled && !slices.ContainsFunc(asked, func(a labeledTarget) bool { return a.group == t.Container }) {
 			continue
 		}
+		if t.Type != "" && !slices.Contains(in.GetAgent().GetTypes(), t.Type) {
+			continue // the agent would take it for an address with metrics
+		}
+		soon = soon || !t.Labeled && r.UpdatedAt > fresh && (t.LastAt == nil || t.LastCode != "")
 		one := &agentproto.ScrapeTarget{
 			Id: t.SourceID, Name: r.Name, Url: t.Url, Container: t.Container, IntervalS: uint32(t.IntervalS), TimeoutS: uint32(t.TimeoutS), Auth: t.Auth, Username: t.Username, //nolint:gosec // checked before they are saved
+			Type: t.Type, Tls: t.Tls, SecretFile: t.SecretFile,
 		}
 		if !t.Secret.IsZero() {
 			if one.Secret, err = s.Keys.Open(TargetAAD(t.SourceID), t.Secret); err != nil {
-				return nil, nil, err
+				return nil, false, nil, err
 			}
 		}
 		out = append(out, one)
 	}
-	return out, warnings, nil
+	return out, soon, warnings, nil
 }
 
 func labeledIdentity(hostID, group string) string { return labeledPrefix + hostID + ":" + group }

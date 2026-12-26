@@ -15,7 +15,7 @@ GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub agent image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
+.PHONY: all ui hub agent exporters image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files lint vuln check
 
 all: ui hub agent
 
@@ -28,6 +28,10 @@ hub:
 
 agent:
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/kazami-agent$(EXE) ./cmd/kazami-agent
+
+# Exporters of databases that the agent starts, only for Linux.
+exporters:
+	GOOS=linux sh deploy/exporters/build.sh bin/exporters
 
 image:
 	docker build -f deploy/hub.Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t $(IMAGE) .
@@ -63,7 +67,7 @@ test:
 
 # Starts containers with the docker command. Runs only the tests of *_integration_test.go, "make test" runs the rest.
 INTEGRATION = $(shell git ls-files -co --exclude-standard "*_integration_test.go")
-integration:
+integration: exporters
 	go test -count=1 -tags integration \
 	  -run "^($$(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' $(INTEGRATION) | paste -sd '|' -))\$$" \
 	  $(addprefix ./,$(sort $(dir $(INTEGRATION))))

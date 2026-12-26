@@ -28,7 +28,7 @@ Metrics, logs and settings are stored inside the hub, no database is needed next
 | Feature | What you get | Status |
 | --- | --- | :---: |
 | **Hosts and containers** | The agent collects metrics of the machine, its containers and their logs. It only reads and opens no ports. Docker, Docker Swarm and Podman | ✅ |
-| **Services** | One program with all its containers: Compose, Swarm, a single container or OTLP. Requests, load and logs on one time axis, without setup | ✅ |
+| **Services** | One program with all its containers: Compose, Swarm, a single container or OTLP. Requests, load and logs on one time axis, without setup. Ready-made charts and rules for PostgreSQL, MySQL, Redis and nginx | ✅ |
 | **Control of containers** | Start, stop and restart from the page of a container. Off until you allow it on the server itself, with a right of its own and a record in the audit log | ✅ |
 | **Hardware** | Health of disks (SMART), RAID arrays and ZFS pools, temperatures, fans, battery and graphics cards of NVIDIA, AMD and Intel | ✅ |
 | **Metrics** | PromQL over all your projects, a catalog of metrics and ready-made examples | ✅ |

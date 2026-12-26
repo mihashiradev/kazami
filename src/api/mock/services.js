@@ -1,15 +1,17 @@
-import { computed, defineAsyncComponent, reactive, ref, shallowReactive } from 'vue'
+import { computed, reactive, ref, shallowReactive } from 'vue'
 import { useAuth } from '@/composables/useAuth'
 import { useTelemetry } from '@/composables/useTelemetry'
 import { ALERTS } from '@/data/mock'
+import { byAmount } from '@/data/amountMock'
 import { joined, serviceKey } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { incidentOf, pagePoints } from '@/data/laneMock'
 import { eventsOf, frequentLines, lanesOf, statesOf } from '@/data/serviceDetailMock'
-import { CONNECTED, EXTRA_SERVICES, rulesOf, typedMetrics } from '@/data/servicesMock'
+import { CONNECTED, EXTRA_SERVICES, RULES_ON, requestMetrics, rowsByExpr, typedMetrics } from '@/data/servicesMock'
 import { isProblem, splitImage } from '@/lib/containerRows'
-import { SERVICE_STATE, TYPES, classify, neighboursOf, typeLabel } from '@/lib/services'
+import { SERVICE_STATE, classify, neighboursOf } from '@/lib/services'
 import { SOURCE_STATUS } from '@/lib/sources'
+import { TYPES, accessError, accessBody, fillExpr, typeOfImage } from '@/lib/types'
 import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
 import { useFleet, useFleetContainers } from './fleet'
@@ -17,12 +19,10 @@ import { addServiceSource, useSources } from './sources'
 
 // Services on demo data. Connected, added and linked services live until the page is reloaded
 
-/** Wizard for connecting metrics by program type */
-export const ConnectModal = defineAsyncComponent(() => import('@/components/services/ConnectModal.vue'))
-
 const connected = shallowReactive({ ...CONNECTED })
 const added = reactive([])
-const switched = reactive({}) // "service/rule" → enabled
+const chosen = reactive({}) // service → the type a person has chosen: '' means none
+const switched = reactive({}) // "project/type/rule" → enabled
 const linked = reactive({}) // a program that sends data itself → the service in whose containers it runs
 
 /** State by containers: a silent host is the host's trouble, not the service's; a program failing healthcheck is still alive */
@@ -52,12 +52,10 @@ function build() {
     const source = connected[s.id] ?? s.source ?? null
     const metrics = source || s.told ? 'on' : s.type ? 'off' : 'none'
     const wave = waveOf(s.hosts.length ? s.hosts : hosts.value.slice(0, 1).map((h) => h.id))
-    const typed = source ? typedMetrics(s, wave) : { main: [], charts: [] }
-    if (s.told) {
-      const own = typedMetrics({ ...s.told, origin: 'otlp' }, wave)
-      typed.main = [...own.main, ...typed.main]
-      typed.charts = [...own.charts, ...typed.charts]
-    }
+    const none = { main: [], charts: [] }
+    const own = source && s.type ? typedMetrics(s, wave) : none
+    const from = s.told ?? (s.origin === 'otlp' ? s : null)
+    const asked = from ? requestMetrics(from, wave) : none
     const here = ALERTS.filter((a) => s.hosts.includes(a.host))
     // An alert about another container on the same host does not concern the service
     const others = containers.value.filter((c) => c.service !== s.name && s.hosts.includes(c.host)).map((c) => c.name)
@@ -67,7 +65,10 @@ function build() {
       source,
       metrics,
       wave,
-      ...typed,
+      main: [...asked.main, ...own.main],
+      charts: [...asked.charts, ...own.charts],
+      asked: asked.charts,
+      own: own.charts,
       ...SERVICE_STATE[s.stateKey],
       alerts,
       hostAlerts: here.filter((a) => a.state === 'firing' && !alerts.includes(a) && !others.some((name) => String(a.value).includes(name))),
@@ -89,7 +90,8 @@ function build() {
         stack: c.compose,
         project: c.project,
         origin: 'container',
-        ...classify(c.service, c.compose, splitImage(c.image).repo),
+        ...classify(c.service, c.compose, splitImage(c.image).repo, id in chosen ? chosen[id] || null : typeOfImage(splitImage(c.image).repo)),
+        typeChosen: id in chosen,
         containers: list,
         running: list.filter((x) => x.stateKey === 'ok').length,
         total: list.filter((x) => x.stateKey !== 'stopped').length || list.length,
@@ -130,34 +132,85 @@ const READY = { ready: computed(() => true), failed: computed(() => '') }
 
 export function useServices() {
   cache ??= build()
-  return { ...READY, rows: cache.rows, hosts: cache.hosts }
+  return { ...READY, rows: cache.rows, hosts: cache.hosts, canConnect: () => true }
 }
 
-/** Access check. To show failures in the demo: port 9999 is no connection, 1111 is the password, 2222 is a missing right */
-export async function checkAccess(type, address) {
-  await sleep(1100)
-  const port = address.trim().split(':').at(-1)
-  const error = { 9999: 'connect', 1111: 'password', 2222: 'grant' }[port]
-  return error ? { ok: false, text: t(`services.connect.error.${error}`, { address, type: TYPES[type].label }) } : { ok: true }
+/** The condition that selects the program's series */
+const filterOf = (s) => `job="${s.name}",host=~"${s.hosts.join('|')}",project="${s.project.id}"`
+/** A program series for a query from its type; null means the query is about something else */
+export function typeAnswer(expr) {
+  for (const s of useServices().rows.value) {
+    if (!s.own.length || !expr.includes(filterOf(s))) continue
+    const found = rowsByExpr(s, s.wave).find(([e]) => fillExpr(e, { filter: filterOf(s), window: '$window' }) === expr)
+    if (found) return found[1]
+  }
+  return null
 }
 
-const agentSource = ({ id, name, type, hosts }, project, address) => {
-  addServiceSource({ id: `agent-${id}`, name, type, project, address, via: hosts })
+/** Connecting a program. To show failures in the demo: port 9999 is no connection, 1111 is the password, 2222 is a missing right */
+export function useConnection() {
+  let made = null
+  return {
+    drop: async () => (made = null),
+    async check(what, form, signal) {
+      await sleep(1100)
+      if (signal.aborted) return null
+      const [place] = what.places
+      const body = accessBody(form, place)
+      const { host: address, port } = new URL(body.url.replace(/^\w+:/, 'http:'))
+      made = { ...what, type: form.type, host: place.host, address, body }
+      const lastCode = { 9999: 'refused', 1111: 'password', 2222: 'grant' }[port]
+      return { ok: !lastCode, usable: !lastCode || lastCode === 'grant', text: lastCode ? accessError({ ...body, lastCode }) : '' }
+    },
+    async done(service) {
+      const it = made
+      made = null
+      if (service) return connect(service, it.body), service.id
+      return addProgram(it)
+    },
+  }
+}
+
+/** Ready rules of the type in a project */
+export function useTypeRules(type, project) {
+  const key = (rule) => `${project()}/${type()}/${rule}`
+  const seeded = (rule) => project() === 'prod' && byAmount(RULES_ON, { min: [], empty: [] }).includes(`${type()}/${rule}`)
+  return {
+    rules: computed(() => (type() ? TYPES[type()].rules.map((r) => ({ key: r.key, severity: r.severity, name: t(`services.rule.${r.key}`), on: switched[key(r.key)] ?? seeded(r.key) })) : null)),
+    canSet: computed(() => true),
+    async set(keys, on) {
+      for (const one of keys) switched[key(one)] = on
+    },
+  }
+}
+
+/** What program this is: postgres, mysql, redis, nginx, none for none of them, auto to tell by the image */
+export async function setType(s, type) {
+  if (type === 'auto') delete chosen[s.id]
+  else chosen[s.id] = type === 'none' ? '' : type
+  delete connected[s.id]
+}
+
+/** An exporter already collects the program's metrics: it is the source */
+export async function linkExporter(source, service) {
+  connected[service.id] = source
+}
+
+const agentSource = ({ id, name, type, hosts }, project, scrape) => {
+  addServiceSource({ id: `agent-${id}`, name, type, project, scrape, via: hosts })
   return `agent-${id}`
 }
 
 /** Turn on charts by type */
-export function connect(s, address) {
-  connected[s.id] = agentSource(s, s.project.id, address)
+function connect(s, scrape) {
+  connected[s.id] = agentSource(s, s.project.id, scrape)
 }
 
 /** A program on a host without a container */
-export function addProgram({ name, type, host, address }) {
-  cache ??= build()
-  const project = cache.hosts.value.find((h) => h.id === host).project.id
+function addProgram({ name, type, host, project, body }) {
   const s = { id: `${project}-host-${name}-${host}`, name, stack: '', project, kind: type === 'nginx' ? 'web' : 'data', type, origin: 'program', host, versions: [], load: { cpu: 3, mem: 420 } }
   added.push(s)
-  connected[s.id] = agentSource({ ...s, hosts: [host] }, project, address)
+  connected[s.id] = agentSource({ ...s, hosts: [host] }, project, body)
   return s.id
 }
 
@@ -198,7 +251,7 @@ export function useServicePage(id) {
   const of = (get, empty = []) => computed(() => (s.value ? get(s.value) : empty))
   const points = pagePoints(tel)
 
-  const rules = computed(() => (s.value ? rulesOf(s.value).map((r) => ({ ...r, on: switched[`${s.value.id}/${r.key}`] ?? r.on })) : []))
+  const { rules, canSet, set } = useTypeRules(() => (s.value?.own.length ? s.value.type : null), () => s.value?.project.id ?? null)
 
   return {
     state: computed(() => (s.value ? 'ready' : 'missing')),
@@ -209,12 +262,18 @@ export function useServicePage(id) {
     twins: computed(() => (s.value?.key ? rows.value.filter((x) => x.key === s.value.key && x.id !== s.value.id).length : 0)),
     canJoin: computed(() => auth.allowed('hosts', 'write')),
     canLink: computed(() => auth.allowed('sources', 'write')),
+    /** The condition that selects the program's series: for a copy to dashboards */
+    filter: computed(() => (s.value?.own.length ? filterOf(s.value) : '')),
+    /** Metrics are connected but cannot be read */
+    trouble: ref(null),
+    /** Data is already coming in, but it is not on the chart yet */
+    early: ref(null),
     hosts: computed(() => hosts.value.filter((h) => s.value?.hosts.includes(h.id))),
     /** Who reports about the program besides the agent */
     sources: of((x) =>
       [
         { id: x.source, kind: x.origin === 'otlp' ? 'otlp' : 'typed', service: x.id },
-        { id: x.told?.source, kind: 'otlp', service: x.told?.id },
+        { id: x.told?.source, kind: 'otlp', service: x.told?.id, cut: true },
       ].flatMap((one) => {
         const found = one.id && src.byId(one.id)
         return found ? [{ ...one, name: found.name, dot: SOURCE_STATUS[found.status].dot }] : []
@@ -222,7 +281,7 @@ export function useServicePage(id) {
     ),
     drawn: computed(() => !!s.value),
     /** Lanes on a shared axis: type indicators, resources, logs */
-    lanes: of((x) => lanesOf(x, tel, TYPES[x.type] && !x.told ? t('services.page.typed', { type: typeLabel(x) }) : t('services.page.requests'))),
+    lanes: of((x) => lanesOf(x, tel)),
     states: of((x) => statesOf(x, points)),
     incident: of((x) => incidentOf(x.containers), null),
     events: of(eventsOf),
@@ -232,7 +291,8 @@ export function useServicePage(id) {
     /** Filters of this service in "Logs" */
     logQuery: of((x) => ({ name: x.name, project: x.project.id }), {}),
     rules,
-    setRule: (key, on) => (switched[`${s.value.id}/${key}`] = on),
+    canRule: canSet,
+    setRules: set,
     points,
   }
 }

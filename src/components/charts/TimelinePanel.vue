@@ -107,6 +107,8 @@ const rows = computed(() => props.groups.map((g) => ({ ...g, lanes: g.lanes.map(
       </div>
     </section>
 
+    <div v-if="$slots.default" class="tl__note"><slot /></div>
+
     <div class="tl__row tl__axis" aria-hidden="true">
       <span />
       <div ref="axis" class="tl__times tnum">
@@ -220,6 +222,17 @@ const rows = computed(() => props.groups.map((g) => ({ ...g, lanes: g.lanes.map(
 /* Without a heading this continues the previous group */
 .tl__group + .tl__group:not([data-sec]) {
   margin-top: var(--gap);
+}
+
+.tl__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 18px 12px 22px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-slate-gray);
 }
 
 .tl__prev {

@@ -1,13 +1,15 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Plug, ScrollText } from 'lucide-vue-next'
+import { ChevronDown, LayoutDashboard, Plug, ScrollText } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
-import { ConnectModal, join, split, unlink, useServicePage } from '@backend/services'
+import { useDashboards } from '@backend/dashboards'
+import { join, setType, split, unlink, useServicePage } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiLetterBadge from '@/components/ui/UiLetterBadge.vue'
+import UiPopover from '@/components/ui/UiPopover.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
@@ -17,6 +19,7 @@ import FleetContainersTable from '@/components/containers/FleetContainersTable.v
 import LogViewer from '@/components/hosts/LogViewer.vue'
 import PageSplit from '@/components/aside/PageSplit.vue'
 import TimelinePanel from '@/components/charts/TimelinePanel.vue'
+import ConnectModal from '@/components/services/ConnectModal.vue'
 import ServiceAside from '@/components/services/ServiceAside.vue'
 import LinkModal from '@/components/services/LinkModal.vue'
 import ServiceErrors from '@/components/services/ServiceErrors.vue'
@@ -27,6 +30,7 @@ import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
 import { timeAgo } from '@/lib/format'
 import { iconOf, typeLabel } from '@/lib/services'
+import { typeDashboard, typeOptions } from '@/lib/types'
 import { t } from '@/i18n'
 
 // Service page: how the program is doing as a whole, what it consists of and what is known about it.
@@ -36,7 +40,7 @@ const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
 
-const { state, failed, renamed, s, twins, canJoin, canLink, hosts, sources, drawn, lanes, states, incident, events, frequent, logQuery, neighbours, rules, setRule, points } = useServicePage(() => route.params.id)
+const { state, failed, renamed, s, twins, canJoin, canLink, hosts, sources, drawn, lanes, states, incident, events, frequent, logQuery, neighbours, rules, canRule, setRules, filter, trouble, early, points } = useServicePage(() => route.params.id)
 // Merged or split while the page was closed: old links lead to the new address
 watch(renamed, (id) => id && router.replace({ params: { id }, query: route.query }))
 const crumbs = [{ label: t('services.list.title'), to: '/services' }]
@@ -75,9 +79,30 @@ const short = computed(() => lanes.value.reduce((n, g) => n + g.lanes.length, 0)
 
 const connecting = ref(false)
 const allOn = computed(() => rules.value.every((r) => r.on))
-const enableAll = () => rules.value.forEach((r) => setRule(r.key, true))
 
 const { busy, error, run } = useAction()
+const switchRules = (keys, on) => run(() => setRules(keys, on))
+
+// A person knows better what program this is: the image may be their own
+const choosing = ref(false)
+const typeChoices = computed(() => [
+  { value: 'auto', label: t('services.type.auto') },
+  ...typeOptions,
+  { value: 'none', label: t('services.type.none') },
+])
+const chosen = computed(() => (!s.value.typeChosen ? 'auto' : (s.value.type ?? 'none')))
+function choose(value) {
+  choosing.value = false
+  if (value !== chosen.value) run(() => setType(s.value, value))
+}
+
+// The type page is updated along with Kazami. To change it for yourself, you need your own copy
+const dashboards = useDashboards()
+async function copy() {
+  const project = dashboards.scopes.value.some((x) => x.value === s.value.project.id) ? s.value.project.id : null
+  const id = await run(() => dashboards.create({ ...typeDashboard(s.value.name, s.value.type, filter.value), project }))
+  if (id) router.push(`/dashboards/${id}`)
+}
 const linking = ref(false)
 async function regroup() {
   const id = await run(() => (s.value.joined ? split(s.value) : join(s.value)))
@@ -107,7 +132,18 @@ async function regroup() {
       </div>
       <ul class="svc__facts">
         <li><UiLetterBadge :letter="s.project.letter" :tint="s.project.tint" size="xs" />{{ s.project.name }}</li>
-        <li><component :is="iconOf(s)" :size="14" />{{ [typeLabel(s), s.type && s.versions.join(', ')].filter(Boolean).join(' ') }}</li>
+        <li>
+          <UiPopover v-if="canJoin && s.origin === 'container'" v-model:open="choosing" :width="250">
+            <template #trigger="{ toggle }">
+              <button type="button" class="svc__type" :disabled="busy" :title="t('services.type.title')" @click="toggle">
+                <component :is="iconOf(s)" :size="14" />{{ [typeLabel(s), s.type && s.versions.join(', ')].filter(Boolean).join(' ') }}<ChevronDown :size="13" aria-hidden="true" />
+              </button>
+            </template>
+            <p class="svc__typehint">{{ t('services.type.hint') }}</p>
+            <button v-for="x in typeChoices" :key="x.value" type="button" class="svc__typeopt" :aria-pressed="x.value === chosen" @click="choose(x.value)">{{ x.label }}</button>
+          </UiPopover>
+          <template v-else><component :is="iconOf(s)" :size="14" />{{ [typeLabel(s), s.type && s.versions.join(', ')].filter(Boolean).join(' ') }}</template>
+        </li>
         <li v-if="s.stack">{{ s.stack }}</li>
         <li v-if="s.origin !== 'container'">{{ t(`services.origin.${s.origin}`) }}</li>
       </ul>
@@ -122,10 +158,19 @@ async function regroup() {
       </li>
     </ul>
 
-    <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" class="svc__tabs" />
+    <p v-if="trouble" class="svc__trouble">
+      <span><b>{{ t('services.page.trouble', { type: typeLabel(s) }) }}</b> · {{ trouble.text }}</span>
+      <UiButton as="RouterLink" variant="ghost" size="sm" :to="`/settings/sources/${trouble.id}?tab=connect`">{{ t('sources.scrape.fix') }}</UiButton>
+    </p>
+
+    <div class="svc__tabs">
+      <UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" />
+      <UiButton v-if="tab === 'summary' && filter && dashboards.canCreate.value" variant="quiet" size="sm" :disabled="busy" @click="copy"><LayoutDashboard />{{ t('services.copy.action') }}</UiButton>
+    </div>
+    <p v-if="error" class="svc__error" role="alert">{{ error }}</p>
 
     <template v-if="tab === 'summary'">
-      <section v-if="ConnectModal && s.metrics === 'off'" class="svc__offer">
+      <section v-if="s.metrics === 'off' && canLink" class="svc__offer">
         <div>
           <h2>{{ t('services.offer.title', { type: typeLabel(s) }) }}</h2>
           <p>{{ t('services.offer.text') }}</p>
@@ -134,7 +179,12 @@ async function regroup() {
       </section>
 
       <PageSplit :fill="short">
-        <TimelinePanel v-if="lanes.length || states.length" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'" />
+        <TimelinePanel v-if="lanes.length || states.length || early" :groups="lanes" :states="states" :incident="incident" :points="points" @containers="tab = 'containers'">
+          <template v-if="early" #default>
+            <p>{{ early.type ? t('services.page.early', { type: typeLabel(s) }) : t('services.page.earlyAll') }}</p>
+            <UiButton v-if="early.closer" variant="ghost" size="sm" @click="early.closer">{{ t('services.page.lastHour') }}</UiButton>
+          </template>
+        </TimelinePanel>
         <p v-else-if="drawn" class="svc__none">{{ t(s.origin === 'otlp' ? 'services.page.noRequests' : 'services.page.noCharts') }}</p>
         <ServiceErrors v-if="frequent" :lines="frequent" :query="logQuery" />
         <template #side>
@@ -144,7 +194,6 @@ async function regroup() {
               {{ s.joined ? t('services.page.joined', s.hosts.length) : t('services.page.twins', twins) }}
               <UiButton v-if="canJoin" variant="ghost" size="sm" :disabled="busy" @click="regroup">{{ s.joined ? t('services.page.split') : t('services.page.join') }}</UiButton>
             </p>
-            <p v-if="error" class="svc__error" role="alert">{{ error }}</p>
           </ServiceAside>
         </template>
       </PageSplit>
@@ -174,19 +223,19 @@ async function regroup() {
 
     <section v-else>
       <div class="svc__ruleshead">
-        <p class="svc__note">{{ t('services.rules.intro', { project: s.project.name }) }}</p>
-        <UiButton variant="ghost" size="sm" :disabled="allOn" @click="enableAll">{{ allOn ? t('services.rules.allOn') : t('services.rules.enableAll') }}</UiButton>
+        <p class="svc__note">{{ t('services.rules.intro', { type: typeLabel(s), project: s.project.name }) }}</p>
+        <UiButton v-if="canRule" variant="ghost" size="sm" :disabled="allOn || busy" @click="switchRules(rules.map((r) => r.key), true)">{{ allOn ? t('services.rules.allOn') : t('services.rules.enableAll') }}</UiButton>
       </div>
       <ul class="svc__rows">
         <li v-for="r in rules" :key="r.key">
-          <UiSwitch :model-value="r.on" @update:model-value="setRule(r.key, $event)">{{ r.name }}</UiSwitch>
+          <UiSwitch :model-value="r.on" :disabled="!canRule || busy" @update:model-value="switchRules([r.key], $event)">{{ r.name }}</UiSwitch>
           <UiBadge :tone="r.severity === 'critical' ? 'crit' : 'warn'">{{ t(`services.rules.${r.severity}`) }}</UiBadge>
         </li>
       </ul>
-      <p v-if="s.metrics === 'off'" class="svc__note">{{ t('services.rules.more', { type: typeLabel(s) }) }}</p>
+      <UiButton as="RouterLink" variant="quiet" size="sm" to="/alerts?tab=rules">{{ t('services.rules.all') }}</UiButton>
     </section>
 
-    <ConnectModal v-if="ConnectModal" v-model:open="connecting" :service="s" />
+    <ConnectModal v-if="s.type" v-model:open="connecting" :service="s" />
     <LinkModal v-if="s.origin === 'otlp'" v-model:open="linking" :service="s" />
   </div>
 </template>
@@ -324,7 +373,67 @@ async function regroup() {
   text-underline-offset: 3px;
 }
 
+.svc__type {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: inherit;
+}
+
+.svc__type:hover {
+  color: var(--color-ink-black);
+}
+
+.svc__type svg:last-child {
+  margin-left: -3px;
+}
+
+.svc__typehint {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.svc__typeopt {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--color-ink-black);
+}
+
+.svc__typeopt:hover,
+.svc__typeopt[aria-pressed='true'] {
+  background: var(--hover-bg);
+}
+
+.svc__trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  color: var(--warn-text);
+  background: color-mix(in srgb, var(--status-warn) 10%, transparent);
+}
+
+.svc__trouble b {
+  font-weight: 500;
+}
+
 .svc__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 32px;
   margin-bottom: 20px;
 }
 

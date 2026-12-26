@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import { Controls } from '@backend/controls'
-import { ConnectModal, useServices } from '@backend/services'
+import { useServices } from '@backend/services'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import ScopeEmpty from '@/components/layout/ScopeEmpty.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import ConnectModal from '@/components/services/ConnectModal.vue'
 import ContainersHint from '@/components/services/ContainersHint.vue'
 import ServicesPanel from '@/components/services/ServicesPanel.vue'
 import { useProjectScope } from '@/composables/useProjectScope'
@@ -16,7 +17,7 @@ import { t } from '@/i18n'
 // All services: applications, databases, web servers. The state filter lives in the URL (?state=problems)
 const route = useRoute()
 const router = useRouter()
-const { rows: every } = useServices()
+const { rows: every, hosts, canConnect } = useServices()
 const { project, inScope } = useProjectScope()
 const rows = computed(() => every.value.filter((s) => inScope(s.project.id)))
 
@@ -29,12 +30,13 @@ watch(
 )
 const problems = computed(() => rows.value.filter(isProblem).length)
 const adding = ref(false)
+const canAdd = computed(() => hosts.value.some((h) => h.project.id && canConnect(h.project.id)))
 </script>
 
 <template>
   <PageTopBar :title="t('services.list.title')">
     <Controls class="hide-sm" />
-    <UiButton v-if="ConnectModal" variant="primary" size="sm" @click="adding = true">
+    <UiButton v-if="canAdd" variant="primary" size="sm" @click="adding = true">
       <Plus />
       <span class="hide-sm">{{ t('services.list.add') }}</span>
     </UiButton>
@@ -51,9 +53,9 @@ const adding = ref(false)
     <ContainersHint :services="every" />
     <ScopeEmpty v-if="every.length && !rows.length" />
     <ServicesPanel v-else v-model:state="state" :project="project?.id">
-      <template v-if="ConnectModal" #empty><UiButton variant="primary" @click="adding = true"><Plus />{{ t('services.list.add') }}</UiButton></template>
+      <template v-if="canAdd" #empty><UiButton variant="primary" @click="adding = true"><Plus />{{ t('services.list.add') }}</UiButton></template>
     </ServicesPanel>
-    <ConnectModal v-if="ConnectModal" v-model:open="adding" />
+    <ConnectModal v-model:open="adding" />
   </div>
 </template>
 

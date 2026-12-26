@@ -72,6 +72,66 @@ summary = "{{device}} на {{host}} неисправен или потерял �
 name = "Программа не отдаёт метрики"
 summary = "{{job}} ({{instance}}) не отвечает на опрос"
 
+[alerts.type.mysql.cacheLow]
+name = "MySQL часто читает с диска"
+summary = "{{job}}: из памяти прочитано только {{value}}%"
+
+[alerts.type.mysql.connections]
+name = "MySQL: заканчиваются подключения"
+summary = "{{job}}: занято {{value}}% подключений"
+
+[alerts.type.mysql.down]
+name = "MySQL не отвечает"
+summary = "{{job}} на {{host}} не отвечает или не пускает Kazami"
+
+[alerts.type.mysql.slow]
+name = "MySQL: много медленных запросов"
+summary = "{{job}}: {{value}} в секунду"
+
+[alerts.type.nginx.down]
+name = "nginx не отвечает"
+summary = "{{job}} на {{host}} не отдаёт страницу состояния"
+
+[alerts.type.nginx.dropped]
+name = "nginx отбрасывает соединения"
+summary = "{{job}}: за 5 минут — {{value}}"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres часто читает с диска"
+summary = "{{job}}: из памяти прочитано только {{value}}%"
+
+[alerts.type.postgres.connections]
+name = "Postgres: заканчиваются подключения"
+summary = "{{job}}: занято {{value}}% подключений"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres: взаимные блокировки"
+summary = "{{job}}: за 10 минут — {{value}}"
+
+[alerts.type.postgres.down]
+name = "Postgres не отвечает"
+summary = "{{job}} на {{host}} не отвечает или не пускает Kazami"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres: слишком долгая транзакция"
+summary = "{{job}}: транзакция идёт {{value}} с"
+
+[alerts.type.redis.cacheLow]
+name = "Redis часто не находит ключи"
+summary = "{{job}}: найдено только {{value}}% ключей"
+
+[alerts.type.redis.down]
+name = "Redis не отвечает"
+summary = "{{job}} на {{host}} не отвечает или не пускает Kazami"
+
+[alerts.type.redis.evicted]
+name = "Redis вытесняет ключи: не хватает памяти"
+summary = "{{job}}: за 10 минут вытеснено ключей — {{value}}"
+
+[alerts.type.redis.memory]
+name = "Redis: заканчивается память"
+summary = "{{job}}: занято {{value}}% памяти"
+
 [auth.err]
 disabled = "Доступ отключён. Обратитесь к администратору организации."
 passwordDisabled = "Вход по паролю отключён — войдите через SSO."
@@ -448,6 +508,9 @@ portErr = "Порт — от 1 до 65535"
 testOff = "Сначала включите почту"
 
 [sources.err]
+address = "Нужен адрес вида {example}"
+noExporter = "Этот агент не умеет подключаться к такой программе: в нём нет нужного экспортера"
+secretFile = "Нужно имя файла из /etc/kazami/secrets без папок, например shop-db"
 hostOff = "На этом хосте опрос запрещён: KAZAMI_SCRAPE_ALLOW=off"
 hostOld = "Агент на этом хосте ещё так не умеет — обновите его"
 secretAgain = "Адрес сервера изменился — введите пароль или токен ещё раз"

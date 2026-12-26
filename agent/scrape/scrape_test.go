@@ -73,7 +73,7 @@ func setup(t *testing.T, allow ...string) (*machine, *Collector) {
 	})
 }
 
-func exporter(t *testing.T, h http.HandlerFunc) (raw, port string) {
+func program(t *testing.T, h http.HandlerFunc) (raw, port string) {
 	t.Helper()
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -101,7 +101,7 @@ func box(name, state, ip string, labels map[string]string) containers.Container 
 
 func TestReadsProgram(t *testing.T) {
 	m, c := setup(t)
-	at, port := exporter(t, func(w http.ResponseWriter, r *http.Request) {
+	at, port := program(t, func(w http.ResponseWriter, r *http.Request) {
 		if _, secret, _ := r.BasicAuth(); secret != "s3cret" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -126,7 +126,7 @@ func TestReadsProgram(t *testing.T) {
 
 func TestFindsContainers(t *testing.T) {
 	m, c := setup(t)
-	_, port := exporter(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
+	_, port := program(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
 	target := func(name string) *agentproto.ScrapeTarget {
 		return &agentproto.ScrapeTarget{Url: "http://db:" + port + "/metrics", Container: name}
 	}
@@ -163,7 +163,7 @@ func TestFindsContainers(t *testing.T) {
 
 func TestAllContainersOfService(t *testing.T) {
 	m, c := setup(t)
-	_, port := exporter(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
+	_, port := program(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
 	labels := map[string]string{"com.docker.compose.project": "shop", "com.docker.compose.service": "api"}
 	m.boxes = []containers.Container{box("shop-api-1", "running", "127.0.0.1", labels), box("shop-api-2", "running", "127.0.0.1", labels), box("other", "running", "127.0.0.1", nil)}
 	res := c.try(t, &agentproto.ScrapeTarget{Url: "http://api:" + port + "/metrics", Container: "shop/api"})
@@ -193,11 +193,11 @@ func TestForbiddenAddresses(t *testing.T) {
 
 func TestBadAnswers(t *testing.T) {
 	m, c := setup(t)
-	secret, _ := exporter(t, func(w http.ResponseWriter, _ *http.Request) {
+	secret, _ := program(t, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprint(w, "good 1\n<html>top secret</html>")
 	})
 	answer := func(h http.HandlerFunc) string {
-		at, _ := exporter(t, h)
+		at, _ := program(t, h)
 		res := c.try(t, &agentproto.ScrapeTarget{Url: at})
 		require.NotContains(t, res.GetDetail(), "secret")
 		return res.GetCode()
@@ -222,7 +222,7 @@ func TestBadAnswers(t *testing.T) {
 
 func TestFollowsList(t *testing.T) {
 	m, c := setup(t)
-	at, _ := exporter(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
+	at, _ := program(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = fmt.Fprint(w, "hits 7\n") })
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- c.Run(ctx) }()

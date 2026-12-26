@@ -51,7 +51,13 @@ export function lastSeen(s) {
 }
 
 /** Why the last scrape failed. The agent sends codes, the hub sends text if it scrapes itself */
-export const scrapeError = (x) => (x?.lastCode ? t(`sources.scrapeCode.${x.lastCode}`, { detail: x.lastError || '—', addr: x.url ? new URL(x.url).host : '—', name: x.url ? new URL(x.url).hostname : '—', port: x.url ? new URL(x.url).port || 80 : '—' }) : (x?.lastError ?? ''))
+export function scrapeError(x) {
+  if (!x?.lastCode) return x?.lastError ?? ''
+  const at = new URL((x.url || 'http://-').replace(/^\w+:/, 'http:')) // a database address is read as a regular one
+  const params = { detail: x.lastError || '—', addr: at.host, name: at.hostname, port: at.port || 80, user: x.username || '—', file: x.secretFile || '—' }
+  const code = { format: x.type && 'notStatus', exporter: { missing: 'exporterMissing', kernel: 'exporterKernel' }[x.lastError] }[x.lastCode] || x.lastCode
+  return t(`sources.scrapeCode.${code}`, params)
+}
 
 // The "heavy" metric threshold: above this many series we highlight it and advise a filter
 export const HEAVY_SERIES = 5000

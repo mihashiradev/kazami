@@ -1,0 +1,11 @@
+# New versions of the exporters that come with the agent. Everything else is renewed by hand.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /deploy/exporters
+    schedule: { interval: weekly }
+    # The libraries come with the exporters themselves.
+    allow:
+      - dependency-name: github.com/prometheus-community/postgres_exporter
+      - dependency-name: github.com/prometheus/mysqld_exporter
+      - dependency-name: github.com/oliver006/redis_exporter

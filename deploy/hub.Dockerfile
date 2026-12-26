@@ -9,6 +9,7 @@ COPY index.html vite.config.js ./
 COPY public ./public
 COPY styles ./styles
 COPY src ./src
+COPY internal/programs/types ./internal/programs/types
 RUN mkdir -p web/dist && npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.27 AS hub

@@ -1,9 +1,9 @@
 // Demo data of services: types, usual load, charts and suggested rules.
 // Temporary, to show the screens: in the hub this will be computed from metrics
 import { noiseAt } from '@/lib/random'
-import { bytesMb, lastValue, num } from '@/lib/format'
+import { lastValue } from '@/lib/format'
 import { requestNumbers } from '@/lib/services'
-import { rate } from '@/lib/sources'
+import { TYPES, numbersOf, typeLane } from '@/lib/types'
 import { t } from '@/i18n'
 import { only } from '@/data/amountMock'
 
@@ -28,143 +28,95 @@ export const EXTRA_SERVICES = only([
 ], { partial: ['prod-shop-checkout'], min: [], empty: [] })
 
 // ——— Usual load by type ———
+const GB = 1024 ** 3
 const LOAD = {
-  'prod-db-postgres-db-01': { conn: 142, max: 200, tps: 1840, hit: 99.2, size: 412, slow: 2, rows: 96 },
-  'prod-cache-redis-cache-01': { ops: 12400, mem: 9800, max: 12288, hit: 97.1, clients: 318, evicted: 0, keys: 4.2 },
-  'prod-proxy-nginx': { rps: 940, active: 612, err: 0.3, p50: 24, p95: 180, out: 210 },
+  'prod-db-postgres-db-01': { conn: 142, max: 200, tps: 1840, hit: 99.2, size: 412 * GB, longest: 48, rows: 96_000 },
+  'prod-cache-redis-cache-01': { ops: 12400, mem: 9.6 * GB, max: 12 * GB, hit: 97.1, clients: 318, keys: 4.2e6 },
+  'prod-proxy-nginx': { rps: 940, active: 612 },
   'prod-host-wordpress-db': { conn: 23, max: 151, qps: 310, hit: 98.4, slow: 0.4 },
 }
 const DEFAULT = {
-  postgres: { conn: 12, max: 100, tps: 34, hit: 98.7, size: 9.4, slow: 0, rows: 2 },
-  redis: { ops: 420, mem: 180, max: 512, hit: 93, clients: 14, evicted: 0, keys: 0.1 },
-  nginx: { rps: 58, active: 34, err: 0.2, p50: 18, p95: 95, out: 12 },
-  mysql: { conn: 9, max: 151, qps: 44, hit: 97.5, slow: 0 },
+  postgres: { conn: 12, max: 100, tps: 34, hit: 98.7, size: 9.4 * GB, longest: 3, rows: 2000 },
+  redis: { ops: 420, mem: 0.18 * GB, max: 0.5 * GB, hit: 93, clients: 14, keys: 98_000 },
+  nginx: { rps: 58, active: 34 },
+  mysql: { conn: 9, max: 151, qps: 44, hit: 97.5, slow: 0.02 },
 }
 
 const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d
-const S = (key) => t(`services.m.${key}`)
+const plus = (...lists) => lists[0].map((v, i) => (v == null ? null : lists.reduce((n, l) => n + l[i], 0)))
 
 /**
- * Metrics of a service by its type.
- * wave — load of the service's hosts relative to usual (1 — as always), null — the host was silent.
- * main — main numbers (the first two show in the list), charts — ready-made charts.
- * A chart has: of — which main number it shows, kind — bars | mirror (otherwise a line),
- * compare — comparing with yesterday makes sense, min — bottom of the scale.
+ * Series of a program of a known type in the same units as the exporter: numbers — main numbers, charts — chart series
+ * in the order of the description, limits — limits. wave — load of the service's hosts relative to usual, null — the host was silent.
  */
-export function typedMetrics(s, wave) {
-  const load = s.origin === 'otlp' ? s.load : { ...DEFAULT[s.type], ...LOAD[s.id] }
+function rowsOf(s, wave) {
+  const load = { ...DEFAULT[s.type], ...LOAD[s.id] }
   const line = (base, key, { amp = 1, noise = 0.12, d = 0, max = Infinity } = {}) =>
     wave.map((w, i) => (w == null ? null : round(Math.min(max, Math.max(0, base * (1 + (w - 1) * amp) * (1 + noiseAt(`${s.id}${key}`, i) * noise))), d)))
-  const chart = (id, unit, decimals, series, extra = {}) => ({ id: `${s.id}-${id}`, title: S(id), unit, decimals, series, ...extra })
-  const limit = (value, text) => ({ max: value * 1.1, threshold: { value, label: t('services.m.limit', { v: text }) } })
-  const level = (r, warn, crit) => (r >= crit ? 'crit' : r >= warn ? 'warn' : 'ok')
-  const PER_SEC = t('services.unit.perSec')
-  const MS = t('services.unit.ms')
-
+  const percent = (key, noise) => line(load.hit, key, { amp: 0, noise, d: 1, max: 100 })
   if (s.type === 'postgres') {
-    const active = line(load.conn * 0.32, 'act', { noise: 0.3 })
-    const idle = line(load.conn * 0.6, 'idle', { amp: 0.3 })
-    const waiting = line(load.conn * 0.08, 'wait', { noise: 0.6 })
-    const conn = (lastValue(active) ?? 0) + (lastValue(idle) ?? 0) + (lastValue(waiting) ?? 0)
-    const tps = line(load.tps, 'tps')
-    const hit = line(load.hit, 'hit', { amp: 0, noise: 0.006, d: 1, max: 100 })
-    const size = wave.map((_, i) => round(load.size * (1 - (wave.length - i) * 0.0006), 1))
+    const conn = [line(load.conn * 0.32, 'act', { noise: 0.3 }), line(load.conn * 0.6, 'idle', { amp: 0.3 }), line(load.conn * 0.08, 'wait', { noise: 0.6 })]
+    const [commit, rollback] = [line(load.tps, 'tps'), line(load.tps * 0.006, 'rb', { noise: 0.8, d: 1 })]
+    const hit = percent('hit', 0.006)
+    const size = wave.map((w, i) => (w == null ? null : load.size * (1 - (wave.length - i) * 0.0006)))
     return {
-      main: [
-        { key: 'conn', label: S('connections'), value: num(conn), unit: '', sub: t('services.m.ofMax', { n: load.max }), ratio: conn / load.max, level: level(conn / load.max, 0.75, 0.9) },
-        { key: 'tps', label: S('transactions'), value: rate(lastValue(tps)), unit: PER_SEC, sub: S('nowSub') },
-        { key: 'hit', label: S('cacheMain'), value: num(lastValue(hit), 1), unit: '%', ratio: (lastValue(hit) ?? 0) / 100, sub: S('cacheSub') },
-        { key: 'size', label: S('dbSize'), value: num(lastValue(size), size.at(-1) < 100 ? 1 : 0), unit: t('services.unit.gb'), sub: S('allDbs') },
-      ],
-      charts: [
-        chart('connections', '', 0, [{ name: S('active'), values: active }, { name: S('idle'), values: idle }, { name: S('waiting'), values: waiting }], { of: 'conn', stacked: true, ...limit(load.max, num(load.max)) }),
-        chart('transactions', PER_SEC, 0, [{ name: 'commit', values: tps }, { name: 'rollback', values: line(load.tps * 0.006, 'rb', { noise: 0.8, d: 1 }) }], { of: 'tps', compare: true }),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
-        chart('rows', t('services.unit.kPerSec'), 1, [{ name: S('read'), values: line(load.rows, 'rr', { noise: 0.3, d: 1 }) }, { name: S('written'), values: line(load.rows * 0.07, 'rw', { noise: 0.4, d: 1 }) }]),
-        chart('slowQueries', '', 0, [{ name: S('over5s'), values: line(load.slow, 'slow', { noise: 1.6 }) }, { name: S('locks'), values: line(load.slow * 0.6, 'lock', { noise: 2 }) }], { kind: 'bars', stacked: true }),
-        chart('dbSize', t('services.unit.gb'), 1, [{ name: S('allDbs'), values: size }], { of: 'size' }),
-      ],
+      numbers: { conn: plus(...conn), tps: plus(commit, rollback), hit, size }, limits: { conn: load.max, connections: load.max },
+      charts: { connections: conn, transactions: [commit, rollback], cacheHit: [hit], rows: [line(load.rows, 'rr', { noise: 0.3 }), line(load.rows * 0.07, 'rw', { noise: 0.4 })], longest: [line(load.longest, 'long', { noise: 1.4 }), line(load.longest * 0.3, 'intx', { noise: 1.8 })], dbSize: [size] },
     }
   }
-
   if (s.type === 'mysql') {
-    const conn = line(load.conn, 'conn', { noise: 0.25 })
-    const qps = line(load.qps, 'qps')
-    const hit = line(load.hit, 'hit', { amp: 0, noise: 0.01, d: 1, max: 100 })
-    const now = lastValue(conn) ?? 0
+    const [conn, qps, hit, slow] = [line(load.conn, 'conn', { noise: 0.25 }), line(load.qps, 'qps'), percent('hit', 0.01), line(load.slow, 'slow', { noise: 1.6, d: 2 })]
     return {
-      main: [
-        { key: 'conn', label: S('connections'), value: num(now), unit: '', sub: t('services.m.ofMax', { n: load.max }), ratio: now / load.max, level: level(now / load.max, 0.75, 0.9) },
-        { key: 'qps', label: S('queries'), value: rate(lastValue(qps)), unit: PER_SEC, sub: S('nowSub') },
-        { key: 'hit', label: S('cacheMain'), value: num(lastValue(hit), 1), unit: '%', ratio: (lastValue(hit) ?? 0) / 100, sub: S('cacheSub') },
-        { key: 'slow', label: S('slowQueries'), value: num(load.slow, 1), unit: PER_SEC, sub: S('nowSub') },
-      ],
-      charts: [
-        chart('connections', '', 0, [{ name: S('open'), values: conn }], { of: 'conn', ...limit(load.max, num(load.max)) }),
-        chart('queries', PER_SEC, 0, [{ name: S('read'), values: qps }, { name: S('written'), values: line(load.qps * 0.12, 'w', { noise: 0.4 }) }], { of: 'qps', compare: true }),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
-        chart('slowQueries', PER_SEC, 1, [{ name: S('slowQueries'), values: line(load.slow, 'slow', { noise: 1.6, d: 1 }) }], { of: 'slow', kind: 'bars', stacked: true }),
-      ],
+      numbers: { conn, qps, hit, slow }, limits: { conn: load.max, connections: load.max },
+      charts: { connections: [conn, line(load.conn * 0.12, 'run', { noise: 0.8 })], queries: [qps, line(load.qps * 0.74, 'r', { noise: 0.2 }), line(load.qps * 0.12, 'w', { noise: 0.4 })], cacheHit: [hit], slowQueries: [slow], traffic: [line(load.qps * 240, 'in', { noise: 0.3 }), line(load.qps * 5200, 'out', { noise: 0.3 })] },
     }
   }
-
   if (s.type === 'redis') {
-    const ops = line(load.ops, 'ops')
-    const mem = line(load.mem, 'mem', { amp: 0.05, noise: 0.03 })
-    const hit = line(load.hit, 'hit', { amp: 0, noise: 0.015, d: 1, max: 100 })
-    const used = lastValue(mem) ?? 0
+    const parts = [0.7, 0.18, 0.12].map((k) => line(load.ops * k, `ops${k}`))
+    const [mem, hit] = [line(load.mem, 'mem', { amp: 0.05, noise: 0.03 }), percent('hit', 0.015)]
     return {
-      main: [
-        { key: 'mem', label: S('memoryUsed'), value: bytesMb(used), unit: '', sub: t('services.m.ofMax', { n: bytesMb(load.max) }), ratio: used / load.max, level: level(used / load.max, 0.85, 0.95) },
-        { key: 'ops', label: S('commands'), value: rate(lastValue(ops)), unit: PER_SEC, sub: S('nowSub') },
-        { key: 'hit', label: S('cacheMain'), value: num(lastValue(hit), 1), unit: '%', ratio: (lastValue(hit) ?? 0) / 100, sub: S('keysFound') },
-        { key: 'keys', label: S('keys'), value: num(load.keys, 1), unit: t('services.unit.mln'), sub: S('allDbs') },
-      ],
-      charts: [
-        chart('commands', PER_SEC, 0, [{ name: 'GET', values: line(load.ops * 0.7, 'get') }, { name: 'SET', values: line(load.ops * 0.18, 'set') }, { name: S('others'), values: line(load.ops * 0.12, 'oth') }], { of: 'ops', stacked: true, compare: true }),
-        chart('memoryUsed', t('hosts.unit.mb'), 0, [{ name: S('used'), values: mem }], { of: 'mem', bytes: true, ...limit(load.max, bytesMb(load.max)) }),
-        chart('cacheHit', '%', 1, [{ name: S('fromCache'), values: hit }], { of: 'hit', min: 90, max: 100 }),
-        chart('clients', '', 0, [{ name: S('open'), values: line(load.clients, 'cl', { amp: 0.4 }) }]),
-        chart('evicted', PER_SEC, 1, [{ name: S('evicted'), values: line(load.evicted, 'ev') }, { name: S('expired'), values: line(load.ops * 0.004, 'exp', { noise: 0.6, d: 1 }) }]),
-      ],
+      numbers: { mem, ops: plus(...parts), hit, keys: line(load.keys, 'keys', { amp: 0.02, noise: 0.01 }) }, limits: { mem: load.max, memoryUsed: load.max },
+      charts: { commands: parts, memoryUsed: [mem], cacheHit: [hit], clients: [line(load.clients, 'cl', { amp: 0.4 }), line(0, 'bl')], evicted: [line(0, 'ev'), line(load.ops * 0.004, 'exp', { noise: 0.6, d: 1 })] },
     }
   }
+  const [rps, waiting, writing, reading, accepted] = [line(load.rps, 'rps', { d: 1 }), line(load.active * 0.8, 'wait'), line(load.active * 0.17, 'write', { noise: 0.4 }), line(load.active * 0.03, 'read', { noise: 0.8 }), line(load.rps * 0.11, 'acc', { noise: 0.3, d: 1 })]
+  return { numbers: { rps, active: plus(waiting, writing, reading), waiting, accepted }, limits: {}, charts: { requests: [rps], connections: [reading, writing, waiting], newConnections: [accepted, line(0, 'drop')] } }
+}
 
-  // Requests: nginx and apps that send OTLP
+/** Metrics of a program of a known type: main — main numbers (the first two show in the list), charts — ready-made charts */
+export function typedMetrics(s, wave) {
+  const rows = rowsOf(s, wave)
+  const type = TYPES[s.type]
+  return {
+    main: numbersOf(s.type, type.numbers.map(({ key }) => ({ key, value: lastValue(rows.numbers[key]), max: rows.limits[key] }))),
+    charts: type.charts.map((c) => ({ ...typeLane(type, c, { values: rows.charts[c.id], limit: rows.limits[c.id] }), id: `${s.id}-${c.id}` })),
+  }
+}
+/** A program's series for a query from its type description: this is how charts copied to a dashboard work */
+export function rowsByExpr(s, wave) {
+  const rows = rowsOf(s, wave)
+  const { numbers, charts } = TYPES[s.type]
+  return [...numbers.map((n) => [n.expr, rows.numbers[n.key]]), ...charts.flatMap((c) => c.series.map((x, i) => [x.expr, rows.charts[c.id][i]]))]
+}
+
+/** Requests, errors and response time of a program that sends OTLP */
+export function requestMetrics({ id, load }, wave) {
+  const line = (base, key, { amp = 1, noise = 0.12, d = 0 } = {}) => wave.map((w, i) => (w == null ? null : round(Math.max(0, base * (1 + (w - 1) * amp) * (1 + noiseAt(`${id}${key}`, i) * noise)), d)))
+  const chart = (name, unit, decimals, series, extra) => ({ id: `${id}-${name}`, title: t(`services.m.${name}`), unit, decimals, series, ...extra })
   const rps = line(load.rps, 'rps')
   const err = line(load.err, 'err', { amp: 0.2, noise: 0.7, d: 2 })
   const p95 = line(load.p95, 'p95', { amp: 0.6, noise: 0.35 })
-  const nginx = s.type === 'nginx'
-  const share = (k) => rps.map((v, i) => (v == null ? null : round(v * k * (1 + noiseAt(`${s.id}c${k}`, i) * 0.3), 1)))
+  const share = (k) => rps.map((v, i) => (v == null ? null : round(v * k * (1 + noiseAt(`${id}c${k}`, i) * 0.3), 1)))
   const failed = rps.map((v, i) => (v == null ? null : round((v * err[i]) / 100, 1)))
   return {
-    main: [
-      ...requestNumbers({ rps: lastValue(rps), err: lastValue(err) ?? 0, p95: lastValue(p95) ?? 0 }),
-      ...(nginx ? [{ key: 'active', label: S('connections'), value: num(lastValue(line(load.active, 'act'))), unit: '', sub: S('nowSub') }] : []),
-    ],
+    main: requestNumbers({ rps: lastValue(rps), err: lastValue(err) ?? 0, p95: lastValue(p95) ?? 0 }),
     charts: [
-      chart('requestsByCode', PER_SEC, 1, [{ name: '2xx', values: share(0.92) }, { name: '3xx', values: share(0.05) }, { name: '4xx', values: share(0.025) }, { name: '5xx', values: failed }], { of: 'rps', kind: 'bars', stacked: true, compare: true, colors: ['var(--series-1)', 'var(--series-4)', 'var(--status-warn)', 'var(--status-crit)'] }),
-      chart('errors', '%', 1, [{ name: '5xx', values: err }], { of: 'err', threshold: { value: 5, label: t('services.m.alertAt', { v: '5 %' }) } }),
-      chart('latency', MS, 0, [{ name: 'p95', values: p95 }, { name: 'p50', values: line(load.p50 ?? load.p95 * 0.3, 'p50', { amp: 0.5, noise: 0.25 }) }], { of: 'p95', compare: true }),
-      ...(nginx
-        ? [
-            chart('connections', '', 0, [{ name: S('active'), values: line(load.active, 'act') }], { of: 'active' }),
-            chart('traffic', t('hosts.unit.mbit'), 0, [{ name: S('in'), values: line(load.out * 0.08, 'in') }, { name: S('sent'), values: line(load.out, 'out') }], { kind: 'mirror' }),
-          ]
-        : []),
+      chart('requestsByCode', t('services.unit.perSec'), 1, [{ name: '2xx', values: share(0.92) }, { name: '3xx', values: share(0.05) }, { name: '4xx', values: share(0.025) }, { name: '5xx', values: failed }], { of: 'rps', kind: 'bars', stacked: true, compare: true, colors: ['var(--series-1)', 'var(--series-4)', 'var(--status-warn)', 'var(--status-crit)'] }),
+      chart('errors', '%', 1, [{ name: '5xx', values: err }], { of: 'err' }),
+      chart('latency', t('services.unit.ms'), 0, [{ name: 'p95', values: p95 }, { name: 'p50', values: line(load.p95 * 0.3, 'p50', { amp: 0.5, noise: 0.25 }) }], { of: 'p95', compare: true }),
     ],
   }
 }
 
-// ——— Suggested rules: [text key, severity, whether on in the demo] ———
-const RULES = {
-  postgres: [['down', 'critical', true], ['connections', 'warning', true], ['longQuery', 'warning', true], ['cacheLow', 'warning', false], ['deadlocks', 'warning', false]],
-  mysql: [['down', 'critical', true], ['connections', 'warning', true], ['slow', 'warning', false], ['cacheLow', 'warning', false]],
-  redis: [['down', 'critical', true], ['memory', 'critical', true], ['evicted', 'warning', true], ['cacheLow', 'warning', false]],
-  nginx: [['down', 'critical', true], ['errors', 'critical', true], ['latency', 'warning', false]],
-}
-export function rulesOf(s) {
-  const own = s.metrics === 'on' ? (RULES[s.type] ?? [['errors', 'critical', true], ['latency', 'warning', false]]) : []
-  const list = [...(s.origin === 'container' ? [[s.total > 1 ? 'containers' : 'container', 'critical', true], ['restarts', 'warning', true]] : []), ...own]
-  return list.map(([key, severity, on]) => ({ key, severity, on, name: t(`services.rule.${key}`) }))
-}
+/** Rules that the demo already has turned on in the prod project */
+export const RULES_ON = ['postgres/down', 'postgres/connections', 'postgres/longQuery', 'mysql/down', 'mysql/connections', 'redis/down', 'redis/memory', 'redis/evicted', 'nginx/down', 'nginx/dropped']

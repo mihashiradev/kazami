@@ -11,6 +11,7 @@ import (
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/programs"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
@@ -158,8 +159,16 @@ func rowOf(org, host string, c *agentproto.Container) (db.Container, error) {
 		ExitCode: int64(c.GetExitCode()), OomKilled: c.GetOomKilled(), Stopped: c.GetStopped(), LastLine: clip(c.GetLastLine(), maxDetail),
 		RestartCount: int64(c.GetRestartCount()), RestartPolicy: clip(c.GetRestartPolicy(), 30), Ports: string(raw), Networks: clipAll(c.GetNetworks(), 20, maxText),
 		MemoryLimit: number(c.GetMemoryLimitBytes()), StartedAt: millisOrNil(c.GetStartedAtMs()), FinishedAt: millisOrNil(c.GetFinishedAtMs()),
-		Swarm: c.GetSwarm(), Locked: c.GetLocked(),
+		Swarm: c.GetSwarm(), Locked: c.GetLocked(), Type: knownType(c.GetType()),
 	}, err
+}
+
+// knownType drops a type that the hub does not know.
+func knownType(name string) string {
+	if name == typeNone || programs.Find(name) != nil {
+		return name
+	}
+	return ""
 }
 
 func same(a, b db.Container) bool {

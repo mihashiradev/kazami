@@ -3,6 +3,8 @@
 #   install -m 600 /dev/null /etc/kazami-agent.env   # then write KAZAMI_HUB=… and KAZAMI_TOKEN=… into it
 #   install -m 644 kazami-agent.service /etc/systemd/system/
 #   systemctl enable --now kazami-agent
+# To read Postgres, MySQL and Redis without exporters of your own, add the archive kazami-exporters:
+#   install -d /usr/local/lib/kazami-agent && install -m 755 *_exporter /usr/local/lib/kazami-agent/
 [Unit]
 Description=Kazami agent
 Documentation=https://github.com/mihashiradev/kazami
@@ -38,7 +40,9 @@ RestrictRealtime=yes
 RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 SystemCallArchitectures=native
-SystemCallFilter=@system-service
+# The agent takes its own rights away from the exporters that it starts. An old systemd does not know
+# some of these names and leaves them out.
+SystemCallFilter=@system-service landlock_create_ruleset landlock_add_rule landlock_restrict_self seccomp memfd_create
 
 [Install]
 WantedBy=multi-user.target

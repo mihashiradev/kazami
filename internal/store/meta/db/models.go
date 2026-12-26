@@ -123,6 +123,7 @@ type AlertRule struct {
 	LastError  string
 	Kind       string
 	Log        string
+	Template   string
 }
 
 type ApiToken struct {
@@ -233,6 +234,7 @@ type Container struct {
 	RemovedAt      *int64
 	Swarm          bool
 	Locked         bool
+	Type           string
 }
 
 type ContainerEvent struct {
@@ -319,6 +321,7 @@ type Host struct {
 	LogsSystem        bool
 	Actions           bool
 	Scrape            string
+	Programs          string
 }
 
 type HostAlias struct {
@@ -589,6 +592,9 @@ type ScrapeTarget struct {
 	Container   string
 	Labeled     bool
 	LastCode    string
+	Type        string
+	Tls         bool
+	SecretFile  string
 }
 
 type SecuritySetting struct {
@@ -602,6 +608,14 @@ type SecuritySetting struct {
 	AuditDays     int64
 	UpdatedAt     int64
 	Version       int64
+}
+
+type ServiceType struct {
+	ID        int64
+	OrgID     string
+	ProjectID *string
+	Name      string
+	Type      string
 }
 
 type Session struct {

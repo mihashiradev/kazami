@@ -585,6 +585,7 @@ export default {
     linkSource: 'змінив сервіс, до якого належать дані джерела',
     joinServices: 'об’єднав сервіс із різних хостів',
     splitServices: 'розділив сервіс за хостами',
+    serviceType: 'вказав, що за програма працює в сервісі',
     startContainer: 'запустив контейнер на хості {host}',
     stopContainer: 'зупинив контейнер на хості {host}',
     restartContainer: 'перезапустив контейнер на хості {host}',

@@ -181,6 +181,7 @@ type RuleInput struct {
 type Rule struct {
 	RuleInput
 	ID         string     `json:"id"`
+	Template   string     `json:"template" description:"A ready rule for a type of programs, like postgres/down; there is one for a project"`
 	BuiltIn    bool       `json:"builtIn" description:"A rule of the hub about itself: it cannot be changed"`
 	CreatedBy  string     `json:"createdBy"`
 	CreatedAt  *time.Time `json:"createdAt"`
@@ -198,7 +199,7 @@ func ruleOf(r db.AlertRule) (Rule, error) {
 			Name: r.Name, Project: r.ProjectID, Query: r.Query, Op: r.Op, Threshold: r.Threshold, ForMs: r.ForMs, Severity: r.Severity, Summary: r.Summary, Labels: []Label{}, Enabled: r.Enabled,
 			Kind: r.Kind,
 		},
-		ID: r.ID, CreatedBy: r.CreatedBy, CreatedAt: core.MillisPtr(&r.CreatedAt), Version: r.Version, LastEvalAt: core.MillisPtr(r.LastEvalAt), LastError: r.LastError, Channels: []string{},
+		ID: r.ID, Template: r.Template, CreatedBy: r.CreatedBy, CreatedAt: core.MillisPtr(&r.CreatedAt), Version: r.Version, LastEvalAt: core.MillisPtr(r.LastEvalAt), LastError: r.LastError, Channels: []string{},
 	}
 	set := map[string]string{}
 	if err := json.Unmarshal([]byte(r.Labels), &set); err != nil {

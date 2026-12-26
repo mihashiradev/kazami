@@ -59,3 +59,21 @@ func docker(t testing.TB, args ...string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// Exec runs a command in a container and returns its output and its error.
+func Exec(t testing.TB, id string, args ...string) (string, error) {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "docker", append([]string{"exec", id}, args...)...).CombinedOutput() //nolint:gosec // arguments of our own tests
+	return string(out), err
+}
+
+// Address returns the local address of a port of a container.
+func Address(t testing.TB, id, port string) string {
+	t.Helper()
+	line, _, _ := strings.Cut(docker(t, "port", id, port), "\n")
+	_, local, err := net.SplitHostPort(strings.TrimSpace(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return net.JoinHostPort("127.0.0.1", local)
+}

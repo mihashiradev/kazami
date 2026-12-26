@@ -34,7 +34,7 @@ const facts = computed(() => {
     )
   } else {
     out.push({ key: t('services.page.program'), value: typeLabel(s) }, { key: t('services.page.version'), value: s.versions.join(', ') || '—', mono: true })
-    if (s.instances) out.push({ key: t('services.page.instanceNames'), value: s.instances.map((i) => i.name).join(', '), mono: true })
+    if (s.instances?.length) out.push({ key: t('services.page.instanceNames'), value: s.instances.map((i) => i.name).join(', '), mono: true })
   }
   // Main numbers that have no chart of their own
   const drawn = new Set(s.charts.map((c) => c.of))

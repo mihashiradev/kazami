@@ -81,8 +81,8 @@ func (q *Queries) CountAlertRules(ctx context.Context, orgID string) (int64, err
 }
 
 const createAlertRule = `-- name: CreateAlertRule :exec
-INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, kind, log)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, kind, log, template)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateAlertRuleParams struct {
@@ -103,6 +103,7 @@ type CreateAlertRuleParams struct {
 	UpdatedAt int64
 	Kind      string
 	Log       string
+	Template  string
 }
 
 func (q *Queries) CreateAlertRule(ctx context.Context, arg CreateAlertRuleParams) error {
@@ -124,6 +125,7 @@ func (q *Queries) CreateAlertRule(ctx context.Context, arg CreateAlertRuleParams
 		arg.UpdatedAt,
 		arg.Kind,
 		arg.Log,
+		arg.Template,
 	)
 	return err
 }
@@ -231,8 +233,47 @@ func (q *Queries) DeleteSilence(ctx context.Context, arg DeleteSilenceParams) er
 	return err
 }
 
+const findTemplateRule = `-- name: FindTemplateRule :one
+SELECT org_id, id, project_id, name, "query", op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, version, last_eval_at, last_error, kind, log, template FROM alert_rules WHERE org_id = ? AND project_id IS ? AND template = ?
+`
+
+type FindTemplateRuleParams struct {
+	OrgID     string
+	ProjectID *string
+	Template  string
+}
+
+func (q *Queries) FindTemplateRule(ctx context.Context, arg FindTemplateRuleParams) (AlertRule, error) {
+	row := q.db.QueryRowContext(ctx, findTemplateRule, arg.OrgID, arg.ProjectID, arg.Template)
+	var i AlertRule
+	err := row.Scan(
+		&i.OrgID,
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Query,
+		&i.Op,
+		&i.Threshold,
+		&i.ForMs,
+		&i.Severity,
+		&i.Summary,
+		&i.Labels,
+		&i.Enabled,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Version,
+		&i.LastEvalAt,
+		&i.LastError,
+		&i.Kind,
+		&i.Log,
+		&i.Template,
+	)
+	return i, err
+}
+
 const getAlertRule = `-- name: GetAlertRule :one
-SELECT org_id, id, project_id, name, "query", op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, version, last_eval_at, last_error, kind, log FROM alert_rules WHERE org_id = ? AND id = ?
+SELECT org_id, id, project_id, name, "query", op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, version, last_eval_at, last_error, kind, log, template FROM alert_rules WHERE org_id = ? AND id = ?
 `
 
 type GetAlertRuleParams struct {
@@ -264,6 +305,7 @@ func (q *Queries) GetAlertRule(ctx context.Context, arg GetAlertRuleParams) (Ale
 		&i.LastError,
 		&i.Kind,
 		&i.Log,
+		&i.Template,
 	)
 	return i, err
 }
@@ -391,7 +433,7 @@ func (q *Queries) ListAlertEvents(ctx context.Context, arg ListAlertEventsParams
 }
 
 const listAlertRules = `-- name: ListAlertRules :many
-SELECT org_id, id, project_id, name, "query", op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, version, last_eval_at, last_error, kind, log FROM alert_rules WHERE org_id = ? ORDER BY created_at DESC, id DESC
+SELECT org_id, id, project_id, name, "query", op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, version, last_eval_at, last_error, kind, log, template FROM alert_rules WHERE org_id = ? ORDER BY created_at DESC, id DESC
 `
 
 func (q *Queries) ListAlertRules(ctx context.Context, orgID string) ([]AlertRule, error) {
@@ -424,6 +466,7 @@ func (q *Queries) ListAlertRules(ctx context.Context, orgID string) ([]AlertRule
 			&i.LastError,
 			&i.Kind,
 			&i.Log,
+			&i.Template,
 		); err != nil {
 			return nil, err
 		}
@@ -595,7 +638,7 @@ func (q *Queries) ListSilences(ctx context.Context, orgID string) ([]Silence, er
 }
 
 const listWorkingRules = `-- name: ListWorkingRules :many
-SELECT alert_rules.org_id, alert_rules.id, alert_rules.project_id, alert_rules.name, alert_rules."query", alert_rules.op, alert_rules.threshold, alert_rules.for_ms, alert_rules.severity, alert_rules.summary, alert_rules.labels, alert_rules.enabled, alert_rules.created_by, alert_rules.created_at, alert_rules.updated_at, alert_rules.version, alert_rules.last_eval_at, alert_rules.last_error, alert_rules.kind, alert_rules.log FROM alert_rules JOIN orgs ON orgs.id = alert_rules.org_id
+SELECT alert_rules.org_id, alert_rules.id, alert_rules.project_id, alert_rules.name, alert_rules."query", alert_rules.op, alert_rules.threshold, alert_rules.for_ms, alert_rules.severity, alert_rules.summary, alert_rules.labels, alert_rules.enabled, alert_rules.created_by, alert_rules.created_at, alert_rules.updated_at, alert_rules.version, alert_rules.last_eval_at, alert_rules.last_error, alert_rules.kind, alert_rules.log, alert_rules.template FROM alert_rules JOIN orgs ON orgs.id = alert_rules.org_id
 WHERE alert_rules.enabled = 1 AND orgs.state = 'active' ORDER BY alert_rules.org_id, alert_rules.id
 `
 
@@ -629,6 +672,7 @@ func (q *Queries) ListWorkingRules(ctx context.Context) ([]AlertRule, error) {
 			&i.LastError,
 			&i.Kind,
 			&i.Log,
+			&i.Template,
 		); err != nil {
 			return nil, err
 		}
@@ -671,6 +715,27 @@ func (q *Queries) PutAlert(ctx context.Context, arg PutAlertParams) error {
 		arg.FiredAt,
 		arg.Value,
 		arg.Line,
+	)
+	return err
+}
+
+const setAlertRuleEnabled = `-- name: SetAlertRuleEnabled :exec
+UPDATE alert_rules SET enabled = ?, updated_at = ?, version = version + 1 WHERE org_id = ? AND id = ?
+`
+
+type SetAlertRuleEnabledParams struct {
+	Enabled   bool
+	UpdatedAt int64
+	OrgID     string
+	ID        string
+}
+
+func (q *Queries) SetAlertRuleEnabled(ctx context.Context, arg SetAlertRuleEnabledParams) error {
+	_, err := q.db.ExecContext(ctx, setAlertRuleEnabled,
+		arg.Enabled,
+		arg.UpdatedAt,
+		arg.OrgID,
+		arg.ID,
 	)
 	return err
 }

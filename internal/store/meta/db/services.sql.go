@@ -9,6 +9,42 @@ import (
 	"context"
 )
 
+const addServiceType = `-- name: AddServiceType :exec
+INSERT INTO service_types (org_id, project_id, name, type) VALUES (?, ?, ?, ?)
+`
+
+type AddServiceTypeParams struct {
+	OrgID     string
+	ProjectID *string
+	Name      string
+	Type      string
+}
+
+func (q *Queries) AddServiceType(ctx context.Context, arg AddServiceTypeParams) error {
+	_, err := q.db.ExecContext(ctx, addServiceType,
+		arg.OrgID,
+		arg.ProjectID,
+		arg.Name,
+		arg.Type,
+	)
+	return err
+}
+
+const clearServiceType = `-- name: ClearServiceType :exec
+DELETE FROM service_types WHERE org_id = ? AND project_id IS ? AND name = ?
+`
+
+type ClearServiceTypeParams struct {
+	OrgID     string
+	ProjectID *string
+	Name      string
+}
+
+func (q *Queries) ClearServiceType(ctx context.Context, arg ClearServiceTypeParams) error {
+	_, err := q.db.ExecContext(ctx, clearServiceType, arg.OrgID, arg.ProjectID, arg.Name)
+	return err
+}
+
 const findDockerContainer = `-- name: FindDockerContainer :one
 SELECT containers.host_id, containers.name, containers.compose_project, containers.compose_service FROM containers
 JOIN hosts ON hosts.org_id = containers.org_id AND hosts.id = containers.host_id AND hosts.removed_at IS NULL
@@ -191,20 +227,19 @@ func (q *Queries) ListPrograms(ctx context.Context, orgID string) ([]Source, err
 }
 
 const listServiceTargets = `-- name: ListServiceTargets :many
-SELECT sources.id, sources.name, sources.project_id, scrape_targets.host_id, scrape_targets.container FROM scrape_targets
+SELECT sources.org_id, sources.id, sources.project_id, sources.kind, sources.identity, sources.name, sources.tags, sources.ingest_key, sources.transport, sources.addr, sources.version, sources.resource, sources.senders, sources.signals, sources.rules, sources.paused_at, sources.rejected_at, sources.first_seen, sources.last_seen, sources.created_at, sources.updated_at, sources.version_n, sources.host_id, sources.container, sources.linked, scrape_targets.org_id, scrape_targets.source_id, scrape_targets.url, scrape_targets.interval_s, scrape_targets.timeout_s, scrape_targets.auth, scrape_targets.username, scrape_targets.secret, scrape_targets.secret_last4, scrape_targets.last_at, scrape_targets.last_ms, scrape_targets.last_samples, scrape_targets.last_error, scrape_targets.host_id, scrape_targets.container, scrape_targets.labeled, scrape_targets.last_code, scrape_targets.type, scrape_targets.tls, scrape_targets.secret_file FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
-WHERE scrape_targets.org_id = ? AND scrape_targets.host_id IS NOT NULL AND scrape_targets.container <> '' ORDER BY sources.created_at, sources.id
+WHERE scrape_targets.org_id = ? AND sources.rejected_at IS NULL AND (scrape_targets.container <> '' OR scrape_targets.type <> '' OR sources.linked = 1)
+ORDER BY sources.created_at, sources.id
 `
 
 type ListServiceTargetsRow struct {
-	ID        string
-	Name      string
-	ProjectID *string
-	HostID    *string
-	Container string
+	Source       Source
+	ScrapeTarget ScrapeTarget
 }
 
-// Targets that agents read from containers.
+// Targets of containers, and programs of hosts without a container. A person may say that the metrics
+// of a target are about another service: an exporter has a container of its own.
 func (q *Queries) ListServiceTargets(ctx context.Context, orgID string) ([]ListServiceTargetsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listServiceTargets, orgID)
 	if err != nil {
@@ -215,12 +250,85 @@ func (q *Queries) ListServiceTargets(ctx context.Context, orgID string) ([]ListS
 	for rows.Next() {
 		var i ListServiceTargetsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.ProjectID,
-			&i.HostID,
-			&i.Container,
+			&i.Source.OrgID,
+			&i.Source.ID,
+			&i.Source.ProjectID,
+			&i.Source.Kind,
+			&i.Source.Identity,
+			&i.Source.Name,
+			&i.Source.Tags,
+			&i.Source.IngestKey,
+			&i.Source.Transport,
+			&i.Source.Addr,
+			&i.Source.Version,
+			&i.Source.Resource,
+			&i.Source.Senders,
+			&i.Source.Signals,
+			&i.Source.Rules,
+			&i.Source.PausedAt,
+			&i.Source.RejectedAt,
+			&i.Source.FirstSeen,
+			&i.Source.LastSeen,
+			&i.Source.CreatedAt,
+			&i.Source.UpdatedAt,
+			&i.Source.VersionN,
+			&i.Source.HostID,
+			&i.Source.Container,
+			&i.Source.Linked,
+			&i.ScrapeTarget.OrgID,
+			&i.ScrapeTarget.SourceID,
+			&i.ScrapeTarget.Url,
+			&i.ScrapeTarget.IntervalS,
+			&i.ScrapeTarget.TimeoutS,
+			&i.ScrapeTarget.Auth,
+			&i.ScrapeTarget.Username,
+			&i.ScrapeTarget.Secret,
+			&i.ScrapeTarget.SecretLast4,
+			&i.ScrapeTarget.LastAt,
+			&i.ScrapeTarget.LastMs,
+			&i.ScrapeTarget.LastSamples,
+			&i.ScrapeTarget.LastError,
+			&i.ScrapeTarget.HostID,
+			&i.ScrapeTarget.Container,
+			&i.ScrapeTarget.Labeled,
+			&i.ScrapeTarget.LastCode,
+			&i.ScrapeTarget.Type,
+			&i.ScrapeTarget.Tls,
+			&i.ScrapeTarget.SecretFile,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServiceTypes = `-- name: ListServiceTypes :many
+SELECT project_id, name, type FROM service_types WHERE org_id = ?
+`
+
+type ListServiceTypesRow struct {
+	ProjectID *string
+	Name      string
+	Type      string
+}
+
+func (q *Queries) ListServiceTypes(ctx context.Context, orgID string) ([]ListServiceTypesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceTypes, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListServiceTypesRow{}
+	for rows.Next() {
+		var i ListServiceTypesRow
+		if err := rows.Scan(&i.ProjectID, &i.Name, &i.Type); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

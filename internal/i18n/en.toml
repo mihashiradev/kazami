@@ -72,6 +72,66 @@ summary = "{{device}} on {{host}} has failed or lost its protection"
 name = "Program gives no metrics"
 summary = "{{job}} ({{instance}}) does not answer"
 
+[alerts.type.mysql.cacheLow]
+name = "MySQL often reads from disk"
+summary = "{{job}}: only {{value}}% was read from memory"
+
+[alerts.type.mysql.connections]
+name = "MySQL is running out of connections"
+summary = "{{job}}: {{value}}% of connections are used"
+
+[alerts.type.mysql.down]
+name = "MySQL does not answer"
+summary = "{{job}} on {{host}} does not answer or does not let Kazami in"
+
+[alerts.type.mysql.slow]
+name = "MySQL has many slow queries"
+summary = "{{job}}: {{value}} per second"
+
+[alerts.type.nginx.down]
+name = "nginx does not answer"
+summary = "{{job}} on {{host}} does not give its status page"
+
+[alerts.type.nginx.dropped]
+name = "nginx drops connections"
+summary = "{{job}}: {{value}} in 5 minutes"
+
+[alerts.type.postgres.cacheLow]
+name = "Postgres often reads from disk"
+summary = "{{job}}: only {{value}}% was read from memory"
+
+[alerts.type.postgres.connections]
+name = "Postgres is running out of connections"
+summary = "{{job}}: {{value}}% of connections are used"
+
+[alerts.type.postgres.deadlocks]
+name = "Postgres has deadlocks"
+summary = "{{job}}: {{value}} in 10 minutes"
+
+[alerts.type.postgres.down]
+name = "Postgres does not answer"
+summary = "{{job}} on {{host}} does not answer or does not let Kazami in"
+
+[alerts.type.postgres.longQuery]
+name = "Postgres has a transaction that is too long"
+summary = "{{job}}: a transaction has been running for {{value}} s"
+
+[alerts.type.redis.cacheLow]
+name = "Redis often does not find keys"
+summary = "{{job}}: only {{value}}% of keys were found"
+
+[alerts.type.redis.down]
+name = "Redis does not answer"
+summary = "{{job}} on {{host}} does not answer or does not let Kazami in"
+
+[alerts.type.redis.evicted]
+name = "Redis evicts keys: not enough memory"
+summary = "{{job}}: {{value}} keys were evicted in 10 minutes"
+
+[alerts.type.redis.memory]
+name = "Redis is running out of memory"
+summary = "{{job}}: {{value}}% of memory is used"
+
 [auth.err]
 disabled = "Access is disabled. Contact your organization admin."
 passwordDisabled = "Password sign-in is disabled — sign in with SSO."
@@ -448,6 +508,9 @@ portErr = "The port must be between 1 and 65535"
 testOff = "Turn mail on first"
 
 [sources.err]
+address = "An address like {example} is needed"
+noExporter = "This agent cannot connect to such a program: it has no exporter for it"
+secretFile = "Give the name of a file in /etc/kazami/secrets without folders, like shop-db"
 hostOff = "Reading programs is forbidden on this host: KAZAMI_SCRAPE_ALLOW=off"
 hostOld = "The agent on this host is too old for that, update it"
 secretAgain = "The server address has changed, enter the password or token again"

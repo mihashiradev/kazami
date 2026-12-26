@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The agent: one static binary and journalctl, which reads the journal of the machine.
+# The agent: one static binary, exporters of databases and journalctl, which reads the journal of the machine.
 FROM --platform=$BUILDPLATFORM golang:1.27 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -18,6 +18,16 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
       -X github.com/mihashiradev/kazami/internal/version.Date=$DATE" \
     ./cmd/kazami-agent
 
+# Exporters are programs of somebody else. The agent starts them without its rights and only when a
+# database is connected. They have their own stage: a change of the agent does not build them again.
+FROM --platform=$BUILDPLATFORM golang:1.27 AS exporters
+WORKDIR /src
+COPY deploy/exporters ./
+RUN go mod download
+ARG TARGETOS TARGETARCH TARGETVARIANT
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} sh build.sh /out
+
 # journalctl with its libraries and nothing else of Debian. It opens the libraries of
 # compression by name, so ldd does not show them. The last four are for nvidia-smi, which
 # Docker puts into the container itself (--gpus all).
@@ -30,6 +40,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends systemd libzstd
 
 FROM gcr.io/distroless/static-debian12
 COPY --from=journal /out/ /
+COPY --from=exporters /out/ /usr/local/lib/kazami-agent/
 COPY --from=build /out/kazami-agent /usr/local/bin/kazami-agent
 # The agent must not collect its own log, and nobody should stop it from the hub: there would be
 # nobody left to start it again.

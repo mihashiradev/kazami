@@ -105,7 +105,7 @@ func (q *Queries) DeleteOldContainers(ctx context.Context, removedAt *int64) err
 }
 
 const getContainer = `-- name: GetContainer :one
-SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked FROM containers WHERE org_id = ? AND host_id = ? AND name = ?
+SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked, type FROM containers WHERE org_id = ? AND host_id = ? AND name = ?
 `
 
 type GetContainerParams struct {
@@ -143,6 +143,7 @@ func (q *Queries) GetContainer(ctx context.Context, arg GetContainerParams) (Con
 		&i.RemovedAt,
 		&i.Swarm,
 		&i.Locked,
+		&i.Type,
 	)
 	return i, err
 }
@@ -197,7 +198,7 @@ func (q *Queries) ListContainerEvents(ctx context.Context, arg ListContainerEven
 }
 
 const listContainers = `-- name: ListContainers :many
-SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked FROM containers WHERE org_id = ? AND (removed_at IS NULL OR removed_at > ?) ORDER BY name
+SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked, type FROM containers WHERE org_id = ? AND (removed_at IS NULL OR removed_at > ?) ORDER BY name
 `
 
 type ListContainersParams struct {
@@ -240,6 +241,7 @@ func (q *Queries) ListContainers(ctx context.Context, arg ListContainersParams) 
 			&i.RemovedAt,
 			&i.Swarm,
 			&i.Locked,
+			&i.Type,
 		); err != nil {
 			return nil, err
 		}
@@ -255,7 +257,7 @@ func (q *Queries) ListContainers(ctx context.Context, arg ListContainersParams) 
 }
 
 const listHostContainers = `-- name: ListHostContainers :many
-SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked FROM containers WHERE org_id = ? AND host_id = ?
+SELECT org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped, last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked, type FROM containers WHERE org_id = ? AND host_id = ?
 `
 
 type ListHostContainersParams struct {
@@ -298,6 +300,7 @@ func (q *Queries) ListHostContainers(ctx context.Context, arg ListHostContainers
 			&i.RemovedAt,
 			&i.Swarm,
 			&i.Locked,
+			&i.Type,
 		); err != nil {
 			return nil, err
 		}
@@ -315,8 +318,8 @@ func (q *Queries) ListHostContainers(ctx context.Context, arg ListHostContainers
 const putContainer = `-- name: PutContainer :exec
 INSERT OR REPLACE INTO containers (
     org_id, host_id, name, docker_id, image, image_id, compose_project, compose_service, state, health, exit_code, oom_killed, stopped,
-    last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    last_line, restart_count, restart_policy, ports, networks, memory_limit, started_at, finished_at, first_seen_at, removed_at, swarm, locked, type
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type PutContainerParams struct {
@@ -345,6 +348,7 @@ type PutContainerParams struct {
 	RemovedAt      *int64
 	Swarm          bool
 	Locked         bool
+	Type           string
 }
 
 func (q *Queries) PutContainer(ctx context.Context, arg PutContainerParams) error {
@@ -374,6 +378,7 @@ func (q *Queries) PutContainer(ctx context.Context, arg PutContainerParams) erro
 		arg.RemovedAt,
 		arg.Swarm,
 		arg.Locked,
+		arg.Type,
 	)
 	return err
 }

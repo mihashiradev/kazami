@@ -262,7 +262,7 @@ func (q *Queries) FindSourceByID(ctx context.Context, arg FindSourceByIDParams) 
 }
 
 const getScrapeTarget = `-- name: GetScrapeTarget :one
-SELECT org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, last_at, last_ms, last_samples, last_error, host_id, container, labeled, last_code FROM scrape_targets WHERE org_id = ? AND source_id = ?
+SELECT org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, last_at, last_ms, last_samples, last_error, host_id, container, labeled, last_code, type, tls, secret_file FROM scrape_targets WHERE org_id = ? AND source_id = ?
 `
 
 type GetScrapeTargetParams struct {
@@ -291,6 +291,9 @@ func (q *Queries) GetScrapeTarget(ctx context.Context, arg GetScrapeTargetParams
 		&i.Container,
 		&i.Labeled,
 		&i.LastCode,
+		&i.Type,
+		&i.Tls,
+		&i.SecretFile,
 	)
 	return i, err
 }
@@ -338,7 +341,7 @@ func (q *Queries) GetSource(ctx context.Context, arg GetSourceParams) (Source, e
 }
 
 const listHostTargets = `-- name: ListHostTargets :many
-SELECT scrape_targets.org_id, scrape_targets.source_id, scrape_targets.url, scrape_targets.interval_s, scrape_targets.timeout_s, scrape_targets.auth, scrape_targets.username, scrape_targets.secret, scrape_targets.secret_last4, scrape_targets.last_at, scrape_targets.last_ms, scrape_targets.last_samples, scrape_targets.last_error, scrape_targets.host_id, scrape_targets.container, scrape_targets.labeled, scrape_targets.last_code, sources.identity, sources.name, sources.paused_at, sources.rejected_at FROM scrape_targets
+SELECT scrape_targets.org_id, scrape_targets.source_id, scrape_targets.url, scrape_targets.interval_s, scrape_targets.timeout_s, scrape_targets.auth, scrape_targets.username, scrape_targets.secret, scrape_targets.secret_last4, scrape_targets.last_at, scrape_targets.last_ms, scrape_targets.last_samples, scrape_targets.last_error, scrape_targets.host_id, scrape_targets.container, scrape_targets.labeled, scrape_targets.last_code, scrape_targets.type, scrape_targets.tls, scrape_targets.secret_file, sources.identity, sources.name, sources.paused_at, sources.rejected_at, sources.updated_at FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
 WHERE scrape_targets.org_id = ? AND scrape_targets.host_id = ? ORDER BY scrape_targets.source_id
 `
@@ -354,6 +357,7 @@ type ListHostTargetsRow struct {
 	Name         string
 	PausedAt     *int64
 	RejectedAt   *int64
+	UpdatedAt    int64
 }
 
 // Targets that the agent of a host reads.
@@ -384,10 +388,14 @@ func (q *Queries) ListHostTargets(ctx context.Context, arg ListHostTargetsParams
 			&i.ScrapeTarget.Container,
 			&i.ScrapeTarget.Labeled,
 			&i.ScrapeTarget.LastCode,
+			&i.ScrapeTarget.Type,
+			&i.ScrapeTarget.Tls,
+			&i.ScrapeTarget.SecretFile,
 			&i.Identity,
 			&i.Name,
 			&i.PausedAt,
 			&i.RejectedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -403,7 +411,7 @@ func (q *Queries) ListHostTargets(ctx context.Context, arg ListHostTargetsParams
 }
 
 const listScrapeTargets = `-- name: ListScrapeTargets :many
-SELECT scrape_targets.org_id, scrape_targets.source_id, scrape_targets.url, scrape_targets.interval_s, scrape_targets.timeout_s, scrape_targets.auth, scrape_targets.username, scrape_targets.secret, scrape_targets.secret_last4, scrape_targets.last_at, scrape_targets.last_ms, scrape_targets.last_samples, scrape_targets.last_error, scrape_targets.host_id, scrape_targets.container, scrape_targets.labeled, scrape_targets.last_code, sources.project_id, sources.paused_at, sources.rejected_at, sources.rules, sources.name, projects.store_id FROM scrape_targets
+SELECT scrape_targets.org_id, scrape_targets.source_id, scrape_targets.url, scrape_targets.interval_s, scrape_targets.timeout_s, scrape_targets.auth, scrape_targets.username, scrape_targets.secret, scrape_targets.secret_last4, scrape_targets.last_at, scrape_targets.last_ms, scrape_targets.last_samples, scrape_targets.last_error, scrape_targets.host_id, scrape_targets.container, scrape_targets.labeled, scrape_targets.last_code, scrape_targets.type, scrape_targets.tls, scrape_targets.secret_file, sources.project_id, sources.paused_at, sources.rejected_at, sources.rules, sources.name, projects.store_id FROM scrape_targets
 JOIN sources ON sources.org_id = scrape_targets.org_id AND sources.id = scrape_targets.source_id
 JOIN orgs ON orgs.id = sources.org_id AND orgs.state = 'active'
 LEFT JOIN projects ON projects.org_id = sources.org_id AND projects.id = sources.project_id
@@ -447,6 +455,9 @@ func (q *Queries) ListScrapeTargets(ctx context.Context) ([]ListScrapeTargetsRow
 			&i.ScrapeTarget.Container,
 			&i.ScrapeTarget.Labeled,
 			&i.ScrapeTarget.LastCode,
+			&i.ScrapeTarget.Type,
+			&i.ScrapeTarget.Tls,
+			&i.ScrapeTarget.SecretFile,
 			&i.ProjectID,
 			&i.PausedAt,
 			&i.RejectedAt,
@@ -610,10 +621,12 @@ func (q *Queries) ListSyslogSources(ctx context.Context) ([]ListSyslogSourcesRow
 }
 
 const putScrapeTarget = `-- name: PutScrapeTarget :exec
-INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, host_id, container, labeled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO scrape_targets (org_id, source_id, url, interval_s, timeout_s, auth, username, secret, secret_last4, host_id, container, labeled, type, tls, secret_file)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (org_id, source_id) DO UPDATE SET url = excluded.url, interval_s = excluded.interval_s, timeout_s = excluded.timeout_s, auth = excluded.auth,
     username = excluded.username, secret = excluded.secret, secret_last4 = excluded.secret_last4,
-    host_id = excluded.host_id, container = excluded.container, labeled = excluded.labeled
+    host_id = excluded.host_id, container = excluded.container, labeled = excluded.labeled,
+    type = excluded.type, tls = excluded.tls, secret_file = excluded.secret_file
 `
 
 type PutScrapeTargetParams struct {
@@ -629,6 +642,9 @@ type PutScrapeTargetParams struct {
 	HostID      *string
 	Container   string
 	Labeled     bool
+	Type        string
+	Tls         bool
+	SecretFile  string
 }
 
 func (q *Queries) PutScrapeTarget(ctx context.Context, arg PutScrapeTargetParams) error {
@@ -645,6 +661,9 @@ func (q *Queries) PutScrapeTarget(ctx context.Context, arg PutScrapeTargetParams
 		arg.HostID,
 		arg.Container,
 		arg.Labeled,
+		arg.Type,
+		arg.Tls,
+		arg.SecretFile,
 	)
 	return err
 }

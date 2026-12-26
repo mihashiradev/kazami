@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Stage 15: databases and nginx
+
+- Kazami recognizes PostgreSQL, MySQL and MariaDB, Redis and Valkey, and nginx, and offers to connect their metrics on the page of the service. It shows a command that creates a user who can only read statistics, checks the access in words and draws ready-made charts.
+- The exporters are in the image of the agent and run only while a database is connected. They do not get the rights of the agent. For the systemd service there is an archive `kazami-exporters`.
+- The password is kept encrypted on the hub or in a file on the server, which the hub never sees.
+- Ready-made rules for every type are turned on with one switch: one rule covers all programs of a type in a project.
+- A program that runs without a container can be added by hand, and the type of a service can be chosen by hand or with the label `kazami.type`.
+- The page of a type can be copied to dashboards. The charts also work with an exporter that you run yourself.
+- Agents have to be updated before they can read databases.
+
 ### Stage 14: services
 
 **Read before updating**

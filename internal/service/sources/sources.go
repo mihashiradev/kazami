@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/i18n"
 	"github.com/mihashiradev/kazami/internal/ingest"
 	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/programs"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/hosts"
@@ -69,12 +71,15 @@ type Scrape struct {
 	TimeoutS    int64      `json:"timeoutS"`
 	Auth        string     `json:"auth" enum:"none,basic,bearer"`
 	Username    string     `json:"username"`
+	Type        string     `json:"type" enum:",postgres,mysql,redis,nginx" description:"What the agent reads without an exporter; empty for an address with metrics"`
+	TLS         bool       `json:"tls" description:"For a database: encrypt the connection"`
+	SecretFile  string     `json:"secretFile" description:"Name of a file with the password in /etc/kazami/secrets of the host"`
 	HasSecret   bool       `json:"hasSecret"`
 	SecretLast4 string     `json:"secretLast4"`
 	LastAt      *time.Time `json:"lastAt"`
 	LastMs      int64      `json:"lastMs"`
 	LastSamples int64      `json:"lastSamples"`
-	LastCode    string     `json:"lastCode" enum:",gone,stopped,no_way,forbidden,dns,refused,timeout,tls,http,format,too_big,too_many,failed,host" description:"Why the last reading of an agent failed; host means that the host was removed"`
+	LastCode    string     `json:"lastCode" enum:",gone,stopped,no_way,forbidden,dns,refused,timeout,tls,http,format,too_big,too_many,failed,host,password,grant,denied,database,full,secret,exporter" description:"Why the last reading of an agent failed; host means that the host was removed"`
 	LastError   string     `json:"lastError" description:"Text of the last failure, or a detail of lastCode"`
 }
 
@@ -173,7 +178,7 @@ func (s *Service) view(r db.Source, key *KeyRef, target *target, series int) (So
 		out.Scrape = &Scrape{
 			URL: target.Url, IntervalS: target.IntervalS, TimeoutS: target.TimeoutS, Auth: target.Auth, Username: target.Username, HasSecret: !target.Secret.IsZero(),
 			SecretLast4: target.SecretLast4, LastAt: core.MillisPtr(target.LastAt), LastMs: target.LastMs, LastSamples: target.LastSamples, LastError: target.LastError,
-			Container: target.Container, Labeled: target.Labeled, LastCode: target.LastCode,
+			Container: target.Container, Labeled: target.Labeled, LastCode: target.LastCode, Type: target.Type, TLS: target.Tls, SecretFile: target.SecretFile,
 		}
 		out.Addr, out.Resource = hostOf(target.Url), map[string]string{"job": r.Name}
 		if target.Container == "" { // a service may have several containers, each with its own instance
@@ -387,6 +392,10 @@ type ScrapeInput struct {
 	Auth      string `json:"auth,omitempty" enum:"none,basic,bearer"`
 	Username  string `json:"username,omitempty"`
 	Secret    string `json:"secret,omitempty" description:"Password or token; without a value the saved one stays"`
+	// The agent reads some programs itself.
+	Type       string `json:"type,omitempty" enum:",postgres,mysql,redis,nginx" description:"The url is then like postgres://127.0.0.1:5432/database, mysql://…, redis://… or an address of stub_status. Only with a host"`
+	TLS        bool   `json:"tls,omitempty" description:"Encrypt the connection to a database, its certificate is not checked"`
+	SecretFile string `json:"secretFile,omitempty" description:"Name of a file in /etc/kazami/secrets of the host with the password, instead of secret"`
 }
 
 // codeHost is LastCode of a target whose host was removed.
@@ -394,10 +403,13 @@ const codeHost = "host"
 
 func (in *ScrapeInput) check(f apperr.Fields) {
 	u, err := url.Parse(strings.TrimSpace(in.URL))
-	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.User != nil || len(in.URL) > 2000 {
-		f.Add("scrape.url", "sources.err.url")
-	} else {
+	switch bad := err != nil || !in.fits(u) || u.Hostname() == "" || u.User != nil || len(in.URL) > 2000; {
+	case !bad:
 		in.URL = u.String()
+	case in.Type == "":
+		f.Add("scrape.url", "sources.err.url")
+	default:
+		f.Add("scrape.url", "sources.err.address", "example", exampleOf(in.Type))
 	}
 	if !slices.Contains([]int64{15, 30, 60}, in.IntervalS) {
 		f.Add("scrape.intervalS", "err.value")
@@ -417,6 +429,49 @@ func (in *ScrapeInput) check(f apperr.Fields) {
 	if in.Container != "" && in.Host == "" {
 		f.Add("scrape.container", "err.value")
 	}
+	known := programs.Find(in.Type)
+	switch {
+	case in.Type == "":
+	case known == nil:
+		f.Add("scrape.type", "err.value")
+	case in.Host == "":
+		f.Add("scrape.host", "err.value")
+	}
+	database := known != nil && in.Type != agentproto.TypeNginx
+	if in.TLS && !database {
+		f.Add("scrape.tls", "err.value")
+	}
+	if in.SecretFile != "" && (!database || in.Auth != "basic" || !agentproto.ValidSecretFile(in.SecretFile)) {
+		f.Add("scrape.secretFile", "sources.err.secretFile")
+	}
+	if strings.ContainsAny(in.Username+in.Secret, "\r\n\x00") {
+		f.Add("scrape.secret", "err.value")
+	}
+}
+
+func exampleOf(kind string) string {
+	switch kind {
+	case agentproto.TypePostgres:
+		return "postgres://127.0.0.1:5432/shop"
+	case agentproto.TypeNginx:
+		return "http://127.0.0.1:8080/stub_status"
+	}
+	t := programs.Find(kind)
+	if t == nil {
+		return "http://127.0.0.1:8080"
+	}
+	return fmt.Sprintf("%s://127.0.0.1:%d", t.Scheme, t.Port)
+}
+
+// fits checks that an address is of the type of the target. Nothing but a database may be told: an
+// exporter would understand other parts of an address in its own way.
+func (in *ScrapeInput) fits(u *url.URL) bool {
+	if in.Type == "" || in.Type == agentproto.TypeNginx {
+		return u.Scheme == "http" || u.Scheme == "https"
+	}
+	name := strings.TrimPrefix(u.Path, "/")
+	return u.Scheme == in.Type && u.RawQuery == "" && u.Fragment == "" && !strings.ContainsAny(name, "/\x00\r\n") && len(name) <= 63 &&
+		(name == "" || in.Type == agentproto.TypePostgres)
 }
 
 func checkSenders(list []string, f apperr.Fields) []string {
@@ -669,6 +724,10 @@ func (s *Service) onHost(ctx context.Context, q *db.Queries, m *core.Membership,
 		return nil, apperr.Field("scrape.host", "sources.err.hostOff")
 	case h.Scrape == "" && !same:
 		return nil, apperr.Field("scrape.host", "sources.err.hostOld")
+	case in.Type != "" && h.Programs == "" && !same:
+		return nil, apperr.Field("scrape.host", "sources.err.hostOld")
+	case in.Type != "" && !slices.Contains(strings.Split(h.Programs, ","), in.Type) && !same:
+		return nil, apperr.Field("scrape.host", "sources.err.noExporter")
 	case in.Container == "":
 		return &h.ID, nil
 	}
@@ -694,7 +753,7 @@ func (s *Service) onHost(ctx context.Context, q *db.Queries, m *core.Membership,
 	if err != nil {
 		return nil, apperr.Field("scrape.url", "sources.err.url")
 	}
-	u.Host = ingest.TargetHost(in.Container) + ":" + cmp.Or(u.Port(), map[string]string{"https": "443"}[u.Scheme], "80")
+	u.Host = ingest.TargetHost(in.Container) + ":" + cmp.Or(u.Port(), programs.PortOf(u.Scheme))
 	in.URL = u.String()
 	return &h.ID, nil
 }
@@ -706,7 +765,7 @@ func (s *Service) putTarget(ctx context.Context, q *db.Queries, m *core.Membersh
 	if err != nil && !meta.NotFound(err) {
 		return err
 	}
-	set := db.PutScrapeTargetParams{OrgID: org, SourceID: sourceID, IntervalS: in.IntervalS, TimeoutS: in.TimeoutS, Auth: in.Auth, Username: in.Username}
+	set := db.PutScrapeTargetParams{OrgID: org, SourceID: sourceID, IntervalS: in.IntervalS, TimeoutS: in.TimeoutS, Auth: in.Auth, Username: in.Username, Type: in.Type, Tls: in.TLS, SecretFile: in.SecretFile}
 	switch {
 	case old.Labeled: // the labels decide what to read, people only how
 		set.HostID, set.Container, set.Labeled, in.URL = old.HostID, old.Container, true, old.Url
@@ -720,9 +779,10 @@ func (s *Service) putTarget(ctx context.Context, q *db.Queries, m *core.Membersh
 	switch {
 	case in.Auth == "none":
 		set.Username = ""
+	case in.SecretFile != "":
 	case in.Secret != "":
 		set.Secret, set.SecretLast4 = s.Core.Keys.Seal(ingest.TargetAAD(sourceID), in.Secret), crypto.Last4(in.Secret)
-	case !old.Secret.IsZero() && (!sameServer(old.Url, in.URL) || textOf(old.HostID) != textOf(set.HostID) || old.Container != set.Container):
+	case !old.Secret.IsZero() && (!sameServer(old.Url, in.URL) || textOf(old.HostID) != textOf(set.HostID) || old.Container != set.Container || old.Tls && !set.Tls):
 		// Somebody who may change the source but does not know the secret must not be able to have
 		// it sent to a server of their own.
 		return apperr.Field("scrape.secret", "sources.err.secretAgain")
@@ -878,7 +938,7 @@ func (s *Service) AddSource(ctx context.Context, who *core.Identity, m *core.Mem
 			Senders: encode(senders), CreatedAt: now, UpdatedAt: now, Transport: "UDP/TCP",
 		}
 		if in.Kind == ingest.KindScrape {
-			row.Transport, row.Addr, row.Resource = "HTTP", hostOf(in.Scrape.URL), encode(map[string]string{"job": in.Name, "instance": hostOf(in.Scrape.URL)})
+			row.Transport, row.Addr, row.Resource = transportOf(in.Scrape), hostOf(in.Scrape.URL), encode(map[string]string{"job": in.Name, "instance": hostOf(in.Scrape.URL)})
 		}
 		if err := q.CreateSource(ctx, row); err != nil {
 			return err
@@ -901,6 +961,14 @@ func (s *Service) AddSource(ctx context.Context, who *core.Identity, m *core.Mem
 	}
 	s.changed(m.Org.ID, in.Kind == ingest.KindSyslog, in.Kind == ingest.KindScrape)
 	return s.GetSource(ctx, m, sourceID)
+}
+
+// transportOf is the protocol of a target, as people call it.
+func transportOf(in *ScrapeInput) string {
+	if t := programs.Find(in.Type); t != nil && t.Scheme != "http" {
+		return t.Label
+	}
+	return "HTTP"
 }
 
 func hostOf(raw string) string {

@@ -112,6 +112,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 	if on := agent.GetScrape(); on == agentproto.ScrapeOn || on == agentproto.ScrapeOff {
 		row.Scrape = on
 	}
+	row.Programs = strings.Join(slices.DeleteFunc(slices.Clone(agentproto.Types), func(t string) bool { return !slices.Contains(agent.GetTypes(), t) }), ",")
 	if boot := facts.GetBootTimeMs(); boot > 0 {
 		row.BootAt = &boot
 	}
@@ -210,7 +211,7 @@ func (s *Service) Report(ctx context.Context, from Sender, r *agentproto.Report)
 				}
 			}
 		}
-		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape
+		hostNews = !active || !old.Host.Online || old.Host.Name != row.Name || textOf(old.Host.ProjectID) != textOf(row.ProjectID) || old.Host.Problems != row.Problems || old.Host.Actions != row.Actions || old.Host.Scrape != row.Scrape || old.Host.Programs != row.Programs
 		if err := q.PutHost(ctx, row); err != nil {
 			return err
 		}

@@ -1,0 +1,58 @@
+{
+  "id": "postgres",
+  "label": "PostgreSQL",
+  "kind": "data",
+  "scheme": "postgres",
+  "port": 5432,
+  "images": ["postgres", "postgresql", "postgis", "timescaledb", "timescaledb-ha", "pgvector"],
+  "up": "pg_up",
+  "numbers": [
+    { "key": "conn", "label": "connections", "expr": "sum $by (pg_stat_activity_count{backend_type=~\"client backend|\",$filter})", "max": "sum $by (pg_settings_max_connections{$filter})", "format": "count", "levels": [0.75, 0.9] },
+    { "key": "tps", "label": "transactions", "expr": "sum $by (rate(pg_stat_database_xact_commit{$filter}[$window])) + sum $by (rate(pg_stat_database_xact_rollback{$filter}[$window]))", "format": "rate", "sub": "nowSub" },
+    { "key": "hit", "label": "cacheMain", "expr": "100 * sum $by (rate(pg_stat_database_blks_hit{$filter}[$window])) / (sum $by (rate(pg_stat_database_blks_hit{$filter}[$window])) + sum $by (rate(pg_stat_database_blks_read{$filter}[$window])) > 0)", "format": "percent", "sub": "cacheSub" },
+    { "key": "size", "label": "dbSize", "expr": "sum $by (pg_database_size_bytes{$filter})", "format": "bytes", "sub": "allDbs" }
+  ],
+  "charts": [
+    {
+      "id": "connections", "of": "conn", "unit": "none", "stacked": true, "limit": "sum $by (pg_settings_max_connections{$filter})",
+      "series": [
+        { "name": "active", "expr": "sum $by (pg_stat_activity_count{state=\"active\",wait_event_type!=\"Lock\",backend_type=~\"client backend|\",$filter})" },
+        { "name": "idle", "expr": "sum $by (pg_stat_activity_count{state=~\"idle.*\",backend_type=~\"client backend|\",$filter})" },
+        { "name": "waiting", "expr": "sum $by (pg_stat_activity_count{wait_event_type=\"Lock\",backend_type=~\"client backend|\",$filter})" }
+      ]
+    },
+    {
+      "id": "transactions", "of": "tps", "unit": "per_sec", "compare": true,
+      "series": [
+        { "text": "commit", "expr": "sum $by (rate(pg_stat_database_xact_commit{$filter}[$window]))" },
+        { "text": "rollback", "expr": "sum $by (rate(pg_stat_database_xact_rollback{$filter}[$window]))" }
+      ]
+    },
+    {
+      "id": "cacheHit", "of": "hit", "unit": "percent", "min": 90, "max": 100,
+      "series": [{ "name": "fromCache", "expr": "100 * sum $by (rate(pg_stat_database_blks_hit{$filter}[$window])) / (sum $by (rate(pg_stat_database_blks_hit{$filter}[$window])) + sum $by (rate(pg_stat_database_blks_read{$filter}[$window])) > 0)" }]
+    },
+    {
+      "id": "rows", "unit": "per_sec",
+      "series": [
+        { "name": "read", "expr": "sum $by (rate(pg_stat_database_tup_fetched{$filter}[$window]))" },
+        { "name": "written", "expr": "sum $by (rate(pg_stat_database_tup_inserted{$filter}[$window])) + sum $by (rate(pg_stat_database_tup_updated{$filter}[$window])) + sum $by (rate(pg_stat_database_tup_deleted{$filter}[$window]))" }
+      ]
+    },
+    {
+      "id": "longest", "unit": "seconds",
+      "series": [
+        { "name": "active", "expr": "max $by (pg_stat_activity_max_tx_duration{state=\"active\",backend_type=~\"client backend|\",$filter})" },
+        { "name": "inTransaction", "expr": "max $by (pg_stat_activity_max_tx_duration{state=~\"idle in transaction.*\",backend_type=~\"client backend|\",$filter})" }
+      ]
+    },
+    { "id": "dbSize", "of": "size", "unit": "bytes", "series": [{ "name": "allDbs", "expr": "sum $by (pg_database_size_bytes{$filter})" }] }
+  ],
+  "rules": [
+    { "key": "down", "expr": "max $by (pg_up{$filter})", "op": "<", "threshold": 1, "forS": 60, "severity": "critical" },
+    { "key": "connections", "expr": "sum $by (pg_stat_activity_count{backend_type=~\"client backend|\",$filter}) / (sum $by (pg_settings_max_connections{$filter}) > 0) * 100", "op": ">", "threshold": 80, "forS": 300, "severity": "warning" },
+    { "key": "longQuery", "expr": "max $by (pg_stat_activity_max_tx_duration{state=\"active\",backend_type=~\"client backend|\",$filter})", "op": ">", "threshold": 300, "forS": 0, "severity": "warning" },
+    { "key": "cacheLow", "expr": "100 * sum $by (rate(pg_stat_database_blks_hit{$filter}[10m])) / (sum $by (rate(pg_stat_database_blks_hit{$filter}[10m])) + sum $by (rate(pg_stat_database_blks_read{$filter}[10m])) > 100)", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" },
+    { "key": "deadlocks", "expr": "sum $by (increase(pg_stat_database_deadlocks{$filter}[10m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" }
+  ]
+}

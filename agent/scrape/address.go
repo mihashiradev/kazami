@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mihashiradev/kazami/agent/containers"
+	"github.com/mihashiradev/kazami/agent/exporter"
 	"github.com/mihashiradev/kazami/agent/wire"
 	"github.com/mihashiradev/kazami/internal/platform/safenet"
 	"github.com/mihashiradev/kazami/internal/promtext"
@@ -44,6 +45,9 @@ type place struct {
 	dial string
 	// mine are addresses of containers of the machine.
 	mine []netip.Addr
+	// database is what an exporter has to read, or err is why it cannot.
+	database exporter.Target
+	err      error
 }
 
 // interfaces returns the networks that the machine is in.

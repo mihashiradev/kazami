@@ -33,6 +33,8 @@ defineProps({
 .ui-stepper {
   position: relative;
   display: grid;
+  margin: 0;
+  padding: 0;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
 }

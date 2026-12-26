@@ -1,16 +1,9 @@
 // Services: one program and all its containers. Types, groups and row order
-import { AppWindow, Database, Globe, Wrench, Zap } from 'lucide-vue-next'
+import { AppWindow, Database, Globe, Wrench } from 'lucide-vue-next'
 import { num } from '@/lib/format'
 import { rate } from '@/lib/sources'
+import { TYPES, typeOfImage } from '@/lib/types'
 import { t } from '@/i18n'
-
-/** Programs that have ready charts and rules */
-export const TYPES = {
-  postgres: { label: 'PostgreSQL', icon: Database, port: 5432 },
-  mysql: { label: 'MySQL', icon: Database, port: 3306 },
-  redis: { label: 'Redis', icon: Zap, port: 6379 },
-  nginx: { label: 'nginx', icon: Globe, port: 80 },
-}
 
 /** What a service is for: list groups in display order. Internal ones are collapsed: they are many and rarely looked at */
 export const KINDS = {
@@ -20,13 +13,6 @@ export const KINDS = {
   aux: { label: t('services.kind.aux'), icon: Wrench, folded: true },
 }
 
-const BY_IMAGE = [
-  ['postgres', /(^|\/)(postgres|postgresql|postgis|timescaledb)$/],
-  ['mysql', /(^|\/)(mysql|mariadb|percona)$/],
-  ['redis', /(^|\/)(redis|valkey)$/],
-  ['nginx', /(^|\/)(nginx|openresty)$/],
-]
-const KIND_OF_TYPE = { postgres: 'data', mysql: 'data', redis: 'data', nginx: 'web' }
 // Programs without ready charts: the image only tells which group they belong to
 const KIND_OF_IMAGE = [
   ['data', /(^|\/)(mongo|mongodb|clickhouse(-server)?|elasticsearch|opensearch|memcached|rabbitmq|kafka|cassandra|influxdb|minio|etcd)$/],
@@ -35,11 +21,10 @@ const KIND_OF_IMAGE = [
 ]
 const KIND_OF_STACK = { db: 'data', cache: 'data', edge: 'web', monitoring: 'aux', logging: 'aux', ops: 'aux', security: 'aux', mesh: 'aux' }
 
-/** What program it is: the type from the image, the purpose from the type, image or stack name */
-export function classify(name, stack, repo) {
+/** What program it is. The hub tells the type, in the demo it comes from the image; the purpose from the type, image or stack name */
+export function classify(name, stack, repo, type = typeOfImage(repo)) {
   if (name === 'redis-sentinel') return { type: null, kind: 'aux' }
-  const type = BY_IMAGE.find(([, re]) => re.test(repo))?.[0] ?? null
-  return { type, kind: KIND_OF_TYPE[type] ?? KIND_OF_IMAGE.find(([, re]) => re.test(repo))?.[0] ?? KIND_OF_STACK[stack] ?? 'app' }
+  return { type, kind: TYPES[type]?.kind ?? KIND_OF_IMAGE.find(([, re]) => re.test(repo))?.[0] ?? KIND_OF_STACK[stack] ?? 'app' }
 }
 
 const levelOf = (warn, crit) => (v) => (v == null ? 'ok' : v >= crit ? 'crit' : v >= warn ? 'warn' : 'ok')

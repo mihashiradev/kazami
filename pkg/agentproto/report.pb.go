@@ -266,8 +266,10 @@ type Container struct {
 	Locked bool `protobuf:"varint,21,opt,name=locked,proto3" json:"locked,omitempty"`
 	// The owner asks to read its metrics with the labels kazami.scrape.port and kazami.scrape.path.
 	// 0 if there is no such label.
-	ScrapePort    uint32 `protobuf:"varint,22,opt,name=scrape_port,json=scrapePort,proto3" json:"scrape_port,omitempty"`
-	ScrapePath    string `protobuf:"bytes,23,opt,name=scrape_path,json=scrapePath,proto3" json:"scrape_path,omitempty"`
+	ScrapePort uint32 `protobuf:"varint,22,opt,name=scrape_port,json=scrapePort,proto3" json:"scrape_port,omitempty"`
+	ScrapePath string `protobuf:"bytes,23,opt,name=scrape_path,json=scrapePath,proto3" json:"scrape_path,omitempty"`
+	// What the program is, if its image does not tell: the label kazami.type.
+	Type          string `protobuf:"bytes,24,opt,name=type,proto3" json:"type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -463,6 +465,13 @@ func (x *Container) GetScrapePath() string {
 	return ""
 }
 
+func (x *Container) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
 type Port struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Container     uint32                 `protobuf:"varint,1,opt,name=container,proto3" json:"container,omitempty"`
@@ -543,7 +552,9 @@ type AgentInfo struct {
 	// The agent was started with the permission to start and stop containers.
 	Actions bool `protobuf:"varint,7,opt,name=actions,proto3" json:"actions,omitempty"`
 	// on or off: whether the agent reads targets for the hub. Empty if it is too old to know them.
-	Scrape        string `protobuf:"bytes,8,opt,name=scrape,proto3" json:"scrape,omitempty"`
+	Scrape string `protobuf:"bytes,8,opt,name=scrape,proto3" json:"scrape,omitempty"`
+	// Types of programs that the agent can read here, see ScrapeTarget.type.
+	Types         []string `protobuf:"bytes,9,rep,name=types,proto3" json:"types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -632,6 +643,13 @@ func (x *AgentInfo) GetScrape() string {
 		return x.Scrape
 	}
 	return ""
+}
+
+func (x *AgentInfo) GetTypes() []string {
+	if x != nil {
+		return x.Types
+	}
+	return nil
 }
 
 type Problem struct {
@@ -828,12 +846,19 @@ type ScrapeTarget struct {
 	// Where to find the program instead of the host of the url: the name of a container, or
 	// "project/service" for all containers of a service of Compose or Swarm. Empty if the host of
 	// the url is an address.
-	Container     string `protobuf:"bytes,4,opt,name=container,proto3" json:"container,omitempty"`
-	IntervalS     uint32 `protobuf:"varint,5,opt,name=interval_s,json=intervalS,proto3" json:"interval_s,omitempty"`
-	TimeoutS      uint32 `protobuf:"varint,6,opt,name=timeout_s,json=timeoutS,proto3" json:"timeout_s,omitempty"`
-	Auth          string `protobuf:"bytes,7,opt,name=auth,proto3" json:"auth,omitempty"` // none, basic or bearer
-	Username      string `protobuf:"bytes,8,opt,name=username,proto3" json:"username,omitempty"`
-	Secret        string `protobuf:"bytes,9,opt,name=secret,proto3" json:"secret,omitempty"`
+	Container string `protobuf:"bytes,4,opt,name=container,proto3" json:"container,omitempty"`
+	IntervalS uint32 `protobuf:"varint,5,opt,name=interval_s,json=intervalS,proto3" json:"interval_s,omitempty"`
+	TimeoutS  uint32 `protobuf:"varint,6,opt,name=timeout_s,json=timeoutS,proto3" json:"timeout_s,omitempty"`
+	Auth      string `protobuf:"bytes,7,opt,name=auth,proto3" json:"auth,omitempty"` // none, basic or bearer
+	Username  string `protobuf:"bytes,8,opt,name=username,proto3" json:"username,omitempty"`
+	Secret    string `protobuf:"bytes,9,opt,name=secret,proto3" json:"secret,omitempty"`
+	// What to read if it is not an address with metrics: one of the constants Type… of this package.
+	// The url tells the address and the database, like postgres://127.0.0.1:5432/shop.
+	Type string `protobuf:"bytes,10,opt,name=type,proto3" json:"type,omitempty"`
+	// Encrypt the connection to a database. Databases sign their certificates themselves, so it is not checked.
+	Tls bool `protobuf:"varint,11,opt,name=tls,proto3" json:"tls,omitempty"`
+	// Name of a file with the secret in a folder of the machine, instead of secret.
+	SecretFile    string `protobuf:"bytes,12,opt,name=secret_file,json=secretFile,proto3" json:"secret_file,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -927,6 +952,27 @@ func (x *ScrapeTarget) GetUsername() string {
 func (x *ScrapeTarget) GetSecret() string {
 	if x != nil {
 		return x.Secret
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ScrapeTarget) GetTls() bool {
+	if x != nil {
+		return x.Tls
+	}
+	return false
+}
+
+func (x *ScrapeTarget) GetSecretFile() string {
+	if x != nil {
+		return x.SecretFile
 	}
 	return ""
 }
@@ -1315,7 +1361,7 @@ const file_report_proto_rawDesc = "" +
 	"\x03ips\x18\a \x03(\tR\x03ips\x12%\n" +
 	"\x0edocker_version\x18\b \x01(\tR\rdockerVersion\x12 \n" +
 	"\fboot_time_ms\x18\t \x01(\x03R\n" +
-	"bootTimeMs\"\xd0\x05\n" +
+	"bootTimeMs\"\xe4\x05\n" +
 	"\tContainer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -1343,12 +1389,13 @@ const file_report_proto_rawDesc = "" +
 	"\vscrape_port\x18\x16 \x01(\rR\n" +
 	"scrapePort\x12\x1f\n" +
 	"\vscrape_path\x18\x17 \x01(\tR\n" +
-	"scrapePath\"m\n" +
+	"scrapePath\x12\x12\n" +
+	"\x04type\x18\x18 \x01(\tR\x04type\"m\n" +
 	"\x04Port\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\rR\tcontainer\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\rR\x04host\x12\x17\n" +
 	"\ahost_ip\x18\x03 \x01(\tR\x06hostIp\x12\x1a\n" +
-	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xa0\x02\n" +
+	"\bprotocol\x18\x04 \x01(\tR\bprotocol\"\xb6\x02\n" +
 	"\tAgentInfo\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
 	"\rstarted_at_ms\x18\x02 \x01(\x03R\vstartedAtMs\x12!\n" +
@@ -1357,7 +1404,8 @@ const file_report_proto_rawDesc = "" +
 	"\finsecure_tls\x18\x05 \x01(\bR\vinsecureTls\x124\n" +
 	"\bproblems\x18\x06 \x03(\v2\x18.kazami.agent.v1.ProblemR\bproblems\x12\x18\n" +
 	"\aactions\x18\a \x01(\bR\aactions\x12\x16\n" +
-	"\x06scrape\x18\b \x01(\tR\x06scrape\"5\n" +
+	"\x06scrape\x18\b \x01(\tR\x06scrape\x12\x14\n" +
+	"\x05types\x18\t \x03(\tR\x05types\"5\n" +
 	"\aProblem\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\"v\n" +
@@ -1369,7 +1417,7 @@ const file_report_proto_rawDesc = "" +
 	"\x12metrics_interval_s\x18\x01 \x01(\rR\x10metricsIntervalS\x12*\n" +
 	"\x11report_interval_s\x18\x02 \x01(\rR\x0freportIntervalS\x12.\n" +
 	"\x04logs\x18\x03 \x01(\v2\x1a.kazami.agent.v1.LogConfigR\x04logs\x127\n" +
-	"\ascrapes\x18\x04 \x03(\v2\x1d.kazami.agent.v1.ScrapeTargetR\ascrapes\"\xe6\x01\n" +
+	"\ascrapes\x18\x04 \x03(\v2\x1d.kazami.agent.v1.ScrapeTargetR\ascrapes\"\xad\x02\n" +
 	"\fScrapeTarget\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -1380,7 +1428,12 @@ const file_report_proto_rawDesc = "" +
 	"\ttimeout_s\x18\x06 \x01(\rR\btimeoutS\x12\x12\n" +
 	"\x04auth\x18\a \x01(\tR\x04auth\x12\x1a\n" +
 	"\busername\x18\b \x01(\tR\busername\x12\x16\n" +
-	"\x06secret\x18\t \x01(\tR\x06secret\"\x9a\x01\n" +
+	"\x06secret\x18\t \x01(\tR\x06secret\x12\x12\n" +
+	"\x04type\x18\n" +
+	" \x01(\tR\x04type\x12\x10\n" +
+	"\x03tls\x18\v \x01(\bR\x03tls\x12\x1f\n" +
+	"\vsecret_file\x18\f \x01(\tR\n" +
+	"secretFile\"\x9a\x01\n" +
 	"\fScrapeStatus\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x13\n" +
 	"\x05at_ms\x18\x02 \x01(\x03R\x04atMs\x12\x1f\n" +

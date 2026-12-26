@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { Layers } from 'lucide-vue-next'
-import { ConnectModal, useServices } from '@backend/services'
+import { useServices } from '@backend/services'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiNothing from '@/components/ui/UiNothing.vue'
 import UiSearchInput from '@/components/ui/UiSearchInput.vue'
 import UiSegmented from '@/components/ui/UiSegmented.vue'
+import ConnectModal from './ConnectModal.vue'
 import ServicesTable from './ServicesTable.vue'
 import { usePreference } from '@/composables/usePreference'
 import { groupServices, isProblem, sortServices, typeLabel } from '@/lib/services'
@@ -18,7 +19,7 @@ const props = defineProps({
 })
 const state = defineModel('state', { type: String, default: 'all' })
 
-const { rows, ready, failed } = useServices()
+const { rows, ready, failed, canConnect } = useServices()
 const query = ref('')
 const groupBy = usePreference('services.group', 'kind', ['kind', 'project', 'none'])
 const by = computed(() => (props.project && groupBy.value === 'project' ? 'kind' : groupBy.value))
@@ -29,8 +30,7 @@ const noMetrics = computed(() => all.value.filter((s) => s.metrics === 'off'))
 const stateOptions = computed(() => [
   { value: 'all', label: t('services.list.all', { n: all.value.length }) },
   { value: 'problems', label: t('services.list.problems', { n: problems.value.length }) },
-  // Not every data source can connect metrics by type
-  ...(ConnectModal ? [{ value: 'noMetrics', label: t('services.list.noMetrics', { n: noMetrics.value.length }) }] : []),
+  { value: 'noMetrics', label: t('services.list.noMetrics', { n: noMetrics.value.length }) },
 ])
 const groupOptions = computed(() => [
   { value: 'kind', label: t('services.list.groupKind') },
@@ -79,11 +79,11 @@ function connect(s) {
         </span>
       </div>
 
-      <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all'" :hide-project="!!project || by === 'project'" @connect="connect" />
+      <ServicesTable v-if="found.length" :groups="groups" :expand="!!query.trim() || state !== 'all'" :hide-project="!!project || by === 'project'" :can-connect="canConnect" @connect="connect" />
       <UiNothing v-else :text="t('services.list.empty')" @reset="reset" />
     </template>
 
-    <ConnectModal v-if="ConnectModal" v-model:open="open" :service="connecting" />
+    <ConnectModal v-if="connecting" v-model:open="open" :service="connecting" />
   </div>
 </template>
 

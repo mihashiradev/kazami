@@ -3,6 +3,8 @@ package config
 import (
 	"log/slog"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -67,4 +69,38 @@ func TestLoad(t *testing.T) {
 		require.ErrorContains(t, err, "KAZAMI_"+name)
 	}
 	require.NotContains(t, err.Error(), "secret")
+}
+
+func TestExporters(t *testing.T) {
+	base := []string{"HUB", "https://kazami.example.com", "TOKEN", "kz_ing_x"}
+	own := filepath.Join(t.TempDir(), "my-exporter")
+	require.NoError(t, os.WriteFile(own, nil, 0o600))
+	c, err := Load(env(append(base, "EXPORTER_POSTGRES", own)...))
+	require.NoError(t, err)
+	require.Equal(t, own, c.Exporters["postgres"])
+	_, err = Load(env(append(base, "EXPORTER_MYSQL", own+"2", "EXPORTER_REDIS", "redis_exporter")...))
+	require.ErrorContains(t, err, "KAZAMI_EXPORTER_MYSQL")
+	require.ErrorContains(t, err, "KAZAMI_EXPORTER_REDIS")
+}
+
+// The hub names a file, and it must not get any other one.
+func TestSecret(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "etc", "kazami", "secrets")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "shop-db"), []byte("pa ss\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "big"), make([]byte, maxSecret+1), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "etc", "shadow"), []byte("root"), 0o600))
+	c := Config{HostRoot: root}
+	got, err := c.Secret("shop-db")
+	require.NoError(t, err)
+	require.Equal(t, "pa ss", got)
+	for _, name := range []string{"", "nothing", "big", "../../shadow", "..", ".", "/etc/shadow", `..\..\shadow`} {
+		_, err := c.Secret(name)
+		require.Error(t, err, name)
+	}
+	if os.Symlink(filepath.Join(root, "etc", "shadow"), filepath.Join(dir, "link")) == nil {
+		_, err = c.Secret("link")
+		require.Error(t, err, "a link does not lead out of the folder")
+	}
 }

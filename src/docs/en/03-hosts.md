@@ -164,6 +164,33 @@ A **service** is one program, such as an API or a database, however many contain
 
 The page of a service has requests, the load of all its containers and logs on one time axis. Requests, errors and response time are there if the program sends HTTP metrics over OTLP. Below the charts are frequent errors from the logs, on the right are events, hosts, containers and sources of data. **“2 of 3 containers running”** counts the containers that Kazami has found: a removed one leaves both numbers.
 
+### Metrics of databases and nginx
+
+Kazami recognizes **PostgreSQL**, **MySQL** and MariaDB, **Redis** and Valkey, and **nginx** by the image of a container. They have ready-made charts and rules: connections, queries, cache hits, memory, size of databases.
+
+1. Open the service and press **Connect metrics**.
+2. Run the command that is shown. It creates a user who can only read statistics, with a password that is ready. For nginx it is a block of configuration.
+3. Press **Check**. If something is wrong, Kazami says it in words: no connection, wrong password, missing right.
+4. Press **Show the charts**. The ready-made rules are turned on as well. Each of them covers all programs of this type in the project.
+
+There is nothing to install: the agent on the same host reads the database. Its port does not have to be published either.
+
+- **A program without a container.** In **Services** press **Add a service**, then choose the program and the host.
+- **Your own image.** If Kazami has not recognized the program, press its type under the name of the service and choose the right one. The container label `kazami.type=postgres` (`mysql`, `redis`, `nginx`, `none`) does the same.
+- **There is an exporter already.** In the window press **Does an exporter collect the metrics already?** and choose its source.
+- **Your own charts.** **Copy to dashboards** makes a copy of the page that you can change. The page itself is updated together with Kazami.
+
+#### Where the password is kept
+
+Usually the hub keeps the password encrypted. If that does not suit you, choose **In a file on the host**: put the password in a file in `/etc/kazami/secrets` and give Kazami only the name of the file. The agent reads it and never sends it to the hub. After a change of the password it is enough to correct the file.
+
+#### What the agent can do
+
+- PostgreSQL, MySQL and Redis are read by Prometheus exporters. They are in the image of the agent already and run only while such a database is connected. If the agent runs as a systemd service, unpack the archive `kazami-exporters` of the release into `/usr/local/lib/kazami-agent`.
+- An exporter does not get the rights of the agent: files of the server and Docker are closed to it. This needs Linux 5.13 or newer. On kernels before 6.7 its outgoing connections are not limited to the port of the database.
+- There are no statistics of single tables: in a big database they are tens of thousands of series. If you need them, run your own postgres_exporter and connect it as a source.
+- Your own build of an exporter is set on the server: `KAZAMI_EXPORTER_POSTGRES=/path/to/file`, also `MYSQL` and `REDIS`. It has to be a static binary.
+
 ### One service on several servers
 
 Kazami shows the same compose file on two servers as two services: most often these are different programs. If it is one program, click **Join** on the page of the service, and load and charts are shared. **Split by host** takes it back. Old links work in both cases. Swarm services are joined by themselves.

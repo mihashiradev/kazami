@@ -111,7 +111,7 @@ export function useScrapeTargets() {
   hostList.use()
   containerList.use()
   return {
-    hosts: computed(() => hosts.value.filter((h) => mayIn('sources', h.project, 'write')).map((h) => ({ name: h.name, project: h.project, reason: { on: '', off: 'off' }[h.scrape] ?? 'old' }))),
+    hosts: computed(() => hosts.value.filter((h) => mayIn('sources', h.project, 'write')).map((h) => ({ name: h.name, project: h.project, reason: { on: '', off: 'off' }[h.scrape] ?? 'old', programs: h.programs }))),
     containers: computed(() => scrapeContainers(
       containerList.items.value.filter((c) => !c.removedAt).map((c) => ({ host: c.host, group: groupOf(c.name, c.compose, c.service), image: c.image, ports: c.ports.filter((p) => p.protocol === 'tcp').map((p) => p.container) })),
     )),

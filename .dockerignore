@@ -3,6 +3,7 @@
 !internal
 !agent
 !pkg
+!deploy/exporters
 !web/embed.go
 !src
 !public

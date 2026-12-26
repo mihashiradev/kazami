@@ -65,6 +65,7 @@ const (
 	RestartContainer   = "restartContainer"
 	JoinServices       = "joinServices"
 	SplitServices      = "splitServices"
+	ServiceType        = "serviceType"
 	LinkSource         = "linkSource"
 	// ContainerActionFailed follows one of the three.
 	ContainerActionFailed = "containerActionFailed"

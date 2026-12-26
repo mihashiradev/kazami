@@ -1,0 +1,142 @@
+package alerts
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/mihashiradev/kazami/internal/alerting"
+	"github.com/mihashiradev/kazami/internal/apperr"
+	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/i18n"
+	"github.com/mihashiradev/kazami/internal/platform/id"
+	"github.com/mihashiradev/kazami/internal/programs"
+	"github.com/mihashiradev/kazami/internal/service/audit"
+	"github.com/mihashiradev/kazami/internal/service/core"
+	"github.com/mihashiradev/kazami/internal/store/meta"
+	"github.com/mihashiradev/kazami/internal/store/meta/db"
+)
+
+// TemplateInput turns ready rules on or off.
+type TemplateInput struct {
+	Project   *string  `json:"project" description:"The rules see only the data of this project; null means the whole organization"`
+	Templates []string `json:"templates" description:"Names like postgres/down: a type and a rule of its description"`
+	Enabled   bool     `json:"enabled"`
+}
+
+const maxTemplates = 50
+
+// templateGroups keeps the hosts apart: programs of different hosts may have the same name.
+const templateGroups = "by (project, job, host)"
+
+func templateOf(name string) (programs.Rule, bool) {
+	kind, key, _ := strings.Cut(name, "/")
+	if t := programs.Find(kind); t != nil {
+		if i := slices.IndexFunc(t.Rules, func(r programs.Rule) bool { return r.Key == key }); i >= 0 {
+			return t.Rules[i], true
+		}
+	}
+	return programs.Rule{}, false
+}
+
+// SetTemplates turns on or off the ready rules of types of programs. There is one rule for a project,
+// however many programs of the type it has. A rule that people have changed stays as they made it.
+func (s *Service) SetTemplates(ctx context.Context, who *core.Identity, m *core.Membership, in TemplateInput) ([]Rule, error) {
+	if !may(m, textOf(in.Project), authz.Alerts, authz.Write) {
+		return nil, forbidden(authz.Alerts, authz.Write)
+	}
+	slices.Sort(in.Templates)
+	in.Templates = slices.Compact(in.Templates)
+	if len(in.Templates) == 0 || len(in.Templates) > maxTemplates || slices.ContainsFunc(in.Templates, func(name string) bool { _, ok := templateOf(name); return !ok }) {
+		return nil, apperr.Field("templates", "err.value")
+	}
+	ids := make([]string, len(in.Templates))
+	var changed []string
+	now, by := s.Now().UnixMilli(), who.Actor().Name
+	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		changed = nil
+		if err := knownProject(ctx, q, m.Org.ID, in.Project); err != nil {
+			return err
+		}
+		n, err := q.CountAlertRules(ctx, m.Org.ID)
+		if err != nil {
+			return err
+		}
+		for i, name := range in.Templates {
+			old, err := q.FindTemplateRule(ctx, db.FindTemplateRuleParams{OrgID: m.Org.ID, ProjectID: in.Project, Template: name})
+			switch {
+			case err == nil:
+				ids[i] = old.ID
+				if old.Enabled == in.Enabled {
+					continue
+				}
+				if err := q.SetAlertRuleEnabled(ctx, db.SetAlertRuleEnabledParams{Enabled: in.Enabled, UpdatedAt: now, OrgID: m.Org.ID, ID: old.ID}); err != nil {
+					return err
+				}
+				diff := map[string]audit.Change{"enabled": {From: old.Enabled, To: in.Enabled}}
+				if err := s.auditOf(ctx, q, who, m, audit.UpdateRule, "rule", old.ID, old.Name, textOf(in.Project), diff); err != nil {
+					return err
+				}
+				changed = append(changed, old.ID)
+				continue
+			case !meta.NotFound(err):
+				return err
+			case !in.Enabled:
+				ids[i] = ""
+				continue // there is nothing to turn off
+			}
+			if n++; n > maxRules {
+				return apperr.Field("templates", "err.tooMany", "n", maxRules)
+			}
+			row := templateRow(name, who.Lang)
+			row.OrgID, row.ID, row.ProjectID, row.CreatedBy, row.CreatedAt, row.UpdatedAt = m.Org.ID, id.New(), in.Project, by, now-int64(i), now // the order stays
+			ids[i] = row.ID
+			if err := q.CreateAlertRule(ctx, row); err != nil {
+				return err
+			}
+			if err := s.auditOf(ctx, q, who, m, audit.CreateRule, "rule", row.ID, row.Name, textOf(in.Project), nil); err != nil {
+				return err
+			}
+			changed = append(changed, row.ID)
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	for _, ruleID := range changed {
+		if in.Enabled {
+			s.check(m.Org.ID, ruleID)
+		} else if err := s.drop(ctx, m.Org.ID, ruleID, by); err != nil {
+			return nil, err
+		}
+	}
+	s.publish(m.Org.ID)
+	out := []Rule{}
+	for _, ruleID := range ids {
+		if ruleID == "" {
+			continue
+		}
+		r, err := s.rule(ctx, m, ruleID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// templateRow is a rule of a description in a language.
+func templateRow(name string, lang i18n.Lang) db.CreateAlertRuleParams {
+	r, _ := templateOf(name)
+	t := func(what string) string {
+		return i18n.T(lang, apperr.M("alerts.type."+strings.ReplaceAll(name, "/", ".")+"."+what))
+	}
+	severity := alerting.Warning
+	if r.Severity == alerting.Critical {
+		severity = alerting.Critical
+	}
+	return db.CreateAlertRuleParams{
+		Name: t("name"), Query: programs.Query(r.Expr, "", templateGroups, ""), Op: r.Op, Threshold: r.Threshold, ForMs: r.ForS * 1000, Severity: severity,
+		Summary: t("summary"), Labels: "{}", Enabled: true, Kind: KindMetric, Template: name,
+	}
+}

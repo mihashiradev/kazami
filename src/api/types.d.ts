@@ -2594,6 +2594,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{org}/alert-rules/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Turn on or off the ready rules of a type of programs in a project */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Short name of the organization */
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["TemplateRulesIn"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RuleList"];
+                    };
+                };
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorBody"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{org}/alert-rules/{id}": {
         parameters: {
             query?: never;
@@ -7028,7 +7079,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Join the services with the same name on the hosts of a project, or split them again */
+        /** Join the services with the same name on the hosts of a project or split them again, or tell what the program is */
         patch: {
             parameters: {
                 query?: never;
@@ -7042,7 +7093,7 @@ export interface paths {
             };
             requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["JoinIn"];
+                    "application/json": components["schemas"]["ChangeServiceIn"];
                 };
             };
             responses: {
@@ -8552,7 +8603,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Tell which service a program that sends its data itself is */
+        /** Tell which service a program that sends its data itself is, or which one the metrics of an exporter are about */
         put: {
             parameters: {
                 query?: never;
@@ -9307,6 +9358,15 @@ export interface components {
             current: string;
             next: string;
         };
+        ChangeServiceIn: {
+            /** @description One service for all hosts of the project, or one for every host */
+            joined?: null | boolean;
+            /**
+             * @description What the program is; auto forgets the choice of a person. For all services with this name in the project
+             * @enum {null|string}
+             */
+            type?: "auto" | "none" | "postgres" | "mysql" | "redis" | "nginx" | null;
+        };
         Channel: {
             config: components["schemas"]["Config"];
             /** Format: date-time */
@@ -10048,6 +10108,8 @@ export interface components {
             online: boolean;
             os: string;
             problems: components["schemas"]["Problem"][];
+            /** @description Types of programs that the agent can read here without an exporter */
+            programs: string[];
             project: null | string;
             /**
              * @description Whether the agent reads /metrics of programs: off if the owner of the machine forbade it, empty if the agent is too old
@@ -10206,10 +10268,6 @@ export interface components {
         ItemList: {
             items: components["schemas"]["Item"][];
         };
-        JoinIn: {
-            /** @description One service for all hosts of the project, or one for every host */
-            joined: boolean;
-        };
         Key: {
             /** Format: date-time */
             createdAt: string;
@@ -10276,7 +10334,7 @@ export interface components {
             };
         };
         LinkSourceIn: {
-            /** @description Id of a service made of containers; empty if the containers of the program are not known */
+            /** @description Id of a service made of containers; empty if it is not known */
             service: string;
         };
         LogChoice: {
@@ -10930,11 +10988,13 @@ export interface components {
             /** @description The sum of all containers */
             metrics: components["schemas"]["ContainerMetrics"];
             name: string;
+            /** @description The main numbers of a program of a known type; the list of services has only the first two */
+            numbers: components["schemas"]["ProgramNumber"][];
             /**
-             * @description otlp is a program that sends its data itself, and nobody knows its containers
+             * @description otlp is a program that sends its data itself, and nobody knows its containers; program works on a host without a container and was added by hand
              * @enum {string}
              */
-            origin: "container" | "otlp";
+            origin: "container" | "otlp" | "program";
             project: null | string;
             requests: components["schemas"]["Requests"];
             /**
@@ -10956,6 +11016,13 @@ export interface components {
             total: number;
             /** @description How many other services of the project have the same name and stack on other hosts */
             twins: number;
+            /**
+             * @description What the program is, if Kazami knows it: by the choice of a person, the label kazami.type or the image
+             * @enum {string}
+             */
+            type: "" | "postgres" | "mysql" | "redis" | "nginx";
+            /** @description A person has chosen the type or told that there is none */
+            typeChosen: boolean;
         };
         ProgramEvent: {
             /** Format: date-time */
@@ -10980,19 +11047,40 @@ export interface components {
         ProgramList: {
             items: components["schemas"]["Program"][];
         };
+        ProgramNumber: {
+            key: string;
+            /** @description The limit, null if there is none */
+            max: null | number;
+            value: null | number;
+        };
         ProgramPart: {
             host: string;
             name: string;
         };
         ProgramSource: {
+            /** @description Why the last reading failed, as in the source */
+            code: string;
+            /** @description Whose agent reads it, empty for the hub */
+            host: string;
             id: string;
             /** @description The label job of its metrics */
             job: string;
             /** @enum {string} */
             kind: "otlp" | "scrape";
+            /**
+             * Format: date-time
+             * @description The last reading, for scrape
+             */
+            lastAt: null | string;
             name: string;
+            paused: boolean;
             /** @description The name of the program in logs, for otlp */
             service: string;
+            /**
+             * @description The agent reads the program itself; empty for an address with metrics
+             * @enum {string}
+             */
+            type: "" | "postgres" | "mysql" | "redis" | "nginx";
         };
         Progress: {
             /** @description All projects */
@@ -11280,6 +11368,8 @@ export interface components {
             severity: "critical" | "warning" | "info";
             /** @description Text of the message, with places like {{host}} and {{value}} */
             summary: string;
+            /** @description A ready rule for a type of programs, like postgres/down; there is one for a project */
+            template: string;
             /**
              * Format: double
              * @description For a rule on logs, how many lines of one source are an alert
@@ -11411,16 +11501,25 @@ export interface components {
              * @description Why the last reading of an agent failed; host means that the host was removed
              * @enum {string}
              */
-            lastCode: "" | "gone" | "stopped" | "no_way" | "forbidden" | "dns" | "refused" | "timeout" | "tls" | "http" | "format" | "too_big" | "too_many" | "failed" | "host";
+            lastCode: "" | "gone" | "stopped" | "no_way" | "forbidden" | "dns" | "refused" | "timeout" | "tls" | "http" | "format" | "too_big" | "too_many" | "failed" | "host" | "password" | "grant" | "denied" | "database" | "full" | "secret" | "exporter";
             /** @description Text of the last failure, or a detail of lastCode */
             lastError: string;
             /** Format: int64 */
             lastMs: number;
             /** Format: int64 */
             lastSamples: number;
+            /** @description Name of a file with the password in /etc/kazami/secrets of the host */
+            secretFile: string;
             secretLast4: string;
             /** Format: int64 */
             timeoutS: number;
+            /** @description For a database: encrypt the connection */
+            tls: boolean;
+            /**
+             * @description What the agent reads without an exporter; empty for an address with metrics
+             * @enum {string}
+             */
+            type: "" | "postgres" | "mysql" | "redis" | "nginx";
             url: string;
             username: string;
         };
@@ -11438,11 +11537,20 @@ export interface components {
             intervalS: 15 | 30 | 60;
             /** @description Password or token; without a value the saved one stays */
             secret?: string;
+            /** @description Name of a file in /etc/kazami/secrets of the host with the password, instead of secret */
+            secretFile?: string;
             /**
              * Format: int64
              * @description 10 seconds by default, no longer than the interval
              */
             timeoutS?: number;
+            /** @description Encrypt the connection to a database, its certificate is not checked */
+            tls?: boolean;
+            /**
+             * @description The url is then like postgres://127.0.0.1:5432/database, mysql://…, redis://… or an address of stub_status. Only with a host
+             * @enum {string}
+             */
+            type?: "" | "postgres" | "mysql" | "redis" | "nginx";
             url: string;
             username?: string;
         };
@@ -11917,6 +12025,13 @@ export interface components {
         };
         TelegramLinkList: {
             items: components["schemas"]["TelegramLink"][];
+        };
+        TemplateRulesIn: {
+            enabled: boolean;
+            /** @description The rules see only the data of this project; null means the whole organization */
+            project: null | string;
+            /** @description Names like postgres/down: a type and a rule of its description */
+            templates: string[];
         };
         Term: {
             /** @description Spellings, any of them fits; a part is found in any case */

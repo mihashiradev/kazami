@@ -14,6 +14,7 @@ const props = defineProps({
   groups: { type: Array, required: true },
   expand: { type: Boolean, default: false },
   hideProject: { type: Boolean, default: false },
+  canConnect: { type: Function, default: () => false }, // whether the project's programs can be connected
 })
 defineEmits(['connect'])
 
@@ -22,7 +23,8 @@ const isOpen = (g) => toggled[g.key] ?? (props.expand || !g.folded)
 const toggle = (g) => (toggled[g.key] = !isOpen(g))
 
 // No service has its own readings or failures, so the column would be empty
-const hasMain = computed(() => props.groups.some((g) => g.rows.some((s) => s.main.length || s.reason || s.metrics === 'off')))
+const offered = (s) => s.metrics === 'off' && s.tone !== 'muted' && props.canConnect(s.project.id)
+const hasMain = computed(() => props.groups.some((g) => g.rows.some((s) => s.main.length || s.reason || offered(s))))
 
 const under = (s) => [s.stack, s.versions.join(', ') || typeLabel(s)].filter(Boolean).join(' · ')
 const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? t('services.hosts', s.hosts.length) : 'OTLP') : s.hosts.join(', '))
@@ -75,7 +77,7 @@ const where = (s) => (s.hosts.length > 2 || !s.hosts.length ? (s.hosts.length ? 
               </span>
             </template>
             <small v-else-if="s.reason" class="st-reason" :title="s.reason">{{ s.reason }}</small>
-            <button v-else-if="s.metrics === 'off' && s.tone !== 'muted'" type="button" class="st-connect" @click.prevent="$emit('connect', s)">
+            <button v-else-if="offered(s)" type="button" class="st-connect" @click.prevent="$emit('connect', s)">
               <Plug :size="13" aria-hidden="true" />{{ t('services.offer.short') }}
             </button>
           </span>

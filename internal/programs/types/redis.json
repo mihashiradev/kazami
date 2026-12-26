@@ -1,0 +1,50 @@
+{
+  "id": "redis",
+  "label": "Redis",
+  "kind": "data",
+  "scheme": "redis",
+  "port": 6379,
+  "images": ["redis", "redis-stack", "redis-stack-server", "valkey"],
+  "up": "redis_up",
+  "numbers": [
+    { "key": "mem", "label": "memoryUsed", "expr": "sum $by (redis_memory_used_bytes{$filter})", "max": "sum $by (redis_memory_max_bytes{$filter} > 0)", "format": "bytes", "levels": [0.85, 0.95], "sub": "nowSub" },
+    { "key": "ops", "label": "commands", "expr": "sum $by (rate(redis_commands_processed_total{$filter}[$window]))", "format": "rate", "sub": "nowSub" },
+    { "key": "hit", "label": "cacheMain", "expr": "100 * sum $by (rate(redis_keyspace_hits_total{$filter}[$window])) / (sum $by (rate(redis_keyspace_hits_total{$filter}[$window])) + sum $by (rate(redis_keyspace_misses_total{$filter}[$window])) > 0)", "format": "percent", "sub": "keysFound" },
+    { "key": "keys", "label": "keys", "expr": "sum $by (redis_db_keys{$filter})", "format": "count", "sub": "allDbs" }
+  ],
+  "charts": [
+    {
+      "id": "commands", "of": "ops", "unit": "per_sec", "stacked": true, "compare": true,
+      "series": [
+        { "text": "GET", "expr": "sum $by (rate(redis_commands_total{cmd=~\"m?get\",$filter}[$window]))" },
+        { "text": "SET", "expr": "sum $by (rate(redis_commands_total{cmd=~\"m?set|setex|psetex|setnx\",$filter}[$window]))" },
+        { "name": "others", "expr": "sum $by (rate(redis_commands_total{cmd!~\"m?get|m?set|setex|psetex|setnx\",$filter}[$window]))" }
+      ]
+    },
+    { "id": "memoryUsed", "of": "mem", "unit": "bytes", "limit": "sum $by (redis_memory_max_bytes{$filter} > 0)", "series": [{ "name": "used", "expr": "sum $by (redis_memory_used_bytes{$filter})" }] },
+    {
+      "id": "cacheHit", "of": "hit", "unit": "percent", "max": 100,
+      "series": [{ "name": "fromCache", "expr": "100 * sum $by (rate(redis_keyspace_hits_total{$filter}[$window])) / (sum $by (rate(redis_keyspace_hits_total{$filter}[$window])) + sum $by (rate(redis_keyspace_misses_total{$filter}[$window])) > 0)" }]
+    },
+    {
+      "id": "clients", "unit": "none",
+      "series": [
+        { "name": "open", "expr": "sum $by (redis_connected_clients{$filter})" },
+        { "name": "blocked", "expr": "sum $by (redis_blocked_clients{$filter})" }
+      ]
+    },
+    {
+      "id": "evicted", "unit": "per_sec",
+      "series": [
+        { "name": "evicted", "expr": "sum $by (rate(redis_evicted_keys_total{$filter}[$window]))" },
+        { "name": "expired", "expr": "sum $by (rate(redis_expired_keys_total{$filter}[$window]))" }
+      ]
+    }
+  ],
+  "rules": [
+    { "key": "down", "expr": "max $by (redis_up{$filter})", "op": "<", "threshold": 1, "forS": 60, "severity": "critical" },
+    { "key": "memory", "expr": "sum $by (redis_memory_used_bytes{$filter}) / sum $by (redis_memory_max_bytes{$filter} > 0) * 100", "op": ">", "threshold": 90, "forS": 300, "severity": "critical" },
+    { "key": "evicted", "expr": "sum $by (increase(redis_evicted_keys_total{$filter}[10m]))", "op": ">=", "threshold": 1, "forS": 0, "severity": "warning" },
+    { "key": "cacheLow", "expr": "100 * sum $by (rate(redis_keyspace_hits_total{$filter}[10m])) / (sum $by (rate(redis_keyspace_hits_total{$filter}[10m])) + sum $by (rate(redis_keyspace_misses_total{$filter}[10m])) > 10)", "op": "<", "threshold": 90, "forS": 900, "severity": "warning" }
+  ]
+}

@@ -29,6 +29,16 @@ func (a *api) createAlertRule(ctx context.Context, c *call, in createRuleIn) (al
 	return a.Alerts.CreateRule(ctx, c.who, c.org, in.RuleInput)
 }
 
+type templateRulesIn struct {
+	orgPath
+	alerts.TemplateInput
+}
+
+func (a *api) setTemplateRules(ctx context.Context, c *call, in templateRulesIn) (list[alerts.Rule], error) {
+	items, err := a.Alerts.SetTemplates(ctx, c.who, c.org, in.TemplateInput)
+	return list[alerts.Rule]{items}, err
+}
+
 type updateRuleIn struct {
 	orgItemPath
 	ifMatch

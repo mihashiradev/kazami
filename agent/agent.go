@@ -20,6 +20,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/containers"
 	"github.com/mihashiradev/kazami/agent/deliver"
 	"github.com/mihashiradev/kazami/agent/docker"
+	"github.com/mihashiradev/kazami/agent/exporter"
 	"github.com/mihashiradev/kazami/agent/hoststat"
 	"github.com/mihashiradev/kazami/agent/logs"
 	"github.com/mihashiradev/kazami/agent/scrape"
@@ -49,15 +50,16 @@ const (
 var ErrRemoved = errors.New("the host was removed from Kazami")
 
 type agent struct {
-	conf  config.Config
-	log   *slog.Logger
-	id    string
-	name  string
-	host  *hoststat.Reader
-	boxes *containers.Tracker
-	logs  *logs.Collector
-	smart *smart.Collector  // nil if it is off
-	reads *scrape.Collector // nil if it is off
+	conf      config.Config
+	log       *slog.Logger
+	id        string
+	name      string
+	host      *hoststat.Reader
+	boxes     *containers.Tracker
+	logs      *logs.Collector
+	smart     *smart.Collector // nil if it is off
+	reads     *scrape.Collector
+	exporters *exporter.Set // nil if it is off
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -116,7 +118,10 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 		a.smart = smart.New(conf.HostRoot, log)
 	}
 	if conf.Scrape {
+		a.exporters = exporter.New(conf.Exporters, log)
+		defer a.exporters.Close()
 		a.reads = scrape.New(scrape.Options{
+			Exporters: a.exporters, Secret: conf.Secret,
 			Containers: a.boxes, Gateways: engine.Gateways, Allow: conf.Allow, Push: a.metricsOut.PushFrom, Changed: a.reportSoon, Log: log,
 		})
 	}
@@ -293,6 +298,7 @@ func (a *agent) state() *agentproto.Report {
 	var reads []*agentproto.ScrapeStatus
 	if a.reads != nil {
 		info.Scrape, reads = agentproto.ScrapeOn, a.reads.Report()
+		info.Types = a.reads.Types()
 	}
 	r := &agentproto.Report{Scrapes: reads, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
 	for i := range all {

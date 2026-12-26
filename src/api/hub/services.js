@@ -2,45 +2,53 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { api } from '../client'
 import { alertList, firing, mayIn } from './alertList'
+import { ruleList } from './alerting'
 import { useAuth } from './auth'
-import { countLines, usePresetCharts } from './charts'
+import { countLines, filterText, usePresetCharts, useTypeCharts } from './charts'
 import { containerList, containerRows, hostList, may, useFleet, useFleetContainers } from './fleet'
 import { CONTAINER_PRESETS, containerCharts, eventOf, incidentOf } from './hostPage'
 import { lineOf } from './logs'
 import { MB, prevOf, seriesOf, usePage, usePoints } from './page'
 import { boxesOf, serviceList, serviceRowOf, serviceRows, useServiceRows } from './serviceList'
 import { sourceList } from './sourceList'
+import { useSources } from './sources'
 import { useTimeRange } from '@/composables/useTimeRange'
 import { valueText } from '@/lib/alerting'
+import { groupOf } from '@/lib/exporters'
 import { add, containerLanes, logsLane, stackOf, stateParts } from '@/lib/lanes'
 import { foldLines } from '@/lib/logLines'
 import { REQUEST_LEVELS, neighboursOf } from '@/lib/services'
-import { SOURCE_STATUS } from '@/lib/sources'
+import { SOURCE_STATUS, scrapeError } from '@/lib/sources'
+import { sleep } from '@/lib/time'
+import { TYPES, accessBody, accessError } from '@/lib/types'
 import { t } from '@/i18n'
 
 // Hub services. The hub itself knows which containers are one program; here they are only shown
 const auth = useAuth()
-const { range } = useTimeRange()
+const { range, set: setRange } = useTimeRange()
 const org = () => auth.org.value?.slug ?? ''
-
-/** Wizard for connecting metrics by program type: the hub cannot do this yet, and there are no buttons to it */
-export const ConnectModal = null
 
 export function useServices() {
   useServiceRows()
   const { rows: hosts } = useFleet()
-  return { ready: computed(() => serviceList.ready.value && containerList.ready.value), failed: serviceList.failed, rows: serviceRows, hosts }
+  return {
+    ready: computed(() => serviceList.ready.value && containerList.ready.value), failed: serviceList.failed, rows: serviceRows, hosts,
+    /** Whether a program can be connected to a project */
+    canConnect: (project) => mayIn('sources', project, 'write'),
+  }
 }
 
-const change = async (s, joined) => {
-  const { id } = await api('patch', '/orgs/{org}/services/{id}', { params: { org: org(), id: s.id }, body: { joined } })
+const change = async (s, /** @type {any} */ body) => {
+  const { id } = await api('patch', '/orgs/{org}/services/{id}', { params: { org: org(), id: s.id }, body })
   serviceList.read()
   return id
 }
 /** The same services on different hosts are one program. Returns the id of the shared service */
-export const join = (s) => change(s, true)
+export const join = (s) => change(s, { joined: true })
 /** Back to one service per host. Returns the id of the first of them */
-export const split = (s) => change(s, false)
+export const split = (s) => change(s, { joined: false })
+/** What program this is: postgres, mysql, redis, nginx, none — none of them, auto — as the hub decides */
+export const setType = (s, type) => change(s, { type })
 
 const attach = (source, service) => api('put', '/orgs/{org}/sources/{id}/service', { params: { org: org(), id: source }, body: { service } })
 /** A program that sends data itself runs in the containers of service id. Returns its id */
@@ -53,6 +61,79 @@ export async function link(s, id) {
 export async function unlink(source) {
   await attach(source.id, '')
   serviceList.read()
+}
+
+/** An exporter already collects the program's metrics: it is the source */
+export async function linkExporter(source, service) {
+  await attach(source, service.id)
+  serviceList.read()
+}
+
+// ——— Connecting ———
+
+const PATIENCE = 90_000 // the agent stays silent longer only if something is wrong with the agent itself
+
+/**
+ * Connecting a program. The agent comes to the hub itself, so access can only be checked by saving the source
+ * and waiting for the first poll. If it fails or the person changes their mind, no source remains.
+ */
+export function useConnection() {
+  const src = useSources()
+  /** @type {string[]} */
+  let made = []
+  async function drop() {
+    const old = made
+    made = []
+    for (const id of old) await src.remove(id).catch(() => {}) // no rights or already deleted: it is visible in sources
+  }
+  onScopeDispose(drop)
+  return {
+    drop,
+    /**
+     * @param {{ project: string, name: string, places: { host: string, container?: string }[] }} what
+     * @returns {Promise<{ ok: boolean, usable: boolean, text: string } | null>} null — the check was interrupted
+     */
+    async check(what, form, signal) {
+      await drop()
+      for (const place of what.places) made.push((await src.addSource({ kind: 'scrape', name: what.name, project: what.project, scrape: accessBody(form, place) })).id)
+      const slow = new AbortController()
+      signal.addEventListener('abort', () => slow.abort())
+      sleep(PATIENCE).then(() => slow.abort())
+      const all = await Promise.all(made.map((id) => src.waitScrape(id, { signal: slow.signal })))
+      if (signal.aborted) return null
+      if (all.some((x) => !x)) return { ok: false, usable: false, text: t('services.connect.error.silent') }
+      const bad = all.find((x) => x.scrape.lastCode && x.scrape.lastCode !== 'grant') ?? all.find((x) => x.scrape.lastCode)
+      return bad ? { ok: false, usable: bad.scrape.lastCode === 'grant', text: accessError(bad.scrape) } : { ok: true, usable: true, text: '' }
+    },
+    /** Keep the connection. Returns the service id */
+    async done(service) {
+      const [first] = made
+      made = []
+      await serviceList.read()
+      return service?.id ?? serviceList.items.value.find((p) => p.sources.some((x) => x.id === first))?.id ?? ''
+    },
+  }
+}
+
+// ——— Rules ———
+
+const templates = (type, keys) => keys.map((key) => `${type}/${key}`)
+/** Ready-made rules of the type in the project; null — alerts may not be viewed */
+export function useTypeRules(type, project) {
+  alertList.use()
+  ruleList.use()
+  return {
+    rules: computed(() =>
+      !type() || !mayIn('alerts', project(), 'read') ? null : TYPES[type()].rules.map((r) => {
+        const mine = ruleList.items.value.find((x) => x.template === `${type()}/${r.key}` && (x.project ?? null) === project())
+        return { key: r.key, severity: mine?.severity ?? r.severity, name: mine?.name ?? t(`services.rule.${r.key}`), on: !!mine?.enabled }
+      })),
+    canSet: computed(() => mayIn('alerts', project(), 'write')),
+    async set(keys, on) {
+      await api('put', '/orgs/{org}/alert-rules/templates', { params: { org: org() }, body: { project: project(), templates: templates(type(), keys), enabled: on } })
+      await ruleList.read()
+    },
+  }
 }
 
 // ——— Charts ———
@@ -80,6 +161,7 @@ const ownLanes = ({ byId: p, before }) =>
     { ...memLane, prev: prevOf(before.svc_mem, { scale: MB }), series: stackOf(seriesOf(p.svc_mem, { scale: MB })) },
   ].filter(alive)
 
+const uniq = (list) => [...new Set(list)].sort()
 /** What tells the service's containers apart: the host, or the name if there are several on it */
 const nameIn = (s) => (c) => (s.hosts.length < 2 ? c.name : s.containers.filter((x) => x.host === c.host).length < 2 ? c.host : `${c.host} · ${c.name}`)
 
@@ -166,6 +248,14 @@ export function useServicePage(id) {
   const row = computed(() => page.data.value && serviceRowOf(page.data.value.service, boxesOf(containerRows.value)))
   const eventsOf = (c) => page.data.value.events.filter((e) => e.host === c.host && e.container === c.name)
 
+  const type = computed(() => row.value?.type ?? null)
+  const listed = (x) => sourceList.items.value.find((y) => y.id === x.id)
+  // Who reads the program's metrics: the agent itself or an exporter that was already there
+  const readers = computed(() => (type.value ? row.value.sources.filter((x) => x.kind === 'scrape') : []))
+  const labels = computed(() => ({ job: uniq(readers.value.map((x) => x.job)), host: uniq(readers.value.map((x) => x.host)), project: row.value?.project.id ?? '' }))
+  const { data: own, failed: ownFailed } = useTypeCharts(() => (readers.value.length ? { type: TYPES[type.value], labels: labels.value, every: Math.max(...readers.value.map((x) => listed(x)?.scrape?.intervalS ?? 15)) } : null))
+  const ownRules = useTypeRules(() => (row.value?.metrics === 'on' ? type.value : null), () => row.value?.project.id ?? null)
+
   const jobs = computed(() => [...new Set((row.value?.sources ?? []).filter((x) => x.kind === 'otlp').map((x) => x.job))])
   const { data: boxes, failed: boxesFailed } = usePresetCharts(
     () => (row.value?.containers.length ? { host: row.value.hosts, container: [...new Set(row.value.containers.map((c) => c.name))] } : null),
@@ -190,19 +280,20 @@ export function useServicePage(id) {
     ]
   })
 
-  const points = usePoints(computed(() => (boxes.value.times.length ? boxes.value : requests.value)))
+  const points = usePoints(computed(() => [boxes.value, own.value].find((x) => x.times.length) ?? requests.value))
   const about = computed(() => (row.value ? firing.value.filter((a) => isAbout(row.value, a)) : []))
-  const typed = computed(() => requestLanes(requests.value))
+  const typed = computed(() => own.value.lanes.filter(alive))
+  const asked = computed(() => requestLanes(requests.value))
   const s = computed(() => row.value && {
     ...row.value,
-    charts: typed.value,
+    charts: [...asked.value, ...typed.value],
     alerts: about.value.map(alertRow),
     hostAlerts: firing.value.filter((a) => !about.value.includes(a) && row.value.hosts.includes(a.labels.host) && !a.labels.container && !a.labels.service).map(alertRow),
   })
 
   return {
     state: computed(() => (page.state.value === 'ready' && !(containerList.ready.value && hostList.ready.value) ? 'loading' : page.state.value)),
-    failed: computed(() => page.failed.value || boxesFailed.value || requestsFailed.value),
+    failed: computed(() => page.failed.value || boxesFailed.value || ownFailed.value || requestsFailed.value),
     /** The service was opened by an address from before a merge — here is the new one */
     renamed: computed(() => (row.value && row.value.id !== id() ? row.value.id : null)),
     s,
@@ -210,14 +301,29 @@ export function useServicePage(id) {
     twins: computed(() => row.value?.twins ?? 0),
     canJoin: computed(() => !!row.value && may(row.value.project.id, 'write')),
     canLink: computed(() => !!row.value && mayIn('sources', row.value.project.id, 'write')),
+    /** The condition that selects the program's series: for a copy to dashboards */
+    filter: computed(() => (typed.value.length ? filterText(labels.value) : '')),
+    /** Metrics are connected but not being read: { source id, text } */
+    trouble: computed(() => {
+      const bad = readers.value.find((x) => x.type && x.code && !x.paused)
+      return bad ? { id: bad.id, text: scrapeError(listed(bad)?.scrape) } : null
+    }),
+    /** Data is already coming but is not on the chart yet: { type — only about type metrics, closer — show an hour if it is visible there sooner } */
+    early: computed(() => {
+      const waits = typed.value.length === 0 && own.value.times.length > 0 && readers.value.some((x) => x.type && !x.code && !x.paused)
+      const quiet = boxes.value.times.length > 0 && !Object.values(boxes.value.byId).some((rows) => Object.values(rows ?? {}).some((v) => v?.some?.((x) => x != null)))
+      const fresh = quiet && row.value?.containers.some((c) => c.startedMin != null && c.startedMin * 60_000 < 3 * range.value.step)
+      return waits || fresh ? { type: waits && !fresh, closer: range.value.step > 60_000 ? () => setRange('1h') : null } : null
+    }),
     hosts: computed(() => fleet.value.filter((h) => row.value?.hosts.includes(h.id))),
     /** Who reports about the program besides the agent */
     sources: computed(() => (row.value?.sources ?? []).map((x) => {
-      const state = sourceList.items.value.find((y) => y.id === x.id)?.state
-      return { ...x, dot: state ? SOURCE_STATUS[state].dot : 'off' }
+      const found = listed(x)
+      const away = found?.scrape && !x.type && !row.value.containers.some((c) => found.scrape.container === groupOf(c.name, c.compose, c.service))
+      return { ...x, kind: x.type ? 'typed' : x.kind, dot: found ? SOURCE_STATUS[found.state].dot : 'off', cut: row.value.origin === 'container' && (x.kind === 'otlp' || !!away) }
     })),
     /** The charts have been asked for: an empty page really means no data */
-    drawn: computed(() => !!row.value && (!row.value.containers.length || boxes.value.times.length > 0) && (!jobs.value.length || requests.value.times.length > 0)),
+    drawn: computed(() => !!row.value && (!row.value.containers.length || boxes.value.times.length > 0) && (!readers.value.length || own.value.times.length > 0) && (!jobs.value.length || requests.value.times.length > 0)),
     /** Lanes on a shared axis: requests, resources, logs */
     lanes: computed(() => {
       const x = row.value
@@ -225,7 +331,8 @@ export function useServicePage(id) {
       const resources = x.containers.length ? boxLanes(x, boxes.value, fleet.value.find((h) => h.id === x.hosts[0])?.host.cores) : ownLanes(requests.value)
       const stacked = !!resources[0]?.stacked
       return [
-        { key: 'typed', title: t('services.page.requests'), lanes: typed.value },
+        { key: 'requests', title: t('services.page.requests'), lanes: asked.value },
+        { key: 'typed', title: x.type ? t('services.page.typed', { type: TYPES[x.type].label }) : '', lanes: typed.value },
         {
           key: 'resources', title: t('services.page.resources'),
           note: x.total > 1 ? t(x.origin === 'otlp' ? 'services.page.sumInstances' : 'services.page.sumContainers') : '',
@@ -276,9 +383,10 @@ export function useServicePage(id) {
     }),
     /** Who else is in the same stack */
     neighbours: computed(() => (row.value ? neighboursOf(serviceRows.value, row.value) : [])),
-    /** Ready-made rules: the hub does not offer them yet */
-    rules: computed(() => null),
-    setRule: () => {},
+    /** Ready-made rules of the type */
+    rules: ownRules.rules,
+    canRule: ownRules.canSet,
+    setRules: ownRules.set,
     points,
   }
 }

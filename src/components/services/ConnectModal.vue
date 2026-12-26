@@ -1,75 +1,141 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { Check, X } from 'lucide-vue-next'
-import { addProgram, checkAccess, connect, useServices } from '@backend/services'
+import { Check, LoaderCircle, TriangleAlert, X } from 'lucide-vue-next'
+import { linkExporter, useConnection, useServices, useTypeRules } from '@backend/services'
+import { useScrapeTargets, useSources } from '@backend/sources'
 import UiModal from '@/components/ui/UiModal.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCodeBlock from '@/components/ui/UiCodeBlock.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiStepper from '@/components/ui/UiStepper.vue'
-import { TYPES } from '@/lib/services'
+import UiSwitch from '@/components/ui/UiSwitch.vue'
+import AccessFields from './AccessFields.vue'
+import { useAction } from '@/composables/useAction'
+import { groupOf } from '@/lib/exporters'
+import { TYPES, accessCode, accessValid, consoleCode, emptyAccess, typeOptions } from '@/lib/types'
 import { t } from '@/i18n'
 
-// Program readings: a command that gives read-only access, and a check.
+// Program metrics: a command that gives read-only access, and a check.
 // Without service it is a new service: a program on a host without a container, the first step chooses what and where
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ service: { type: Object, default: null } })
 
 const router = useRouter()
-const { hosts } = useServices()
+const { hosts, canConnect } = useServices()
+const targets = useScrapeTargets()
+const { sources } = useSources()
+const connection = useConnection()
+const { busy, error, fields, run, clear } = useAction()
+
 const step = ref('access')
 const draft = ref({ type: 'postgres', host: '', name: '' })
-const address = ref('')
-const password = ref('')
-const checking = ref(false)
+const form = ref(emptyAccess('postgres', false))
 const result = ref(null)
+const withRules = ref(true)
+/** @type {AbortController | null} */
+let checking = null
 
 const type = computed(() => props.service?.type ?? draft.value.type)
 const label = computed(() => TYPES[type.value].label)
 const steps = computed(() => [...(props.service ? [] : ['what']), 'access', 'check'])
 const at = computed(() => steps.value.indexOf(step.value))
 const NAMES = { what: t('services.connect.stepWhat'), access: t('services.connect.stepAccess'), check: t('services.connect.stepCheck') }
-const hostOptions = computed(() => hosts.value.filter((h) => h.host.online).map((h) => h.id))
-const typeOptions = Object.entries(TYPES).map(([value, x]) => ({ value, label: x.label }))
+const hostOptions = computed(() => hosts.value.filter((h) => h.host.online && h.project.id && canConnect(h.project.id)).map((h) => h.id))
+const project = computed(() => (props.service ? props.service.project : hosts.value.find((h) => h.id === draft.value.host)?.project)?.id ?? null)
+const rules = useTypeRules(() => type.value, () => project.value)
+const missing = computed(() => (rules.canSet.value ? (rules.rules.value ?? []).filter((r) => !r.on).map((r) => r.key) : []))
+
+// The agent polls the containers of one host itself, so connecting is one per host
+const boxes = computed(() => props.service?.containers ?? [])
+const places = computed(() =>
+  props.service
+    ? props.service.hosts.map((host) => {
+        const c = boxes.value.find((x) => x.host === host)
+        return { host, ...(c && { container: groupOf(c.name, c.compose, c.service) }) }
+      })
+    : [{ host: draft.value.host }],
+)
+/** Why it cannot be connected although the program is there */
+const blocker = computed(() => {
+  if (!project.value) return t('services.connect.noProject')
+  for (const { host } of places.value) {
+    const h = targets.hosts.value.find((x) => x.name === host)
+    if (!h) return t('services.connect.noRights', { host })
+    if (h.reason === 'off') return t('services.connect.hostOff', { host })
+    if (h.reason || !h.programs.length) return t('services.connect.hostOld', { host })
+    if (!h.programs.includes(type.value)) return t('services.connect.noExporter', { host, type: label.value })
+  }
+  return ''
+})
 
 watch(open, (v) => {
-  if (!v) return
-  step.value = steps.value[0]
-  draft.value = { type: 'postgres', host: hostOptions.value[0], name: '' }
-  password.value = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+  clear()
   result.value = null
+  picking.value = false
+  checking?.abort()
+  if (!v) return void connection.drop()
+  step.value = steps.value[0]
+  draft.value = { type: 'postgres', host: hostOptions.value[0] ?? '', name: '' }
+  form.value = emptyAccess(type.value, boxes.value.length > 0)
+  withRules.value = true
 })
-watch([type, open], () => (address.value = `127.0.0.1:${TYPES[type.value].port}`), { immediate: true })
-watch(address, () => (result.value = null))
+watch(type, () => (form.value = emptyAccess(type.value, boxes.value.length > 0)))
+watch(form, () => (result.value = null), { deep: true })
+onScopeDispose(() => checking?.abort())
 
-const code = computed(
-  () =>
-    ({
-      postgres: `CREATE USER kazami WITH PASSWORD '${password.value}';\nGRANT pg_monitor TO kazami;`,
-      mysql: `CREATE USER 'kazami'@'%' IDENTIFIED BY '${password.value}' WITH MAX_USER_CONNECTIONS 3;\nGRANT PROCESS, REPLICATION CLIENT ON *.* TO 'kazami'@'%';\nGRANT SELECT ON performance_schema.* TO 'kazami'@'%';`,
-      redis: `ACL SETUSER kazami on >${password.value} -@all +ping +info +config|get +slowlog +latency`,
-      nginx: 'server {\n  listen 127.0.0.1:80;\n  location = /stub_status {\n    stub_status;\n    allow 127.0.0.1;\n    deny all;\n  }\n}',
-    })[type.value],
-)
+const code = computed(() => accessCode(form.value))
+const shell = computed(() => (boxes.value.length ? consoleCode(type.value, boxes.value[0].name, boxes.value[0].image) : ''))
 
 async function check() {
-  checking.value = true
+  const mine = (checking = new AbortController())
   result.value = null
-  result.value = await checkAccess(type.value, address.value)
-  checking.value = false
+  const name = props.service?.name ?? draft.value.name.trim()
+  const found = await run(() => connection.check({ project: project.value, name, places: places.value }, form.value, mine.signal))
+  if (!mine.signal.aborted && found && found !== true) result.value = found
 }
 function next() {
   if (step.value === 'check') return finish()
   step.value = steps.value[at.value + 1]
 }
-function finish() {
-  const id = props.service ? props.service.id : addProgram({ ...draft.value, name: draft.value.name.trim(), address: address.value })
-  if (props.service) connect(props.service, address.value)
-  open.value = false
-  router.push(`/services/${id}`)
+function back() {
+  if (!at.value) return void (open.value = false)
+  checking?.abort()
+  step.value = steps.value[at.value - 1]
 }
-const blocked = computed(() => (step.value === 'what' ? !draft.value.name.trim() : step.value === 'check' ? !result.value?.ok : false))
+async function finish() {
+  const id = await run(async () => {
+    if (withRules.value && missing.value.length) await rules.set(missing.value, true)
+    return connection.done(props.service)
+  })
+  if (!id) return
+  open.value = false
+  if (id !== true) router.push(`/services/${id}`)
+}
+const ready = computed(() => {
+  if (step.value === 'what') return !!draft.value.name.trim() && !!draft.value.host
+  if (blocker.value) return false
+  return step.value === 'check' ? !!result.value?.usable && !busy.value : accessValid(form.value)
+})
+
+// ——— The exporter is already there ———
+const picking = ref(false)
+const exporter = ref('')
+const exporters = computed(() => {
+  if (!props.service || !boxes.value.length) return []
+  const like = (s) => new RegExp(`${type.value.slice(0, 5)}.*exporter`).test(`${s.scrape.container} ${s.name}`.toLowerCase())
+  return sources.value
+    .filter((s) => s.kind === 'scrape' && s.scrape && !s.scrape.type && s.project === project.value)
+    .sort((a, b) => like(b) - like(a) || a.name.localeCompare(b.name))
+    .map((s) => ({ value: s.id, label: s.name }))
+})
+function pick() {
+  picking.value = true
+  exporter.value = exporters.value[0].value
+}
+async function attach() {
+  if (await run(() => linkExporter(exporter.value, props.service))) open.value = false
+}
 </script>
 
 <template>
@@ -87,35 +153,53 @@ const blocked = computed(() => (step.value === 'what' ? !draft.value.name.trim()
         <UiStepper :steps="steps.map((s) => NAMES[s])" :current="at" />
 
         <template v-if="step === 'what'">
-          <label class="k-field"><span>{{ t('services.connect.type') }}</span><UiSelect v-model="draft.type" :options="typeOptions" /></label>
-          <label class="k-field"><span>{{ t('services.connect.host') }}</span><UiSelect v-model="draft.host" :options="hostOptions" /></label>
-          <label class="k-field"><span>{{ t('services.connect.name') }}</span><input v-model="draft.name" class="k-input" placeholder="orders-db" /></label>
+          <template v-if="hostOptions.length">
+            <label class="k-field"><span>{{ t('services.connect.type') }}</span><UiSelect v-model="draft.type" :options="typeOptions" /></label>
+            <label class="k-field"><span>{{ t('services.connect.host') }}</span><UiSelect v-model="draft.host" :options="hostOptions" /></label>
+            <label class="k-field"><span>{{ t('services.connect.name') }}</span><input v-model="draft.name" class="k-input" maxlength="100" placeholder="orders-db" /></label>
+          </template>
+          <p v-else>{{ t('services.connect.noHosts') }}</p>
         </template>
+
+        <p v-else-if="blocker" class="cm__result is-crit"><X :size="16" aria-hidden="true" />{{ blocker }}</p>
 
         <template v-else-if="step === 'access'">
           <p>{{ t(`services.connect.access.${type}`) }}</p>
-          <UiCodeBlock :code="code" :title="type === 'nginx' ? 'nginx.conf' : type === 'redis' ? 'redis-cli' : 'SQL'" />
-          <p v-if="type !== 'nginx'" class="cm__note">{{ t('services.connect.password') }}</p>
+          <UiCodeBlock v-if="shell" :code="shell" :title="t('services.connect.shell', { host: places[0].host })" />
+          <p v-if="shell && type === 'postgres'" class="cm__note">{{ t('services.connect.superuser') }}</p>
+          <UiCodeBlock :code="code" lang="text" :title="type === 'nginx' ? 'kazami.conf' : type === 'redis' ? 'redis-cli' : 'SQL'" />
+          <p class="cm__note">{{ t(`services.connect.after.${type}`) }}</p>
+          <div v-if="exporters.length" class="cm__own">
+            <button v-if="!picking" type="button" @click="pick">{{ t('services.connect.haveExporter') }}</button>
+            <label v-else class="k-field">
+              <span>{{ t('services.connect.exporter') }}</span>
+              <span class="cm__check">
+                <UiSelect v-model="exporter" :options="exporters" />
+                <UiButton variant="ghost" :disabled="busy" @click="attach">{{ t('services.connect.useExporter') }}</UiButton>
+              </span>
+            </label>
+          </div>
         </template>
 
         <template v-else>
-          <label class="k-field">
-            <span>{{ t('services.connect.address', { type: label }) }}</span>
-            <span class="cm__check">
-              <input v-model="address" class="k-input" spellcheck="false" @keydown.enter="check" />
-              <UiButton variant="ghost" :disabled="checking || !address.trim()" @click="check">{{ checking ? t('services.connect.checking') : t('services.connect.check') }}</UiButton>
-            </span>
-            <small>{{ t('services.connect.addressHint') }}</small>
-          </label>
-          <p v-if="result" class="cm__result" :class="result.ok ? 'is-ok' : 'is-crit'" role="status">
-            <component :is="result.ok ? Check : X" :size="16" aria-hidden="true" />{{ result.ok ? t('services.connect.ok', { type: label }) : result.text }}
+          <AccessFields v-model:form="form" :fields="fields" />
+          <div>
+            <UiButton :variant="result?.ok ? 'ghost' : 'primary'" :disabled="busy || !accessValid(form)" @click="check">
+              <LoaderCircle v-if="busy" class="cm__spin" />{{ busy ? t('services.connect.checking') : t('services.connect.check') }}
+            </UiButton>
+          </div>
+          <p v-if="busy" class="cm__note" role="status">{{ t('services.connect.waiting') }}</p>
+          <p v-if="result" class="cm__result" :class="result.ok ? 'is-ok' : result.usable ? 'is-warn' : 'is-crit'" role="status">
+            <component :is="result.ok ? Check : result.usable ? TriangleAlert : X" :size="16" aria-hidden="true" />{{ result.ok ? t('services.connect.ok', { type: label }) : result.text }}
           </p>
+          <UiSwitch v-if="result?.usable && missing.length" v-model="withRules">{{ t('services.connect.rules', { type: label }, missing.length) }}</UiSwitch>
         </template>
+        <p v-if="error && !Object.keys(fields).length" class="cm__result is-crit" role="alert"><X :size="16" aria-hidden="true" />{{ error }}</p>
       </div>
 
       <footer class="cm__foot">
-        <UiButton variant="ghost" @click="at ? (step = steps[at - 1]) : (open = false)">{{ at ? t('services.connect.back') : t('common.cancel') }}</UiButton>
-        <UiButton variant="primary" :disabled="blocked" @click="next">{{ step === 'check' ? t('services.connect.done') : t('services.connect.next') }}</UiButton>
+        <UiButton variant="ghost" @click="back">{{ at ? t('services.connect.back') : t('common.cancel') }}</UiButton>
+        <UiButton variant="primary" :disabled="!ready" @click="next">{{ step === 'check' ? t('services.connect.done') : t('services.connect.next') }}</UiButton>
       </footer>
     </div>
   </UiModal>
@@ -176,8 +260,7 @@ const blocked = computed(() => (step.value === 'what' ? !draft.value.name.trim()
   line-height: 1.5;
 }
 
-.cm__note,
-.k-field small {
+.cm__note {
   font-size: 12.5px;
   color: var(--color-slate-gray);
 }
@@ -187,7 +270,7 @@ const blocked = computed(() => (step.value === 'what' ? !draft.value.name.trim()
   gap: 8px;
 }
 
-.cm__check .k-input {
+.cm__check > :first-child {
   flex: 1;
   min-width: 0;
 }
@@ -215,6 +298,33 @@ const blocked = computed(() => (step.value === 'what' ? !draft.value.name.trim()
 .cm__result.is-crit {
   color: var(--crit-text);
   background: color-mix(in srgb, var(--status-crit) 9%, transparent);
+}
+
+.cm__result.is-warn {
+  color: var(--warn-text);
+  background: color-mix(in srgb, var(--status-warn) 11%, transparent);
+}
+
+.cm__own button:not([class]) {
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  color: var(--color-slate-gray);
+}
+
+.cm__own button:not([class]):hover {
+  color: var(--color-ink-black);
+}
+
+.cm__spin {
+  animation: cm-spin 0.9s linear infinite;
+}
+
+@keyframes cm-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .cm__foot {

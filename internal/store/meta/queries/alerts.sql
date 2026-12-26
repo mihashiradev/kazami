@@ -12,8 +12,14 @@ SELECT alert_rules.* FROM alert_rules JOIN orgs ON orgs.id = alert_rules.org_id
 WHERE alert_rules.enabled = 1 AND orgs.state = 'active' ORDER BY alert_rules.org_id, alert_rules.id;
 
 -- name: CreateAlertRule :exec
-INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, kind, log)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO alert_rules (org_id, id, project_id, name, query, op, threshold, for_ms, severity, summary, labels, enabled, created_by, created_at, updated_at, kind, log, template)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: FindTemplateRule :one
+SELECT * FROM alert_rules WHERE org_id = ? AND project_id IS ? AND template = ?;
+
+-- name: SetAlertRuleEnabled :exec
+UPDATE alert_rules SET enabled = ?, updated_at = ?, version = version + 1 WHERE org_id = ? AND id = ?;
 
 -- name: UpdateAlertRule :exec
 UPDATE alert_rules SET project_id = ?, name = ?, query = ?, op = ?, threshold = ?, for_ms = ?, severity = ?, summary = ?, labels = ?, enabled = ?,

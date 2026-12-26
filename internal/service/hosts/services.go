@@ -8,15 +8,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mihashiradev/kazami/internal/apperr"
 	"github.com/mihashiradev/kazami/internal/authz"
+	"github.com/mihashiradev/kazami/internal/programs"
 	"github.com/mihashiradev/kazami/internal/service/audit"
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/service/live"
+	"github.com/mihashiradev/kazami/internal/service/telemetry"
+	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
@@ -34,7 +39,11 @@ const (
 const (
 	originContainer = "container"
 	originOTLP      = "otlp"
+	originProgram   = "program"
 )
+
+// typeNone is a choice: the program has no type, whatever its image tells.
+const typeNone = "none"
 
 // Program is a service: one program, however many containers it has.
 type Program struct {
@@ -42,10 +51,12 @@ type Program struct {
 	Name    string  `json:"name"`
 	Stack   string  `json:"stack" description:"Project of Compose, stack of Swarm or service.namespace"`
 	Project *string `json:"project"`
-	Origin  string  `json:"origin" enum:"container,otlp" description:"otlp is a program that sends its data itself, and nobody knows its containers"`
+	Origin  string  `json:"origin" enum:"container,otlp,program" description:"otlp is a program that sends its data itself, and nobody knows its containers; program works on a host without a container and was added by hand"`
 	Swarm   bool    `json:"swarm" description:"A service of Swarm: its hosts are one by themselves"`
 	Joined  bool    `json:"joined" description:"A person has joined the same services of different hosts"`
 	Twins   int     `json:"twins" description:"How many other services of the project have the same name and stack on other hosts"`
+	Type    string  `json:"type" enum:",postgres,mysql,redis,nginx" description:"What the program is, if Kazami knows it: by the choice of a person, the label kazami.type or the image"`
+	Chosen  bool    `json:"typeChosen" description:"A person has chosen the type or told that there is none"`
 	State   string  `json:"state" enum:"ok,partial,down,silent,stopped"`
 
 	Hosts      []string         `json:"hosts"`
@@ -58,13 +69,20 @@ type Program struct {
 	Restarts   int64            `json:"restarts" description:"In the last hour"`
 	Metrics    ContainerMetrics `json:"metrics" description:"The sum of all containers"`
 	Requests   Requests         `json:"requests"`
+	Numbers    []ProgramNumber  `json:"numbers" description:"The main numbers of a program of a known type; the list of services has only the first two"`
 
 	jobs     []string // service.name with its namespace, as in the label job
+	reads    []reading
+	label    string   // kazami.type
 	keys     []string // all ids that lead here
 	host     string   // id of the first host
 	group    string
 	lastSeen int64
 }
+
+// reading is whose metrics a source brings. Programs on different hosts may have the same name, so
+// the host tells them apart; it is empty if the hub reads the source.
+type reading struct{ job, host string }
 
 // ProgramPart is a container of a service.
 type ProgramPart struct {
@@ -86,6 +104,19 @@ type ProgramSource struct {
 	Job  string `json:"job" description:"The label job of its metrics"`
 	// Service is the name in the logs.
 	Service string `json:"service" description:"The name of the program in logs, for otlp"`
+	// The rest is for scrape.
+	Type   string     `json:"type" enum:",postgres,mysql,redis,nginx" description:"The agent reads the program itself; empty for an address with metrics"`
+	Host   string     `json:"host" description:"Whose agent reads it, empty for the hub"`
+	LastAt *time.Time `json:"lastAt" description:"The last reading, for scrape"`
+	Code   string     `json:"code" description:"Why the last reading failed, as in the source"`
+	Paused bool       `json:"paused"`
+}
+
+// ProgramNumber is a main number of a program of a known type.
+type ProgramNumber struct {
+	Key   string   `json:"key"`
+	Value *float64 `json:"value"`
+	Max   *float64 `json:"max" description:"The limit, null if there is none"`
 }
 
 // Requests are the present values of HTTP metrics of OpenTelemetry; null means that there are none.
@@ -137,6 +168,7 @@ type fleet struct {
 	rows     []db.Container
 	restarts map[spot]db.CountRestartsRow
 	joined   map[shared]bool
+	types    map[shared]string
 }
 
 func (s *Service) fleet(ctx context.Context, m *core.Membership) (*fleet, error) {
@@ -168,7 +200,14 @@ func (s *Service) fleet(ctx context.Context, m *core.Membership) (*fleet, error)
 	if f.restarts, err = s.restarts(ctx, m.Org.ID); err != nil {
 		return nil, err
 	}
-	f.joined, err = s.joinedServices(ctx, q, m.Org.ID)
+	if f.joined, err = s.joinedServices(ctx, q, m.Org.ID); err != nil {
+		return nil, err
+	}
+	types, err := q.ListServiceTypes(ctx, m.Org.ID)
+	f.types = make(map[shared]string, len(types))
+	for _, t := range types {
+		f.types[shared{textOf(t.ProjectID), t.Name}] = t.Type
+	}
 	return f, err
 }
 
@@ -235,6 +274,7 @@ func (f *fleet) fromContainers() []*Program {
 			}
 			states = append(states, state)
 			p.Restarts += n.Total
+			p.label = cmp.Or(p.label, r.Type)
 			p.Hosts, p.Images = addOnce(p.Hosts, h.Name), addOnce(p.Images, r.Image)
 			p.Containers = append(p.Containers, ProgramPart{h.Name, r.Name})
 			p.keys = addOnce(addOnce(p.keys, ownID(h.ID, p.group)), sharedID(h.ProjectID, p.group))
@@ -251,6 +291,15 @@ func (f *fleet) fromContainers() []*Program {
 			p.Total = len(list)
 		}
 		p.State = stateOfAll(states)
+		p.Type = f.types[shared{textOf(p.Project), p.group}]
+		if p.Chosen = p.Type != ""; !p.Chosen {
+			if p.Type = p.label; p.Type == "" && len(p.Images) > 0 {
+				p.Type = programs.OfImage(p.Images[0])
+			}
+		}
+		if p.Type == typeNone {
+			p.Type = ""
+		}
 		if !p.Swarm {
 			twins[shared{textOf(p.Project), p.group}]++
 		}
@@ -320,17 +369,36 @@ func (s *Service) programs(ctx context.Context, m *core.Membership) ([]*Program,
 		}
 		return m.InProject(*project).Allow(authz.Sources, authz.Read)
 	}
+	now := s.Now()
 	for _, r := range targets {
+		src, t := r.Source, r.ScrapeTarget
+		if !may(m, src.ProjectID, authz.Read) {
+			continue
+		}
+		hostID, group := t.HostID, t.Container
+		if src.Linked && src.Container != "" { // an exporter: its metrics are about another service
+			hostID, group = src.HostID, src.Container
+		}
 		// The target may belong to another project, then its data is not here.
-		if p := f.linked(out, r.ProjectID, textOf(r.HostID), r.Container); p != nil && sources(r.ProjectID) {
-			p.Sources = append(p.Sources, ProgramSource{ID: r.ID, Name: r.Name, Kind: "scrape", Job: r.Name})
+		p := f.linked(out, src.ProjectID, textOf(hostID), group)
+		if h, ok := f.hosts[textOf(t.HostID)]; p == nil && group == "" && t.Type != "" && ok {
+			p = byHand(src, t, h, now)
+			out = append(out, p)
+		}
+		if p == nil {
+			continue
+		}
+		p.reads = append(p.reads, reading{src.Name, f.hosts[textOf(t.HostID)].Name})
+		if sources(src.ProjectID) {
+			p.Sources = append(p.Sources, ProgramSource{
+				ID: src.ID, Name: src.Name, Kind: "scrape", Job: src.Name, Type: t.Type, Host: f.hosts[textOf(t.HostID)].Name, LastAt: core.MillisPtr(t.LastAt), Code: t.LastCode, Paused: src.PausedAt != nil,
+			})
 		}
 	}
 	rows, err := q.ListPrograms(ctx, m.Org.ID)
 	if err != nil {
 		return nil, nil, err
 	}
-	now := s.Now()
 	for _, r := range rows {
 		if !may(m, r.ProjectID, authz.Read) {
 			continue
@@ -372,10 +440,34 @@ func (s *Service) programs(ctx context.Context, m *core.Membership) ([]*Program,
 	}
 	for _, p := range out {
 		p.Hosts, p.Images, p.Containers = filled(p.Hosts), filled(p.Images), filled(p.Containers)
-		p.Instances, p.Sources = filled(p.Instances), filled(p.Sources)
+		p.Instances, p.Sources, p.Numbers = filled(p.Instances), filled(p.Sources), filled(p.Numbers)
 	}
 	return out, f, nil
 }
+
+// byHand makes a service of a program that works on a host without a container.
+func byHand(src db.Source, t db.ScrapeTarget, h db.Host, now time.Time) *Program {
+	p := &Program{
+		ID: programID("program", src.ID), Name: src.Name, Project: src.ProjectID, Origin: originProgram, Type: t.Type, Hosts: []string{h.Name}, Total: 1, host: h.ID,
+	}
+	stale := now.Add(-2*time.Minute - 2*time.Duration(t.IntervalS)*time.Second).UnixMilli()
+	switch {
+	case src.PausedAt != nil:
+		p.State = StateStopped
+	case blind(h) || t.LastAt == nil || *t.LastAt < stale:
+		p.State = StateSilent
+	case t.LastCode == "" || t.LastCode == agentproto.ScrapeGrant:
+		p.State, p.Running = StateOK, 1
+	case slices.Contains(unanswered, t.LastCode):
+		p.State = StateDown
+	default: // it works, but does not let the agent in
+		p.State = StateSilent
+	}
+	return p
+}
+
+// unanswered are the results of a reading that mean that the program does not work.
+var unanswered = []string{agentproto.ScrapeRefused, agentproto.ScrapeTimeout, agentproto.ScrapeDNS}
 
 // filled makes an empty list of nil, so that it is [] in JSON.
 func filled[T any](list []T) []T {
@@ -431,6 +523,7 @@ func (s *Service) gauge(ctx context.Context, m *core.Membership, f *fleet, list 
 			}
 		}
 	}
+	s.count(ctx, m, list)
 	if len(jobs) == 0 {
 		return ctx.Err()
 	}
@@ -473,6 +566,62 @@ func (s *Service) gauge(ctx context.Context, m *core.Membership, f *fleet, list 
 		}
 	}
 	return ctx.Err()
+}
+
+// inList is how many main numbers the list of services shows.
+const inList = 2
+
+// numbersWindow has a few readings: agents read a program every 15–60 seconds.
+const numbersWindow = "2m"
+
+// count adds the main numbers of programs of known types: all of them for one service, and the first
+// ones for a list.
+func (s *Service) count(ctx context.Context, m *core.Membership, list []*Program) {
+	byType := map[string][]*Program{}
+	for _, p := range list {
+		if p.Type != "" && len(p.reads) > 0 {
+			byType[p.Type] = append(byType[p.Type], p)
+		}
+	}
+	for name, some := range byType {
+		numbers := programs.Find(name).Numbers
+		filter := ""
+		if len(list) == 1 {
+			quoted := make([]string, len(some[0].reads))
+			for i, r := range some[0].reads {
+				quoted[i] = regexp.QuoteMeta(r.job)
+			}
+			filter = "job=~" + strconv.Quote(strings.Join(quoted, "|"))
+		} else {
+			numbers = numbers[:min(len(numbers), inList)]
+		}
+		read := func(expr string) []telemetry.Value {
+			if expr == "" {
+				return nil
+			}
+			return s.latest(ctx, m, programs.Query(expr, filter, "by (project, job, host)", numbersWindow))
+		}
+		add := func(to **float64, p *Program, from []telemetry.Value) (n int) {
+			for _, v := range from {
+				if v.Labels["project"] == textOf(p.Project) && slices.ContainsFunc(p.reads, func(r reading) bool { return r.job == v.Labels["job"] && (r.host == "" || r.host == v.Labels["host"]) }) {
+					plus(to, v.V)
+					n++
+				}
+			}
+			return n
+		}
+		for _, n := range numbers {
+			now, limits := read(n.Expr), read(n.Max)
+			for _, p := range some {
+				one := ProgramNumber{Key: n.Key}
+				if seen := add(&one.Value, p, now); seen > 1 && n.Format == "percent" {
+					*one.Value /= float64(seen)
+				}
+				add(&one.Max, p, limits)
+				p.Numbers = append(p.Numbers, one)
+			}
+		}
+	}
 }
 
 func values(list []*Program) []Program {
@@ -604,6 +753,43 @@ func (s *Service) Join(ctx context.Context, who *core.Identity, m *core.Membersh
 	return s.Program(ctx, m, ownID(p.host, p.group))
 }
 
+// Chosen types besides the known ones.
+const typeAuto = "auto"
+
+// SetType tells what a program is, if its image does not tell it: a known type, none, or auto to
+// forget the choice. It is for all services with this name in the project.
+func (s *Service) SetType(ctx context.Context, who *core.Identity, m *core.Membership, id, name string) (Program, error) {
+	list, _, err := s.programs(ctx, m)
+	if err != nil {
+		return Program{}, err
+	}
+	p := findProgram(list, id)
+	switch {
+	case p == nil:
+		return Program{}, noService()
+	case !may(m, p.Project, authz.Write):
+		return Program{}, forbidden(authz.Write)
+	case p.Origin != originContainer || name != typeAuto && knownType(name) == "":
+		return Program{}, apperr.Field("type", "err.value")
+	}
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.ClearServiceType(ctx, db.ClearServiceTypeParams{OrgID: m.Org.ID, ProjectID: p.Project, Name: p.group}); err != nil {
+			return err
+		}
+		if name != typeAuto {
+			if err := q.AddServiceType(ctx, db.AddServiceTypeParams{OrgID: m.Org.ID, ProjectID: p.Project, Name: p.group, Type: name}); err != nil {
+				return err
+			}
+		}
+		return s.recordProgram(ctx, q, who, m, audit.ServiceType, p, map[string]audit.Change{"type": {From: p.Type, To: name}})
+	})
+	if err != nil {
+		return Program{}, err
+	}
+	s.publish(live.Containers, m.Org.ID, p.Project)
+	return s.Program(ctx, m, p.ID)
+}
+
 func (s *Service) recordProgram(ctx context.Context, q *db.Queries, who *core.Identity, m *core.Membership, action string, p *Program, diff map[string]audit.Change) error {
 	params := map[string]any{}
 	if p.Project != nil {
@@ -614,53 +800,80 @@ func (s *Service) recordProgram(ctx context.Context, q *db.Queries, who *core.Id
 	})
 }
 
-// Link tells which containers a program that sends its data itself works in. An empty id means that
-// they are not known. The hub does not change this choice.
+// Link tells which containers a program that sends its data itself works in, or which service the
+// metrics of an exporter are about. An empty id means that they are not known. The hub does not
+// change this choice.
 func (s *Service) Link(ctx context.Context, who *core.Identity, m *core.Membership, sourceID, id string) (Program, error) {
 	list, _, err := s.programs(ctx, m)
 	if err != nil {
 		return Program{}, err
 	}
 	// Whoever does not see sources does not find it here.
-	i := slices.IndexFunc(list, func(p *Program) bool {
-		return slices.ContainsFunc(p.Sources, func(src ProgramSource) bool { return src.ID == sourceID && src.Kind == "otlp" })
-	})
-	if i < 0 {
-		return Program{}, apperr.NotFound()
+	row, err := s.Store.Read().GetSource(ctx, db.GetSourceParams{OrgID: m.Org.ID, ID: sourceID})
+	if err != nil && !meta.NotFound(err) {
+		return Program{}, err
 	}
-	was := list[i]
-	if !m.InProject(textOf(was.Project)).Allow(authz.Sources, authz.Write) {
+	perms := m.InProject(textOf(row.ProjectID))
+	switch {
+	case err != nil || row.ProjectID == nil || !may(m, row.ProjectID, authz.Read) || !perms.Allow(authz.Sources, authz.Read):
+		return Program{}, apperr.NotFound()
+	case !perms.Allow(authz.Sources, authz.Write):
 		return Program{}, apperr.Forbidden("sources:write")
+	}
+	var was *Program // an exporter may belong to no service
+	if i := slices.IndexFunc(list, func(p *Program) bool {
+		return slices.ContainsFunc(p.Sources, func(src ProgramSource) bool { return src.ID == sourceID })
+	}); i >= 0 {
+		was = list[i]
+	}
+	switch row.Kind {
+	case "otlp":
+		if was == nil {
+			return Program{}, apperr.NotFound()
+		}
+	case "scrape":
+		t, err := s.Store.Read().GetScrapeTarget(ctx, db.GetScrapeTargetParams{OrgID: m.Org.ID, SourceID: sourceID})
+		if err != nil {
+			return Program{}, err
+		}
+		if t.Type != "" || was == nil && id == "" {
+			return Program{}, apperr.Field("service", "err.value") // the agent reads the program itself
+		}
+	default:
+		return Program{}, apperr.NotFound()
 	}
 	link := db.LinkSourceParams{Linked: true, OrgID: m.Org.ID, ID: sourceID}
 	next := ""
 	if id != "" {
 		to := findProgram(list, id)
-		if to == nil || to.Origin != originContainer || textOf(to.Project) != textOf(was.Project) {
+		if to == nil || to.Origin != originContainer || textOf(to.Project) != textOf(row.ProjectID) {
 			return Program{}, apperr.Field("service", "err.value")
 		}
 		link.HostID, link.Container, next = &to.host, to.group, to.Name
 	}
 	before := ""
-	if was.Origin == originContainer {
+	if was != nil && was.Origin == originContainer {
 		before = was.Name
 	}
-	src := was.Sources[slices.IndexFunc(was.Sources, func(src ProgramSource) bool { return src.ID == sourceID })]
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		if err := q.LinkSource(ctx, link); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, s.Now(), audit.Entry{
-			OrgID: m.Org.ID, Actor: who.Actor(), Action: audit.LinkSource, TargetKind: "source", TargetID: src.ID, TargetName: src.Name,
-			Params: map[string]any{"project": textOf(was.Project)}, Diff: map[string]audit.Change{"service": {From: before, To: next}},
+			OrgID: m.Org.ID, Actor: who.Actor(), Action: audit.LinkSource, TargetKind: "source", TargetID: row.ID, TargetName: row.Name,
+			Params: map[string]any{"project": *row.ProjectID}, Diff: map[string]audit.Change{"service": {From: before, To: next}},
 		})
 	})
 	if err != nil {
 		return Program{}, err
 	}
-	s.publish(live.Containers, m.Org.ID, was.Project)
-	if id != "" {
+	s.publish(live.Containers, m.Org.ID, row.ProjectID)
+	switch {
+	case id != "":
 		return s.Program(ctx, m, id)
+	case row.Kind == "scrape":
+		return s.Program(ctx, m, was.ID)
 	}
-	return s.Program(ctx, m, programID("otlp", textOf(was.Project), src.Job))
+	namespace, name := nameOTLP(row.Identity)
+	return s.Program(ctx, m, programID("otlp", *row.ProjectID, jobOf(namespace, name)))
 }

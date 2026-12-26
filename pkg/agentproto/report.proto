@@ -64,6 +64,8 @@ message Container {
   // 0 if there is no such label.
   uint32 scrape_port = 22;
   string scrape_path = 23;
+  // What the program is, if its image does not tell: the label kazami.type.
+  string type = 24;
 }
 
 message Port {
@@ -85,6 +87,8 @@ message AgentInfo {
   bool actions = 7;
   // on or off: whether the agent reads targets for the hub. Empty if it is too old to know them.
   string scrape = 8;
+  // Types of programs that the agent can read here, see ScrapeTarget.type.
+  repeated string types = 9;
 }
 
 message Problem {
@@ -124,6 +128,13 @@ message ScrapeTarget {
   string auth = 7; // none, basic or bearer
   string username = 8;
   string secret = 9;
+  // What to read if it is not an address with metrics: one of the constants Type… of this package.
+  // The url tells the address and the database, like postgres://127.0.0.1:5432/shop.
+  string type = 10;
+  // Encrypt the connection to a database. Databases sign their certificates themselves, so it is not checked.
+  bool tls = 11;
+  // Name of a file with the secret in a folder of the machine, instead of secret.
+  string secret_file = 12;
 }
 
 message ScrapeStatus {

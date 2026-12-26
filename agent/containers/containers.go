@@ -310,6 +310,7 @@ func (c *Container) Report() *agentproto.Container {
 		out.Health = h
 	}
 	out.ScrapePort, out.ScrapePath = c.Scrape()
+	out.Type = c.Type()
 	out.Stopped = c.Stopped()
 	if c.failed() {
 		out.LastLine = c.lastLine
