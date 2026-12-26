@@ -19,11 +19,12 @@ const project = ref('')
 const code = ref('')
 const busy = ref(false)
 const error = ref('')
-watch(open, (v) => {
+// Projects may arrive later than the window opens
+watch([open, () => projects.value[0]?.value], ([v, first], [was]) => {
   if (!v) return
-  project.value = projects.value[0]?.value ?? ''
-  code.value = error.value = ''
-})
+  if (!was || !project.value) project.value = first ?? ''
+  if (!was) code.value = error.value = ''
+}, { immediate: true })
 async function make() {
   busy.value = true
   error.value = ''
@@ -67,6 +68,9 @@ watch(ready, (id) => {
         <ul>
           <li>{{ t('clusters.connect.reads') }}</li>
           <li>{{ t('clusters.connect.already') }}</li>
+          <i18n-t keypath="clusters.connect.kubernetes" tag="li">
+            <template #link><RouterLink to="/help/clusters" @click="open = false">{{ t('clusters.connect.kubernetesLink') }}</RouterLink></template>
+          </i18n-t>
         </ul>
       </div>
       <footer>
@@ -147,6 +151,11 @@ header button:hover {
   to {
     transform: rotate(1turn);
   }
+}
+
+li a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 ul {

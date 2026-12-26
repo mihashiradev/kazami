@@ -13,6 +13,7 @@ export const TYPES = [
   { key: 'system', label: t('logs.type.system') },
   { key: 'file', label: t('logs.type.file') },
   { key: 'service', label: t('logs.type.service') },
+  { key: 'cluster', label: t('logs.type.cluster') },
 ]
 export const BUCKETS = 60 // histogram bars
 export const JOURNAL = 'journald' // the source name of the host journal

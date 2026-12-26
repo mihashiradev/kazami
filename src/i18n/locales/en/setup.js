@@ -76,7 +76,7 @@ export default {
     },
     clusters: {
       name: 'Clusters',
-      gives: 'Show Docker Swarm as a whole: servers, services, what is missing and why.',
+      gives: 'Show Docker Swarm and Kubernetes as a whole: servers, services, what is missing and why.',
       costs: 'Needed only if you have a cluster. The agent on a manager reads it every half a minute.',
     },
   },

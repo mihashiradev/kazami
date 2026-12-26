@@ -65,6 +65,8 @@ function build(host) {
   }
 
   const swarm = host.project === 'edge' && host.id.startsWith('edge')
+  const kube = host.project === 'stage' && host.id.startsWith('stg')
+  const letters = (seed, n) => Array.from({ length: n }, (_, i) => 'bcdfghjklmnpqrstvwxz2456789'[hash(`${seed}${i}`) % 27]).join('')
   return list.map((c) => {
     const r = seeded(hash(c.id))
     return {
@@ -75,10 +77,12 @@ function build(host) {
       startedMin: c.sinceMin ?? Math.round(60 * 24 * (1 + r() * Math.min(30, host.uptimeDays ?? 10))),
       ports: c.compose === 'proxy' ? ['80:80', '443:443'] : c.name.includes('api') ? ['8080'] : [],
       service: c.name,
-      swarm, // in the demo the edge servers form a Swarm
-      blocked: !host.online ? 'offline' : swarm ? 'swarm' : c.name === 'postgres' ? 'label' : host.project === 'prod' ? '' : 'agent',
-      restartPolicy: c.compose === 'monitoring' ? 'always' : 'unless-stopped',
-      network: `${c.compose}_default`,
+      swarm, // in the demo the edge servers form a Swarm and the staging one is Kubernetes
+      kubernetes: kube,
+      pod: !kube ? '' : c.name === 'postgres' ? 'postgres-0' : c.compose === 'monitoring' ? `${c.name}-${letters(c.id, 5)}` : `${c.name}-${letters(c.image, 9)}-${letters(c.id, 5)}`,
+      blocked: !host.online ? 'offline' : swarm ? 'swarm' : kube ? 'kubernetes' : c.name === 'postgres' ? 'label' : host.project === 'prod' ? '' : 'agent',
+      restartPolicy: kube || c.compose === 'monitoring' ? 'always' : 'unless-stopped',
+      network: kube ? 'pod' : `${c.compose}_default`,
     }
   })
 }
@@ -139,6 +143,7 @@ export function containerSeries(c, host, hostBase, period) {
     ;[cpu, mem, rx, tx, read, write] = [cpu, mem, rx, tx, read, write].map(stop)
   }
 
+  // Kubernetes does not count how much a pod reads from disk: it has no chart for that on the hub either
   return [
     {
       id: 'ctr-cpu',
@@ -176,5 +181,5 @@ export function containerSeries(c, host, hostBase, period) {
         { name: t('hosts.chart.write'), values: write },
       ],
     },
-  ]
+  ].slice(0, c.kubernetes ? 3 : 4)
 }

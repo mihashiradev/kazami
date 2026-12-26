@@ -77,7 +77,7 @@ var (
 		histogram := shapes(map[int]*shape{8: leaf, 11: leaf})
 		return shapes(map[int]*shape{1: shapes(map[int]*shape{1: leaf, 2: leaf, 3: shapes(map[int]*shape{1: leaf}), 4: histogram}), 3: leaf})
 	}()
-	clusterShape = shapes(map[int]*shape{4: leaf, 5: shapes(map[int]*shape{11: leaf})})
+	clusterShape = shapes(map[int]*shape{4: leaf, 5: shapes(map[int]*shape{11: leaf, 14: leaf}), 9: leaf, 10: leaf})
 	reportShape  = shapes(map[int]*shape{5: leaf, 6: shapes(map[int]*shape{15: leaf}), 7: shapes(map[int]*shape{6: leaf}), 8: leaf, 10: leaf})
 )
 

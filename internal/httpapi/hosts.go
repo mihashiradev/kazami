@@ -69,11 +69,19 @@ type renameClusterIn struct {
 }
 
 func (a *api) renameCluster(ctx context.Context, c *call, in renameClusterIn) (empty, error) {
-	return empty{}, a.Hosts.RenameCluster(ctx, c.who, c.org, in.ID, in.Name)
+	err := a.Hosts.RenameCluster(ctx, c.who, c.org, in.ID, in.Name)
+	if err == nil {
+		a.Ingest.Forget(c.org.Org.ID) // metrics of the nodes of Kubernetes have this name
+	}
+	return empty{}, err
 }
 
 func (a *api) forgetCluster(ctx context.Context, c *call, in orgItemPath) (empty, error) {
-	return empty{}, a.Hosts.ForgetCluster(ctx, c.who, c.org, in.ID)
+	err := a.Hosts.ForgetCluster(ctx, c.who, c.org, in.ID)
+	if err == nil {
+		a.Ingest.Forget(c.org.Org.ID)
+	}
+	return empty{}, err
 }
 
 type updateHostIn struct {

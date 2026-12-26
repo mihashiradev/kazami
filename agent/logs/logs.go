@@ -257,6 +257,9 @@ func (c *Collector) container(ctx context.Context, one containers.Container, sin
 		{Name: "container.id", Value: one.ID}, {Name: "container.name", Value: one.Name()}, {Name: "container.image.name", Value: one.Image},
 		{Name: "compose.project", Value: one.Compose()}, {Name: "compose.service", Value: one.Service()},
 	}
+	if one.Pod != nil {
+		resource = append(resource, wire.Label{Name: "k8s.pod.name", Value: one.Pod.Name})
+	}
 	var mu sync.Mutex
 	streams := [2]*joiner{}
 	for i, name := range []string{"stdout", "stderr"} {

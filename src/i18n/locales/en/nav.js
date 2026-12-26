@@ -53,7 +53,7 @@ export default {
     ai: 'ai assistant chat',
     hosts: 'servers machines agents',
     services: 'databases postgres mysql redis nginx apps',
-    clusters: 'docker swarm cluster orchestrator server node stack replicas',
+    clusters: 'docker swarm kubernetes k8s k3s pods cluster orchestrator server node stack replicas',
     checks: 'uptime availability site port ping dns tls certificate probe address',
     statusPages: 'public status uptime',
     metrics: 'promql explorer',

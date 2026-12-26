@@ -289,6 +289,7 @@ export default {
   },
   problem: {
     docker_unavailable: 'Containers aren’t visible: no access to Docker',
+    kubernetes_unavailable: 'Pods aren’t visible: the agent can’t ask Kubernetes',
     metrics: 'Some metrics can’t be read',
     smart: 'Some disks didn’t report their health',
     logs: 'Some logs can’t be read',

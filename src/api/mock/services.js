@@ -53,9 +53,9 @@ function build() {
 
   const finish = (from) => {
     // The cluster knows how many containers are needed and why there are fewer
-    const cluster = from.swarm ? clusterOfService(from.id) : null
+    const cluster = from.swarm || from.kubernetes ? clusterOfService(from.id) : null
     const of = cluster?.service
-    const s = { ...from, cluster, ...(of && of.running < of.desired && { stateKey: of.running ? 'partial' : 'down' }) }
+    const s = { ...from, cluster, ...(of?.trouble && { stateKey: of.running ? 'partial' : 'down' }) }
     const source = connected[s.id] ?? s.source ?? null
     const metrics = source || s.told ? 'on' : s.type ? 'off' : 'none'
     const wave = waveOf(s.hosts.length ? s.hosts : hosts.value.slice(0, 1).map((h) => h.id))
@@ -92,7 +92,8 @@ function build() {
         told: EXTRA_SERVICES.find((x) => linked[x.id] === id),
         key: serviceKey(c),
         swarm: c.swarm,
-        joined: !c.swarm && joined.has(serviceKey(c)),
+        kubernetes: c.kubernetes,
+        joined: !c.swarm && !c.kubernetes && joined.has(serviceKey(c)),
         name: c.service,
         stack: c.compose,
         project: c.project,
@@ -135,9 +136,9 @@ function build() {
   // A service without a single container: hosts do not see it, only the cluster reports on it
   const empty = computed(() =>
     useClusters().rows.value.flatMap((c) =>
-      c.services.filter((s) => !s.nodes.length).map((s) =>
+      c.services.filter((s) => !s.nodes.length && !s.job).map((s) =>
         finish({
-          id: s.id, key: s.id, swarm: true, name: s.name, stack: s.stack, project: c.project, origin: 'container', ...classify(s.name, s.stack, splitImage(s.image).repo),
+          id: s.id, key: s.id, swarm: c.kind === 'swarm', kubernetes: c.kind === 'kubernetes', name: s.name, stack: s.stack, project: c.project, origin: 'container', ...classify(s.name, s.stack, splitImage(s.image).repo),
           containers: [], running: 0, total: s.desired, hosts: [], versions: [splitImage(s.image).tag], stateKey: 'down', reason: '', cpu: null, mem: null, restarts: 0,
         }),
       ),

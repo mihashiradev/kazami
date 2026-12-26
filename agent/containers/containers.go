@@ -35,7 +35,7 @@ type Container struct {
 	docker.Details
 	Restarts, OOMKills uint64 // seen by the agent itself
 
-	crashes uint32 // tasks of Swarm that failed in this place before
+	crashes uint32 // tasks of Swarm or pods that failed in this place before
 	counted bool   // it is in the crashes of its place
 
 	stopped  bool   // by somebody, not by itself
@@ -45,12 +45,13 @@ type Container struct {
 	inspected time.Time
 	cpu       uint64
 	cpuAt     time.Time
+	load      *float64 // percent, when it was measured the last time
 }
 
 // Running reports whether the container works now.
 func (c *Container) Running() bool { return c.Summary.State == "running" }
 
-// Engine is where containers come from. Docker and Podman are the first ones.
+// Engine is where containers come from: Docker, Podman or the pods of a node of Kubernetes.
 type Engine interface {
 	Version(ctx context.Context) (string, error)
 	List(ctx context.Context) ([]docker.Summary, error)
@@ -94,7 +95,7 @@ func (t *Tracker) Run(ctx context.Context) error {
 		}
 		t.mu.Unlock()
 		if fresh {
-			t.log.Warn("Docker is not available, containers are not visible", "error", err)
+			t.log.Warn("the engine of containers is not available, they are not visible", "error", err)
 			t.Changed()
 		}
 		select {
@@ -135,7 +136,7 @@ func (t *Tracker) follow(ctx context.Context) error {
 	t.mu.Lock()
 	t.version, t.err = version, nil
 	t.mu.Unlock()
-	t.log.Info("connected to Docker", "version", version)
+	t.log.Info("connected to the engine of containers", "version", version)
 	t.Changed()
 
 	tick := time.NewTicker(listEvery)
@@ -232,7 +233,7 @@ func (t *Tracker) refresh(ctx context.Context, dirty map[string]bool) error {
 	defer t.mu.Unlock()
 	for id, c := range next {
 		if old := t.list[id]; old != nil { // counted while we were reading
-			c.OOMKills, c.Restarts, c.stopped, c.cpu, c.cpuAt = old.OOMKills, old.Restarts, old.stopped, old.cpu, old.cpuAt
+			c.OOMKills, c.Restarts, c.stopped, c.cpu, c.cpuAt, c.load = old.OOMKills, old.Restarts, old.stopped, old.cpu, old.cpuAt, old.load
 		}
 	}
 	t.replaced(next)
@@ -289,7 +290,7 @@ func (t *Tracker) All() ([]Container, string, error) {
 	out := make([]Container, 0, len(t.list))
 	for _, c := range t.list {
 		one := *c
-		if one.Swarm() {
+		if one.placed() {
 			one.crashes = t.crashes[one.Name()]
 		}
 		out = append(out, one)
@@ -318,6 +319,9 @@ func (c *Container) Report() *agentproto.Container {
 	}
 	if h := c.health(); h != "none" {
 		out.Health = h
+	}
+	if c.Pod != nil {
+		out.Pod, out.Locked = c.Pod.Name, true // the cluster decides what works
 	}
 	out.ScrapePort, out.ScrapePath = c.Scrape()
 	out.Type = c.Type()
@@ -354,7 +358,7 @@ func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
 	var out []wire.Sample
 	var failed error
 	each(all, func(c Container) {
-		labels := wire.Labels("container", c.Name(), "image", c.Image, "compose", c.Compose(), "service", c.Program())
+		labels := wire.Labels("container", c.Name(), "image", c.Image, c.stackLabel(), c.Compose(), "service", c.Program())
 		var list []wire.Sample
 		add := func(name string, v float64) {
 			list = append(list, wire.Sample{Name: "container_" + name, Value: v, Labels: labels})
@@ -389,12 +393,19 @@ func (t *Tracker) Collect(ctx context.Context) ([]wire.Sample, error) {
 
 func (t *Tracker) measure(c *Container, s docker.Stats, add func(string, float64)) {
 	cpu := s.CPUStats.CPUUsage.TotalUsage
-	if took := s.Read.Sub(c.cpuAt).Seconds(); !c.cpuAt.IsZero() && took > 0 && cpu >= c.cpu {
-		add("cpu_usage_percent", float64(cpu-c.cpu)/1e9/took*100)
+	load := c.load
+	if took := s.Read.Sub(c.cpuAt).Seconds(); took != 0 { // kubelet may repeat its last reading
+		load = nil
+		if !c.cpuAt.IsZero() && took > 0 && cpu >= c.cpu {
+			load = new(float64(cpu-c.cpu) / 1e9 / took * 100)
+		}
+	}
+	if load != nil {
+		add("cpu_usage_percent", *load)
 	}
 	t.mu.Lock()
 	if now := t.list[c.ID]; now != nil {
-		now.cpu, now.cpuAt = cpu, s.Read
+		now.cpu, now.cpuAt, now.load = cpu, s.Read, load
 	}
 	t.mu.Unlock()
 	add("cpu_seconds_total", float64(cpu)/1e9)
@@ -409,6 +420,9 @@ func (t *Tracker) measure(c *Container, s docker.Stats, add func(string, float64
 		}
 		add("network_receive_bytes_total", float64(rx))
 		add("network_transmit_bytes_total", float64(tx))
+	}
+	if c.Pod != nil {
+		return // kubelet does not count it, and a zero would be a lie
 	}
 	read, written := s.Disk()
 	add("disk_read_bytes_total", float64(read))

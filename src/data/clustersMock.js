@@ -1,4 +1,4 @@
-// Demo clusters: edge servers are joined into a Swarm. All that can be is taken from the same hosts and containers
+// Demo clusters: edge servers are joined into a Swarm, the staging one into Kubernetes. All that can be is taken from the same hosts and containers
 import { AMOUNT } from '@/data/amountMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { HOSTS } from '@/data/mock'
@@ -51,13 +51,63 @@ function build(hosts, k) {
   }
 }
 
-export const CLUSTERS = groups.filter((g) => g.length).map(build)
+const ago = (min) => new Date(Date.now() - min * MIN).toISOString()
+const KINDS = { monitoring: 'DaemonSet', postgres: 'StatefulSet' }
+/** Pod troubles that the host sees itself */
+const POD_TROUBLE = { unhealthy: ['health', 'Readiness probe failed: HTTP probe failed with statuscode: 503'], exited: ['exit', 'exit 1'], restarting: ['exit', 'OOMKilled'] }
+const JOBS = [
+  { stack: 'db', name: 'pg-backup', image: 'pgbackrest/pgbackrest:2.55', job: { schedule: '0 3 * * *', suspended: false, startedAt: ago(9 * 60), succeededAt: ago(9 * 60 - 4), failed: false } },
+  { stack: 'app', name: 'demo-data', image: 'app/fixtures:2.3.0', job: { schedule: '*/30 * * * *', suspended: false, startedAt: ago(14), succeededAt: ago(74), failed: true } },
+]
+
+function buildKube(hosts) {
+  const boxes = allContainers().filter((c) => c.kubernetes && hosts.includes(c.hostObj) && c.stateKey !== 'stopped')
+  const id = (stack, name) => `stage-${stack}-${name}`
+  const services = [...new Set(boxes.map((c) => `${c.compose}/${c.service}`))].map((key) => {
+    const list = boxes.filter((c) => `${c.compose}/${c.service}` === key)
+    const [{ compose: stack, service: name, image }] = list
+    const bad = list.find((c) => POD_TROUBLE[c.stateKey])
+    const [reason, detail] = POD_TROUBLE[bad?.stateKey] ?? []
+    const stuck = name === 'app-worker' && !bad
+    return {
+      id: id(stack, name), name, stack, kind: KINDS[name] ?? KINDS[stack] ?? 'Deployment', mode: KINDS[stack] ? 'global' : 'replicated', image, job: null, stuck, updating: false, nodes: [...new Set(list.map((c) => c.host))],
+      running: list.filter((c) => c.stateKey === 'ok').length, desired: list.length, volumes: [],
+      trouble: bad ? { reason, detail, count: 1, sinceMin: bad.sinceMin } : stuck ? { reason: 'image', detail: 'app/worker:2.4.0-rc1: not found', count: 0, sinceMin: 52 } : null,
+    }
+  })
+  const none = { updating: false, stuck: false, nodes: [], running: 0, volumes: [] }
+  services.push({ ...none, id: id('app', 'reports'), name: 'reports', stack: 'app', kind: 'Deployment', mode: 'replicated', image: 'app/reports:2.3.0', job: null, desired: 2, trouble: { reason: 'no_place', detail: `0/${hosts.length} nodes are available: ${hosts.length} Insufficient memory.`, count: 2, sinceMin: 17 } })
+  for (const j of JOBS) services.push({ ...none, ...j, id: id(j.stack, j.name), kind: 'CronJob', mode: 'cron', desired: 0, trouble: null })
+  const nodes = hosts.map((h, i) => ({
+    id: h.id, name: h.id, host: h.id, role: i === hosts.length - 1 ? 'manager' : 'worker', leader: false, state: h.online ? 'ready' : 'down', availability: 'active', pressure: [],
+    ip: h.ip, version: 'v1.36.4+k3s1', cores: h.cores, memGb: h.ramGb, tasks: boxes.filter((c) => c.host === h.id).length,
+  }))
+  const volume = (name, stack, service, sizeGb, used, state = 'bound') => {
+    const s = services.find((x) => x.id === id(stack, service))
+    return s && { name, stack, state, sizeGb, used, class: 'local-path', services: [{ id: s.id, name: service }] }
+  }
+  const now = Date.now()
+  return {
+    id: 'staging', name: 'staging', kind: 'kubernetes', version: 'v1.36.4+k3s1', project: 'stage', speaker: '', reportedAt: now - 6000, problem: '', denied: [], twice: [], nodes, services,
+    volumes: [volume('data-postgres-0', 'db', 'postgres', 40, 61), volume('registry-cache', 'ops', 'registry-mirror', 20, 88), volume('reports-out', 'app', 'reports', 10, null, 'pending')].filter(Boolean),
+    events: [
+      { at: now - 17 * MIN, kind: 'service_short', subject: 'app_reports', detail: 'no_place' },
+      { at: now - 18 * MIN, kind: 'service_added', subject: 'app_reports', detail: 'app/reports:2.3.0' },
+      ...(services.some((s) => s.stuck) ? [{ at: now - 51 * MIN, kind: 'service_stuck', subject: 'app_app-worker', detail: 'image' }, { at: now - 52 * MIN, kind: 'service_updated', subject: 'app_app-worker', detail: 'app/worker:2.4.0-rc1' }] : []),
+      { at: now - 6 * 1440 * MIN, kind: 'node_active', subject: hosts[0].id, detail: '' },
+      { at: now - 6 * 1440 * MIN - 14 * MIN, kind: 'node_pause', subject: hosts[0].id, detail: '' },
+    ],
+  }
+}
+
+const stand = HOSTS.filter((h) => h.project === 'stage' && h.id.startsWith('stg')).slice(0, SIZE)
+export const CLUSTERS = [...groups.filter((g) => g.length).map(build), ...(stand.length ? [buildKube(stand)] : [])]
 
 /** The host's cluster and its place in it */
 export function memberOf(hostId) {
   for (const c of CLUSTERS) {
     const node = c.nodes.find((n) => n.id === hostId)
-    if (node) return { id: c.id, name: c.name, node }
+    if (node) return { id: c.id, name: c.name, kind: c.kind, node }
   }
   return null
 }
@@ -66,7 +116,7 @@ export function memberOf(hostId) {
 export function workOf(c, times) {
   const full = c.services.reduce((n, s) => n + s.running, 0)
   const lost = c.services.filter((s) => s.trouble)
-  const added = (s, at) => s.nodes.length || at >= Date.now() - s.trouble.sinceMin * MIN
+  const added = (s, at) => s.nodes.length || !s.trouble.sinceMin || at >= Date.now() - s.trouble.sinceMin * MIN
   return {
     running: times.map((at, i) => full + lost.reduce((n, s) => n + (s.nodes.length && at < Date.now() - s.trouble.sinceMin * MIN ? s.trouble.count : 0), 0) - (noiseAt(`${c.id}work`, i) > 0.47 ? 1 : 0)),
     desired: times.map((at) => c.services.reduce((n, s) => n + (!s.trouble || added(s, at) ? s.desired : 0), 0)),

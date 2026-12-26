@@ -111,6 +111,10 @@ a.cn__row:hover {
     display: none;
   }
 
+  .cn__note {
+    white-space: normal;
+  }
+
   .cn__load {
     grid-template-columns: 62px minmax(0, 1fr) 42px;
   }

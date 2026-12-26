@@ -73,11 +73,12 @@ type Container struct {
 	ID            string     `json:"id"`
 	Image         string     `json:"image"`
 	ImageID       string     `json:"imageId"`
-	Compose       string     `json:"compose" description:"Project of Compose or stack of Swarm"`
+	Compose       string     `json:"compose" description:"Project of Compose, stack of Swarm or namespace of Kubernetes"`
 	Service       string     `json:"service" description:"Service inside of the project or stack"`
 	Swarm         bool       `json:"swarm" description:"A task of a Swarm service"`
+	Pod           string     `json:"pod" description:"The pod of Kubernetes that it is in now, empty outside of Kubernetes. The name of the container is that of its place: names of pods are random"`
 	ServiceID     string     `json:"serviceId" description:"Id of its service in the list of services"`
-	Blocked       string     `json:"blocked" enum:",right,offline,agent,swarm,label" description:"Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can"`
+	Blocked       string     `json:"blocked" enum:",right,offline,agent,swarm,kubernetes,label" description:"Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm or Kubernetes decides itself, or the label kazami.actions=false. Empty if they can"`
 	Ports         []Port     `json:"ports"`
 	Networks      []string   `json:"networks"`
 	StartedAt     *time.Time `json:"startedAt"`
@@ -159,7 +160,7 @@ func rowOf(org, host string, c *agentproto.Container) (db.Container, error) {
 		ExitCode: int64(c.GetExitCode()), OomKilled: c.GetOomKilled(), Stopped: c.GetStopped(), LastLine: clip(c.GetLastLine(), maxDetail),
 		RestartCount: int64(c.GetRestartCount()), RestartPolicy: clip(c.GetRestartPolicy(), 30), Ports: string(raw), Networks: clipAll(c.GetNetworks(), 20, maxText),
 		MemoryLimit: number(c.GetMemoryLimitBytes()), StartedAt: millisOrNil(c.GetStartedAtMs()), FinishedAt: millisOrNil(c.GetFinishedAtMs()),
-		Swarm: c.GetSwarm(), Locked: c.GetLocked(), Type: knownType(c.GetType()),
+		Swarm: c.GetSwarm(), Locked: c.GetLocked(), Type: knownType(c.GetType()), Pod: clip(c.GetPod(), 2*maxText),
 	}, err
 }
 
@@ -328,7 +329,7 @@ func StateOf(h db.Host, r db.Container) string {
 func containerOf(m *core.Membership, h db.Host, r db.Container, n db.CountRestartsRow) (Container, error) {
 	c := Container{
 		Host: h.Name, Project: h.ProjectID, Name: r.Name, State: stateOf(r, n.Recent), Status: r.State, Health: r.Health, ExitCode: r.ExitCode, OOMKilled: r.OomKilled,
-		LastLine: r.LastLine, Restarts: n.Total, RestartPolicy: r.RestartPolicy, ID: r.DockerID, Image: r.Image, ImageID: r.ImageID, Compose: r.ComposeProject, Service: r.ComposeService, Swarm: r.Swarm, Blocked: blockedOf(m, h, r),
+		LastLine: r.LastLine, Restarts: n.Total, RestartPolicy: r.RestartPolicy, ID: r.DockerID, Image: r.Image, ImageID: r.ImageID, Compose: r.ComposeProject, Service: r.ComposeService, Swarm: r.Swarm, Pod: r.Pod, Blocked: blockedOf(m, h, r),
 		Ports: []Port{}, Networks: []string{}, StartedAt: core.MillisPtr(r.StartedAt), FinishedAt: core.MillisPtr(r.FinishedAt), RemovedAt: core.MillisPtr(r.RemovedAt),
 	}
 	if blind(h) && r.RemovedAt == nil {

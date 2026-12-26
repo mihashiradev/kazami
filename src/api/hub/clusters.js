@@ -40,12 +40,13 @@ watch(clustersOn, () => clusterList.read())
 function rowOf(c, byName) {
   const since = (v) => (v ? Math.max(0, Math.round((Date.now() - Date.parse(v)) / MIN)) : null)
   const nodes = sortNodes(c.nodes.map((n) => ({ ...n, memGb: Math.round((n.memoryBytes / GB) * 10) / 10, row: byName.get(n.host) ?? null })))
+  const kube = c.kind === 'kubernetes'
   const services = c.services.map((s) => ({ ...s, trouble: s.trouble && { ...s.trouble, sinceMin: since(s.trouble.since) } }))
   const row = { ...c, nodes, services, project: c.project ? projectOf(c.project) : null, reportedAt: Date.parse(c.reportedAt), ...CLUSTER_STATE[c.state] }
   return {
     ...row, phrase: phraseOf(row),
-    troubles: services.filter((s) => s.trouble).map((s) => ({ service: s.name, stack: s.stack, serviceId: s.id, ...s.trouble })),
-    volumes: services.flatMap((s) => s.volumes.map((name) => ({ name, service: s.name, serviceId: s.id, nodes: s.nodes }))),
+    troubles: services.filter((s) => s.trouble).map((s) => ({ service: s.name, stack: s.stack, serviceId: s.id, stuck: s.stuck, ...s.trouble })),
+    volumes: kube ? c.volumes.map((v) => ({ ...v, sizeGb: v.capacityBytes / GB, used: null })) : services.flatMap((s) => s.volumes.map((name) => ({ name, service: s.name, serviceId: s.id, nodes: s.nodes }))),
   }
 }
 const rows = computed(() => {
@@ -60,14 +61,14 @@ export function useClusters() {
   return { rows, lost, ready: clusterList.ready, failed: clusterList.failed, canAdd: computed(() => mayAnywhere('sources', 'write')) }
 }
 
-const members = computed(() => new Map(rows.value.flatMap((c) => c.nodes.filter((n) => n.host).map((node) => [node.host, { id: c.id, name: c.name, node }]))))
+const members = computed(() => new Map(rows.value.flatMap((c) => c.nodes.filter((n) => n.host).map((node) => [node.host, { id: c.id, name: c.name, kind: c.kind, node }]))))
 /** The host's cluster; null — not in a cluster or the module is off */
 export const clusterOfHost = (id) => members.value.get(id) ?? null
-const ofServices = computed(() => new Map(rows.value.flatMap((c) => c.services.map((service) => [service.id, { id: c.id, name: c.name, service }]))))
+const ofServices = computed(() => new Map(rows.value.flatMap((c) => c.services.map((service) => [service.id, { id: c.id, name: c.name, kind: c.kind, service }]))))
 /** What the cluster knows about a service */
 export const clusterOfService = (id) => ofServices.value.get(id) ?? null
 
-const NONE = { times: /** @type {number[]} */ ([]), running: null, desired: null, ready: {}, cpu: [], mem: [] }
+const NONE = { times: /** @type {number[]} */ ([]), running: null, desired: null, ready: {}, cpu: [], mem: [], full: {} }
 /** Cluster series for the selected period */
 function useSeries(cluster) {
   const data = shallowRef(/** @type {any} */ (NONE))
@@ -82,13 +83,17 @@ function useSeries(cluster) {
     const who = `{cluster=${JSON.stringify(c.name)}}`
     const on = `{host=~${JSON.stringify(c.nodes.filter((n) => n.host).map((n) => n.host.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|') || '-')}}`
     const read = (expr) => metrics.run(expr, when, signal).then((r) => r.series, () => []) // one chart may be missing, the others are needed
-    const [running, desired, ready, cpu, mem] = await Promise.all([
+    const disks = c.kind === 'kubernetes' && c.volumes.length > 0
+    const volume = (what) => (disks ? read(`max by (namespace, volume) (cluster_volume_${what}_bytes${who})`) : [])
+    const [running, desired, ready, cpu, mem, used, size] = await Promise.all([
       read(`sum(cluster_service_replicas_running${who})`), read(`sum(cluster_service_replicas_desired${who})`), read(`max by (node) (cluster_node_ready${who})`),
-      read(`max by (host) (host_cpu_usage_percent${on})`), read(`max by (host) (host_memory_usage_percent${on})`),
+      read(`max by (host) (host_cpu_usage_percent${on})`), read(`max by (host) (host_memory_usage_percent${on})`), volume('used'), volume('capacity'),
     ])
     if (signal.aborted) return
+    const last = (series) => Object.fromEntries(series.map((s) => [`${s.labels.namespace}/${s.labels.volume}`, s.values.findLast((v) => v != null)]))
+    const [taken, whole] = [last(used), last(size)]
     const named = (series) => series.map((s) => ({ name: s.labels.host, values: s.values }))
-    data.value = { times: timesOf(when), running: running[0]?.values ?? null, desired: desired[0]?.values ?? null, ready: Object.fromEntries(ready.map((s) => [s.labels.node, s.values])), cpu: named(cpu), mem: named(mem) }
+    data.value = { times: timesOf(when), running: running[0]?.values ?? null, desired: desired[0]?.values ?? null, ready: Object.fromEntries(ready.map((s) => [s.labels.node, s.values])), cpu: named(cpu), mem: named(mem), full: Object.fromEntries(Object.keys(taken).filter((k) => whole[k]).map((k) => [k, { used: (taken[k] / whole[k]) * 100, sizeGb: whole[k] / GB }])) }
   }
   watch([() => cluster()?.id, () => cluster()?.name, () => cluster()?.nodes.length, () => range.value.id], load, { immediate: true })
   onScopeDispose(() => abort?.abort())
@@ -105,9 +110,11 @@ export function useClusterPage(id) {
   return {
     state: computed(() => (c.value ? 'ready' : list.ready.value ? 'missing' : 'loading')),
     failed: computed(() => list.failed.value || page.failed.value), c, points, canChange,
-    groups: computed(() => clusterLanes(data.value)),
+    groups: computed(() => clusterLanes(data.value, c.value?.kind)),
+    /** The volume is as full as the node says: it may be larger than requested */
+    volumes: computed(() => (c.value?.volumes ?? []).map((v) => ({ ...v, ...data.value.full[`${v.stack}/${v.name}`] }))),
     states: computed(() => c.value.nodes.map((n) => ({ id: n.id, name: n.name, to: n.host ? `/hosts/${n.host}` : { query: { tab: 'nodes' } }, label: n.state, parts: stateParts((data.value.ready[n.name] ?? []).map((v) => (v ? 1 : null)), points, null) })).filter((s) => s.parts.length)),
-    events: computed(() => (page.data.value ?? []).map(clusterEvent)),
+    events: computed(() => (page.data.value ?? []).map((e, i) => clusterEvent(e, i, c.value?.kind))),
     async rename(name) {
       await api('patch', '/orgs/{org}/clusters/{id}', { params: at(id()), body: { name } })
       await clusterList.read()

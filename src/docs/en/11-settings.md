@@ -52,7 +52,7 @@ The **Audit log** page shows who changed what in the organization, as well as si
 - **Features** — what is on for the whole hub, for all its organizations. You choose it first in the setup wizard and change it here. The owners of the organization that was created first see this block.
   - **[Traces](data#traces)**. When they are off, the section leaves the menu and the hub refuses traces from programs. Traces that are stored already stay until their term ends, **Delete now** erases them at once.
   - **[Uptime checks](checks)**. When they are off, nobody asks the addresses, and the section, the ready rules and the status pages are off too. The settings and the history stay.
-  - **[Clusters](clusters)**. They show Docker Swarm as a whole. If you turn them off, the section and the ready rules go away, and hosts and services of Swarm stay as usual ones.
+  - **[Clusters](clusters)**. They show Docker Swarm and Kubernetes as a whole. If you turn them off, the section and the ready rules go away, and hosts and services stay as usual ones.
 - **Downsample old metrics** — points older than the chosen term are replaced with averages over 5 minutes or an hour. Charts for months load faster and take several times less space. Maximums are kept separately, so `max_over_time` still shows short spikes.
 
 In new organizations downsampling is on, after 7 days with a step of 5 minutes. In organizations that existed before the update you have to turn it on yourself.

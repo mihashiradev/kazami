@@ -38,6 +38,10 @@ const (
 // Swarm reports whether the container is a task of a service.
 func (c *Container) Swarm() bool { return c.Labels[labelTask] != "" }
 
+// placed reports whether a new container comes to the place of an old one, and both may be there for a
+// while: in Swarm and in Kubernetes.
+func (c *Container) placed() bool { return c.Swarm() || c.Pod != nil }
+
 // Name returns the name of the container. A task "shop_api.2.rou2us406hg1" is called "shop_api.2",
 // and a task of a service that runs on every machine is called as the service.
 func (c *Container) Name() string {
@@ -58,11 +62,36 @@ func (c *Container) label(names ...string) string {
 	return ""
 }
 
-// Compose returns the project of Compose or the stack of Swarm, empty if there is none.
-func (c *Container) Compose() string { return c.label(labelProject, labelStack, labelPodProject) }
+// Compose returns the project of Compose, the stack of Swarm or the namespace of Kubernetes, empty if there
+// is none.
+func (c *Container) Compose() string {
+	if c.Pod != nil {
+		return c.Pod.Namespace
+	}
+	return c.label(labelProject, labelStack, labelPodProject)
+}
+
+// stackLabel is what Compose is called in metrics.
+func (c *Container) stackLabel() string {
+	if c.Pod != nil {
+		return "namespace"
+	}
+	return "compose"
+}
+
+// RuntimeID is the id by which the kernel knows the container.
+func (c *Container) RuntimeID() string {
+	if c.Pod != nil {
+		return c.Pod.Container
+	}
+	return c.ID
+}
 
 // Service returns the name of the service inside of the project or stack.
 func (c *Container) Service() string {
+	if c.Pod != nil {
+		return c.Pod.Program
+	}
 	if name := c.Labels[labelService]; name != "" {
 		return strings.TrimPrefix(name, c.Labels[labelStack]+stackServiceJoin)
 	}
@@ -124,7 +153,7 @@ func newer(a, b *Container) bool {
 func places(list map[string]*Container) map[string]*Container {
 	out := map[string]*Container{}
 	for _, c := range list {
-		if !c.Swarm() {
+		if !c.placed() {
 			continue
 		}
 		name := c.Name()
@@ -144,14 +173,15 @@ func (t *Tracker) replaced(list map[string]*Container) {
 		}
 	}
 	for _, c := range list {
-		if name := c.Name(); c.Swarm() && !c.counted && c.failed() && now[name] != c {
+		if name := c.Name(); c.placed() && !c.counted && c.failed() && now[name] != c {
 			c.counted = true
 			t.crashes[name]++
 		}
 	}
 }
 
-// Current is All without the past of Swarm: old tasks, and tasks that work on another machine now.
+// Current is All without the past of Swarm and Kubernetes: old tasks, and tasks that work on another machine
+// now.
 func (t *Tracker) Current() ([]Container, string, error) {
 	all, version, err := t.All()
 	list := make(map[string]*Container, len(all))
@@ -160,7 +190,7 @@ func (t *Tracker) Current() ([]Container, string, error) {
 	}
 	now := places(list)
 	return slices.DeleteFunc(all, func(c Container) bool {
-		if !c.Swarm() {
+		if !c.placed() {
 			return false
 		}
 		if now[c.Name()].ID != c.ID {

@@ -163,6 +163,7 @@ type Service struct {
 type key struct {
 	id, org, project string
 	host             string // name, only for data of agents
+	cluster          string // name, only for hosts in Kubernetes
 	source           string // id, for data of sources
 	paid             bool   // the lines have been taken from the limits already
 	agent            bool
@@ -453,7 +454,7 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 	oldest, newest := now.Add(-metrics.Window).UnixMilli(), now.Add(maxAhead).UnixMilli()
 	out := make([]metrics.Series, 0, len(b.Series))
 	for _, one := range b.Series {
-		ls, ok := stamp(one.Labels, k.project, k.host, k.source)
+		ls, ok := stamp(one.Labels, k.project, k.host, k.cluster, k.source)
 		if !ok {
 			b.reject(BadLabels, len(one.Points))
 			continue
@@ -481,8 +482,8 @@ func (s *Service) prepare(k *key, b *Batch) []metrics.Series {
 
 // stamp makes the labels that are stored. The label "project" and labels that start with "kz_"
 // belong to the hub, a sender cannot set them. The label "host" belongs to the hub if the data
-// comes from an agent.
-func stamp(in []labels.Label, project, host, source string) (labels.Labels, bool) {
+// comes from an agent, and so does "cluster" if the host is a node of Kubernetes.
+func stamp(in []labels.Label, project, host, cluster, source string) (labels.Labels, bool) {
 	if len(in) > 2*maxLabels { // some may be empty
 		return labels.EmptyLabels(), false
 	}
@@ -495,7 +496,7 @@ func stamp(in []labels.Label, project, host, source string) (labels.Labels, bool
 		if l.Value == "" || strings.HasPrefix(l.Name, "kz_") {
 			continue
 		}
-		if l.Name == metrics.ProjectLabel || l.Name == metrics.HostLabel && host != "" {
+		if l.Name == metrics.ProjectLabel || l.Name == metrics.HostLabel && host != "" || l.Name == ClusterLabel && cluster != "" {
 			for l.Name = "exported_" + l.Name; has(l.Name); {
 				l.Name = "exported_" + l.Name
 			}
@@ -514,6 +515,9 @@ func stamp(in []labels.Label, project, host, source string) (labels.Labels, bool
 	}
 	if host != "" {
 		out = append(out, labels.Label{Name: metrics.HostLabel, Value: host})
+	}
+	if cluster != "" {
+		out = append(out, labels.Label{Name: ClusterLabel, Value: cluster})
 	}
 	if source != "" {
 		out = append(out, labels.Label{Name: SourceLabel, Value: source})

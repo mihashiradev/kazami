@@ -25,7 +25,7 @@ export function serviceRowOf(p, boxes) {
   const typed = what.type ? numbersOf(what.type, p.numbers) : []
   const connected = typed.length > 0 || (!!what.type && p.sources.some((x) => x.type))
   return {
-    id: p.id, name: p.name, stack: p.stack, project: projectOf(p.project), origin: p.origin, swarm: p.swarm, joined: p.joined, twins: p.twins,
+    id: p.id, name: p.name, stack: p.stack, project: projectOf(p.project), origin: p.origin, swarm: p.swarm, kubernetes: p.kubernetes, joined: p.joined, twins: p.twins,
     ...what, typeChosen: p.typeChosen,
     containers, hosts: p.hosts, running: p.running, total: p.total, instances: p.instances, sources: p.sources, restarts: p.restarts,
     versions: [...new Set([...images.map((i) => i.tag), ...(images.length ? [] : p.instances.map((i) => i.version))].filter(Boolean))],

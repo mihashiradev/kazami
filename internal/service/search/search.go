@@ -19,6 +19,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/sources"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/valid"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -182,6 +183,9 @@ func (s *Service) fleet(ctx context.Context, f *finder, _ *core.Identity, m *cor
 	return nil
 }
 
+// clusterKinds are names of products, so nobody translates them.
+var clusterKinds = map[string]string{agentproto.ClusterSwarm: "Docker Swarm", agentproto.ClusterKubernetes: "Kubernetes"}
+
 func (s *Service) findClusters(ctx context.Context, f *finder, _ *core.Identity, m *core.Membership) error {
 	if !s.Clusters.On() {
 		return nil
@@ -192,7 +196,7 @@ func (s *Service) findClusters(ctx context.Context, f *finder, _ *core.Identity,
 	}
 	states := map[string]string{hosts.StateOK: "ok", hosts.StatePartial: "warn", hosts.StateDown: "crit"}
 	for _, c := range list.Items {
-		f.add(Item{Kind: Cluster, ID: c.ID, Title: c.Name, Detail: "Docker Swarm " + c.Version, Project: c.Project, State: cmp.Or(states[c.State], "off")}, c.Kind)
+		f.add(Item{Kind: Cluster, ID: c.ID, Title: c.Name, Detail: clusterKinds[c.Kind] + " " + c.Version, Project: c.Project, State: cmp.Or(states[c.State], "off")}, c.Kind)
 	}
 	return nil
 }

@@ -150,7 +150,7 @@ func where(box *containers.Container, list []containers.Container, port string, 
 		return net.JoinHostPort("127.0.0.1", port)
 	}
 	for _, a := range addresses(box) {
-		if near(nets, a) {
+		if near(nets, a) || box.Pod != nil { // the cluster itself has told that this pod is here
 			return net.JoinHostPort(a.String(), port)
 		}
 	}

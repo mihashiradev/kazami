@@ -39,6 +39,8 @@ const groups = computed(() =>
     { key: 'logs', lanes: logs.value ? [logsLane(logs.value)] : [] },
   ].filter((g) => g.lanes.length),
 )
+// A pod has no disk chart: even out the columns so that no hole is left on the left
+const short = computed(() => groups.value.reduce((n, g) => n + g.lanes.length, 0) < 5)
 // The bar follows whether data was coming in: the container could have stopped before the current failure too
 const states = computed(() => (charts.value.length ? [{ id: c.value.id, name: c.value.name, label: state.value.label, parts: stateParts(presence(charts.value), points, incident.value) }] : []))
 const sinceMin = computed(() => (incident.value ? Math.max(0, Math.round((Date.now() - incident.value.at) / 60_000)) : null))
@@ -47,7 +49,7 @@ const sinceMin = computed(() => (incident.value ? Math.max(0, Math.round((Date.n
 const origin = computed(() => [c.value.compose, c.value.service].filter(Boolean).join(' / '))
 // Why there are no buttons although the right is there. Without the right or a connection there is nothing to explain
 const control = computed(() =>
-  ['agent', 'swarm', 'label'].includes(c.value.blocked)
+  ['agent', 'swarm', 'kubernetes', 'label'].includes(c.value.blocked)
     ? [{ key: t('containers.control.title'), value: t(`containers.control.blocked.${c.value.blocked}`), to: `/help/hosts#${t('containers.control.anchor')}` }]
     : [],
 )
@@ -55,9 +57,9 @@ const control = computed(() =>
 const details = computed(() => {
   const ctr = c.value
   return [
-    { key: 'ID', value: ctr.cid, mono: true, copy: true },
+    ctr.pod ? { key: 'Pod', value: ctr.pod, mono: true, copy: true } : { key: 'ID', value: ctr.cid, mono: true, copy: true },
     { key: t('containers.page.image'), value: ctr.image, mono: true, copy: true },
-    { key: ctr.swarm ? 'Swarm' : 'Compose', value: origin.value || '—' },
+    { key: ctr.pod ? 'Namespace' : ctr.swarm ? 'Swarm' : 'Compose', value: (ctr.pod ? ctr.compose : origin.value) || '—' },
     ...(ctr.serviceId ? [{ key: t('services.open'), value: ctr.service || ctr.name, to: `/services/${ctr.serviceId}` }] : []),
     // The hub knows the limit while the container is running; without a limit the response has all of the host memory
     ...(ctr.memLimitMb ? [{ key: t('services.page.memLimit'), value: ctr.memLimitMb < host.value.ramGb * 1024 * 0.95 ? bytesMb(ctr.memLimitMb) : t('services.page.noLimit') }] : []),
@@ -107,7 +109,7 @@ const crumbs = computed(() => [
         <i18n-t keypath="containers.page.on" tag="span">
           <template #host><RouterLink :to="`/hosts/${host.id}`" class="ctr-head__link">{{ host.id }}</RouterLink></template>
         </i18n-t>
-        <span v-if="origin">{{ c.swarm ? 'swarm' : 'compose' }}: {{ origin }}</span>
+        <span v-if="origin">{{ c.pod ? 'kubernetes' : c.swarm ? 'swarm' : 'compose' }}: {{ origin }}</span>
       </p>
     </header>
 
@@ -117,7 +119,7 @@ const crumbs = computed(() => [
       <span>{{ c.reason }}<template v-if="sinceMin != null"> · {{ t('containers.ago', { v: duration(sinceMin) }) }}</template></span>
     </div>
 
-    <PageSplit>
+    <PageSplit :fill="short">
       <TimelinePanel v-if="charts.length" :groups="groups" :states="states" :incident="incident" :points="points">
         <template #after-resources><ProcessLane :host="host.id" :container="c.name" :points="points" /></template>
       </TimelinePanel>

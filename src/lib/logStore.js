@@ -9,6 +9,7 @@
 // agent) show up in the logs too, and the line flow follows the host CPU load.
 import { HOSTS, SOURCES } from '@/data/mock'
 import { LOG_FILES } from '@/data/hostLogsMock'
+import { CLUSTERS } from '@/data/clustersMock'
 import { allContainers } from '@/data/containerRowsMock'
 import { projectById } from '@/data/fleetMock'
 import { traceBefore } from '@/data/tracesMock'
@@ -110,6 +111,19 @@ const KINDS = {
     msg: {
       info: (r) => `P00   INFO: ${pick(r, ['archive-push:async command end: completed successfully', `pushed WAL file '0000000100000${hex(r, 3).toUpperCase()}' to the archive`, `backup file /var/lib/postgresql/16/main/base/${int(r, 1, 9)}/${int(r, 16000, 99000)} (${int(r, 1, 900)}MB, ${int(r, 1, 99)}%)`])}`,
       warn: () => 'P00   WARN: a timeline switch has occurred since the last backup, enabling delta checksum',
+    },
+  },
+  cluster: {
+    rate: 0.02,
+    mix: { error: 0, warn: 1, debug: 0 },
+    msg: {
+      warn: (r) =>
+        pick(r, [
+          'FailedScheduling: 0/2 nodes are available: 2 Insufficient memory.',
+          'Failed: Failed to pull image "app/worker:2.4.0-rc1": not found',
+          'Unhealthy: Readiness probe failed: HTTP probe failed with statuscode: 503',
+          'BackOff: Back-off restarting failed container mailer in pod',
+        ]),
     },
   },
   service: {
@@ -233,6 +247,10 @@ function buildSources() {
       if (f.code) continue
       out.push({ id: `file:${h.id}:${f.path}`, type: 'file', name: f.name, host: h.id, project: h.project, link: `/hosts/${h.id}`, kind: f.kind, stopMin: hostSilent[h.id] ?? null, incident: null, file: f.path.replace('*', 'access') })
     }
+  }
+
+  for (const c of CLUSTERS.filter((x) => x.kind === 'kubernetes')) {
+    out.push({ id: `cluster:${c.id}`, type: 'cluster', name: c.name, host: null, project: c.project, link: `/clusters/${c.id}`, kind: 'cluster', stopMin: null, incident: null })
   }
 
   // OTLP: services that send logs through collectors from "Sources"

@@ -8,8 +8,8 @@ import { hostStatus, projectById } from '@/data/fleetMock'
 /** Identical services on different hosts joined by a person: "project-stack-service" */
 export const joined = reactive(new Set(['prod-proxy-nginx']))
 export const serviceKey = (c) => `${c.hostObj.project}-${c.compose}-${c.service}`
-/** Kazami itself joins hosts only for Swarm: the same Compose on two servers is more often two different programs */
-const serviceId = (c) => (c.swarm || joined.has(serviceKey(c)) ? serviceKey(c) : `${serviceKey(c)}-${c.host}`)
+/** Kazami itself joins hosts only in a cluster: the same Compose on two servers is more often two different programs */
+const serviceId = (c) => (c.swarm || c.kubernetes || joined.has(serviceKey(c)) ? serviceKey(c) : `${serviceKey(c)}-${c.host}`)
 
 /** All containers of the fleet (without the current load, it is added in withLoad) */
 export function allContainers() {

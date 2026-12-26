@@ -50,8 +50,8 @@ func (q *Queries) ArchiveHost(ctx context.Context, arg ArchiveHostParams) error 
 }
 
 const createCluster = `-- name: CreateCluster :exec
-INSERT INTO clusters (org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO clusters (org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at, notes_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type CreateClusterParams struct {
@@ -67,6 +67,7 @@ type CreateClusterParams struct {
 	State      string
 	CreatedAt  int64
 	ReportedAt int64
+	NotesAt    int64
 }
 
 func (q *Queries) CreateCluster(ctx context.Context, arg CreateClusterParams) error {
@@ -83,6 +84,7 @@ func (q *Queries) CreateCluster(ctx context.Context, arg CreateClusterParams) er
 		arg.State,
 		arg.CreatedAt,
 		arg.ReportedAt,
+		arg.NotesAt,
 	)
 	return err
 }
@@ -111,7 +113,7 @@ func (q *Queries) DeleteOldClusterEvents(ctx context.Context, at int64) error {
 }
 
 const findCluster = `-- name: FindCluster :one
-SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at FROM clusters WHERE org_id = ? AND kind = ? AND uid = ?
+SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at, notes_at FROM clusters WHERE org_id = ? AND kind = ? AND uid = ?
 `
 
 type FindClusterParams struct {
@@ -136,22 +138,25 @@ func (q *Queries) FindCluster(ctx context.Context, arg FindClusterParams) (Clust
 		&i.State,
 		&i.CreatedAt,
 		&i.ReportedAt,
+		&i.NotesAt,
 	)
 	return i, err
 }
 
 const forgetClusters = `-- name: ForgetClusters :exec
 UPDATE hosts SET node_id = '', node_cluster = '', cluster_id = NULL, left_cluster_at = NULL
+WHERE cluster_id IS NULL OR NOT EXISTS (SELECT 1 FROM clusters WHERE clusters.org_id = hosts.org_id AND clusters.id = hosts.cluster_id AND clusters.kind = 'kubernetes')
 `
 
-// Clusters are turned off: agents do not tell about them any more.
+// Clusters are turned off: agents do not tell about them any more. Those of Kubernetes do: the names of
+// their services and metrics depend on it.
 func (q *Queries) ForgetClusters(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, forgetClusters)
 	return err
 }
 
 const getCluster = `-- name: GetCluster :one
-SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at FROM clusters WHERE org_id = ? AND id = ?
+SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at, notes_at FROM clusters WHERE org_id = ? AND id = ?
 `
 
 type GetClusterParams struct {
@@ -175,12 +180,13 @@ func (q *Queries) GetCluster(ctx context.Context, arg GetClusterParams) (Cluster
 		&i.State,
 		&i.CreatedAt,
 		&i.ReportedAt,
+		&i.NotesAt,
 	)
 	return i, err
 }
 
 const listAllClusters = `-- name: ListAllClusters :many
-SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at FROM clusters ORDER BY org_id, name
+SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at, notes_at FROM clusters ORDER BY org_id, name
 `
 
 func (q *Queries) ListAllClusters(ctx context.Context) ([]Cluster, error) {
@@ -205,6 +211,7 @@ func (q *Queries) ListAllClusters(ctx context.Context) ([]Cluster, error) {
 			&i.State,
 			&i.CreatedAt,
 			&i.ReportedAt,
+			&i.NotesAt,
 		); err != nil {
 			return nil, err
 		}
@@ -337,7 +344,7 @@ func (q *Queries) ListClusterHosts(ctx context.Context, arg ListClusterHostsPara
 }
 
 const listClusters = `-- name: ListClusters :many
-SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at FROM clusters WHERE org_id = ? ORDER BY name
+SELECT org_id, id, kind, uid, name, project_id, speaker, version, problem, state, created_at, reported_at, notes_at FROM clusters WHERE org_id = ? ORDER BY name
 `
 
 func (q *Queries) ListClusters(ctx context.Context, orgID string) ([]Cluster, error) {
@@ -362,6 +369,7 @@ func (q *Queries) ListClusters(ctx context.Context, orgID string) ([]Cluster, er
 			&i.State,
 			&i.CreatedAt,
 			&i.ReportedAt,
+			&i.NotesAt,
 		); err != nil {
 			return nil, err
 		}
@@ -377,7 +385,7 @@ func (q *Queries) ListClusters(ctx context.Context, orgID string) ([]Cluster, er
 }
 
 const putClusterState = `-- name: PutClusterState :exec
-UPDATE clusters SET project_id = ?, speaker = ?, version = ?, problem = ?, state = ?, reported_at = ? WHERE org_id = ? AND id = ?
+UPDATE clusters SET project_id = ?, speaker = ?, version = ?, problem = ?, state = ?, reported_at = ?, notes_at = ? WHERE org_id = ? AND id = ?
 `
 
 type PutClusterStateParams struct {
@@ -387,6 +395,7 @@ type PutClusterStateParams struct {
 	Problem    string
 	State      string
 	ReportedAt int64
+	NotesAt    int64
 	OrgID      string
 	ID         string
 }
@@ -399,6 +408,7 @@ func (q *Queries) PutClusterState(ctx context.Context, arg PutClusterStateParams
 		arg.Problem,
 		arg.State,
 		arg.ReportedAt,
+		arg.NotesAt,
 		arg.OrgID,
 		arg.ID,
 	)
@@ -417,6 +427,21 @@ type RenameClusterParams struct {
 
 func (q *Queries) RenameCluster(ctx context.Context, arg RenameClusterParams) error {
 	_, err := q.db.ExecContext(ctx, renameCluster, arg.Name, arg.OrgID, arg.ID)
+	return err
+}
+
+const setClusterNotes = `-- name: SetClusterNotes :exec
+UPDATE clusters SET notes_at = ? WHERE org_id = ? AND id = ?
+`
+
+type SetClusterNotesParams struct {
+	NotesAt int64
+	OrgID   string
+	ID      string
+}
+
+func (q *Queries) SetClusterNotes(ctx context.Context, arg SetClusterNotesParams) error {
+	_, err := q.db.ExecContext(ctx, setClusterNotes, arg.NotesAt, arg.OrgID, arg.ID)
 	return err
 }
 

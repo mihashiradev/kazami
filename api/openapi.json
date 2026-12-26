@@ -6190,7 +6190,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             }
@@ -7198,7 +7199,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             }
@@ -13677,12 +13679,20 @@
       },
       "Cluster": {
         "properties": {
+          "denied": {
+            "description": "What Kubernetes does not let the agent read: names of resources",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "id": {
             "type": "string"
           },
           "kind": {
             "enum": [
-              "swarm"
+              "swarm",
+              "kubernetes"
             ],
             "type": "string"
           },
@@ -13697,15 +13707,16 @@
             "type": "array"
           },
           "problem": {
-            "description": "no_leader: most of the managers are away; nodes and services are as they were before",
+            "description": "no_leader: most of the managers are away; nodes and services are as they were before. no_agent: Kubernetes needs one more agent for the whole cluster, and it has not told anything yet",
             "enum": [
               "",
-              "no_leader"
+              "no_leader",
+              "no_agent"
             ],
             "type": "string"
           },
           "project": {
-            "description": "The project of the host that tells about the cluster",
+            "description": "The project of the host or of the key that tells about the cluster",
             "type": [
               "null",
               "string"
@@ -13722,7 +13733,7 @@
             "type": "array"
           },
           "speaker": {
-            "description": "The host whose agent tells about the cluster, empty if the caller may not see it",
+            "description": "The host whose agent tells about the cluster, empty if the caller may not see it. In Kubernetes it is a separate agent without a host",
             "type": "string"
           },
           "state": {
@@ -13735,8 +13746,22 @@
             ],
             "type": "string"
           },
+          "twice": {
+            "description": "Hosts that are nodes, and another agent watches the same machine: its data comes twice",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "version": {
             "type": "string"
+          },
+          "volumes": {
+            "description": "Only in Kubernetes",
+            "items": {
+              "$ref": "#/components/schemas/ClusterVolume"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -13750,7 +13775,10 @@
           "speaker",
           "reportedAt",
           "nodes",
-          "services"
+          "services",
+          "volumes",
+          "denied",
+          "twice"
         ],
         "type": "object"
       },
@@ -13771,10 +13799,12 @@
               "node_added",
               "node_removed",
               "node_drain",
+              "node_pause",
               "node_active",
               "service_added",
               "service_removed",
               "service_short",
+              "service_stuck",
               "service_full",
               "service_updated",
               "service_rollback",
@@ -13806,6 +13836,58 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "ClusterJob": {
+        "properties": {
+          "failed": {
+            "description": "The last run has ended with an error",
+            "type": "boolean"
+          },
+          "schedule": {
+            "description": "As in cron, empty if it runs once",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "succeededAt": {
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suspended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schedule",
+          "suspended",
+          "startedAt",
+          "succeededAt",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "ClusterMention": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -13844,7 +13926,15 @@
           "name": {
             "type": "string"
           },
+          "pressure": {
+            "description": "What is running out, in the opinion of Kubernetes",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "role": {
+            "description": "A manager of Kubernetes is a node of its control plane",
             "enum": [
               "manager",
               "worker"
@@ -13859,7 +13949,7 @@
             "type": "string"
           },
           "tasks": {
-            "description": "Containers of the cluster that work there",
+            "description": "Containers of the cluster that work there, or pods",
             "type": "integer"
           },
           "version": {
@@ -13878,7 +13968,8 @@
           "version",
           "cores",
           "memoryBytes",
-          "tasks"
+          "tasks",
+          "pressure"
         ],
         "type": "object"
       },
@@ -13899,11 +13990,20 @@
           "image": {
             "type": "string"
           },
+          "job": {
+            "$ref": "#/components/schemas/ClusterJob",
+            "description": "The last run, for the modes job and cron of Kubernetes"
+          },
+          "kind": {
+            "description": "As Kubernetes calls it: Deployment, StatefulSet; empty in Swarm",
+            "type": "string"
+          },
           "mode": {
             "enum": [
               "replicated",
               "global",
-              "job"
+              "job",
+              "cron"
             ],
             "type": "string"
           },
@@ -13923,9 +14023,13 @@
           "stack": {
             "type": "string"
           },
+          "stuck": {
+            "description": "The old version works, but the new one does not start; the reason is in trouble",
+            "type": "boolean"
+          },
           "trouble": {
             "$ref": "#/components/schemas/ClusterTrouble",
-            "description": "Why containers are missing, null if they are not"
+            "description": "Why containers are missing or an update is stuck, null if all is well"
           },
           "updating": {
             "type": "boolean"
@@ -13942,10 +14046,13 @@
           "name",
           "stack",
           "mode",
+          "kind",
           "image",
           "running",
           "desired",
           "updating",
+          "stuck",
+          "job",
           "volumes",
           "nodes",
           "trouble",
@@ -13989,6 +14096,47 @@
           "detail",
           "count",
           "since"
+        ],
+        "type": "object"
+      },
+      "ClusterVolume": {
+        "properties": {
+          "capacityBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "class": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterMention"
+            },
+            "type": "array"
+          },
+          "stack": {
+            "description": "Namespace",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "bound",
+              "pending",
+              "lost"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "stack",
+          "state",
+          "capacityBytes",
+          "class",
+          "services"
         ],
         "type": "object"
       },
@@ -14074,7 +14222,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },
@@ -14169,19 +14318,20 @@
       "Container": {
         "properties": {
           "blocked": {
-            "description": "Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can",
+            "description": "Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm or Kubernetes decides itself, or the label kazami.actions=false. Empty if they can",
             "enum": [
               "",
               "right",
               "offline",
               "agent",
               "swarm",
+              "kubernetes",
               "label"
             ],
             "type": "string"
           },
           "compose": {
-            "description": "Project of Compose or stack of Swarm",
+            "description": "Project of Compose, stack of Swarm or namespace of Kubernetes",
             "type": "string"
           },
           "exitCode": {
@@ -14235,6 +14385,10 @@
           },
           "oomKilled": {
             "type": "boolean"
+          },
+          "pod": {
+            "description": "The pod of Kubernetes that it is in now, empty outside of Kubernetes. The name of the container is that of its place: names of pods are random",
+            "type": "string"
           },
           "ports": {
             "items": {
@@ -14327,6 +14481,7 @@
           "compose",
           "service",
           "swarm",
+          "pod",
           "serviceId",
           "blocked",
           "ports",
@@ -14640,7 +14795,8 @@
               "container",
               "system",
               "service",
-              "file"
+              "file",
+              "cluster"
             ],
             "type": "string"
           }
@@ -17216,7 +17372,8 @@
               "container",
               "system",
               "service",
-              "file"
+              "file",
+              "cluster"
             ],
             "type": "string"
           }
@@ -17346,7 +17503,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },
@@ -17441,7 +17599,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },
@@ -17701,7 +17860,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },
@@ -17783,7 +17943,8 @@
               "container",
               "system",
               "service",
-              "file"
+              "file",
+              "cluster"
             ],
             "type": "string"
           }
@@ -17984,7 +18145,8 @@
               "container",
               "system",
               "service",
-              "file"
+              "file",
+              "cluster"
             ],
             "type": "string"
           }
@@ -18171,7 +18333,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },
@@ -19891,6 +20054,7 @@
           "code": {
             "enum": [
               "docker_unavailable",
+              "kubernetes_unavailable",
               "metrics",
               "smart",
               "logs",
@@ -20047,6 +20211,10 @@
             "description": "A person has joined the same services of different hosts",
             "type": "boolean"
           },
+          "kubernetes": {
+            "description": "A program of Kubernetes, the same as with Swarm",
+            "type": "boolean"
+          },
           "metrics": {
             "$ref": "#/components/schemas/ContainerMetrics",
             "description": "The sum of all containers"
@@ -20096,7 +20264,7 @@
             "type": "array"
           },
           "stack": {
-            "description": "Project of Compose, stack of Swarm or service.namespace",
+            "description": "Project of Compose, stack of Swarm, namespace of Kubernetes or service.namespace",
             "type": "string"
           },
           "state": {
@@ -20144,6 +20312,7 @@
           "project",
           "origin",
           "swarm",
+          "kubernetes",
           "joined",
           "twins",
           "type",
@@ -22064,7 +22233,8 @@
                 "container",
                 "system",
                 "service",
-                "file"
+                "file",
+                "cluster"
               ],
               "type": "string"
             },

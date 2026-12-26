@@ -68,7 +68,7 @@ type batchState struct {
 
 type countKey struct {
 	logs.Source
-	service, compose, level string
+	service, compose, namespace, level string
 }
 
 // lineCount is the counter of one series of MetricLines.
@@ -152,17 +152,25 @@ func (l *attrList) all(shared attrList, m pcommon.Map, skip ...string) {
 }
 
 // sourceOf finds out who has written the lines of a resource. host is set for agents: the hub
-// knows the name of their host itself.
-func sourceOf(res pcommon.Map, host string) (logs.Source, attrList, bool) {
+// knows the name of their host and of its cluster itself.
+func sourceOf(res pcommon.Map, host, cluster string) (logs.Source, attrList, bool) {
 	var common attrList
 	if host != "" {
 		switch attribute(res, "kazami.source") {
 		case logs.Container:
 			common.add("image", attribute(res, "container.image.name"))
-			common.add("compose", attribute(res, "compose.project"))
+			stack := "compose"
+			if pod := attribute(res, "k8s.pod.name"); pod != "" {
+				stack = "namespace"
+				common.add("pod", pod)
+				common.add("cluster", cluster)
+			}
+			common.add(stack, attribute(res, "compose.project"))
 			name := clip(attribute(res, "container.name"), maxSource)
 			common.add("service", cmp.Or(attribute(res, "compose.service"), name)) // a container alone is a service too
-			common.add("container_id", clip(attribute(res, "container.id"), 12))
+			if stack == "compose" {                                                // a pod has a name for that
+				common.add("container_id", clip(attribute(res, "container.id"), 12))
+			}
 			return logs.Source{Type: logs.Container, Host: host, Name: name}, common, name != ""
 		case logs.System:
 			return logs.Source{Type: logs.System, Host: host, Name: logs.Journal}, common, true
@@ -183,11 +191,11 @@ func sourceOf(res pcommon.Map, host string) (logs.Source, attrList, bool) {
 
 // fromOTLPLogs translates a request. The number of a line is its place in the request, so that
 // a repeated request gives the same numbers.
-func fromOTLPLogs(ld plog.Logs, host string, now time.Time) (rows []logs.Row, refused int) {
+func fromOTLPLogs(ld plog.Logs, host, cluster string, now time.Time) (rows []logs.Row, refused int) {
 	rows = make([]logs.Row, 0, ld.LogRecordCount())
 	number := -1
 	for _, rl := range ld.ResourceLogs().All() {
-		source, common, ok := sourceOf(rl.Resource().Attributes(), host)
+		source, common, ok := sourceOf(rl.Resource().Attributes(), host, cluster)
 		for _, sl := range rl.ScopeLogs().All() {
 			for _, r := range sl.LogRecords().All() {
 				number++
@@ -371,7 +379,7 @@ func (s *Service) addCounts(k *key, rows []logs.Row) {
 	of.project = k.project
 	for _, r := range rows {
 		at := countKey{Source: r.Source, level: r.Level}
-		at.service, at.compose = r.Program()
+		at.service, at.compose, at.namespace = r.Program()
 		c := of.by[at]
 		if c == nil {
 			c = &lineCount{}
@@ -465,6 +473,9 @@ func countLabels(project string, at countKey) labels.Labels {
 	}
 	if at.compose != "" {
 		ls = append(ls, labels.Label{Name: "compose", Value: at.compose})
+	}
+	if at.namespace != "" {
+		ls = append(ls, labels.Label{Name: "namespace", Value: at.namespace})
 	}
 	if at.Host != "" {
 		ls = append(ls, labels.Label{Name: metrics.HostLabel, Value: at.Host})

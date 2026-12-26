@@ -16,10 +16,12 @@ const (
 	System    = "system"
 	Program   = "service"
 	File      = "file"
+	// Cluster are the warnings of Kubernetes. The name of the source is that of the cluster.
+	Cluster = "cluster"
 )
 
 // Types lists them all.
-var Types = []string{Container, System, Program, File}
+var Types = []string{Container, System, Program, File, Cluster}
 
 // Fields that lines are filtered and counted by. A project is a store, so this field is only in
 // queries.
@@ -82,22 +84,25 @@ type Row struct {
 	Shared []Attr
 }
 
-// Program tells which service has written the line, and its project of Compose or stack of Swarm.
-func (r *Row) Program() (service, compose string) {
+// Program tells which service has written the line, and its project of Compose or stack of Swarm, or its
+// namespace of Kubernetes.
+func (r *Row) Program() (service, compose, namespace string) {
 	switch r.Type {
 	case Program, File:
-		return r.Name, ""
-	case Container:
+		return r.Name, "", ""
+	case Container, Cluster:
 		for _, a := range r.Shared {
 			switch a.Name {
 			case "service":
 				service = a.Value
 			case "compose":
 				compose = a.Value
+			case "namespace":
+				namespace = a.Value
 			}
 		}
 	}
-	return service, compose
+	return service, compose, namespace
 }
 
 // Reserved reports whether an attribute would hide a field of the hub.

@@ -116,7 +116,7 @@ type Containers struct {
 
 // Problem tells what does not work in an agent.
 type Problem struct {
-	Code   string `json:"code" enum:"docker_unavailable,metrics,smart,logs,journal,rejected,buffer_full"`
+	Code   string `json:"code" enum:"docker_unavailable,kubernetes_unavailable,metrics,smart,logs,journal,rejected,buffer_full"`
 	Detail string `json:"detail"`
 }
 

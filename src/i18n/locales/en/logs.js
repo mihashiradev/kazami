@@ -11,6 +11,7 @@ export default {
     system: 'Host journal',
     file: 'Files',
     service: 'OTLP services',
+    cluster: 'Kubernetes',
   },
   search: 'Search logs',
   viewer: {

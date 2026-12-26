@@ -101,7 +101,7 @@ func (s *Service) exportLogs(ctx context.Context, proto string, k *key, req plog
 	var rejected map[metrics.Reason]int
 	var err error
 	if k.host != "" {
-		rows, refused := fromOTLPLogs(req.Logs(), k.host, s.Now())
+		rows, refused := fromOTLPLogs(req.Logs(), k.host, k.cluster, s.Now())
 		batch.Rows = rows
 		rejected, err = s.writeLogs(ctx, proto, k, batch, refused)
 	} else {

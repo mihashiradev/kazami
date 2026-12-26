@@ -34,7 +34,7 @@ const (
 type LogChoice struct {
 	Query   string   `json:"query,omitempty" description:"Words, \"phrases\", prefix*, *part, -without, host:a,b, field:>=5, field:=\"exact value\" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m"`
 	Level   []string `json:"level,omitempty" items.enum:"error,warn,info,debug"`
-	Type    []string `json:"type,omitempty" items.enum:"container,system,service,file"`
+	Type    []string `json:"type,omitempty" items.enum:"container,system,service,file,cluster"`
 	Project []string `json:"project,omitempty" description:"Short names of projects, - for data without a project"`
 	Host    []string `json:"host,omitempty"`
 	Name    []string `json:"name,omitempty" description:"Names of containers, services and files, journald for the log of a system"`
@@ -53,7 +53,7 @@ type LogLine struct {
 	Time    time.Time         `json:"time"`
 	Level   string            `json:"level" enum:"error,warn,info,debug"`
 	Message string            `json:"message"`
-	Type    string            `json:"type" enum:"container,system,service,file"`
+	Type    string            `json:"type" enum:"container,system,service,file,cluster"`
 	Host    string            `json:"host" description:"Empty if a program does not name it"`
 	Name    string            `json:"name"`
 	Project *string           `json:"project"`

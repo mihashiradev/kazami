@@ -63,7 +63,17 @@ type Config struct {
 	Processes string
 	// Actions lets people start and stop containers from the hub.
 	Actions bool
+	// Kubernetes is what the agent watches in a cluster: KubernetesNode, KubernetesCluster or nothing.
+	Kubernetes string
+	// Node is the name of the node, and Cluster is how its owner calls the cluster.
+	Node, Cluster string
 }
+
+// Parts of an agent in Kubernetes.
+const (
+	KubernetesNode    = "node"
+	KubernetesCluster = "cluster"
+)
 
 const (
 	maxBufferMB = 1 << 20
@@ -140,6 +150,21 @@ func Load(getenv func(string) string) (Config, error) {
 	case agentproto.ProcessesOn, agentproto.ProcessesArgs, agentproto.ProcessesOff:
 	default:
 		bad("PROCESSES", "must be on, args or off")
+	}
+	c.Node, c.Cluster = get("NODE_NAME", ""), get("CLUSTER", "")
+	switch c.Kubernetes = strings.ToLower(get("KUBERNETES", "")); c.Kubernetes {
+	case "":
+	case KubernetesNode:
+		if c.Node == "" {
+			bad("NODE_NAME", "is not set: take it from spec.nodeName, as the manifest of Kazami does")
+		}
+		if c.Hostname == "" {
+			c.Hostname = c.Node
+		}
+		c.Actions = false // the cluster decides what works
+	case KubernetesCluster:
+	default:
+		bad("KUBERNETES", "must be node or cluster")
 	}
 	c.Exporters = map[string]string{}
 	for kind, file := range map[string]string{agentproto.TypePostgres: "postgres_exporter", agentproto.TypeMySQL: "mysqld_exporter", agentproto.TypeRedis: "redis_exporter"} {

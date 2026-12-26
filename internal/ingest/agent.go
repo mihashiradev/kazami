@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -62,7 +63,7 @@ func (s *Service) fromHost(ctx context.Context, k *key, hostID string) (*key, er
 		return nil, hosts.ErrUnknown // the report decides whether this key may have the host
 	}
 	// The registry knows the project: a person may have moved the host away from the one of the key.
-	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, project: p.Project, store: manager.Key{Org: k.org, Store: manager.Unbound}}
+	one := &key{id: k.id, org: k.org, agent: true, host: p.Host, cluster: p.ClusterName, project: p.Project, store: manager.Key{Org: k.org, Store: manager.Unbound}}
 	if p.Project != "" {
 		one.store.Store = p.Store
 	}
@@ -185,7 +186,7 @@ func (s *Service) Actions(w http.ResponseWriter, r *http.Request) {
 func (s *Service) Cluster(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	w.Header().Set(agentproto.HeaderBoot, s.boot)
-	err := s.cluster(w, r)
+	answer, err := s.cluster(w, r)
 	switch status := refusal(err); {
 	case status != 0:
 		http.Error(w, err.Error(), status)
@@ -200,36 +201,54 @@ func (s *Service) Cluster(w http.ResponseWriter, r *http.Request) {
 		retryAfter(w, busyRetry)
 		http.Error(w, "the hub could not save the state of the cluster", http.StatusServiceUnavailable)
 	default:
-		w.WriteHeader(http.StatusNoContent)
+		body, _ := proto.Marshal(answer) // it has only two numbers
+		w.Header().Set("Content-Type", typeProto)
+		_, _ = w.Write(body) //nolint:gosec // it is not a page
 	}
 }
 
-func (s *Service) cluster(w http.ResponseWriter, r *http.Request) error {
+func (s *Service) cluster(w http.ResponseWriter, r *http.Request) (*agentproto.ClusterResponse, error) {
 	ctx := r.Context()
 	k, err := s.authenticate(ctx, secret(r.Header.Get("Authorization")), realip.Of(r, s.trusted))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !k.agent {
-		return ErrNotAgent
+		return nil, ErrNotAgent
 	}
 	release, err := s.slot(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer release()
 	raw, err := readBody(w, r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var in agentproto.ClusterReport
 	if len(raw) > maxReport || errors.Is(checkProto(raw, clusterShape, minParts), errTooLarge) {
-		return errTooLarge
+		return nil, errTooLarge
 	}
 	if proto.Unmarshal(raw, &in) != nil {
-		return errUnreadable
+		return nil, errUnreadable
 	}
-	return s.hosts.ReportCluster(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, r.Header.Get(agentproto.HeaderHost), &in)
+	told, err := s.hosts.ReportCluster(ctx, hosts.Sender{Org: k.org, KeyID: k.id, Project: k.project, CreatedAt: k.created}, r.Header.Get(agentproto.HeaderHost), &in)
+	if err != nil {
+		return nil, err
+	}
+	if len(told.Notes) > 0 {
+		// The name of the batch is what the agent repeats if the hub could not answer.
+		last := told.Notes[len(told.Notes)-1]
+		batch := LogBatch{ID: fmt.Sprintf("notes-%s-%d-%d", told.ID, last.Time.UnixMilli(), len(told.Notes)), Replay: true, Rows: told.Notes}
+		at := &key{id: k.id, org: k.org, agent: true, project: told.Project, store: told.Store}
+		if _, err := s.writeLogs(ctx, "cluster", at, batch, 0); err != nil {
+			return nil, err
+		}
+		if err := s.hosts.Noted(ctx, k.org, told.ID, last.Time); err != nil {
+			return nil, err
+		}
+	}
+	return &agentproto.ClusterResponse{On: told.On, NotesAtMs: told.NotesAt}, nil
 }
 
 func (s *Service) question(w http.ResponseWriter, r *http.Request) (org, host string, in *agentproto.ActionPoll, err error) {

@@ -1,26 +1,28 @@
 <script setup>
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { isShort, reasonText } from '@/lib/clusters'
+import { isKube, isShort, jobDot, jobText, say, troubleText } from '@/lib/clusters'
 import { splitImage } from '@/lib/containerRows'
 import { t } from '@/i18n'
 
 // Cluster services: how many containers are needed and how many run. A service without a single container is here too
-defineProps({ services: { type: Array, required: true } })
+defineProps({ services: { type: Array, required: true }, kind: { type: String, default: '' } })
 const share = (s) => (s.desired ? Math.min(1, s.running / s.desired) : 1)
-const dot = (s) => (!s.desired ? 'off' : !isShort(s) ? 'ok' : s.running ? 'warn' : 'crit')
+const isJob = (s) => !!s.job && !isShort(s)
+const dot = (s) => (isJob(s) ? jobDot(s) : s.stuck ? 'warn' : !s.desired ? 'off' : !isShort(s) ? 'ok' : s.running ? 'warn' : 'crit')
 </script>
 
 <template>
   <div class="cn">
     <div class="cn__head" aria-hidden="true">
-      <span>{{ t('clusters.col.service') }}</span><span>{{ t('clusters.col.version') }}</span><span>{{ t('clusters.col.mode') }}</span><span>{{ t('clusters.col.work') }}</span><span>{{ t('clusters.col.note') }}</span>
+      <span>{{ t('clusters.col.service') }}</span><span>{{ t('clusters.col.version') }}</span><span>{{ say(kind, 'col.mode') }}</span><span>{{ t('clusters.col.work') }}</span><span>{{ t('clusters.col.note') }}</span>
     </div>
     <RouterLink v-for="s in services" :key="s.id" :to="`/services/${s.id}`" class="cn__row">
       <span class="cn__name"><UiStatusDot :status="dot(s)" /><b>{{ s.name }}</b><small>{{ s.stack }}</small></span>
       <span class="cn__tag" :title="s.image">{{ splitImage(s.image).tag || '—' }}</span>
-      <span>{{ t(`clusters.mode.${s.mode}`) }}</span>
-      <span class="cn__work"><i :class="`is-${dot(s)}`" :style="{ '--p': share(s) }" /><b class="tnum">{{ s.desired ? t('clusters.col.of', { n: s.running, total: s.desired }) : t('clusters.col.zero') }}</b></span>
-      <span class="cn__note">{{ s.trouble ? reasonText(s.trouble.reason) : s.updating ? t('clusters.col.updating') : '' }}</span>
+      <span class="cn__kind">{{ isKube(kind) ? s.kind : t(`clusters.mode.${s.mode}`) }}</span>
+      <span v-if="isJob(s)" :class="{ 'is-crit': dot(s) === 'crit' }">{{ jobText(s) }}</span>
+      <span v-else class="cn__work"><i :class="`is-${dot(s)}`" :style="{ '--p': share(s) }" /><b class="tnum">{{ s.desired ? t('clusters.col.of', { n: s.running, total: s.desired }) : t('clusters.col.zero') }}</b></span>
+      <span class="cn__note">{{ s.trouble ? troubleText(s, kind) : s.updating ? t('clusters.col.updating') : s.job?.schedule ? `${t('clusters.mode.cron')}: ${s.job.schedule}` : '' }}</span>
     </RouterLink>
   </div>
 </template>

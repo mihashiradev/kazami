@@ -34,7 +34,9 @@ const (
 	BlockedOffline = "offline" // the host is silent, or the container is gone
 	BlockedAgent   = "agent"   // the permission was not given on the machine
 	BlockedSwarm   = "swarm"   // Swarm would only make another one
-	BlockedLabel   = "label"   // the owner of the container forbids it
+	// BlockedKubernetes is the same for a pod.
+	BlockedKubernetes = "kubernetes"
+	BlockedLabel      = "label" // the owner of the container forbids it
 )
 
 type order struct {
@@ -180,6 +182,8 @@ func blockedOf(m *core.Membership, h db.Host, r db.Container) string {
 		return BlockedRight
 	case blind(h) || r.RemovedAt != nil:
 		return BlockedOffline
+	case r.Pod != "":
+		return BlockedKubernetes
 	case !h.Actions:
 		return BlockedAgent
 	case r.Swarm:

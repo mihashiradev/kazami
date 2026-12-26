@@ -89,7 +89,7 @@ func TestClusters(t *testing.T) {
 	// Off by default: nobody is asked, nothing is shown and nothing is kept.
 	require.Equal(t, false, b.ok("GET", "/me", nil).at("org", "clusters"))
 	require.Nil(t, first().GetConfig().GetCluster())
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm()).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm()).code)
 	b.do("GET", "/orgs/acme/clusters", nil).fails(409, "clusters_off")
 	rules := func() (n int) {
 		for _, r := range items(b.ok("GET", "/orgs/acme/alert-rules", nil)) {
@@ -114,9 +114,9 @@ func TestClusters(t *testing.T) {
 
 	// The hub listens to one manager.
 	require.True(t, first().GetConfig().GetCluster().GetSpeak())
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm()).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm()).code)
 	require.False(t, second().GetConfig().GetCluster().GetSpeak())
-	require.Equal(t, 204, h.cluster(key, "id-m2", swarm(func(r *agentproto.ClusterReport) { r.Services = nil })).code, "it did not know yet that it is not needed")
+	require.Equal(t, 200, h.cluster(key, "id-m2", swarm(func(r *agentproto.ClusterReport) { r.Services = nil })).code, "it did not know yet that it is not needed")
 
 	c := clusterOf(b)
 	id := c["id"].(string)
@@ -144,7 +144,7 @@ func TestClusters(t *testing.T) {
 		first()
 		second()
 		workers()
-		require.Equal(t, 204, h.cluster(key, "id-m1", swarm(change...)).code)
+		require.Equal(t, 200, h.cluster(key, "id-m1", swarm(change...)).code)
 	}
 	healthy := func(r *agentproto.ClusterReport) {
 		for _, s := range r.GetServices() {
@@ -162,13 +162,20 @@ func TestClusters(t *testing.T) {
 		r.Services = r.GetServices()[:2]
 		r.Nodes[2].Availability = "drain"
 	})
+	require.NotContains(t, eventKinds(b, id), "service_full shop_api", "it may crash again in a moment")
+	h.wait(45 * time.Second)
+	tick(healthy, func(r *agentproto.ClusterReport) {
+		r.Services[0].Image = "shop/api:3"
+		r.Services = r.GetServices()[:2]
+		r.Nodes[2].Availability = "drain"
+	})
 	require.Subset(t, eventKinds(b, id), []string{"service_full shop_api", "service_full shop_cache", "service_updated shop_api", "service_removed off", "node_drain w1"})
 	require.Equal(t, "ok", clusterOf(b)["state"])
 	require.Equal(t, map[string]string{"m1": "1", "m2": "1", "w1": "1"}, values(b, `cluster_node_ready{cluster="swarm",host!=""}`, "host"))
 	require.Equal(t, map[string]string{"api": "3", "cache": "2"}, values(b, `cluster_service_replicas_running{namespace="shop"}`, "service"))
 
 	// The managers have lost each other. What was known stays.
-	require.Equal(t, 204, h.cluster(key, "id-m1", &agentproto.ClusterReport{Kind: "swarm", Id: "swarm-1", Problem: "no_leader"}).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", &agentproto.ClusterReport{Kind: "swarm", Id: "swarm-1", Problem: "no_leader"}).code)
 	c = clusterOf(b)
 	require.Equal(t, []any{"down", "no_leader"}, []any{c["state"], c["problem"]})
 	require.Len(t, c["nodes"], 3)
@@ -176,7 +183,7 @@ func TestClusters(t *testing.T) {
 	// The speaker is silent, so another manager is asked.
 	h.wait(61 * time.Second)
 	require.True(t, second().GetConfig().GetCluster().GetSpeak())
-	require.Equal(t, 204, h.cluster(key, "id-m2", swarm(healthy)).code)
+	require.Equal(t, 200, h.cluster(key, "id-m2", swarm(healthy)).code)
 	require.Equal(t, "m2", clusterOf(b)["speaker"])
 	h.wait(4 * time.Minute)
 	require.Equal(t, "silent", clusterOf(b)["state"])
@@ -194,7 +201,7 @@ func TestClusters(t *testing.T) {
 	require.Equal(t, "renameCluster", items(b.ok("GET", "/orgs/acme/audit?limit=1", nil))[0]["action"])
 	b.ok("DELETE", "/orgs/acme/clusters/"+id, nil)
 	require.Empty(t, items(b.ok("GET", "/orgs/acme/clusters", nil)))
-	require.Equal(t, 204, h.cluster(key, "id-m2", swarm()).code)
+	require.Equal(t, 200, h.cluster(key, "id-m2", swarm()).code)
 	require.NotEqual(t, id, clusterOf(b)["id"], "an agent has told about it again")
 
 	b.ok("PATCH", "/instance/modules", m{"clusters": false})
@@ -218,7 +225,7 @@ func TestLeavingCluster(t *testing.T) {
 	}
 	h.reported(key, swarmHost("m1", "swarm-1"))
 	h.reported(key, swarmHost("w1", ""))
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm()).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm()).code)
 	without := func(r *agentproto.ClusterReport) { r.Nodes = r.GetNodes()[:2] }
 
 	// Its agent has started again and does not know yet that the hub asks about clusters.
@@ -227,12 +234,12 @@ func TestLeavingCluster(t *testing.T) {
 	h.reported(key, restarted)
 	require.Equal(t, "w1", clusterOf(b)["nodes"].([]any)[2].(m)["host"])
 
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm(without)).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm(without)).code)
 	h.check()
 	require.Len(t, names(), 2, "it still works")
 	h.wait(2 * time.Minute)
 	h.reported(key, swarmHost("m1", "swarm-1"))
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm(without)).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm(without)).code)
 	h.check()
 	require.Equal(t, []string{"m1"}, names())
 	require.Contains(t, eventKinds(b, clusterOf(b)["id"].(string)), "node_removed w1")
@@ -247,7 +254,7 @@ func TestLeavingCluster(t *testing.T) {
 
 	// Leaving is told by the machine itself too. A silent machine that is still in the cluster stays.
 	h.reported(key, swarmHost("m2", "swarm-1"))
-	require.Equal(t, 204, h.cluster(key, "id-m1", swarm(without)).code)
+	require.Equal(t, 200, h.cluster(key, "id-m1", swarm(without)).code)
 	out := swarmHost("m2", "")
 	out.Member = &agentproto.Member{}
 	h.reported(key, out)
@@ -266,7 +273,7 @@ func TestClusterAlerts(t *testing.T) {
 		if w1 {
 			h.reported(key, swarmHost("w1", ""))
 		}
-		require.Equal(t, 204, h.cluster(key, "id-m1", swarm(change...)).code)
+		require.Equal(t, 200, h.cluster(key, "id-m1", swarm(change...)).code)
 		h.check()
 		h.evaluate()
 	}

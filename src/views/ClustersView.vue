@@ -14,7 +14,7 @@ import UiCardGrid from '@/components/ui/UiCardGrid.vue'
 import UiEmpty from '@/components/ui/UiEmpty.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { useProjectScope } from '@/composables/useProjectScope'
-import { CLUSTER_KIND, sortClusters } from '@/lib/clusters'
+import { CLUSTER_KIND, say, sortClusters } from '@/lib/clusters'
 import { t } from '@/i18n'
 
 // List of clusters. If there is only one cluster, open it right away: a one-row list says nothing
@@ -53,7 +53,7 @@ watch(
         <RouterLink v-for="c in rows" :key="c.id" :to="`/clusters/${c.id}`" class="clc">
           <header><UiStatusDot :status="c.dot" /><h2>{{ c.name }}</h2><UiBadge :tone="c.tone">{{ c.label }}</UiBadge></header>
           <p>{{ c.phrase }}</p>
-          <footer class="tnum"><span>{{ CLUSTER_KIND[c.kind] }} {{ c.version }}</span><span>{{ t('clusters.nodes', c.nodes.length) }} · {{ t('clusters.services', c.services.length) }}</span></footer>
+          <footer class="tnum"><span>{{ CLUSTER_KIND[c.kind] }} {{ c.version }}</span><span>{{ say(c.kind, 'nodes', c.nodes.length) }} · {{ t('clusters.services', c.services.length) }}</span></footer>
         </RouterLink>
         <template v-if="canAdd" #tail><UiAddTile :title="t('clusters.connect.action')" :text="t('clusters.connect.tile')" @add="adding = true" /></template>
       </UiCardGrid>

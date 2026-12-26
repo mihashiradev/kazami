@@ -6,7 +6,7 @@ import { projectById } from '@/data/fleetMock'
 import { fine, finePoints, pagePoints } from '@/data/laneMock'
 import { byAmount } from '@/data/amountMock'
 import { HUB } from '@/data/mock'
-import { CLUSTER_STATE, clusterEvent, clusterLanes, isShort, phraseOf, sortNodes, swarmCommand } from '@/lib/clusters'
+import { CLUSTER_STATE, clusterEvent, clusterLanes, phraseOf, sortNodes, swarmCommand } from '@/lib/clusters'
 import { stateParts } from '@/lib/lanes'
 import { sleep } from '@/lib/time'
 import { t } from '@/i18n'
@@ -22,9 +22,9 @@ export const clustersCount = computed(() => CLUSTERS.length)
 const renamed = reactive({})
 function rowOf(c, hosts) {
   const nodes = sortNodes(c.nodes.map((n) => ({ ...n, row: hosts.find((h) => h.id === n.host) ?? null })))
-  const state = nodes.some((n) => n.state !== 'ready') || c.services.some(isShort) ? 'partial' : 'ok'
+  const state = nodes.some((n) => n.state !== 'ready') || c.services.some((s) => s.trouble) ? 'partial' : 'ok'
   const row = { ...c, name: renamed[c.id] ?? c.name, project: projectById(c.project), nodes, state, ...CLUSTER_STATE[state] }
-  return { ...row, phrase: phraseOf(row), troubles: c.services.filter((s) => s.trouble).map((s) => ({ service: s.name, stack: s.stack, serviceId: s.id, ...s.trouble })) }
+  return { ...row, phrase: phraseOf(row), troubles: c.services.filter((s) => s.trouble).map((s) => ({ service: s.name, stack: s.stack, serviceId: s.id, stuck: s.stuck, ...s.trouble })) }
 }
 const rows = computed(() => {
   const hosts = useFleet().rows.value
@@ -39,7 +39,7 @@ export function clusterOfService(id) {
   if (!clustersOn.value) return null
   for (const c of rows.value) {
     const service = c.services.find((s) => s.id === id)
-    if (service) return { id: c.id, name: c.name, service }
+    if (service) return { id: c.id, name: c.name, kind: c.kind, service }
   }
   return null
 }
@@ -55,9 +55,10 @@ export function useClusterPage(id) {
   const load = (key) => c.value.nodes.filter((n) => n.host).map((n) => ({ name: n.name, values: fine(tel.state.series[n.host]?.[key] ?? [], `${n.host}${key}`) }))
   return {
     state: computed(() => (c.value ? 'ready' : 'missing')), failed: ref(''), c, points,
-    groups: computed(() => clusterLanes({ ...workOf(c.value, times.value), cpu: load('cpu'), mem: load('mem') })),
+    groups: computed(() => clusterLanes({ ...workOf(c.value, times.value), cpu: load('cpu'), mem: load('mem') }, c.value.kind)),
+    volumes: computed(() => c.value.volumes),
     states: computed(() => c.value.nodes.map((n) => ({ id: n.id, name: n.name, to: `/hosts/${n.host}`, label: n.state, parts: stateParts(times.value.map(() => (n.state === 'ready' ? 1 : null)), points, null) }))),
-    events: computed(() => c.value.events.map(clusterEvent)),
+    events: computed(() => c.value.events.map((e, i) => clusterEvent(e, i, c.value.kind))),
     canChange: computed(() => true),
     rename: async (name) => void (renamed[c.value.id] = name),
     forget: null, // only a cluster that has been silent for a long time can be removed

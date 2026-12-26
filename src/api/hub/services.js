@@ -228,7 +228,7 @@ function isAbout(s, { labels: l, project }) {
   if (s.containers.some((c) => c.host === l.host && c.name === l.container)) return true
   if ((project ?? null) !== s.project.id || l.container) return false
   if (s.sources.some((x) => x.job === l.job)) return true
-  return l.service === s.name && (l.compose ?? s.stack) === s.stack && (!l.host || !s.hosts.length || s.hosts.includes(l.host))
+  return l.service === s.name && (l.compose ?? l.namespace ?? s.stack) === s.stack && (!l.host || !s.hosts.length || s.hosts.includes(l.host))
 }
 const alertRow = (a) => ({
   id: a.id, name: a.name, severity: a.severity, value: valueText(a.value, a.unit), host: a.labels.host, at: Date.parse(a.firedAt ?? a.since),

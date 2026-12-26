@@ -5442,7 +5442,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "container" | "system" | "service" | "file";
+                    type?: "container" | "system" | "service" | "file" | "cluster";
                     host?: string;
                     name?: string;
                     /** @description Of the line, empty if there is none */
@@ -6210,7 +6210,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    type?: "container" | "system" | "service" | "file";
+                    type?: "container" | "system" | "service" | "file" | "cluster";
                     host?: string;
                     name?: string;
                 };
@@ -10670,30 +10670,36 @@ export interface components {
             version: number;
         };
         Cluster: {
+            /** @description What Kubernetes does not let the agent read: names of resources */
+            denied: string[];
             id: string;
             /** @enum {string} */
-            kind: "swarm";
+            kind: "swarm" | "kubernetes";
             /** @description The label cluster of its metrics */
             name: string;
             nodes: components["schemas"]["ClusterNode"][];
             /**
-             * @description no_leader: most of the managers are away; nodes and services are as they were before
+             * @description no_leader: most of the managers are away; nodes and services are as they were before. no_agent: Kubernetes needs one more agent for the whole cluster, and it has not told anything yet
              * @enum {string}
              */
-            problem: "" | "no_leader";
-            /** @description The project of the host that tells about the cluster */
+            problem: "" | "no_leader" | "no_agent";
+            /** @description The project of the host or of the key that tells about the cluster */
             project: null | string;
             /** Format: date-time */
             reportedAt: string;
             services: components["schemas"]["ClusterService"][];
-            /** @description The host whose agent tells about the cluster, empty if the caller may not see it */
+            /** @description The host whose agent tells about the cluster, empty if the caller may not see it. In Kubernetes it is a separate agent without a host */
             speaker: string;
             /**
              * @description partial: something does not work as it should; down: it cannot be managed now; silent: no fresh data
              * @enum {string}
              */
             state: "ok" | "partial" | "down" | "silent";
+            /** @description Hosts that are nodes, and another agent watches the same machine: its data comes twice */
+            twice: string[];
             version: string;
+            /** @description Only in Kubernetes */
+            volumes: components["schemas"]["ClusterVolume"][];
         };
         ClusterEvent: {
             /** Format: date-time */
@@ -10701,12 +10707,27 @@ export interface components {
             /** @description A reason or an image */
             detail: string;
             /** @enum {string} */
-            kind: "node_down" | "node_ready" | "node_added" | "node_removed" | "node_drain" | "node_active" | "service_added" | "service_removed" | "service_short" | "service_full" | "service_updated" | "service_rollback" | "leader";
+            kind: "node_down" | "node_ready" | "node_added" | "node_removed" | "node_drain" | "node_pause" | "node_active" | "service_added" | "service_removed" | "service_short" | "service_stuck" | "service_full" | "service_updated" | "service_rollback" | "leader";
             /** @description Name of the machine or of the service */
             subject: string;
         };
         ClusterEventList: {
             items: components["schemas"]["ClusterEvent"][];
+        };
+        ClusterJob: {
+            /** @description The last run has ended with an error */
+            failed: boolean;
+            /** @description As in cron, empty if it runs once */
+            schedule: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            succeededAt: null | string;
+            suspended: boolean;
+        };
+        ClusterMention: {
+            id: string;
+            name: string;
         };
         ClusterNode: {
             /**
@@ -10724,11 +10745,16 @@ export interface components {
             /** Format: int64 */
             memoryBytes: number;
             name: string;
-            /** @enum {string} */
+            /** @description What is running out, in the opinion of Kubernetes */
+            pressure: string[];
+            /**
+             * @description A manager of Kubernetes is a node of its control plane
+             * @enum {string}
+             */
             role: "manager" | "worker";
             /** @enum {string} */
             state: "ready" | "down";
-            /** @description Containers of the cluster that work there */
+            /** @description Containers of the cluster that work there, or pods */
             tasks: number;
             version: string;
         };
@@ -10740,14 +10766,20 @@ export interface components {
             /** @description Id of the service in /services */
             id: string;
             image: string;
+            /** @description The last run, for the modes job and cron of Kubernetes */
+            job: components["schemas"]["ClusterJob"];
+            /** @description As Kubernetes calls it: Deployment, StatefulSet; empty in Swarm */
+            kind: string;
             /** @enum {string} */
-            mode: "replicated" | "global" | "job";
+            mode: "replicated" | "global" | "job" | "cron";
             name: string;
             /** @description Names of the machines where it works */
             nodes: string[];
             running: number;
             stack: string;
-            /** @description Why containers are missing, null if they are not */
+            /** @description The old version works, but the new one does not start; the reason is in trouble */
+            stuck: boolean;
+            /** @description Why containers are missing or an update is stuck, null if all is well */
             trouble: components["schemas"]["ClusterTrouble"];
             updating: boolean;
             volumes: string[];
@@ -10761,6 +10793,17 @@ export interface components {
             reason: "no_place" | "image" | "exit" | "start" | "health" | "node" | "starting" | "other";
             /** Format: date-time */
             since: null | string;
+        };
+        ClusterVolume: {
+            /** Format: int64 */
+            capacityBytes: number;
+            class: string;
+            name: string;
+            services: components["schemas"]["ClusterMention"][];
+            /** @description Namespace */
+            stack: string;
+            /** @enum {string} */
+            state: "bound" | "pending" | "lost";
         };
         Clusters: {
             items: components["schemas"]["Cluster"][];
@@ -10780,7 +10823,7 @@ export interface components {
             level: ("error" | "warn" | "info" | "debug")[];
             /** @description Names of containers, services and files */
             name: string[];
-            type: ("container" | "system" | "service" | "file")[];
+            type: ("container" | "system" | "service" | "file" | "cluster")[];
             /**
              * Format: int64
              * @description The time in which the lines are counted
@@ -10817,11 +10860,11 @@ export interface components {
         };
         Container: {
             /**
-             * @description Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm decides itself, or the label kazami.actions=false. Empty if they can
+             * @description Why the caller cannot start or stop it: no right, no connection, the agent has no permission, Swarm or Kubernetes decides itself, or the label kazami.actions=false. Empty if they can
              * @enum {string}
              */
-            blocked: "" | "right" | "offline" | "agent" | "swarm" | "label";
-            /** @description Project of Compose or stack of Swarm */
+            blocked: "" | "right" | "offline" | "agent" | "swarm" | "kubernetes" | "label";
+            /** @description Project of Compose, stack of Swarm or namespace of Kubernetes */
             compose: string;
             /** Format: int64 */
             exitCode: number;
@@ -10842,6 +10885,8 @@ export interface components {
             name: string;
             networks: string[];
             oomKilled: boolean;
+            /** @description The pod of Kubernetes that it is in now, empty outside of Kubernetes. The name of the container is that of its place: names of pods are random */
+            pod: string;
             ports: components["schemas"]["Port"][];
             project: null | string;
             /**
@@ -10967,7 +11012,7 @@ export interface components {
             /** @description null for data without a project */
             project: null | string;
             /** @enum {string} */
-            type: "container" | "system" | "service" | "file";
+            type: "container" | "system" | "service" | "file" | "cluster";
         };
         CreateProjectIn: {
             description?: string;
@@ -11781,7 +11826,7 @@ export interface components {
             /** Format: date-time */
             time: string;
             /** @enum {string} */
-            type: "container" | "system" | "service" | "file";
+            type: "container" | "system" | "service" | "file" | "cluster";
         };
         Link: {
             path: string;
@@ -11814,7 +11859,7 @@ export interface components {
             project?: string[];
             /** @description Words, "phrases", prefix*, *part, -without, host:a,b, field:>=5, field:="exact value" and /regexp/. Steps that count lines follow after |, only /logs/stats uses them: | p95(duration_ms) by path every 5m */
             query?: string;
-            type?: ("container" | "system" | "service" | "file")[];
+            type?: ("container" | "system" | "service" | "file" | "cluster")[];
         };
         LogFacets: {
             host: components["schemas"]["Facet"];
@@ -11844,7 +11889,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service" | "file")[];
+            type?: ("container" | "system" | "service" | "file" | "cluster")[];
         };
         LogField: {
             example: string;
@@ -11920,7 +11965,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service" | "file")[];
+            type?: ("container" | "system" | "service" | "file" | "cluster")[];
         };
         LogLevelIn: {
             /** @enum {string} */
@@ -11943,7 +11988,7 @@ export interface components {
             time: string;
             traceId: string;
             /** @enum {string} */
-            type: "container" | "system" | "service" | "file";
+            type: "container" | "system" | "service" | "file" | "cluster";
         };
         LogLineList: {
             items: components["schemas"]["LogLine"][];
@@ -12001,7 +12046,7 @@ export interface components {
             /** @description null for data without a project */
             project: null | string;
             /** @enum {string} */
-            type: "container" | "system" | "service" | "file";
+            type: "container" | "system" | "service" | "file" | "cluster";
         };
         LogPatternList: {
             items: components["schemas"]["LogPattern"][];
@@ -12057,7 +12102,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service" | "file")[];
+            type?: ("container" | "system" | "service" | "file" | "cluster")[];
             /** @description The clock of the reader in minutes from UTC, so that days begin at their midnight */
             utcOffset?: number;
         };
@@ -12558,7 +12603,7 @@ export interface components {
         };
         Problem: {
             /** @enum {string} */
-            code: "docker_unavailable" | "metrics" | "smart" | "logs" | "journal" | "rejected" | "buffer_full";
+            code: "docker_unavailable" | "kubernetes_unavailable" | "metrics" | "smart" | "logs" | "journal" | "rejected" | "buffer_full";
             detail: string;
         };
         ProcessLine: {
@@ -12615,6 +12660,8 @@ export interface components {
             instances: components["schemas"]["InstanceType2"][];
             /** @description A person has joined the same services of different hosts */
             joined: boolean;
+            /** @description A program of Kubernetes, the same as with Swarm */
+            kubernetes: boolean;
             /** @description The sum of all containers */
             metrics: components["schemas"]["ContainerMetrics"];
             name: string;
@@ -12636,7 +12683,7 @@ export interface components {
             running: number;
             /** @description Where its data comes from besides the agent, if the caller may see sources */
             sources: components["schemas"]["ProgramSource"][];
-            /** @description Project of Compose, stack of Swarm or service.namespace */
+            /** @description Project of Compose, stack of Swarm, namespace of Kubernetes or service.namespace */
             stack: string;
             /** @enum {string} */
             state: "ok" | "partial" | "down" | "silent" | "stopped";
@@ -13266,7 +13313,7 @@ export interface components {
              * @description Included
              */
             to: string;
-            type?: ("container" | "system" | "service" | "file")[];
+            type?: ("container" | "system" | "service" | "file" | "cluster")[];
         };
         SearchTracesIn: {
             /** @description Look at all spans. Otherwise only at requests that came to a service from outside */

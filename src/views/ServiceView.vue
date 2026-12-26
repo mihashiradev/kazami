@@ -30,7 +30,7 @@ import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
 import { sortContainers } from '@/lib/containerRows'
 import { timeAgo } from '@/lib/format'
-import { reasonText } from '@/lib/clusters'
+import { troubleText } from '@/lib/clusters'
 import { iconOf, typeLabel } from '@/lib/services'
 import { typeDashboard, typeOptions } from '@/lib/types'
 import { t } from '@/i18n'
@@ -67,7 +67,7 @@ const ISSUE = { restarting: 'containers.page.issueRestarting', exited: 'containe
 const issue = computed(() => {
   // The cluster knows the cause better: there may be no container at all
   const x = s.value.cluster?.service.trouble
-  if (x) return { title: reasonText(x.reason), text: [x.detail, x.sinceMin != null && timeAgo(x.sinceMin)].filter(Boolean).join(' · '), tone: s.value.running ? 'warn' : 'crit' }
+  if (x) return { title: troubleText(s.value.cluster.service, s.value.cluster.kind), text: [x.detail, x.sinceMin != null && timeAgo(x.sinceMin)].filter(Boolean).join(' · '), tone: s.value.running ? 'warn' : 'crit' }
   const c = s.value.alerts.length ? null : s.value.containers.find((x) => ISSUE[x.stateKey] && x.reason)
   return c && { title: t(ISSUE[c.stateKey]), text: [s.value.total > 1 && c.host, c.reason, timeAgo(c.sinceMin)].filter(Boolean).join(' · '), tone: c.state.dot }
 })

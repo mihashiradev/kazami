@@ -1,15 +1,15 @@
 ---
 title: Clusters
-description: Docker Swarm as a whole. Servers, services, how many containers are needed and why there are fewer.
+description: Docker Swarm and Kubernetes as a whole. Servers, services, how many containers are needed and why there are fewer.
 ---
 
-The agent on a server sees only its own containers. The section **Clusters** adds what the cluster itself knows: which servers belong to it, how many containers every service needs and what does not start. Kazami understands **Docker Swarm** now.
+The agent on a server sees only its own containers. The section **Clusters** adds what the cluster itself knows: which servers belong to it, how many containers every service needs and what does not start. Kazami understands **Docker Swarm** and **Kubernetes** now: the plain one, k3s, RKE2 and those of clouds.
 
 ## Turning it on
 
 Clusters are off until you ask for them. The owner of the hub turns them on in the setup wizard or later in **Settings → Data**, in the block **Features**. The section **Clusters** appears in the menu.
 
-While they are off, agents ask nothing about the cluster, and hosts and services of Swarm are seen as usual.
+While they are off, agents ask nothing about the cluster, and hosts and services of the cluster are seen as usual.
 
 ## Connecting Docker Swarm
 
@@ -20,9 +20,48 @@ While they are off, agents ask nothing about the cluster, and hosts and services
 
 ### If you don't see the cluster
 
-Only managers know about the cluster. If the agent is only on workers, the page says so and names them. Install the agent on any manager.
+Only managers know about Swarm. If the agent is only on workers, the page says so and names them. Install the agent on any manager.
 
 If several managers have agents, one of them tells about the cluster. When it falls silent, the hub asks another one within a minute or two.
+
+## Connecting Kubernetes
+
+Two parts of one agent work there: a pod on every node and one more, `kazami-cluster`, that tells about the cluster as a whole.
+
+1. Take a key: **Hosts → Add host**. It is in the command after `KAZAMI_TOKEN=`, and you don’t need to run the command itself. One key is enough for all nodes.
+2. Take the file [agent.yaml](https://github.com/mihashiradev/kazami/blob/main/deploy/kubernetes/agent.yaml).
+3. Run:
+
+```sh
+kubectl create namespace kazami
+kubectl -n kazami create secret generic kazami-agent \
+  --from-literal=KAZAMI_HUB=https://kazami.example.com \
+  --from-literal=KAZAMI_TOKEN=kz_ing_… \
+  --from-literal=KAZAMI_CLUSTER=production
+kubectl apply -f agent.yaml
+```
+
+Nodes and pods appear within a minute. `KAZAMI_CLUSTER` is the name of the cluster in Kazami, you may leave it out.
+
+> The agent only reads. It has no access to Secrets and ConfigMaps, cannot run commands in pods and changes nothing. It drops variables and arguments of pods and never sends them to the hub.
+
+The agent of a node needs the folders of the server: it takes metrics and logs from them. That is why the namespace `kazami` is marked as privileged.
+
+### What is different from Swarm
+
+- **Names of containers.** Names of pods are random, so a container is called by the number of its place: `shop_api.1`. A new pod takes the place of the old one, and the charts go on. The name of the pod is on the page of the container and in the logs, you can search by it.
+- **Warnings of Kubernetes** are kept in the logs, the type of the source is **Kubernetes**. The cluster itself remembers them for about an hour.
+- **An update is stuck.** If the new version does not start and the old one works, the page says so.
+- **Volumes** show how full they are. **Scheduled jobs** show how the last run ended.
+- **The label `cluster`** is on all metrics of nodes and pods.
+- Starting and stopping containers from Kazami is off: in Kubernetes the cluster itself decides that.
+
+### If something is missing
+
+- **"Nobody has told about the whole cluster yet"**: check the pod `kazami-cluster` in the namespace `kazami`.
+- **"The cluster does not let the agent read"**: the role `kazami-cluster` was cut. Bring back the rights from the file.
+- **"Another agent watches the node"**: an agent in Docker is still on the server. Remove it, otherwise the data comes twice.
+- **Containers have no charts**: the agent of the node cannot ask kubelet. The reason is on the page of the host.
 
 ## The page of a cluster
 
@@ -59,6 +98,6 @@ Your own rules and charts can use the metrics `cluster_service_replicas_desired`
 
 ## Name and removal
 
-The first cluster is called `swarm`. Rename it in the menu on its page: metrics and alerts go on under the new name.
+The first cluster is called `swarm` or `kubernetes`. Rename it in the menu on its page: metrics and alerts go on under the new name.
 
 You can remove a cluster that has not sent data for a while. Hosts, services and metrics stay.

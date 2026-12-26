@@ -46,7 +46,7 @@ useClusters()
 // Role in the cluster; the state only if something is wrong with it
 const cluster = computed(() => {
   const c = host.value && clusterOfHost(host.value.id)
-  return c && { ...c, note: [roleText(c.node), nodeState(c.node).tone !== 'ok' && nodeState(c.node).label].filter(Boolean).join(', ') }
+  return c && { ...c, note: [roleText(c.node, c.kind), nodeState(c.node, c.kind).tone !== 'ok' && nodeState(c.node, c.kind).label].filter(Boolean).join(', ') }
 })
 // A link with the old host name opens it under the new one
 watch(renamed, (name) => name && router.replace({ params: { ...route.params, id: name } }))
@@ -73,7 +73,8 @@ const facts = computed(() => {
     f('ram', t('hosts.unit.gbN', { n: h.ramGb })),
     { key: 'IP', value: h.ip, mono: true, copy: h.ip !== '—' },
     ...(h.kernel ? [f('kernel', h.kernel, { mono: true })] : []),
-    ...(h.docker ? [{ key: 'Docker', value: h.docker, mono: true }] : []),
+    // On a Kubernetes node containers are not run by Docker: "containerd 2.1.0"
+    ...(h.docker ? [{ key: /^\d/.test(h.docker) ? 'Docker' : h.docker.split(' ')[0], value: h.docker.split(' ').at(-1), mono: true }] : []),
     f('uptime', uptimeText(h)),
     f('agent', h.agent, { mono: true }),
     ...(h.actions ? [f('control', t('hosts.host.facts.controlOn'))] : []),

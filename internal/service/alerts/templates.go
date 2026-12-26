@@ -18,6 +18,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/service/core"
 	"github.com/mihashiradev/kazami/internal/store/meta"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 // TemplateInput turns ready rules on or off.
@@ -90,12 +91,14 @@ func (s *Service) EndClusters(ctx context.Context, lang i18n.Lang) error {
 	if err != nil {
 		return err
 	}
-	known := map[[2]string]bool{}
+	kinds := map[[2]string]string{}
 	for _, r := range rows {
-		known[[2]string{r.OrgID, r.Name}] = true
+		kinds[[2]string{r.OrgID, r.Name}] = r.Kind
 	}
 	return s.endEverywhere(ctx, i18n.T(lang, apperr.M("clusters.off")), func(org string, w *working, i *alerting.Instance) bool {
-		return ofClusters(w.template) || known[[2]string{org, i.Series["cluster"]}]
+		kind := kinds[[2]string{org, i.Series["cluster"]}]
+		// All metrics of a node of Kubernetes have the name of its cluster, and the host is still watched.
+		return ofClusters(w.template) || kind != "" && (kind != agentproto.ClusterKubernetes || i.Series["host"] == "")
 	})
 }
 

@@ -26,7 +26,7 @@ type Cond struct {
 	Words    []string `json:"words" description:"Words and phrases, any of them is enough. * is one character, 5** is 500 and 502, a separate * is any word"`
 	Without  []string `json:"without" description:"Lines with any of these are left out"`
 	Level    []string `json:"level" items.enum:"error,warn,info,debug" description:"Empty means any, as in the other filters"`
-	Type     []string `json:"type" items.enum:"container,system,service,file"`
+	Type     []string `json:"type" items.enum:"container,system,service,file,cluster"`
 	Host     []string `json:"host"`
 	Name     []string `json:"name" description:"Names of containers, services and files"`
 	WindowMs int64    `json:"windowMs" description:"The time in which the lines are counted"`
@@ -71,7 +71,7 @@ type Hit struct {
 type source struct {
 	project string
 	logs.Source
-	service, compose string
+	service, compose, namespace string
 }
 
 type tick struct {
@@ -166,7 +166,7 @@ func (w *Watcher) See(org, project, batch string, rows []logs.Row, now time.Time
 			}
 			if anyIn(x.words, low) && !anyIn(x.without, low) {
 				from := source{project: project, Source: r.Source}
-				from.service, from.compose = r.Program()
+				from.service, from.compose, from.namespace = r.Program()
 				x.add(from, batch, r, now)
 			}
 		}
@@ -208,7 +208,7 @@ func cut(s string, n int) string {
 
 func (s source) labels() map[string]string {
 	out := map[string]string{}
-	for name, v := range map[string]string{alerting.LabelProject: s.project, "host": s.Host, "service": s.service, "compose": s.compose} {
+	for name, v := range map[string]string{alerting.LabelProject: s.project, "host": s.Host, "service": s.service, "compose": s.compose, "namespace": s.namespace} {
 		if v != "" {
 			out[name] = v
 		}

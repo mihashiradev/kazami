@@ -48,6 +48,7 @@ const ActionWait = 20 * time.Second
 // Codes of Problem.
 const (
 	ProblemDocker     = "docker_unavailable"
+	ProblemKubernetes = "kubernetes_unavailable" // the agent works in a cluster, but does not see its pods
 	ProblemMetrics    = "metrics"
 	ProblemSMART      = "smart"
 	ProblemLogs       = "logs"
@@ -95,7 +96,8 @@ const (
 
 // Clusters, see Member and ClusterReport.
 const (
-	ClusterSwarm = "swarm"
+	ClusterSwarm      = "swarm"
+	ClusterKubernetes = "kubernetes"
 	// ClusterNoLeader means that most of the managers are away.
 	ClusterNoLeader = "no_leader"
 
@@ -105,6 +107,31 @@ const (
 	NodeActive = "active"
 	NodePause  = "pause"
 	NodeDrain  = "drain"
+
+	PressureMemory = "memory"
+	PressureDisk   = "disk"
+	PressurePIDs   = "pids"
+
+	VolumeBound   = "bound"
+	VolumePending = "pending"
+	VolumeLost    = "lost"
+)
+
+// What ClusterService.update may be.
+const (
+	UpdateRuns     = "updating"
+	UpdatePaused   = "paused"
+	UpdateRollback = "rollback"
+	// UpdateStuck means that the old version works, but the new one does not start.
+	UpdateStuck = "stuck"
+)
+
+// Modes of ClusterService.
+const (
+	ModeReplicated = "replicated"
+	ModeGlobal     = "global"
+	ModeJob        = "job"
+	ModeCron       = "cron"
 )
 
 // Reasons of ClusterTrouble.

@@ -14,6 +14,7 @@ import ClusterNodes from '@/components/clusters/ClusterNodes.vue'
 import ClusterServices from '@/components/clusters/ClusterServices.vue'
 import ClustersOff from '@/components/clusters/ClustersOff.vue'
 import ClusterTroubles from '@/components/clusters/ClusterTroubles.vue'
+import ClusterVolumes from '@/components/clusters/ClusterVolumes.vue'
 import ConnectCluster from '@/components/clusters/ConnectCluster.vue'
 import PageTopBar from '@/components/layout/PageTopBar.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
@@ -26,7 +27,7 @@ import UiStatusDot from '@/components/ui/UiStatusDot.vue'
 import { useAction } from '@/composables/useAction'
 import { provideCrosshair } from '@/composables/useCrosshair'
 import { provideTimeSelection } from '@/composables/useTimeSelection'
-import { CLUSTER_KIND, nodeState, roleText, sortClusterServices } from '@/lib/clusters'
+import { CLUSTER_KIND, isKube, nodeState, roleText, say, sortClusterServices } from '@/lib/clusters'
 import { agoText } from '@/lib/format'
 import { t } from '@/i18n'
 
@@ -35,29 +36,33 @@ const route = useRoute()
 const router = useRouter()
 provideCrosshair()
 provideTimeSelection()
-const { state, failed, c, points, groups, states, events, canChange, rename, forget } = useClusterPage(() => route.params.id)
+const { state, failed, c, points, groups, states, volumes, events, canChange, rename, forget } = useClusterPage(() => route.params.id)
 
 const crumbs = computed(() => (clustersCount.value > 1 ? [{ label: t('nav.clusters'), to: '/clusters' }] : []))
+const kind = computed(() => c.value.kind)
 const tabs = computed(() => [
   { value: 'summary', label: t('services.page.tabSummary') },
-  { value: 'nodes', label: t('clusters.page.tabNodes', { n: c.value.nodes.length }) },
+  { value: 'nodes', label: say(kind.value, 'page.tabNodes', { n: c.value.nodes.length }) },
   { value: 'services', label: t('clusters.page.tabServices', { n: c.value.services.length }) },
-  ...(c.value.volumes.length ? [{ value: 'volumes', label: t('clusters.page.tabVolumes', { n: c.value.volumes.length }) }] : []),
+  ...(volumes.value.length ? [{ value: 'volumes', label: t('clusters.page.tabVolumes', { n: volumes.value.length }) }] : []),
 ])
 const tab = computed({
   get: () => (tabs.value.some((x) => x.value === route.query.tab) ? route.query.tab : 'summary'),
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'summary' ? undefined : v } }),
 })
 const services = computed(() => sortClusterServices(c.value.services))
-const near = computed(() => c.value.nodes.map((n) => ({ id: n.id, to: n.host ? `/hosts/${n.host}` : { query: { tab: 'nodes' } }, dot: nodeState(n).dot, name: n.name, note: nodeState(n).tone === 'ok' ? roleText(n) : nodeState(n).label })))
+const near = computed(() => c.value.nodes.map((n) => ({ id: n.id, to: n.host ? `/hosts/${n.host}` : { query: { tab: 'nodes' } }, dot: nodeState(n, kind.value).dot, name: n.name, note: nodeState(n, kind.value).tone === 'ok' ? roleText(n, kind.value) : nodeState(n, kind.value).label })))
 const facts = computed(() => {
   const managers = c.value.nodes.filter((n) => n.role === 'manager')
   return [
     { key: t('clusters.page.kind'), value: `${CLUSTER_KIND[c.value.kind]} ${c.value.version}` },
-    { key: t('clusters.page.managers'), value: t('clusters.col.of', { n: managers.filter((n) => n.state === 'ready').length, total: managers.length }) },
+    // The cloud manages the cluster itself and does not show such nodes
+    ...(managers.length ? [{ key: say(kind.value, 'page.managers'), value: t('clusters.col.of', { n: managers.filter((n) => n.state === 'ready').length, total: managers.length }) }] : []),
     { key: t('clusters.page.cores'), value: String(c.value.nodes.reduce((n, x) => n + x.cores, 0)) },
     { key: t('hosts.chart.memory'), value: t('hosts.unit.gbN', { n: Math.round(c.value.nodes.reduce((n, x) => n + x.memGb, 0)) }) },
-    { key: t('clusters.page.speaker'), value: c.value.speaker || '—', to: c.value.speaker ? `/hosts/${c.value.speaker}` : undefined },
+    isKube(kind.value)
+      ? { key: t('clusters.page.warnings'), value: t('clusters.page.inLogs'), to: { path: '/logs', query: { type: 'cluster', name: c.value.name } } }
+      : { key: t('clusters.page.speaker'), value: c.value.speaker || '—', to: c.value.speaker ? `/hosts/${c.value.speaker}` : undefined },
   ]
 })
 const short = computed(() => groups.value.reduce((n, g) => n + g.lanes.length, 0) < 3)
@@ -119,9 +124,12 @@ async function confirm() {
         </UiPopover>
       </header>
 
-      <p v-if="c.state === 'silent'" class="clu__note">{{ t('clusters.page.silent', { ago: agoText(c.reportedAt), host: c.speaker || '—' }) }}</p>
+      <p v-if="c.problem === 'no_agent'" class="clu__note">{{ t('clusters.page.noAgent') }}</p>
+      <p v-else-if="c.state === 'silent'" class="clu__note">{{ t(isKube(kind) ? 'clusters.page.silentKube' : 'clusters.page.silent', { ago: agoText(c.reportedAt), host: c.speaker || '—' }) }}</p>
       <p v-else-if="c.problem === 'no_leader'" class="clu__note is-crit">{{ t('clusters.page.noLeader') }}</p>
-      <ClusterTroubles v-if="c.troubles.length" :items="c.troubles" />
+      <p v-if="c.denied?.length" class="clu__note">{{ t('clusters.page.denied', { what: c.denied.join(', ') }) }}</p>
+      <p v-if="c.twice?.length" class="clu__note">{{ t('clusters.page.twice', { hosts: c.twice.join(', ') }, c.twice.length) }}</p>
+      <ClusterTroubles v-if="c.troubles.length" :items="c.troubles" :kind="kind" />
 
       <div class="clu__tabs"><UiSegmented v-model="tab" :options="tabs" size="sm" :label="t('services.page.sections')" /></div>
 
@@ -131,19 +139,15 @@ async function confirm() {
           <p v-else class="clu__none">{{ t('clusters.page.noCharts') }}</p>
           <template #side>
             <EventsCard :events="events" :empty="t('containers.page.noEvents')" />
-            <LinksCard :title="t('clusters.page.nodes')" :items="near" />
+            <LinksCard :title="say(kind, 'page.nodes')" :items="near" />
             <FactsCard :facts="facts" />
           </template>
         </PageSplit>
         <SelectionBar v-if="groups.length" :points="points" :query="{}" />
       </template>
-      <ClusterNodes v-else-if="tab === 'nodes'" :nodes="c.nodes" />
-      <ClusterServices v-else-if="tab === 'services'" :services="services" />
-      <ul v-else class="clu__volumes">
-        <li v-for="v in c.volumes" :key="v.name + v.serviceId">
-          <b>{{ v.name }}</b><RouterLink :to="`/services/${v.serviceId}`">{{ v.service }}</RouterLink><span>{{ v.nodes.length ? v.nodes.join(', ') : t('clusters.page.volumeNowhere') }}</span>
-        </li>
-      </ul>
+      <ClusterNodes v-else-if="tab === 'nodes'" :nodes="c.nodes" :kind="kind" />
+      <ClusterServices v-else-if="tab === 'services'" :services="services" :kind="kind" />
+      <ClusterVolumes v-else :volumes="volumes" />
     </div>
   </template>
 
@@ -288,39 +292,6 @@ async function confirm() {
   background: var(--surface-card-mist);
 }
 
-.clu__volumes {
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background: var(--surface-card-mist);
-}
-
-.clu__volumes li {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.6fr);
-  gap: 16px;
-  padding: 13px 20px;
-  font-size: 13px;
-}
-
-.clu__volumes li + li {
-  border-top: 1px solid var(--line);
-}
-
-.clu__volumes b {
-  overflow-wrap: anywhere;
-  font-weight: 500;
-}
-
-.clu__volumes a {
-  text-decoration: underline;
-  text-decoration-color: var(--color-smoke-gray);
-  text-underline-offset: 3px;
-}
-
-.clu__volumes span {
-  color: var(--color-slate-gray);
-}
-
 .clu__ask {
   display: flex;
   flex-direction: column;
@@ -363,12 +334,6 @@ async function confirm() {
   gap: 8px;
 }
 
-@container (max-width: 680px) {
-  .clu__volumes li {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
-  }
-}
 
 @media (max-width: 639.98px) {
   .clu {

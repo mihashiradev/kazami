@@ -55,7 +55,7 @@ export default {
     ai: 'ии ai ассистент чат',
     hosts: 'серверы машины агенты',
     services: 'базы данных postgres mysql redis nginx приложения',
-    clusters: 'docker swarm кластер оркестратор сервер нода стек реплики',
+    clusters: 'docker swarm kubernetes k8s k3s поды кластер оркестратор сервер нода стек реплики',
     checks: 'uptime доступность сайт порт ping dns tls сертификат мониторинг адрес',
     statusPages: 'статус статуса открытая публичная status page',
     metrics: 'promql обозреватель',

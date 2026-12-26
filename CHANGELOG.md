@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Clusters: Kubernetes
+
+- Kubernetes in the section **Clusters**: the plain one, k3s, RKE2 and those of clouds. Nodes, programs with the needed and the running number of pods, what does not start and why, volumes and how full they are, scheduled jobs and their last run.
+- Install it with [deploy/kubernetes/agent.yaml](deploy/kubernetes/agent.yaml): an agent on every node and one for the cluster. It only reads, and has no access to Secrets and ConfigMaps.
+- A container is called by the number of its place, like `shop_api.1`, and not by its random pod. Charts go on after every update, and the storage does not grow.
+- If a new version does not start while the old one works, the page says that the update is stuck and why.
+- Warnings of Kubernetes are kept among the logs. Lines of a pod have its name and namespace.
+
 ### Clusters: Docker Swarm
 
 - The section **Clusters** shows Docker Swarm as a whole: servers with their roles, services with the needed and the running number of containers, what does not start and why, events and volumes. A service without a single container is seen too.

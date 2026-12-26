@@ -128,6 +128,7 @@ export default {
     blocked: {
       agent: 'выключено на сервере',
       swarm: 'через Swarm',
+      kubernetes: 'через Kubernetes',
       label: 'запрещено меткой',
     },
   },

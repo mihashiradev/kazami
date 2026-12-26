@@ -289,6 +289,7 @@ export default {
   },
   problem: {
     docker_unavailable: 'Контейнери не видно: немає доступу до Docker',
+    kubernetes_unavailable: 'Поди не видно: агент не може запитати Kubernetes',
     metrics: 'Частина метрик не читається',
     smart: 'Не всі диски розповіли про здоров’я',
     logs: 'Частина логів не читається',

@@ -136,21 +136,52 @@ func TestSnapshot(t *testing.T) {
 	require.Equal(t, "a", ids, "the backup itself is not over yet")
 }
 
-func TestDownsamplingStaysOffInOldOrganizations(t *testing.T) {
+// before returns the migrations that a hub had before this one.
+func before(t *testing.T, number string) fstest.MapFS {
+	t.Helper()
 	all, err := fs.Sub(embedded, "migrations")
 	require.NoError(t, err)
 	names, err := fs.Glob(all, "*.sql")
 	require.NoError(t, err)
 	old := fstest.MapFS{}
 	for _, name := range names {
-		if name < "00011" {
+		if name < number {
 			raw, err := fs.ReadFile(all, name)
 			require.NoError(t, err)
 			old[name] = &fstest.MapFile{Data: raw}
 		}
 	}
+	return old
+}
+
+// The tables of clusters are made anew for Kubernetes. What Swarm has told must stay.
+func TestClustersOfSwarmStay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "meta.db")
-	s, err := open(t.Context(), path, old)
+	s, err := open(t.Context(), path, before(t, "00028"))
+	require.NoError(t, err)
+	for _, stmt := range []string{
+		"INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, created_at, updated_at) VALUES ('o', 'o', 'o', 'blue', 'UTC', 1, '24', 1, 1)",
+		"INSERT INTO clusters (org_id, id, kind, uid, name, speaker, state, created_at, reported_at) VALUES ('o', 'c', 'swarm', 'u', 'edge', 'h', '{}', 1, 2)",
+		"INSERT INTO cluster_events VALUES ('o', 'c', 5, 'node_down', 'w1', ''), ('o', 'c', 6, 'node_ready', 'w1', '')",
+	} {
+		_, err := s.write.ExecContext(t.Context(), stmt)
+		require.NoError(t, err)
+	}
+	require.NoError(t, s.Close(t.Context()))
+	s = openTest(t, path)
+	defer func() { require.NoError(t, s.Close(t.Context())) }()
+	var got string
+	require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT kind || name || reported_at || notes_at || (SELECT group_concat(kind) FROM cluster_events WHERE cluster_id = clusters.id) FROM clusters").Scan(&got))
+	require.Equal(t, "swarmedge20node_down,node_ready", got)
+	_, err = s.write.ExecContext(t.Context(), "DELETE FROM clusters")
+	require.NoError(t, err)
+	require.NoError(t, s.read.QueryRowContext(t.Context(), "SELECT count(*) FROM cluster_events").Scan(&got))
+	require.Equal(t, "0", got, "events go together with their cluster")
+}
+
+func TestDownsamplingStaysOffInOldOrganizations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meta.db")
+	s, err := open(t.Context(), path, before(t, "00011"))
 	require.NoError(t, err)
 	add := func(id string) {
 		_, err := s.write.ExecContext(t.Context(), "INSERT INTO orgs (id, slug, name, tint, timezone, week_start, time_format, created_at, updated_at) VALUES (?1, ?1, ?1, 'blue', 'UTC', 1, '24', 1, 1)", id)

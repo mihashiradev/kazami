@@ -50,10 +50,11 @@ const typeNone = "none"
 type Program struct {
 	ID      string  `json:"id" description:"An id that the service had before it was joined or split finds it too"`
 	Name    string  `json:"name"`
-	Stack   string  `json:"stack" description:"Project of Compose, stack of Swarm or service.namespace"`
+	Stack   string  `json:"stack" description:"Project of Compose, stack of Swarm, namespace of Kubernetes or service.namespace"`
 	Project *string `json:"project"`
 	Origin  string  `json:"origin" enum:"container,otlp,program" description:"otlp is a program that sends its data itself, and nobody knows its containers; program works on a host without a container and was added by hand"`
 	Swarm   bool    `json:"swarm" description:"A service of Swarm: its hosts are one by themselves"`
+	Kube    bool    `json:"kubernetes" description:"A program of Kubernetes, the same as with Swarm"`
 	Joined  bool    `json:"joined" description:"A person has joined the same services of different hosts"`
 	Twins   int     `json:"twins" description:"How many other services of the project have the same name and stack on other hosts"`
 	Type    string  `json:"type" enum:",postgres,mysql,redis,nginx" description:"What the program is, if Kazami knows it: by the choice of a person, the label kazami.type or the image"`
@@ -139,6 +140,14 @@ func sharedID(project *string, group string) string {
 	return programID("project", textOf(project), group)
 }
 
+// kubeID is the service of a cluster of Kubernetes: two clusters often have the same names in them.
+func kubeID(project *string, uid, group string) string {
+	return programID("kubernetes", textOf(project), uid, group)
+}
+
+// clustered reports whether a cluster decides where the service works.
+func (p *Program) clustered() bool { return p.Swarm || p.Kube }
+
 // shared is a service of a project by its name.
 type shared struct{ project, group string }
 
@@ -158,6 +167,9 @@ func groupOf(r db.Container) string {
 // serviceID tells which service a container belongs to.
 func serviceID(h db.Host, r db.Container, joined map[shared]bool) string {
 	group := groupOf(r)
+	if r.Pod != "" {
+		return kubeID(h.ProjectID, h.NodeCluster, group)
+	}
 	if r.Swarm || joined[shared{textOf(h.ProjectID), group}] {
 		return sharedID(h.ProjectID, group)
 	}
@@ -255,8 +267,8 @@ func (f *fleet) fromContainers() []*Program {
 		}
 		group := groupOf(r)
 		p := &Program{
-			ID: id, Name: cmp.Or(r.ComposeService, r.Name), Stack: r.ComposeProject, Project: h.ProjectID, Origin: originContainer, Swarm: r.Swarm,
-			Joined: !r.Swarm && f.joined[shared{textOf(h.ProjectID), group}], host: h.ID, group: group,
+			ID: id, Name: cmp.Or(r.ComposeService, r.Name), Stack: r.ComposeProject, Project: h.ProjectID, Origin: originContainer, Swarm: r.Swarm, Kube: r.Pod != "",
+			Joined: !r.Swarm && r.Pod == "" && f.joined[shared{textOf(h.ProjectID), group}], host: h.ID, group: group,
 		}
 		byID[id] = p
 		out = append(out, p)
@@ -279,7 +291,10 @@ func (f *fleet) fromContainers() []*Program {
 			p.label = cmp.Or(p.label, r.Type)
 			p.Hosts, p.Images = addOnce(p.Hosts, h.Name), addOnce(p.Images, r.Image)
 			p.Containers = append(p.Containers, ProgramPart{h.Name, r.Name})
-			p.keys = addOnce(addOnce(p.keys, ownID(h.ID, p.group)), sharedID(h.ProjectID, p.group))
+			p.keys = addOnce(p.keys, ownID(h.ID, p.group))
+			if !p.Kube { // another cluster may have the same one
+				p.keys = addOnce(p.keys, sharedID(h.ProjectID, p.group))
+			}
 			switch state {
 			case StateOK:
 				p.Running++
@@ -294,12 +309,12 @@ func (f *fleet) fromContainers() []*Program {
 		}
 		p.State = stateOfAll(states)
 		p.recognize(f)
-		if !p.Swarm {
+		if !p.clustered() {
 			twins[shared{textOf(p.Project), p.group}]++
 		}
 	}
 	for _, p := range out {
-		if !p.Swarm {
+		if !p.clustered() {
 			p.Twins = twins[shared{textOf(p.Project), p.group}] - 1
 		}
 	}
@@ -334,7 +349,7 @@ func (f *fleet) linked(list []*Program, project *string, hostID, group string) *
 		if slices.Contains(p.keys, own) {
 			return p
 		}
-		if p.Swarm && p.ID == all { // Swarm has moved it to another host
+		if p.Swarm && p.ID == all || p.Kube && p.ID == kubeID(h.ProjectID, h.NodeCluster, group) { // it was moved to another host
 			other = p
 		}
 	}
@@ -731,7 +746,7 @@ func (s *Service) Join(ctx context.Context, who *core.Identity, m *core.Membersh
 		return Program{}, noService()
 	case !may(m, p.Project, authz.Write):
 		return Program{}, forbidden(authz.Write)
-	case p.Origin != originContainer || p.Swarm:
+	case p.Origin != originContainer || p.clustered():
 		return Program{}, apperr.Field("joined", "err.value")
 	case p.Joined == joined:
 		return s.Program(ctx, m, p.ID)

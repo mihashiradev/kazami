@@ -31,21 +31,62 @@ message Report {
 
 // Member is what a server knows about its cluster by itself.
 message Member {
-  string kind = 1;    // swarm
+  string kind = 1;    // swarm or kubernetes
   string node_id = 2; // as the cluster calls this server
-  // Only managers know the cluster and may tell about it, see ClusterReport.
+  // In Swarm only managers know the cluster and may tell about it, see ClusterReport.
   string cluster_id = 3;
+  // How to call a new cluster, empty if its owner has not told.
+  string cluster_name = 4;
 }
 
-// ClusterReport is the present state of a whole cluster. The hub chooses who tells it, see ClusterConfig.
+// ClusterReport is the present state of a whole cluster. In Swarm the hub chooses who tells it, see
+// ClusterConfig. In Kubernetes it is a separate agent that belongs to no host.
 message ClusterReport {
-  string kind = 1; // swarm
+  string kind = 1; // swarm or kubernetes
   string id = 2;
   string version = 3;
   repeated ClusterNode nodes = 4;
   repeated ClusterService services = 5;
   // no_leader: most of the managers are away, so nodes and services are not known.
   string problem = 6;
+  string name = 7;         // as in Member
+  string project_hint = 8; // as in Report
+  repeated ClusterVolume volumes = 9;
+  // Warnings of the cluster that the hub has not confirmed yet, the oldest first.
+  repeated ClusterNote notes = 10;
+  // What the cluster does not let the agent read: names of resources.
+  repeated string denied = 11;
+}
+
+// ClusterVolume is a volume that services ask for. How full it is, the agents of nodes tell in metrics.
+message ClusterVolume {
+  string stack = 1;
+  string name = 2;
+  string state = 3; // bound, pending or lost
+  uint64 capacity_bytes = 4;
+  string class = 5;
+  repeated string services = 6; // names, in the same stack
+}
+
+// ClusterNote is a warning in the words of the cluster. The hub keeps it among logs.
+message ClusterNote {
+  int64 at_ms = 1;
+  string reason = 2; // FailedScheduling
+  string message = 3;
+  string object = 4; // Pod/api-7d9f8c-x2x5k
+  string stack = 5;
+  string service = 6;
+  string pod = 7;
+  string node = 8;
+  uint32 count = 9; // how many times it has happened
+}
+
+// ClusterResponse is the answer to a ClusterReport. An older hub answers with nothing.
+message ClusterResponse {
+  // Clusters are turned on. If not, there is no need to report often.
+  bool on = 1;
+  // The time of the newest note that the hub has.
+  int64 notes_at_ms = 2;
 }
 
 message ClusterNode {
@@ -60,22 +101,34 @@ message ClusterNode {
   double cores = 9;
   uint64 memory_bytes = 10;
   uint32 tasks = 11; // that work there now
+  repeated string pressure = 12; // what is running out: memory, disk or pids
 }
 
 message ClusterService {
   string id = 1;
   string stack = 2;
   string name = 3; // without the stack
-  string mode = 4; // replicated, global or job
+  string mode = 4; // replicated, global, job or cron
   string image = 5;
   uint32 running = 6;
   uint32 desired = 7;
-  string update = 8; // updating, paused, rollback or empty
+  string update = 8; // updating, paused, rollback, stuck or empty
   repeated string volumes = 9;
   repeated string nodes = 10; // ids of nodes where it works
-  // Why containers are missing, null if they are not or nobody knows.
+  // Why containers are missing or an update is stuck, null if all is well or nobody knows.
   ClusterTrouble trouble = 11;
   uint32 failures = 12; // containers that ended with an error in the last 10 minutes
+  string kind = 13; // as Kubernetes calls it: Deployment, StatefulSet…
+  ClusterJob job = 14; // for the modes job and cron of Kubernetes
+}
+
+// ClusterJob is work that ends by itself.
+message ClusterJob {
+  string schedule = 1; // empty if it runs once
+  bool suspended = 2;
+  int64 started_at_ms = 3; // of the last run
+  int64 succeeded_at_ms = 4;
+  bool failed = 5; // the last run has ended with an error
 }
 
 message ClusterTrouble {
@@ -127,6 +180,9 @@ message Container {
   string scrape_path = 23;
   // What the program is, if its image does not tell: the label kazami.type.
   string type = 24;
+  // The pod of Kubernetes that it is in now. Its namespace and program are in compose_project and
+  // compose_service. The name of the container is the number of its place: names of pods are random.
+  string pod = 25;
 }
 
 message Port {
@@ -164,7 +220,7 @@ message AgentInfo {
 }
 
 message Problem {
-  // docker_unavailable, metrics, logs, journal, rejected or buffer_full
+  // docker_unavailable, kubernetes_unavailable, metrics, logs, journal, rejected or buffer_full
   string code = 1;
   string detail = 2;
 }

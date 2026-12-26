@@ -61,7 +61,7 @@ export const sortServices = (rows) => [...rows].sort((a, b) => RANK[a.stateKey] 
 /** Who else is in the same stack. Identical stacks on different hosts are different, unless it is Swarm */
 export function neighboursOf(rows, s) {
   if (!s.stack) return []
-  const near = (x) => s.swarm || !s.hosts.length || !x.hosts.length || x.hosts.some((h) => s.hosts.includes(h))
+  const near = (x) => s.swarm || s.kubernetes || !s.hosts.length || !x.hosts.length || x.hosts.some((h) => s.hosts.includes(h))
   return sortServices(rows.filter((x) => x.id !== s.id && x.stack === s.stack && x.project.id === s.project.id && near(x))).slice(0, 6)
 }
 

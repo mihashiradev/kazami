@@ -1,29 +1,29 @@
 <script setup>
 import UiMeter from '@/components/ui/UiMeter.vue'
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { nodeState, roleText } from '@/lib/clusters'
+import { nodeState, roleText, say } from '@/lib/clusters'
 import { num } from '@/lib/format'
 import { t } from '@/i18n'
 
 // Cluster servers. Where there is an agent: load and a link to the host page
-defineProps({ nodes: { type: Array, required: true } })
+defineProps({ nodes: { type: Array, required: true }, kind: { type: String, default: '' } })
 </script>
 
 <template>
   <div class="cn">
     <div class="cn__head" aria-hidden="true">
-      <span>{{ t('clusters.col.server') }}</span><span>{{ t('clusters.col.role') }}</span><span>{{ t('clusters.col.state') }}</span><span>CPU</span><span>{{ t('hosts.chart.memory') }}</span><span class="is-num">{{ t('clusters.col.containers') }}</span>
+      <span>{{ say(kind, 'col.server') }}</span><span>{{ t('clusters.col.role') }}</span><span>{{ t('clusters.col.state') }}</span><span>CPU</span><span>{{ t('hosts.chart.memory') }}</span><span class="is-num">{{ say(kind, 'col.containers') }}</span>
     </div>
     <component :is="n.host ? 'RouterLink' : 'div'" v-for="n in nodes" :key="n.id" :to="n.host ? `/hosts/${n.host}` : undefined" class="cn__row">
-      <span class="cn__name"><UiStatusDot :status="nodeState(n).dot" /><b>{{ n.name }}</b><small class="tnum">{{ n.ip }}</small></span>
-      <span>{{ roleText(n) }}</span>
-      <span :class="`is-${nodeState(n).tone}`">{{ nodeState(n).label }}</span>
+      <span class="cn__name"><UiStatusDot :status="nodeState(n, kind).dot" /><b>{{ n.name }}</b><small class="tnum">{{ n.ip }}</small></span>
+      <span>{{ roleText(n, kind) }}</span>
+      <span :class="`is-${nodeState(n, kind).tone}`">{{ nodeState(n, kind).label }}</span>
       <template v-if="n.row?.cpu != null || n.row?.mem != null">
         <span class="cn__load"><i class="cn__k">CPU</i><UiMeter :value="n.row.cpu ?? 0" :show-value="false" /><b class="tnum">{{ num(n.row.cpu) }} %</b></span>
         <span class="cn__load"><i class="cn__k">{{ t('hosts.chart.memory') }}</i><UiMeter :value="n.row.mem ?? 0" :show-value="false" /><b class="tnum">{{ num(n.row.mem) }} %</b></span>
       </template>
       <span v-else class="cn__none">{{ t(n.host ? 'clusters.col.silent' : 'clusters.col.noAgent') }}</span>
-      <span class="is-num tnum"><i class="cn__k">{{ t('clusters.col.containers') }}</i>{{ n.tasks }}</span>
+      <span class="is-num tnum"><i class="cn__k">{{ say(kind, 'col.containers') }}</i>{{ n.tasks }}</span>
     </component>
   </div>
 </template>

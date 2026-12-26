@@ -23,6 +23,7 @@ import (
 	"github.com/mihashiradev/kazami/agent/docker"
 	"github.com/mihashiradev/kazami/agent/exporter"
 	"github.com/mihashiradev/kazami/agent/hoststat"
+	"github.com/mihashiradev/kazami/agent/kube"
 	"github.com/mihashiradev/kazami/agent/logs"
 	"github.com/mihashiradev/kazami/agent/probes"
 	"github.com/mihashiradev/kazami/agent/processes"
@@ -42,6 +43,8 @@ const (
 	reportGap = 2 * time.Second
 	metaEvery = time.Hour
 	stopLimit = 10 * time.Second
+	// meetLimit is how long the agent of a node waits for the API of its cluster before it goes on alone.
+	meetLimit = 15 * time.Second
 
 	// Batches of a queue that wait for a crash of the hub, 8 MB together.
 	windowMetrics, windowLogs = 2 << 20, 6 << 20
@@ -63,9 +66,10 @@ type agent struct {
 	smart     *smart.Collector     // nil if it is off
 	processes *processes.Collector // nil if it is off
 	reads     *scrape.Collector
-	exporters *exporter.Set     // nil if it is off
-	checks    *probes.Collector // nil if it is off
-	clusters  *clusters.Collector
+	exporters *exporter.Set       // nil if it is off
+	checks    *probes.Collector   // nil if it is off
+	clusters  *clusters.Collector // nil in Kubernetes
+	node      *kube.Engine        // nil outside of it
 
 	hub                 *deliver.Hub
 	disk                *deliver.Disk
@@ -79,8 +83,18 @@ type agent struct {
 	warned  []string               // only the reports use it
 }
 
+// engine is all that the agent needs of what runs containers.
+type engine interface {
+	containers.Engine
+	logs.Engine
+	Gateways(ctx context.Context) (map[string]string, error)
+}
+
 // Run works until ctx is done.
 func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
+	if conf.Kubernetes == config.KubernetesCluster {
+		return runCluster(ctx, conf, log)
+	}
 	host, err := hoststat.New(conf.HostRoot)
 	if err != nil {
 		return err
@@ -90,7 +104,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if a.name == "" {
 		a.name = host.Hostname()
 	}
-	if a.id, err = hostID(filepath.Join(conf.StateDir, "host-id"), host.MachineID(), host.Hostname()); err != nil {
+	if a.id, err = hostID(filepath.Join(conf.StateDir, "host-id"), host.MachineID(), ownName(conf, host.Hostname())); err != nil {
 		log.Warn("the state is not saved: mount a volume to "+conf.StateDir, "error", err)
 	}
 	if a.hub, err = deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, HostID: a.id, Insecure: conf.Insecure, CAFile: conf.CAFile, Pin: conf.Pin, Connect: conf.Connect}); err != nil {
@@ -111,15 +125,26 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	a.metricsOut = queue("metrics", agentproto.PathMetrics, "snappy", windowMetrics)
 	a.logsOut = queue("logs", agentproto.PathLogs, "zstd", windowLogs)
 
-	engine := docker.New(conf.DockerSocket)
-	a.boxes = containers.New(engine, log)
-	a.clusters = clusters.New(clusters.Options{Engine: engine, Send: a.sendCluster, Changed: a.reportSoon, Log: log})
+	var from engine
+	if conf.Kubernetes == config.KubernetesNode {
+		client, err := kube.InCluster()
+		if err != nil {
+			return err
+		}
+		a.node = kube.NewEngine(client, conf.Node, conf.Cluster, conf.HostRoot)
+		from = a.node
+	} else {
+		client := docker.New(conf.DockerSocket)
+		a.clusters = clusters.New(clusters.Options{Engine: client, Send: a.sendCluster, Changed: a.reportSoon, Log: log})
+		from = client
+	}
+	a.boxes = containers.New(from, log)
 	positions, err := logs.OpenPositions(filepath.Join(conf.StateDir, "positions.json"))
 	if err != nil {
 		return err
 	}
 	a.logs = logs.New(logs.Options{
-		Docker: engine, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
+		Docker: from, Containers: a.boxes, Positions: positions, Push: a.logsOut.Push, HostRoot: conf.HostRoot, HostID: a.id, Log: log,
 		Folders: conf.LogFolders, Changed: a.reportSoon,
 	})
 	if conf.Processes != agentproto.ProcessesOff {
@@ -133,7 +158,7 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 		defer a.exporters.Close()
 		a.reads = scrape.New(scrape.Options{
 			Exporters: a.exporters, Secret: conf.Secret,
-			Containers: a.boxes, Gateways: engine.Gateways, Allow: conf.Allow, Push: a.metricsOut.PushFrom, Changed: a.reportSoon, Log: log,
+			Containers: a.boxes, Gateways: from.Gateways, Allow: conf.Allow, Push: a.metricsOut.PushFrom, Changed: a.reportSoon, Log: log,
 		})
 	}
 	if conf.Checks {
@@ -148,6 +173,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	if conf.Insecure {
 		log.Warn("the certificate of the hub is not checked")
 	}
+	if a.node != nil {
+		a.node.Meet(ctx, meetLimit)
+	}
 	// Collectors stop first, so that the queues get their last data and save it.
 	sources, queues := supervisor.New(ctx, log), supervisor.New(ctx, log)
 	queues.Go("send-metrics", a.metricsOut.Run)
@@ -156,7 +184,9 @@ func Run(ctx context.Context, conf config.Config, log *slog.Logger) error {
 	sources.Go("containers", a.boxes.Run)
 	sources.Go("metrics", a.runMetrics)
 	sources.Go("logs", a.logs.Run)
-	sources.Go("cluster", a.clusters.Run)
+	if a.clusters != nil {
+		sources.Go("cluster", a.clusters.Run)
+	}
 	if a.smart != nil {
 		sources.Go("smart", a.smart.Run)
 	}
@@ -192,9 +222,18 @@ func (a *agent) places() map[string]processes.Place {
 	all, _, _ := a.boxes.Current() // without Docker there are no names, and the report tells about it
 	out := make(map[string]processes.Place, len(all))
 	for i := range all {
-		out[all[i].ID] = processes.Place{Container: all[i].Name(), Service: all[i].Program()}
+		out[all[i].RuntimeID()] = processes.Place{Container: all[i].Name(), Service: all[i].Program()}
 	}
 	return out
+}
+
+// ownName keeps the agent of a node apart from an agent in Docker on the same machine: both make the id of
+// their host of the machine and this name.
+func ownName(conf config.Config, hostname string) string {
+	if conf.Kubernetes != "" {
+		return "kubernetes/" + hostname
+	}
+	return hostname
 }
 
 func (a *agent) reportSoon() {
@@ -289,7 +328,9 @@ func (a *agent) sendReport(ctx context.Context) error {
 	if conf := res.GetConfig(); conf != nil {
 		a.remote.Store(conf)
 		a.logs.Apply(conf.GetLogs())
-		a.clusters.Apply(conf.GetCluster())
+		if a.clusters != nil {
+			a.clusters.Apply(conf.GetCluster())
+		}
 		if a.reads != nil {
 			a.reads.Apply(conf.GetScrapes())
 		}
@@ -300,16 +341,45 @@ func (a *agent) sendReport(ctx context.Context) error {
 // sendCluster tells the hub about the whole cluster. It is not kept while the hub is away: the next one
 // has everything again.
 func (a *agent) sendCluster(ctx context.Context, r *agentproto.ClusterReport) error {
+	_, err := postCluster(ctx, a.hub, r)
+	return err
+}
+
+func postCluster(ctx context.Context, hub *deliver.Hub, r *agentproto.ClusterReport) (*agentproto.ClusterResponse, error) {
 	raw, err := proto.Marshal(r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	zip, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithLowerEncoderMem(true))
 	if err != nil {
+		return nil, err
+	}
+	answer, err := hub.Post(ctx, agentproto.PathCluster, "zstd", zip.EncodeAll(raw, nil))
+	if err != nil {
+		return nil, err
+	}
+	out := &agentproto.ClusterResponse{}
+	return out, proto.Unmarshal(answer, out)
+}
+
+// runCluster tells the hub about a whole cluster of Kubernetes. It belongs to no machine, so it sends
+// nothing else.
+func runCluster(ctx context.Context, conf config.Config, log *slog.Logger) error {
+	client, err := kube.InCluster()
+	if err != nil {
 		return err
 	}
-	_, err = a.hub.Post(ctx, agentproto.PathCluster, "zstd", zip.EncodeAll(raw, nil))
-	return err
+	hub, err := deliver.NewHub(deliver.HubOptions{URL: conf.Hub, Token: conf.Token, Insecure: conf.Insecure, CAFile: conf.CAFile, Pin: conf.Pin, Connect: conf.Connect})
+	if err != nil {
+		return err
+	}
+	log.Info("starting kazami-agent for the whole cluster", "version", version.Version, "hub", conf.Hub.String())
+	return kube.NewCluster(client, kube.ClusterOptions{
+		Name: conf.Cluster, Project: conf.Project, Log: log,
+		Send: func(ctx context.Context, r *agentproto.ClusterReport) (*agentproto.ClusterResponse, error) {
+			return postCluster(ctx, hub, r)
+		},
+	}).Run(ctx)
 }
 
 func (a *agent) state() *agentproto.Report {
@@ -323,7 +393,11 @@ func (a *agent) state() *agentproto.Report {
 		}
 	}
 	if dockerErr != nil {
-		problem(agentproto.ProblemDocker, dockerErr.Error())
+		code := agentproto.ProblemDocker
+		if a.node != nil {
+			code = agentproto.ProblemKubernetes
+		}
+		problem(code, dockerErr.Error())
 	}
 	if p := a.metrics.Load(); p != nil {
 		problem(agentproto.ProblemMetrics, *p)
@@ -359,7 +433,12 @@ func (a *agent) state() *agentproto.Report {
 	}
 	files, found := a.logs.Files()
 	info.FoundLogs = found
-	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info, Member: a.clusters.Member()}
+	r := &agentproto.Report{Scrapes: reads, LogFiles: files, HostId: a.id, Hostname: a.name, Tags: a.conf.Tags, ProjectHint: a.conf.Project, Facts: facts, Agent: info}
+	if a.node != nil {
+		r.Member = a.node.Member()
+	} else {
+		r.Member = a.clusters.Member()
+	}
 	info.Processes = a.conf.Processes
 	info.Checks = agentproto.ChecksOff
 	if a.checks != nil {

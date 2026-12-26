@@ -127,7 +127,7 @@ func TestTranslationDoesNotGrow(t *testing.T) {
 		for _, l := range one.Labels {
 			require.LessOrEqual(t, len(l.Value), maxLabelValue+1)
 		}
-		_, ok := stamp(one.Labels, "", "", "")
+		_, ok := stamp(one.Labels, "", "", "", "")
 		require.False(t, ok, "what is too long or too much is refused as before")
 	}
 
@@ -160,7 +160,7 @@ func TestLinesShareAttributesOfTheResource(t *testing.T) {
 			r.Attributes().PutStr("user", text)
 		}
 	}
-	rows, refused := fromOTLPLogs(ld, "", time.Now())
+	rows, refused := fromOTLPLogs(ld, "", "", time.Now())
 	require.Zero(t, refused)
 	require.Len(t, rows, 2, "a line without a text and attributes says nothing")
 	require.Len(t, rows[0].Shared, 1)

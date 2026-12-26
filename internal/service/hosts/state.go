@@ -11,6 +11,7 @@ import (
 	"github.com/mihashiradev/kazami/internal/store/manager"
 	"github.com/mihashiradev/kazami/internal/store/meta/db"
 	"github.com/mihashiradev/kazami/internal/store/metrics"
+	"github.com/mihashiradev/kazami/pkg/agentproto"
 )
 
 const (
@@ -64,6 +65,16 @@ func (s *Service) Check(ctx context.Context, up bool) error {
 	if err != nil {
 		return err
 	}
+	clusters, err := s.Store.Read().ListAllClusters(ctx)
+	if err != nil {
+		return err
+	}
+	names := map[[2]string]string{} // of clusters of Kubernetes: all metrics of their nodes have them
+	for _, c := range clusters {
+		if c.Kind == agentproto.ClusterKubernetes {
+			names[[2]string{c.OrgID, c.ID}] = c.Name
+		}
+	}
 	now := s.Now()
 	series := map[manager.Key][]metrics.Series{}
 	var errs []error
@@ -90,7 +101,7 @@ func (s *Service) Check(ctx context.Context, up bool) error {
 			if r.StoreID != nil {
 				k.Store = *r.StoreID
 			}
-			series[k] = append(series[k], upSeries(h, online && h.Online, now))
+			series[k] = append(series[k], upSeries(h, online && h.Online, names[[2]string{h.OrgID, textOf(h.ClusterID)}], now))
 		}
 	}
 	for k, list := range series {
@@ -101,9 +112,9 @@ func (s *Service) Check(ctx context.Context, up bool) error {
 	return errors.Join(errs...)
 }
 
-func upSeries(h db.Host, online bool, now time.Time) metrics.Series {
+func upSeries(h db.Host, online bool, cluster string, now time.Time) metrics.Series {
 	ls := []labels.Label{{Name: "__name__", Value: MetricUp}, {Name: metrics.HostLabel, Value: h.Name}}
-	for name, v := range map[string]string{"os": h.Os, "arch": h.Arch} {
+	for name, v := range map[string]string{"os": h.Os, "arch": h.Arch, labelCluster: cluster} {
 		if v != "" {
 			ls = append(ls, labels.Label{Name: name, Value: v})
 		}

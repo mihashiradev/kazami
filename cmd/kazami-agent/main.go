@@ -56,6 +56,9 @@ The agent is set up by environment variables:
                        to check, for example 10.0.5.0/24; off forbids checks at all
   KAZAMI_PROCESSES  off does not collect which processes load the machine; args sends the arguments
                        of programs too, not only their names. What looks like a password is hidden
+  KAZAMI_KUBERNETES  node watches one node of Kubernetes and its pods, cluster watches the whole
+                       cluster; the manifest of Kazami starts both, with KAZAMI_NODE_NAME
+  KAZAMI_CLUSTER    name of the cluster in Kazami, by default kubernetes
   KAZAMI_EXPORTER_POSTGRES, KAZAMI_EXPORTER_MYSQL, KAZAMI_EXPORTER_REDIS
                        paths of your own exporters instead of those that come with the agent
   KAZAMI_DOCKER_SOCKET, KAZAMI_HOST_ROOT, KAZAMI_STATE_DIR, KAZAMI_LOG_LEVEL

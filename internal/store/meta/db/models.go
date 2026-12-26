@@ -267,6 +267,7 @@ type Cluster struct {
 	State      string
 	CreatedAt  int64
 	ReportedAt int64
+	NotesAt    int64
 }
 
 type ClusterEvent struct {
@@ -305,6 +306,7 @@ type Container struct {
 	Swarm          bool
 	Locked         bool
 	Type           string
+	Pod            string
 }
 
 type ContainerEvent struct {

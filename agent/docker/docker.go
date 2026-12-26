@@ -115,6 +115,15 @@ type Summary struct {
 	Labels          map[string]string
 	Ports           []Port
 	NetworkSettings struct{ Networks map[string]Network }
+	// Pod is set only by Kubernetes, see the package kube.
+	Pod *Pod `json:"-"`
+}
+
+// Pod is where a container of Kubernetes works.
+type Pod struct {
+	Name, Namespace string
+	Program         string // that it belongs to
+	Container       string // the id by which the machine knows it, empty until it starts
 }
 
 // Network is the place of a container in a network.
@@ -218,16 +227,19 @@ type Stats struct {
 		Limit uint64            `json:"limit"`
 		Stats map[string]uint64 `json:"stats"`
 	} `json:"memory_stats"`
-	Networks map[string]struct {
-		RxBytes uint64 `json:"rx_bytes"`
-		TxBytes uint64 `json:"tx_bytes"`
-	} `json:"networks"`
+	Networks   map[string]NetworkStats `json:"networks"`
 	BlkioStats struct {
 		IOServiceBytes []struct {
 			Op    string `json:"op"`
 			Value uint64 `json:"value"`
 		} `json:"io_service_bytes_recursive"`
 	} `json:"blkio_stats"`
+}
+
+// NetworkStats counts what has gone through one network.
+type NetworkStats struct {
+	RxBytes uint64 `json:"rx_bytes"`
+	TxBytes uint64 `json:"tx_bytes"`
 }
 
 // Memory returns the memory without the file cache, as "docker stats" does.

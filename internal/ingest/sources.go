@@ -47,6 +47,9 @@ var allSignals = []int{SignalMetrics, SignalLogs, SignalTraces}
 // show it.
 const SourceLabel = "kz_source"
 
+// ClusterLabel is the name of the cluster of a metric.
+const ClusterLabel = "cluster"
+
 // Counters of the data of sources, which the hub writes itself.
 const (
 	MetricSourcePoints = "source_points_total"
@@ -540,7 +543,7 @@ func (s *Service) writeLogParts(ctx context.Context, proto string, k *key, ld pl
 		if err != nil {
 			return nil, busy(err)
 		}
-		rows, refused := fromOTLPLogs(one, "", s.Now())
+		rows, refused := fromOTLPLogs(one, "", "", s.Now())
 		todo = append(todo, piece{src, seen, rows, refused})
 	}
 	// A sender repeats a request that was refused, and nobody can tell its lines from new ones. So

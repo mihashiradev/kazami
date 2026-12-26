@@ -51,7 +51,7 @@ function resourceLanes(s, tel) {
     const chart = per[0].charts[i]
     return { ...chart, kind: 'mirror', series: chart.series.map((x, k) => ({ name: x.name, values: add(per.map((p) => p.charts[i].series[k].values)) })) }
   }
-  return [stack(cpu, 0), stack(mem, 1), both(2), both(3)]
+  return [stack(cpu, 0), stack(mem, 1), both(2), ...(per[0].charts[3] ? [both(3)] : [])]
 }
 
 const logsOf = (s) => (x) => (s.origin === 'otlp' ? x.id === `svc:${s.name}` : s.containers.some((c) => x.id === `ctr:${c.id}`) || x.id === `svc:${s.told?.name}`)

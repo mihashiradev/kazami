@@ -1,11 +1,11 @@
 <script setup>
 import UiStatusDot from '@/components/ui/UiStatusDot.vue'
-import { reasonText, troubleTone } from '@/lib/clusters'
+import { troubleText, troubleTone } from '@/lib/clusters'
 import { duration } from '@/lib/format'
 import { t } from '@/i18n'
 
 // What does not start and why. A row leads to the service page
-defineProps({ items: { type: Array, required: true } })
+defineProps({ items: { type: Array, required: true }, kind: { type: String, default: '' } })
 </script>
 
 <template>
@@ -16,8 +16,8 @@ defineProps({ items: { type: Array, required: true } })
         <RouterLink :to="`/services/${x.serviceId}`">
           <UiStatusDot :status="troubleTone(x)" />
           <b>{{ x.service }}<small v-if="x.stack">{{ x.stack }}</small></b>
-          <span class="ctr__why">{{ reasonText(x.reason) }}<small v-if="x.detail" :title="x.detail">{{ x.detail }}</small></span>
-          <span class="ctr__n tnum">{{ t('clusters.page.missing', x.count) }}</span>
+          <span class="ctr__why">{{ troubleText({ stuck: x.stuck, trouble: x }, kind) }}<small v-if="x.detail" :title="x.detail">{{ x.detail }}</small></span>
+          <span class="ctr__n tnum">{{ x.count ? t('clusters.page.missing', x.count) : t('clusters.page.oldWorks') }}</span>
           <time v-if="x.sinceMin != null" class="tnum">{{ duration(x.sinceMin) }}</time>
         </RouterLink>
       </li>
@@ -41,7 +41,7 @@ h2 {
 
 a {
   display: grid;
-  grid-template-columns: 8px minmax(120px, 0.8fr) minmax(0, 2fr) auto 72px;
+  grid-template-columns: 8px minmax(120px, 0.8fr) minmax(0, 2fr) 180px 72px;
   align-items: baseline;
   gap: 12px;
   padding: 9px 0;
@@ -73,6 +73,10 @@ b small {
 
 .ctr__why {
   min-width: 0;
+}
+
+.ctr__n {
+  text-align: right;
 }
 
 .ctr__why small {
