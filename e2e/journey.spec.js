@@ -155,6 +155,7 @@ test('a channel of the hub is given to an agent, which writes there without the 
 })
 
 test('an alert is acknowledged and silenced', async () => {
+  await open('/alerts')
   await page.getByRole('tab', { name: /^Active/ }).click()
   const row = page.locator('.arow', { hasText: RULE })
   await row.click()
