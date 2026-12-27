@@ -31,7 +31,9 @@ in_server '[ ! -e /opt/kazami ]' || fail "a failed check left files"
 in_server 'pkill nc'
 
 started=$(date +%s)
-out=$(install) || fail "the installation failed: $out"
+# In a cloud the script takes the public address and waits for Let's Encrypt, which cannot reach this container.
+address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name")
+out=$(install --address "$address") || fail "the installation failed: $out"
 link=$(echo "$out" | sed -n 's|^ *\(https://.*/setup#.*\)$|\1|p')
 [ -n "$link" ] || fail "no link with the code"
 [ "$(in_server 'stat -c %a /opt/kazami/.env')" = 600 ] || fail ".env can be read by others"
