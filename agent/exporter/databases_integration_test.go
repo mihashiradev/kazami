@@ -81,7 +81,7 @@ var mysqlMetrics = []string{"mysql_global_status_threads_connected", "mysql_glob
 var redisMetrics = []string{"redis_memory_used_bytes", "redis_memory_max_bytes", "redis_commands_processed_total", "redis_commands_total", "redis_keyspace_hits_total", "redis_db_keys", "redis_connected_clients", "redis_evicted_keys_total", "redis_expired_keys_total"}
 
 func redisSetup(cli string) []string {
-	rights := "-@all +ping +info +config|get +slowlog +latency"
+	rights := "-@all +ping +info '+config|get' +slowlog +latency" // quoted: | is a pipe for the shell
 	return []string{"sh", "-c", fmt.Sprintf(`%[1]s ACL SETUSER kazami on '>pw' %[2]s && %[1]s ACL SETUSER weak on '>pw' -@all +ping && %[1]s ACL SETUSER hard on "$1" %[2]s`, cli, rights), "sh", ">" + hard}
 }
 
