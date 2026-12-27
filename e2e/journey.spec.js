@@ -351,6 +351,7 @@ test('a dashboard of Grafana is imported, and a value of a label is picked on it
 
 test('the log of a container goes in real time', async () => {
   test.skip(!docker, 'needs Docker: E2E_DOCKER=1')
+  await open('/services')
   await open('/containers')
   await page.getByText(container).first().click()
   const log = page.locator('.logs__msg', { hasText: /order \d+ paid/ })

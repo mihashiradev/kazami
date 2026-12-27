@@ -77,9 +77,9 @@ openapi:
 rbac:
 	KAZAMI_UPDATE=1 go test -count=1 -run TestRBACFileIsFresh ./internal/authz
 
-# The race detector needs cgo and a C compiler.
+# The race detector needs cgo and a C compiler. The tests of the API take more than the usual 10 minutes with it.
 test:
-	CGO_ENABLED=1 go test -race ./...
+	CGO_ENABLED=1 go test -race -timeout 30m ./...
 
 # Starts containers with the docker command. Runs only the tests of *_integration_test.go, "make test" runs the rest.
 INTEGRATION = $(shell git ls-files -co --exclude-standard "*_integration_test.go")
