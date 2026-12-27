@@ -19,8 +19,8 @@ usage='Usage: install.sh [options]
   --yes               ask nothing and take the default answers
 '
 
-hub_image=ghcr.io/mihashiradev/kazami-hub:1
-agent_image=docker.io/mihashiradev/kazami-agent:1
+hub_image=ghcr.io/mihashiradev/kazami-hub:0
+agent_image=docker.io/mihashiradev/kazami-agent:0
 marker='# Made by install.sh of Kazami.'
 wait_ready=60
 wait_certificate=90

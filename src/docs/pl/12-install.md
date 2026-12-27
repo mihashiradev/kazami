@@ -98,7 +98,7 @@ Hub potrafi sam uzyskać certyfikat Let's Encrypt, bez Caddy i nginx:
 docker run -d --name kazami-hub --restart unless-stopped \
   -p 80:8080 -p 443:443 -v kazami-data:/var/lib/kazami \
   -e KAZAMI_SECRET_KEY=… -e KAZAMI_PUBLIC_URL=https://hub.example.com \
-  ghcr.io/mihashiradev/kazami-hub:1 serve --tls-autocert
+  ghcr.io/mihashiradev/kazami-hub:0 serve --tls-autocert
 ```
 
 Używając tej opcji, akceptujesz warunki Let's Encrypt. Port 80 jest potrzebny do sprawdzenia adresu i przekierowania na HTTPS.
@@ -175,7 +175,7 @@ Agent i hub mogą mieć różne wersje. Skrypt aktualizuje agenta na serwerze hu
 Obrazy i archiwa są podpisane. Sprawdź podpis, jeśli chcesz mieć pewność, że zbudowało je repozytorium Kazami:
 
 ```bash
-cosign verify ghcr.io/mihashiradev/kazami-hub:1 \
+cosign verify ghcr.io/mihashiradev/kazami-hub:0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/mihashiradev/kazami/\.github/workflows/release\.yml@refs/tags/v'
 ```

@@ -98,7 +98,7 @@ L’hub può ottenere da sé un certificato di Let’s Encrypt, senza Caddy o ng
 docker run -d --name kazami-hub --restart unless-stopped \
   -p 80:8080 -p 443:443 -v kazami-data:/var/lib/kazami \
   -e KAZAMI_SECRET_KEY=… -e KAZAMI_PUBLIC_URL=https://hub.example.com \
-  ghcr.io/mihashiradev/kazami-hub:1 serve --tls-autocert
+  ghcr.io/mihashiradev/kazami-hub:0 serve --tls-autocert
 ```
 
 Con questa opzione accetti le condizioni di Let’s Encrypt. La porta 80 serve per verificare l’indirizzo e per il reindirizzamento a HTTPS.
@@ -175,7 +175,7 @@ L’agente e l’hub possono avere versioni diverse. Lo script aggiorna l’agen
 Le immagini e gli archivi sono firmati. Verifica la firma se vuoi avere la certezza che provengano dal repository di Kazami:
 
 ```bash
-cosign verify ghcr.io/mihashiradev/kazami-hub:1 \
+cosign verify ghcr.io/mihashiradev/kazami-hub:0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/mihashiradev/kazami/\.github/workflows/release\.yml@refs/tags/v'
 ```

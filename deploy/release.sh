@@ -53,7 +53,7 @@ pack() {
   done
   cp deploy/install.sh dist/
   # The image of this very version and not of the last one.
-  sed "s,\(kazami-agent:\)1\$,\1$version," deploy/kubernetes/agent.yaml >dist/kubernetes-agent.yaml
+  sed "s,\(kazami-agent:\)0\$,\1$version," deploy/kubernetes/agent.yaml >dist/kubernetes-agent.yaml
   grep -q "kazami-agent:$version\$" dist/kubernetes-agent.yaml || { echo "the manifest has another image" >&2; exit 1; }
   cd dist
   sha256sum -- *.tar.gz install.sh kubernetes-agent.yaml >SHA256SUMS

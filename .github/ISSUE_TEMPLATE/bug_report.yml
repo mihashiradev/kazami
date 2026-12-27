@@ -47,7 +47,7 @@ body:
     attributes:
       label: Version of the hub
       description: It is in **Settings → General → Hub**.
-      placeholder: 1.0.0
+      placeholder: 0.8.0
     validations:
       required: true
 
@@ -56,7 +56,7 @@ body:
     attributes:
       label: Version of the agent
       description: If the bug is about a host or its data. Run `docker exec kazami-agent kazami-agent version`, or `kazami-agent version` without Docker.
-      placeholder: 1.0.0
+      placeholder: 0.8.0
 
   - type: dropdown
     id: install

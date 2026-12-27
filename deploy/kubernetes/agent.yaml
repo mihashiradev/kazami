@@ -113,7 +113,7 @@ spec:
         - operator: Exists
       containers:
         - name: agent
-          image: docker.io/mihashiradev/kazami-agent:1
+          image: docker.io/mihashiradev/kazami-agent:0
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: { name: kazami-agent }
@@ -163,7 +163,7 @@ spec:
       serviceAccountName: kazami-cluster
       containers:
         - name: agent
-          image: docker.io/mihashiradev/kazami-agent:1
+          image: docker.io/mihashiradev/kazami-agent:0
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef: { name: kazami-agent }

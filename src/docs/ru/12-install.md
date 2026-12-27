@@ -98,7 +98,7 @@ helm upgrade --install kazami oci://ghcr.io/mihashiradev/charts/kazami-hub \
 docker run -d --name kazami-hub --restart unless-stopped \
   -p 80:8080 -p 443:443 -v kazami-data:/var/lib/kazami \
   -e KAZAMI_SECRET_KEY=… -e KAZAMI_PUBLIC_URL=https://hub.example.com \
-  ghcr.io/mihashiradev/kazami-hub:1 serve --tls-autocert
+  ghcr.io/mihashiradev/kazami-hub:0 serve --tls-autocert
 ```
 
 С этим параметром вы принимаете условия Let's Encrypt. Порт 80 нужен для проверки адреса и переадресации на HTTPS.
@@ -175,7 +175,7 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20<KEY>
 Образы и архивы подписаны. Проверка нужна, если вы хотите убедиться, что их собрал репозиторий Kazami:
 
 ```bash
-cosign verify ghcr.io/mihashiradev/kazami-hub:1 \
+cosign verify ghcr.io/mihashiradev/kazami-hub:0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/mihashiradev/kazami/\.github/workflows/release\.yml@refs/tags/v'
 ```

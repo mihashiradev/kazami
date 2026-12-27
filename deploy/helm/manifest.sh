@@ -27,6 +27,6 @@ metadata:
 HEAD
   # Versions of Helm differ in empty lines.
   helm template kazami-agent deploy/helm/kazami-agent --namespace kazami --kube-version 1.36.0 \
-    --set existingSecret=kazami-agent --set image.tag="${1:-1}" |
+    --set existingSecret=kazami-agent --set-string image.tag="${1:-0}" |
     grep -v -e '^$' -e '^# Source:' -e 'app.kubernetes.io/managed-by:' -e 'app.kubernetes.io/instance:'
 } >"$out"

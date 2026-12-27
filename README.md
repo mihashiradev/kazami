@@ -89,10 +89,6 @@ The hub can work in Kubernetes too, there is a [Helm chart](deploy/helm/kazami-h
 > [!IMPORTANT]
 > The script shows `KAZAMI_SECRET_KEY` once. Keep a copy somewhere else: passwords, tokens and backups cannot be read without it.
 
-> [!NOTE]
-> There is no release to download before 1.0. Until then build the images and run the script from the sources:
-> `make image agent-image && sudo KAZAMI_HUB_IMAGE=kazami-hub:dev KAZAMI_AGENT_IMAGE=kazami-agent:dev sh deploy/install.sh`
-
 Do you prefer to do it by hand or behind your own proxy? Take [docker-compose.yml](deploy/docker-compose.yml) with Caddy. All ways to install, updating, backups and moving to another machine are described in the help: [English](src/docs/en/12-install.md), [Українська](src/docs/uk/12-install.md), [Русский](src/docs/ru/12-install.md). The same pages are in the hub under **Help**.
 
 ## Develop
