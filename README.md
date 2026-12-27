@@ -1,9 +1,11 @@
 <div align="center">
 
+<a href="https://kazami.mihashira.dev/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="public/brand/kazami-logo-horizontal-white.svg">
   <img src="public/brand/kazami-logo-horizontal.svg" alt="Kazami" width="320">
 </picture>
+</a>
 
 **Metrics, logs and containers of all your servers in one place.**<br>
 Self-hosted: one container for the hub, one small container for every machine.
@@ -13,7 +15,7 @@ Self-hosted: one container for the hub, one small container for every machine.
 ![Go](https://img.shields.io/badge/Go-1.27+-2b5da3)
 ![Vue](https://img.shields.io/badge/Vue-3-3d9a5f)
 
-[Install](#install) · [Features](#what-it-does) · [Languages](#languages) · [Screenshots](#screenshots) · [Help](src/docs/en/01-start.md) · [API](api/openapi.json) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Website](https://kazami.mihashira.dev/) · [Install](#install) · [Features](#what-it-does) · [Languages](#languages) · [Screenshots](#screenshots) · [Help](src/docs/en/01-start.md) · [API](api/openapi.json) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
