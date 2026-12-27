@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 — 2026-12-27
 
 ### The agent on Docker Hub
 
@@ -19,6 +19,8 @@
 - The interface, letters, alerts and the help are also in Czech, Dutch, French, German, Hungarian, Italian, Polish, Portuguese, Romanian, Slovak, Spanish and Swedish, 15 languages in all. Choose yours in the profile, in "Settings → General" or in the setup wizard; a new browser starts with its own language.
 - A channel of notifications can write in any of them.
 - A page loads only the texts and the help of its own language.
+
+## 0.7.0 — 2026-12-26
 
 ### Dashboards from Grafana
 
@@ -55,6 +57,8 @@
 - Four rules are ready: no server for a service, a container keeps crashing, a service is not at full strength, a server does not respond. A usual update raises no alert.
 - A server that was taken out of the cluster and turned off leaves the list of hosts without an alert, and comes back by itself.
 - The agent never sends environment variables of services.
+
+## 0.6.0 — 2026-12-26
 
 ### Top processes
 
@@ -125,7 +129,9 @@
 - Files are a type of source of their own in search, counts, alerts, widgets and metrics from logs.
 - Agents have to be updated before they can read files.
 
-### Stage 15: databases and nginx
+## 0.5.0 — 2026-12-26
+
+### Databases and nginx
 
 - Kazami recognizes PostgreSQL, MySQL and MariaDB, Redis and Valkey, and nginx, and offers to connect their metrics on the page of the service. It shows a command that creates a user who can only read statistics, checks the access in words and draws ready-made charts.
 - The exporters are in the image of the agent and run only while a database is connected. They do not get the rights of the agent. For the systemd service there is an archive `kazami-exporters`.
@@ -135,7 +141,7 @@
 - The page of a type can be copied to dashboards. The charts also work with an exporter that you run yourself.
 - Agents have to be updated before they can read databases.
 
-### Stage 14: services
+### Services
 
 **Read before updating**
 
@@ -150,7 +156,7 @@
 - OTLP data finds its containers by the container id. Without it the containers are chosen on the page of the service.
 - Search and Kazami AI know services, joining and linking are in the audit log.
 
-### Stage 13: the agent reads /metrics
+### The agent reads /metrics
 
 - The agent scrapes `/metrics` of programs on its server: a container by its inner address or an address such as `127.0.0.1:9100`. No port has to be opened, and metrics are not lost while the hub is away. Choose it in the wizard of sources or in the settings of a source.
 - The labels `kazami.scrape.port` and `kazami.scrape.path` of a container make a source by themselves. Kazami recognizes known exporters and offers to connect them.
@@ -158,7 +164,9 @@
 - A new ready rule and a template tell when a program gives no metrics. Organizations that exist already add it from the template.
 - The settings of a scraped source can be changed after it is made, with a password or a token.
 
-### Stage 12: before 1.0
+## 0.4.0 — 2026-12-23
+
+### Installation, security, hardware and counts in logs
 
 **Read before updating**
 
@@ -211,7 +219,9 @@
 - The interface loads only the language that is used, and has no demo data in it.
 - Pages tell the browser to use HTTPS only and not to open inside of other sites.
 
-### Stage 11: Kazami AI
+## 0.3.0 — 2026-12-22
+
+### Kazami AI
 
 - Kazami AI answers questions about hosts, containers, metrics, logs and alerts. It looks at the data itself, shows what it has looked at and draws graphs that can be put on a dashboard. It only reads and sees only what the person asking may see.
 - An answer is written on the hub: the page can be closed and opened again. An answer can be stopped, a failed one repeated.
@@ -223,7 +233,7 @@
 - "Ask AI" on the card of an alert opens a chat with a question about it.
 - The right to view Kazami AI is enough to ask questions, so viewers can do it too.
 
-### Stage 10: data settings, backups, change log
+### Data settings, backups, change log
 
 - Backups of the whole hub to Amazon S3, Cloudflare R2 or any S3-compatible storage, every day or on Sundays: settings, metrics and logs, without logs, or settings only. Only new files are sent, still every backup is complete. Everything is encrypted with a key made from `KAZAMI_SECRET_KEY`. **Keep a copy of the key away from the hub: a backup cannot be opened without it.**
 - `kazami-hub restore` brings the hub back on a clean machine from a bucket or a directory, or only one project. `--verify-only` checks a backup without changing anything. `kazami-hub backup --to` makes one in a directory.
@@ -234,7 +244,7 @@
 - The change log has a page of its own with filters by person, topic and period, old and new values of settings and a CSV export.
 - The settings show the addresses of the hub, how much space the data takes and how much is free.
 
-### Stage 9: dashboards, overview, search
+### Dashboards, overview, search
 
 - Dashboards live on the hub: graphs, numbers, gauges, tables, top lists, logs, alerts and text, with a wizard that shows the data before a widget is saved. Every change is saved at once. When somebody else has changed the dashboard meanwhile, their version stays and the page says so.
 - A dashboard belongs to the whole organization or to one project. The data in widgets is always limited by the rights of the person looking.
@@ -246,7 +256,9 @@
 - A host or a source that was moved to another project or deleted is counted once right away; before, its old data was counted for 5 more minutes.
 - People without the right to add hosts no longer see the button on the page of a project.
 
-### Stage 8: sources
+## 0.2.0 — 2026-12-22
+
+### Sources
 
 - The hub recognizes programs that send data: a service for OTLP, a Prometheus or an Alloy for remote write, an address for syslog. With a key of a project they belong to it at once, otherwise they wait as unknown sources.
 - An unknown source can be bound to a project, renamed and tagged. New data goes to the project, older data stays visible to the organization. Services of one collector may belong to different projects.
@@ -256,7 +268,7 @@
 - Syslog over UDP and TCP on port 514, RFC 5424 and RFC 3164. The flag `--syslog-addr` changes the port or turns syslog off. **When the hub runs in Docker, publish the port: `-p 514:514/udp -p 514:514/tcp`.**
 - Metrics `source_points_total` and `source_lines_total` count what every source has sent.
 
-### Stage 7: alerts and notifications
+### Alerts and notifications
 
 - Rules of alerts: a PromQL query with a condition, how long it has to hold, severity, text and labels; for the whole organization or for one project. The editor shows what a rule sees now and how often it would have fired in the last 6 hours.
 - Every organization gets five ready-made rules, also those that exist already: a silent host, a disk over 90 %, a container near its memory limit, frequent restarts, a failing health check. The setup wizard and the form of a new organization let you go without them.
@@ -269,7 +281,7 @@
 - A copy of an organization gets its rules, channels and routes. Channels with secrets are off in the copy.
 - Metrics of the hub `kazami_rule_eval_duration_seconds` and `kazami_rule_eval_failures_total`.
 
-### Stage 6: logs
+### Logs
 
 - Agents send logs of containers and of the system. Both are on by default, also for hosts that are already connected; Host → Manage turns them off. The label `kazami.logs=false` leaves out a container.
 - Programs send logs over OTLP: gRPC `:4317`, HTTP `:4318/v1/logs` and `/otlp/v1/logs`.
@@ -280,7 +292,9 @@
 - With less than 1 GB of free disk space the hub takes no logs, metrics go on.
 - A machine without a system log is no longer shown as one with a problem.
 
-### Stage 5: hosts and containers
+## 0.1.0 — 2026-12-21
+
+### Hosts and containers
 
 - Hosts as cards, a table and a map; pages of a host and of a container with graphs; the Containers section; hosts and containers of a project.
 - A host is offline after 90 seconds of silence. The hub writes the metric `host_up`: 1 or 0 for every host.
@@ -291,7 +305,7 @@
 - `GET /orgs/{org}/presets`: the PromQL expressions behind the graphs.
 - Agent: reports how a container was stopped and the last line of a failed one.
 
-### Stage 4: agent
+### Agent
 
 - `kazami-agent`: metrics of a machine and of its containers, a report about its state every 30 seconds and after every change of a container. It only reads and opens no ports.
 - While the hub is away, data waits on the disk (256 MB by default). After a crash of the hub the agent repeats the last 30 seconds.
@@ -303,7 +317,7 @@
 - New metrics are synced to the disk every 5 seconds: a power cut destroys no more than that.
 - Ids no longer depend on the clock: two programs started at the same moment could make equal ones.
 
-### Stage 3: ingestion and metrics
+### Ingestion and metrics
 
 - Metrics are accepted over Prometheus remote_write 1.0 (`/api/v1/write`) and OTLP (gRPC `:4317`, HTTP `:4318` and `/otlp/v1/metrics`). Tested with Prometheus, promtool, Grafana Alloy and the OpenTelemetry Collector.
 - Every project has its own Prometheus TSDB; data of keys without a project goes to a separate storage of the organization. Idle storages are closed and opened again on demand.
@@ -314,7 +328,7 @@
 - Flags `--otlp-grpc-addr`, `--otlp-http-addr`, `--memory-limit`, `--metrics-addr`.
 - The Metrics section, Sources → Ingest keys and Settings → Data work with the hub API; metrics have a 30-day period and a custom one.
 
-### Stage 2: organizations, projects, roles, SSO
+### Organizations, projects, roles, SSO
 
 - Several organizations on one hub: create (also with a copy of the settings), rename, switch, leave, delete. Owners and administrators may create them.
 - Members and invitations: roles, access to projects, disabling, removal, reset of the second factor. The last owner can't be lost.
@@ -324,7 +338,7 @@
 - An existing account of an owner or of a member of several organizations is connected to SSO only after its password is entered.
 - Settings → General, Organizations, Users, Roles, SSO and the Projects section work with the hub API.
 
-### Stage 1: key, setup wizard, sign-in
+### Key, setup wizard, sign-in
 
 - Secrets are sealed with keys derived from `KAZAMI_SECRET_KEY`; the hub refuses to start with a wrong key, `rotate-key` re-seals everything.
 - First-run wizard: setup code from the log, checks of mail, storage, SSO and AI providers, one atomic apply.
@@ -335,7 +349,7 @@
 - The UI works with the hub API; sections without an API yet show a placeholder. Mock data stays only in the demo build (`npm run build:demo`).
 - Commands `setup-code`, `reset-owner`, `rotate-key`.
 
-### Stage 0: skeleton
+### The hub
 
 - `kazami-hub` binary with the `serve` and `version` commands; the UI is embedded into it.
 - `KAZAMI_SECRET_KEY` and `KAZAMI_PUBLIC_URL` are checked at start; flags `--data-dir`, `--http-addr`, `--log-level`.
