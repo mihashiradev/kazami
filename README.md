@@ -11,6 +11,7 @@
 Self-hosted: one container for the hub, one small container for every machine.
 
 [![CI](https://github.com/mihashiradev/kazami/actions/workflows/ci.yml/badge.svg)](https://github.com/mihashiradev/kazami/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mihashiradev/kazami?label=release&color=0a0a0a)](https://github.com/mihashiradev/kazami/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-0a0a0a)](LICENSE)
 ![Go](https://img.shields.io/badge/Go-1.27+-2b5da3)
 ![Vue](https://img.shields.io/badge/Vue-3-3d9a5f)
@@ -74,13 +75,15 @@ The data in the pictures is made up.
 
 ## Install
 
+**Kazami 0.8.0 is out.** The images are on Docker Hub: [kazami-hub](https://hub.docker.com/r/mihashiradev/kazami-hub) and [kazami-agent](https://hub.docker.com/r/mihashiradev/kazami-agent). What is new is in the [release notes](https://github.com/mihashiradev/kazami/releases/latest).
+
 You need a Linux server with Docker and free ports 80 and 443. A domain is welcome but not required.
 
 ```bash
 curl -fsSL https://github.com/mihashiradev/kazami/releases/latest/download/install.sh | sh
 ```
 
-The script asks for the address, makes the encryption key, starts the hub with an agent for this same server and prints a link. Open it, name your organization and create the owner: the charts of the server are already there. Without a domain the hub gets a certificate for the IP address, in a home network it signs one itself.
+The command always takes the newest release, run it again to update. The script asks for the address, makes the encryption key, starts the hub with an agent for this same server and prints a link. Open it, name your organization and create the owner: the charts of the server are already there. Without a domain the hub gets a certificate for the IP address, in a home network it signs one itself.
 
 Add other machines in **Hosts → Add host**: the wizard gives you one command for each. A whole cluster is connected in **Clusters → Connect a cluster**, once clusters are turned on in the setup wizard or in the settings.
 
