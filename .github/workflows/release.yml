@@ -115,9 +115,11 @@ jobs:
       id-token: write
     strategy:
       matrix:
-        program: [hub, agent]
+        include:
+          - { program: hub, registry: ghcr.io }
+          - { program: agent, registry: docker.io } # needs the secret DOCKERHUB_TOKEN
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/kazami-${{ matrix.program }}
+      IMAGE: ${{ matrix.registry }}/${{ github.repository_owner }}/kazami-${{ matrix.program }}
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,9 +132,9 @@ jobs:
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: env.REAL == 'true'
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
+          registry: ${{ matrix.registry }}
+          username: ${{ matrix.program == 'agent' && github.repository_owner || github.actor }}
+          password: ${{ matrix.program == 'agent' && secrets.DOCKERHUB_TOKEN || github.token }}
       - name: Tags
         id: tags
         run: |

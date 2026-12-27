@@ -15,6 +15,7 @@ export default {
   showAll: 'Arată tot',
   search: 'Caută',
   copy: 'Copiază',
+  copyOneLine: 'Copiază pe un rând',
   copied: 'Copiat',
   loading: 'Se încarcă…',
   retry: 'Reîncearcă',

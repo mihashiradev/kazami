@@ -515,7 +515,7 @@ const methodTitle = computed(() => METHODS.find((m) => m.id === method.value).ti
                 <i18n-t keypath="hosts.wizard.runLead" tag="p" class="wizard__lead">
                   <template #host><b>{{ nameValue }}</b></template>
                 </i18n-t>
-                <UiCodeBlock :code="runCmd" lang="shell" title="bash" />
+                <UiCodeBlock :code="runCmd" lang="shell" title="bash" one-line />
               </template>
 
               <template v-else-if="method === 'compose'">

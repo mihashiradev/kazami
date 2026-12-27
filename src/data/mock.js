@@ -272,7 +272,7 @@ export const HUB = {
   url: 'https://hub.kazami.local',
   otlpGrpc: 'hub.kazami.local:4317',
   otlpHttp: 'https://hub.kazami.local:4318',
-  agentImage: 'ghcr.io/kazami/agent:0.4.2',
+  agentImage: 'docker.io/mihashiradev/kazami-agent:latest',
   agentChart: 'oci://ghcr.io/kazami/charts/kazami-agent',
   chartVersion: '0.4.2',
   agentManifest: 'https://github.com/kazami/releases/download/v0.4.2/kubernetes-agent.yaml',

@@ -264,16 +264,19 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger, started fun
 	return err
 }
 
-// agentImage picks the agent of the same version as the hub. A hub built from the sources offers
-// the image that "make agent-image" builds.
+// publicAgent has its registry in the name: Podman and some clusters do not guess it.
+const publicAgent = "docker.io/mihashiradev/kazami-agent"
+
+// agentImage picks the public agent of the same version as the hub. A hub built from the sources offers
+// the latest one (deploy/publish-agent.sh); --agent-image is for an agent of your own.
 func agentImage(set string) string {
 	if set != "" {
 		return set
 	}
 	if v := version.Release(); v != "" {
-		return "ghcr.io/mihashiradev/kazami-agent:" + v
+		return publicAgent + ":" + v
 	}
-	return "kazami-agent:dev"
+	return publicAgent + ":latest"
 }
 
 // setMemoryLimit tells the Go runtime how much memory it may use, so that it frees memory

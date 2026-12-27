@@ -15,6 +15,7 @@ export default {
   showAll: 'Zobraziť všetky',
   search: 'Hľadať',
   copy: 'Kopírovať',
+  copyOneLine: 'Kopírovať do jedného riadka',
   copied: 'Skopírované',
   loading: 'Načítava sa…',
   retry: 'Skúsiť znova',

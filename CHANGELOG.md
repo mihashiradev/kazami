@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### The agent on Docker Hub
+
+- The image of the agent is public: `docker.io/mihashiradev/kazami-agent`. The commands of the UI, the install script, the chart and the manifest for Kubernetes take it from there. A hub built from the sources offers `latest`; for an agent of your own there is `--agent-image`.
+- **Hosts → Add host** can copy the `docker run` command as one line.
+
 ### The hub is down
 
 - An agent on another server tells people when the hub itself stops answering, and when it is back. Set `KAZAMI_WATCH_TELEGRAM_TOKEN` and `KAZAMI_WATCH_TELEGRAM_CHAT`, or `KAZAMI_WATCH_WEBHOOK`, for one or two agents. It is off until you do.

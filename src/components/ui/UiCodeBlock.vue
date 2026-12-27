@@ -1,13 +1,15 @@
 <script setup>
 import { computed } from 'vue'
 import UiCopyButton from './UiCopyButton.vue'
-import { highlight } from '@/lib/code'
+import { highlight, inOneLine } from '@/lib/code'
+import { t } from '@/i18n'
 
 // A code block with highlighting and copying. lang: shell | yaml | env | json
 const props = defineProps({
   code: { type: String, required: true },
   lang: { type: String, default: 'shell' },
   title: { type: String, default: '' },
+  oneLine: { type: Boolean, default: false }, // the second button: the command without line breaks
 })
 
 const html = computed(() => highlight(props.code, props.lang))
@@ -17,7 +19,10 @@ const html = computed(() => highlight(props.code, props.lang))
   <figure class="ui-code">
     <figcaption class="ui-code__bar">
       <span class="ui-code__title">{{ title || lang }}</span>
-      <UiCopyButton :text="code" />
+      <span class="ui-code__copy">
+        <UiCopyButton v-if="oneLine" :text="inOneLine(code)" :label="t('common.copyOneLine')" />
+        <UiCopyButton :text="code" />
+      </span>
     </figcaption>
     <!-- html is escaped in highlight() -->
     <pre class="ui-code__pre"><code v-html="html" /></pre>
@@ -40,6 +45,13 @@ const html = computed(() => highlight(props.code, props.lang))
   gap: 12px;
   padding: 8px 8px 8px 16px;
   border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.ui-code__copy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .ui-code__title {

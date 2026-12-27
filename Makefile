@@ -15,7 +15,7 @@ GOVULNCHECK_VERSION := v1.11.0
 SQLC_VERSION        := 1.31.1
 BUF_VERSION         := v1.76.0
 
-.PHONY: all ui hub agent exporters image agent-image smoke install-test generate sqlc proto openapi rbac test integration e2e loadgen release-files kubernetes-test manifest lint vuln check
+.PHONY: all ui hub agent exporters image agent-image smoke install-test publish-agent generate sqlc proto openapi rbac test integration e2e loadgen release-files kubernetes-test manifest lint vuln check
 
 all: ui hub agent
 
@@ -42,6 +42,10 @@ image:
 
 agent-image:
 	docker build -f deploy/agent.Dockerfile --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t $(AGENT_IMAGE) .
+
+# To Docker Hub, for everybody. Run "docker login -u mihashiradev" once before it.
+publish-agent:
+	sh deploy/publish-agent.sh
 
 smoke:
 	sh deploy/smoke.sh $(IMAGE) $(AGENT_IMAGE)

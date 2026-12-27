@@ -15,6 +15,7 @@ export default {
   showAll: 'Összes mutatása',
   search: 'Keresés',
   copy: 'Másolás',
+  copyOneLine: 'Másolás egy sorban',
   copied: 'Másolva',
   loading: 'Betöltés…',
   retry: 'Újra',

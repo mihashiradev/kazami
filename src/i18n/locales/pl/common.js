@@ -15,6 +15,7 @@ export default {
   showAll: 'Pokaż wszystkie',
   search: 'Szukaj',
   copy: 'Kopiuj',
+  copyOneLine: 'Kopiuj w jednej linii',
   copied: 'Skopiowano',
   loading: 'Ładowanie…',
   retry: 'Ponów',

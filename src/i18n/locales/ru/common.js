@@ -16,6 +16,7 @@ export default {
   showAll: 'Показать все',
   search: 'Поиск',
   copy: 'Копировать',
+  copyOneLine: 'Копировать в одну строку',
   copied: 'Скопировано',
   loading: 'Загрузка…',
   retry: 'Повторить',

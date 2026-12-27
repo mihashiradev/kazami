@@ -15,6 +15,7 @@ export default {
   showAll: 'Alles tonen',
   search: 'Zoeken',
   copy: 'Kopiëren',
+  copyOneLine: 'Als één regel kopiëren',
   copied: 'Gekopieerd',
   loading: 'Laden…',
   retry: 'Opnieuw',

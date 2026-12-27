@@ -73,7 +73,7 @@ export function useClusterConnect() {
     async command({ kind, cluster, place }) {
       await sleep(500)
       const about = { url: HUB.url, token: 'kz_ing_demo…', image: HUB.agentImage }
-      return kind === 'swarm' ? [{ value: 'docker', label: 'Docker', code: swarmCommand(about) }] : kubeCommands({ ...about, image: 'ghcr.io/kazami/kazami-agent:0.4.2', chart: HUB.agentChart, chartVersion: HUB.chartVersion, manifest: HUB.agentManifest, cluster, place })
+      return kind === 'swarm' ? [{ value: 'docker', label: 'Docker', code: swarmCommand(about) }] : kubeCommands({ ...about, image: 'docker.io/mihashiradev/kazami-agent:0.4.2', chart: HUB.agentChart, chartVersion: HUB.chartVersion, manifest: HUB.agentManifest, cluster, place })
     },
     note: t('clusters.connect.demo'),
   }

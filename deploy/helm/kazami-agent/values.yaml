@@ -14,7 +14,7 @@ hubPin: ""
 env: {}
 
 image:
-  repository: ghcr.io/mihashiradev/kazami-agent
+  repository: docker.io/mihashiradev/kazami-agent
   # The version of the chart by default.
   tag: ""
   pullPolicy: IfNotPresent

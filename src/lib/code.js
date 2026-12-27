@@ -23,6 +23,9 @@ export function highlight(code, lang = 'shell') {
   return html
 }
 
+/** Shell command without line breaks: "\" at the end of a line and the indent of the next become a space */
+export const inOneLine = (code) => code.replace(/\s*\\\n\s*/g, ' ')
+
 /** Copy to the clipboard with a fallback for an insecure context */
 export async function copyText(text) {
   try {

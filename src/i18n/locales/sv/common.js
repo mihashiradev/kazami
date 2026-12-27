@@ -15,6 +15,7 @@ export default {
   showAll: 'Visa alla',
   search: 'Sök',
   copy: 'Kopiera',
+  copyOneLine: 'Kopiera som en rad',
   copied: 'Kopierat',
   loading: 'Laddar…',
   retry: 'Försök igen',
