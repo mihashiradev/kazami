@@ -2,9 +2,9 @@
 
 ## 0.8.0 — 2026-12-27
 
-### The agent on Docker Hub
+### Images on Docker Hub
 
-- The image of the agent is public: `docker.io/mihashiradev/kazami-agent`. The commands of the UI, the install script, the chart and the manifest for Kubernetes take it from there. A hub built from the sources offers `latest`; for an agent of your own there is `--agent-image`.
+- The images are public: `docker.io/mihashiradev/kazami-hub` and `docker.io/mihashiradev/kazami-agent`. The commands of the UI, the install script, the charts and the manifest for Kubernetes take them from there. A hub built from the sources offers the agent `latest`; for an agent of your own there is `--agent-image`.
 - **Hosts → Add host** can copy the `docker run` command as one line.
 
 ### The hub is down

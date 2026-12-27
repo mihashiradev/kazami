@@ -98,7 +98,7 @@ A hub maga is tud tanúsítványt kérni a Let's Encrypttől, Caddy és nginx n�
 docker run -d --name kazami-hub --restart unless-stopped \
   -p 80:8080 -p 443:443 -v kazami-data:/var/lib/kazami \
   -e KAZAMI_SECRET_KEY=… -e KAZAMI_PUBLIC_URL=https://hub.example.com \
-  ghcr.io/mihashiradev/kazami-hub:0 serve --tls-autocert
+  docker.io/mihashiradev/kazami-hub:0 serve --tls-autocert
 ```
 
 Ezzel a kapcsolóval elfogadja a Let's Encrypt feltételeit. A 80-as port a cím ellenőrzéséhez és a HTTPS-re való átirányításhoz kell.
@@ -175,7 +175,7 @@ Az ügynök és a hub verziója eltérhet. A hub szerverén futó ügynököt a 
 Az image-ek és az archívumok alá vannak írva. Ellenőrizze az aláírást, ha biztos akar lenni abban, hogy a Kazami repójában készültek:
 
 ```bash
-cosign verify ghcr.io/mihashiradev/kazami-hub:0 \
+cosign verify docker.io/mihashiradev/kazami-hub:0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/mihashiradev/kazami/\.github/workflows/release\.yml@refs/tags/v'
 ```

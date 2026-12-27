@@ -8,7 +8,7 @@ name: kazami
 
 services:
   hub:
-    image: ghcr.io/mihashiradev/kazami-hub:0
+    image: docker.io/mihashiradev/kazami-hub:0
     restart: unless-stopped
     environment:
       KAZAMI_SECRET_KEY: ${KAZAMI_SECRET_KEY:?see the top of docker-compose.yml}

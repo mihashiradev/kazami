@@ -9,7 +9,7 @@ secretKey: ""
 existingSecret: ""
 
 image:
-  repository: ghcr.io/mihashiradev/kazami-hub
+  repository: docker.io/mihashiradev/kazami-hub
   # The version of the chart by default.
   tag: ""
   pullPolicy: IfNotPresent

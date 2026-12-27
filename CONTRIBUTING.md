@@ -79,4 +79,4 @@ For maintainers:
 2. Push the tag: `git tag v1.0.0 && git push origin v1.0.0`. It builds the archives and the images, signs them and makes a draft of the release.
 3. Wait until the Full workflow of the tag is green, then read the draft on GitHub and publish it. Hubs learn about the version within a day.
 
-The images are pushed to the registry at step 2 and are private until the packages are made public.
+The images go to Docker Hub at step 2 and everybody can see them at once. The Helm charts go to GitHub Packages and are private until the packages are made public.
